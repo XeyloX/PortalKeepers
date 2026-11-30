@@ -16,7 +16,9 @@ internal static class UnityTutorTools
     {
         public string id, action, target, component, property, label, path, source, kind, text;
         public float seconds = 20, tolerance = .01f;
+        public float expectedSpeed = 3;
         public bool flash = true;
+        public bool approved;
         public Vector3 position, scale = Vector3.one;
         public Color color = Color.white;
         public Step[] steps;
@@ -44,6 +46,7 @@ internal static class UnityTutorTools
         public Check[] checks;
         public Sample sample;
         public Entry[] logs;
+        public bool focused, gameFocused;
     }
     [Serializable] internal class Sample
     {
@@ -149,13 +152,14 @@ internal static class UnityTutorTools
         else File.Move(temp, dest);
     }
 
-    private static Result State(Command c, string status, string detail = "") => new Result {
+    internal static Result State(Command c, string status, string detail = "") => new Result {
         id = c.id, status = status, detail = detail, playing = EditorApplication.isPlaying,
+        focused = UnityTutorPing.IsUnityForeground(), gameFocused = UnityTutorInputProbe.GameFocused,
         paused = EditorApplication.isPaused, dirty = Enumerable.Range(0, SceneManager.sceneCount)
             .Any(i => SceneManager.GetSceneAt(i).isDirty) };
     private static void Reply(Command c, string status, string detail = "") =>
         Write(c.id + ".json", State(c, status, detail));
-    private static void Reply(Command c, Result r) => Write(c.id + ".json", r);
+    internal static void Reply(Command c, Result r) => Write(c.id + ".json", r);
 
     private static void Execute(Command c)
     {
@@ -197,6 +201,9 @@ internal static class UnityTutorTools
                 Reply(c, console); break;
             case "console.test": Debug.LogWarning("[Unity Tutor] verification warning"); Reply(c, "OK"); break;
             case "capture": Capture(c); break;
+            case "focus.wait": UnityTutorInputProbe.WaitForFocus(c); break;
+            case "input.test": UnityTutorInputProbe.Begin(c); break;
+            case "input.cancel": UnityTutorInputProbe.Cancel(); Reply(c, "OK"); break;
             case "play": Play(c); break;
             case "primitive": case "material": case "prefab": case "prefab.create": case "material.apply": case "import":
                 Insert(c); break;
@@ -355,8 +362,7 @@ internal static class UnityTutorTools
         }
         if (now >= nextHighlight)
         {
-            nextHighlight = now + .8;
-            if (guide.action == "hierarchy") EditorGUIUtility.PingObject(guideObject);
+            nextHighlight = now + 2.5;
             if (guide.action == "inspector")
             {
                 inspectorMatched |= Highlighter.Highlight("Inspector", guide.property, HighlightSearchMode.Identifier);
@@ -391,10 +397,11 @@ internal static class UnityTutorTools
         if (evt.rawType == EventType.MouseDown && evt.button == 0 && rect.Contains(evt.mousePosition))
         { GuideResult("FOUND"); ClearGuide(false); return; }
         if (evt.type != EventType.Repaint) return;
-        EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 2), Color.yellow);
-        EditorGUI.DrawRect(new Rect(rect.x, rect.yMax-2, rect.width, 2), Color.yellow);
-        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 2, rect.height), Color.yellow);
-        EditorGUI.DrawRect(new Rect(rect.xMax-2, rect.y, 2, rect.height), Color.yellow);
+        var tint = new Color(1f,.83f,.25f,.75f);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 1), tint);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.yMax-1, rect.width, 1), tint);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 1, rect.height), tint);
+        EditorGUI.DrawRect(new Rect(rect.xMax-1, rect.y, 1, rect.height), tint);
     }
 
     private static void SceneGUI(SceneView view)
@@ -466,13 +473,112 @@ internal static class UnityTutorTools
                         !string.IsNullOrEmpty(scene.path) && (string.IsNullOrEmpty(s.target) || scene.path == s.target);
                     if (!result.passed) result.detail = "Open the expected scene in Edit mode and save it (Ctrl+S). Current: " + scene.path;
                 }
+                else if (s.kind == "cinemachinePackage")
+                {
+                    var package = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages()
+                        .FirstOrDefault(p => p.name == "com.unity.cinemachine");
+                    result.passed = package != null && package.version.StartsWith("3.", StringComparison.Ordinal) &&
+                        AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetType("Unity.Cinemachine.CinemachineCamera") != null);
+                    if (!result.passed) result.detail = "Install a compatible released Cinemachine 3.x package; wait for compilation.";
+                }
+                else if (s.kind == "inputSystem")
+                {
+#if ENABLE_INPUT_SYSTEM
+                    result.passed = true;
+#else
+                    result.detail = "Enable Input System Package (New) or Both under Project Settings > Player > Active Input Handling, then restart Unity.";
+#endif
+                }
+                else if (s.kind == "moveAction" || s.kind == "playerInput")
+                {
+#if ENABLE_INPUT_SYSTEM
+                    var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(AssetPath(s.expected));
+                    var map = asset != null ? asset.FindActionMap("Player") : null;
+                    var action = map?.FindAction("Move");
+                    if (s.kind == "moveAction")
+                    {
+                        var keys = new Dictionary<string, string> { {"up","<Keyboard>/w"}, {"down","<Keyboard>/s"},
+                            {"left","<Keyboard>/a"}, {"right","<Keyboard>/d"} };
+                        bool composite = false;
+                        var found = new HashSet<string>();
+                        if (action != null)
+                        {
+                            foreach (var binding in action.bindings)
+                            {
+                                if (!binding.isPartOfComposite)
+                                {
+                                    if (composite && found.Count == 4) break;
+                                    found.Clear();
+                                    composite = binding.isComposite &&
+                                        (binding.path.Split('(')[0].Equals("Dpad", StringComparison.OrdinalIgnoreCase) ||
+                                         binding.path.Split('(')[0].Equals("2DVector", StringComparison.OrdinalIgnoreCase));
+                                }
+                                else if (composite && keys.TryGetValue(binding.name ?? "", out var key) &&
+                                    string.Equals(binding.path, key, StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrEmpty(binding.groups) || binding.groups.Split(';').Contains("Keyboard&Mouse")))
+                                    found.Add(binding.name);
+                            }
+                        }
+                        result.passed = action != null && action.type == UnityEngine.InputSystem.InputActionType.Value &&
+                            action.expectedControlType == "Vector2" && composite && found.Count == 4;
+                        if (!result.passed) result.detail = "Expected Player/Move (Value, Vector2) with W/up, S/down, A/left, D/right in one 2D Vector composite.";
+                    }
+                    else
+                    {
+                        var obj = Resolve(s.target);
+                        var inputs = obj.GetComponents<UnityEngine.InputSystem.PlayerInput>();
+                        var input = inputs.Length == 1 ? inputs[0] : null;
+                        var serialized = input != null ? new SerializedObject(input) : null;
+                        var assigned = serialized?.FindProperty("m_Actions")?.objectReferenceValue;
+                        result.passed = asset != null && input != null && input.enabled && obj.activeInHierarchy &&
+                            assigned == asset && map != null && asset.FindActionMap(input.defaultActionMap) == map &&
+                            input.defaultControlScheme == "Keyboard&Mouse" &&
+                            input.notificationBehavior == UnityEngine.InputSystem.PlayerNotifications.InvokeCSharpEvents;
+                        if (!result.passed) result.detail = "Player needs exactly one enabled Player Input with the expected Actions asset, Default Map Player, Default Scheme Keyboard&Mouse and Behavior Invoke C Sharp Events.";
+                    }
+#else
+                    result.detail = "Input System is not enabled.";
+#endif
+                }
                 else
                 {
                     var obj = Resolve(s.target);
                     switch (s.kind)
                     {
                         case "object": result.passed = true; break;
+                        case "cinemachineCamera":
+                        case "cinemachineBrain":
+                        case "cinemachineTarget":
+                        case "cinemachineBehaviors":
+                        case "cinemachineFollow":
+                            result.passed = CheckCinemachine(obj, s, out string cameraDetail);
+                            result.detail = cameraDetail;
+                            break;
                         case "component": FindComponent(obj, s.component); result.passed = true; break;
+                        case "componentAbsent":
+                            result.passed = !obj.GetComponents<Component>().Any(c => c != null &&
+                                (c.GetType().Name == s.component || c.GetType().FullName == s.component));
+                            if (!result.passed) result.detail = "Remove " + s.component + " from " + s.target;
+                            break;
+                        case "controllerSetup":
+                            var controllers = obj.GetComponents<CharacterController>();
+                            var cc = controllers.Length == 1 ? controllers[0] : null;
+                            result.passed = cc != null && cc.enabled && obj.activeInHierarchy &&
+                                cc.detectCollisions && cc.center.magnitude <= .001f &&
+                                Mathf.Abs(cc.height - 2f) <= .001f && Mathf.Abs(cc.radius - .5f) <= .001f &&
+                                Mathf.Abs(cc.slopeLimit - 45f) <= .01f && Mathf.Abs(cc.stepOffset - .3f) <= .001f &&
+                                Mathf.Abs(cc.skinWidth - .08f) <= .001f && Mathf.Abs(cc.minMoveDistance) <= .001f;
+                            if (!result.passed) result.detail = "Enable one Character Controller: Center (0,0,0), Height 2, Radius 0.5, Slope Limit 45, Step Offset 0.3, Skin Width 0.08, Min Move Distance 0.";
+                            break;
+                        case "solidBox":
+                            var boxes = obj.GetComponents<BoxCollider>();
+                            var box = boxes.Length == 1 ? boxes[0] : null;
+                            result.passed = box != null && box.enabled && !box.isTrigger &&
+                                obj.activeInHierarchy && obj.transform.parent == null &&
+                                box.center.magnitude <= .001f && (box.size - Vector3.one).magnitude <= .001f &&
+                                obj.GetComponent<Rigidbody>() == null;
+                            if (!result.passed) result.detail = "TestWall must be a root object with one enabled non-trigger Box Collider, Center (0,0,0), Size (1,1,1), no Rigidbody.";
+                            break;
                         case "script":
                             var script = AssetDatabase.LoadAssetAtPath<MonoScript>(AssetPath(s.expected));
                             var behaviour = FindComponent(obj, s.component) as MonoBehaviour;
@@ -510,6 +616,56 @@ internal static class UnityTutorTools
             catch (Exception e) { result.detail = e.Message; }
             return result;
         }).ToArray();
+    }
+
+    // No compile-time dependency on Cinemachine, so the installation step works before the package exists.
+    private static bool CheckCinemachine(GameObject obj, Step s, out string detail)
+    {
+        Behaviour Enabled(string type) => obj.GetComponents<Behaviour>().FirstOrDefault(c =>
+            c != null && c.GetType().FullName == "Unity.Cinemachine." + type && c.isActiveAndEnabled);
+        detail = "";
+        if (s.kind == "cinemachineBrain")
+        {
+            var camera = obj.GetComponent<Camera>();
+            bool ok = Enabled("CinemachineBrain") != null && camera != null && camera.isActiveAndEnabled &&
+                obj.CompareTag("MainCamera");
+            if (!ok) detail = "Keep an enabled Main Camera tagged MainCamera with Cinemachine Brain.";
+            return ok;
+        }
+        var cm = Enabled("CinemachineCamera");
+        if (cm == null) { detail = "Add and enable a Cinemachine Camera."; return false; }
+        if (s.kind == "cinemachineCamera")
+        {
+            bool ok = obj.transform.parent == null && obj.GetComponent<Camera>() == null;
+            if (!ok) detail = "PlayerCamera should be a separate root Cinemachine Camera, not a Unity Camera.";
+            return ok;
+        }
+        if (s.kind == "cinemachineTarget")
+        {
+            var target = Resolve(s.expected).transform;
+            var serialized = new SerializedObject(cm);
+            var tracking = serialized.FindProperty("Target.TrackingTarget");
+            var custom = serialized.FindProperty("Target.CustomLookAtTarget");
+            bool ok = tracking != null && tracking.objectReferenceValue == target && custom != null && !custom.boolValue;
+            if (!ok) detail = "Assign Player to Tracking Target and disable the separate Look At target.";
+            return ok;
+        }
+        var follow = Enabled("CinemachineFollow");
+        var aim = Enabled("CinemachineRotationComposer");
+        if (follow == null || aim == null)
+        { detail = "Set Position Control to Follow and Rotation Control to Rotation Composer."; return false; }
+        if (s.kind == "cinemachineBehaviors") return true;
+        var so = new SerializedObject(follow);
+        var offset = so.FindProperty("FollowOffset");
+        var binding = so.FindProperty("TrackerSettings.BindingMode");
+        var damping = so.FindProperty("TrackerSettings.PositionDamping");
+        bool correct = offset != null && offset.propertyType == SerializedPropertyType.Vector3 &&
+            Vector3.Distance(offset.vector3Value,s.vector) <= .01f &&
+            binding != null && PropertyValue(binding) == "WorldSpace" &&
+            damping != null && damping.propertyType == SerializedPropertyType.Vector3 &&
+            Vector3.Distance(damping.vector3Value,Vector3.one*.5f) <= .01f;
+        if (!correct) detail = "Set World Space binding, Follow Offset (0,4,-7), Position Damping (0.5,0.5,0.5). If fields differ, check the installed package version.";
+        return correct;
     }
 
     private static string PropertyValue(SerializedProperty p)

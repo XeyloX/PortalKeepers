@@ -1,0 +1,474 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.LowLevel;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+#endif
+
+// Editor-only virtual-device tests. Never emits operating-system input.
+[InitializeOnLoad]
+internal static class UnityTutorInputProbe
+{
+    internal static bool GameFocused => UnityTutorPing.IsUnityForeground() &&
+        EditorWindow.focusedWindow != null && EditorWindow.focusedWindow.GetType().Name == "GameView";
+    private static UnityTutorTools.Command focusRequest;
+    private static double focusDeadline;
+    static UnityTutorInputProbe()
+    {
+        EditorApplication.update += Tick;
+        AssemblyReloadEvents.beforeAssemblyReload += Cancel;
+        EditorApplication.quitting += Cancel;
+        EditorApplication.playModeStateChanged += state => {
+            if (state == PlayModeStateChange.ExitingPlayMode) Cancel();
+        };
+    }
+    internal static void WaitForFocus(UnityTutorTools.Command c)
+    {
+        if (!c.approved)
+        {
+            UnityTutorTools.Reply(c, UnityTutorTools.State(c, "NEEDS_APPROVAL",
+                "Ask the user to permit the focus-required test and focus the requested Unity window."));
+            return;
+        }
+        if (focusRequest != null) throw new InvalidOperationException("A focus wait is already active");
+        if (c.kind != "game" && c.kind != "editor") throw new ArgumentException("Focus kind must be game or editor");
+        focusRequest = c;
+        focusDeadline = EditorApplication.timeSinceStartup + 10;
+        UnityTutorTools.Reply(c, UnityTutorTools.State(c, "WAIT_FOCUS", "Waiting up to 10 seconds"));
+    }
+    private static void Tick()
+    {
+        if (focusRequest != null)
+        {
+            bool ready = focusRequest.kind == "game" ? GameFocused : UnityTutorPing.IsUnityForeground();
+            bool expired = EditorApplication.timeSinceStartup >= focusDeadline;
+            if (ready || expired)
+            {
+                var request = focusRequest; focusRequest = null;
+                UnityTutorTools.Reply(request, UnityTutorTools.State(request,
+                    ready ? "OK" : "FOCUS_TIMEOUT", ready ? "Focus verified now; recheck before input/capture" : "No test ran"));
+            }
+        }
+#if ENABLE_INPUT_SYSTEM
+        if (probe != null)
+        {
+            if (EditorApplication.timeSinceStartup > probe.deadline)
+                Finish("INCONCLUSIVE", "Player loop did not complete within deadline");
+            else if (!EditorApplication.isPlaying || EditorApplication.isPaused)
+                Finish("CANCELLED", "Play session interrupted");
+            else if (probe.completed)
+                Finish(probe.checks.All(x=>x.passed) ? "OK" : "FAIL", "Movement probe complete");
+            else if (probe.failure != null)
+                Finish("INCONCLUSIVE", probe.failure);
+        }
+#endif
+    }
+    internal static void Cancel()
+    {
+        if (focusRequest != null)
+        {
+            var request = focusRequest; focusRequest = null;
+            UnityTutorTools.Reply(request, UnityTutorTools.State(request, "CANCELLED"));
+        }
+#if ENABLE_INPUT_SYSTEM
+        if (probe != null) Finish("CANCELLED", "Test interrupted");
+#endif
+    }
+    internal static void Begin(UnityTutorTools.Command c)
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (probe != null) throw new InvalidOperationException("Test already running");
+        if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
+            throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow") throw new ArgumentException("Unsupported test kind");
+        if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
+            throw new ArgumentException("Expected speed must be 1-10");
+        var obj = UnityTutorTools.Resolve(c.target);
+        var player = obj.GetComponent<PlayerInput>();
+        if (player == null || !player.isActiveAndEnabled || PlayerInput.all.Count != 1 ||
+            player.currentActionMap == null || player.currentActionMap.name != "Player")
+            throw new InvalidOperationException("Requires exactly one active PlayerInput with Player map");
+        var action = player.currentActionMap.FindAction("Move");
+        if (action == null || !action.enabled || action.expectedControlType != "Vector2")
+            throw new InvalidOperationException("Move must be an enabled Vector2 action");
+        if (player.actions.FindControlSchemeIndex("Keyboard&Mouse") < 0)
+            throw new InvalidOperationException("Keyboard&Mouse scheme missing");
+        bool wallTest = c.kind == "wall-collision";
+        bool cameraTest = c.kind == "camera-follow";
+        Camera outputCamera = null;
+        Behaviour brain = null, virtualCamera = null;
+        if (cameraTest)
+        {
+            outputCamera = Camera.main;
+            brain = outputCamera == null ? null : outputCamera.GetComponents<Behaviour>().FirstOrDefault(b =>
+                b != null && b.isActiveAndEnabled && b.GetType().FullName == "Unity.Cinemachine.CinemachineBrain");
+            virtualCamera = UnityTutorTools.Resolve("PlayerCamera").GetComponents<Behaviour>().FirstOrDefault(b =>
+                b != null && b.isActiveAndEnabled && b.GetType().FullName == "Unity.Cinemachine.CinemachineCamera");
+            if (brain == null || virtualCamera == null ||
+                outputCamera.gameObject.name != "Main Camera" ||
+                brain.GetType().GetProperty("ActiveVirtualCamera") == null)
+                throw new InvalidOperationException("Expected active Main Camera brain and PlayerCamera.");
+        }
+        float wallFront = 0;
+        if (wallTest)
+        {
+            var controller = obj.GetComponent<CharacterController>();
+            var wall = UnityTutorTools.Resolve("TestWall").GetComponent<BoxCollider>();
+            if (controller == null || !controller.enabled || !controller.detectCollisions ||
+                wall == null || !wall.enabled || wall.isTrigger ||
+                new Vector2(obj.transform.position.x,obj.transform.position.z).magnitude > .02f ||
+                Mathf.Abs(obj.transform.position.y - 1f) > controller.skinWidth + .03f ||
+                Vector3.Distance(wall.bounds.center,new Vector3(0,1,5)) > .02f ||
+                Vector3.Distance(wall.bounds.size,new Vector3(4,2,1)) > .02f)
+                throw new InvalidOperationException("Wall test requires the Stage 1.4 starting geometry");
+            wallFront = wall.bounds.min.z;
+        }
+        probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
+            wallTest = wallTest, wallFront = wallFront,
+            cameraTest = cameraTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
+            oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
+            oldAuto = player.neverAutoSwitchControlSchemes, oldRun = Application.runInBackground,
+            deadline = EditorApplication.timeSinceStartup + 45 };
+        try
+        {
+            // Clone rather than edit the persistent InputSettings asset.
+            // InputManager destroys HideAndDontSave settings when replaced.
+            // Retain original temporary settings before swapping.
+            probe.originalFlags = probe.settings.hideFlags;
+            if (probe.originalFlags == HideFlags.HideAndDontSave)
+                probe.settings.hideFlags = HideFlags.DontSave;
+            probe.temporary = UnityEngine.Object.Instantiate(probe.settings);
+            probe.temporary.hideFlags = HideFlags.HideAndDontSave;
+            probe.temporary.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            probe.temporary.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings = probe.temporary;
+            Application.runInBackground = true;
+            player.neverAutoSwitchControlSchemes = true;
+            probe.keyboard = InputSystem.AddDevice<Keyboard>();
+            probe.mouse = InputSystem.AddDevice<Mouse>();
+            player.SwitchCurrentControlScheme("Keyboard&Mouse", probe.keyboard, probe.mouse);
+            InstallSampler();
+            SetPhase();
+            UnityTutorTools.Reply(c, UnityTutorTools.State(c, "RUNNING", "Virtual keyboard; no OS input"));
+        }
+        catch (Exception e) { Finish("INCONCLUSIVE", e.Message); }
+#else
+        UnityTutorTools.Reply(c, UnityTutorTools.State(c, "INCONCLUSIVE", "Input System disabled"));
+#endif
+    }
+#if ENABLE_INPUT_SYSTEM
+    private sealed class Probe
+    {
+        public UnityTutorTools.Command command;
+        public PlayerInput player;
+        public InputAction action;
+        public InputSettings settings, temporary;
+        public HideFlags originalFlags;
+        public InputDevice[] oldDevices;
+        public string oldScheme;
+        public bool oldAuto, oldRun, sampling, sawBackground, sawForeground, phaseForeground;
+        public Keyboard keyboard;
+        public Mouse mouse;
+        public int index, frame;
+        public double deadline, phaseStart, gameStart;
+        public Vector3 position;
+        public bool completed;
+        public bool wallTest, touchedWall, penetratedWall;
+        public bool cameraTest;
+        public Camera outputCamera;
+        public Behaviour brain, virtualCamera;
+        public Vector3 cameraStart, targetStart, cameraLast, cameraTargetStart;
+        public float cameraMaxLag, cameraMaxMotion, cameraFirstLag;
+        public bool cameraTracking, cameraMoved;
+        public float wallFront, maxZ;
+        public bool dropStarted, airborneObserved, downwardObserved, landedObserved;
+        public float dropHeight, lowestY, lastY, settledMinY, settledMaxY;
+        public double dropStartTime, landingTime;
+        public int dropFrames;
+        public string failure;
+        public int observedFrames;
+        public Vector2 lastInput;
+        public bool lastKeyPressed;
+        public List<UnityTutorTools.Check> checks = new List<UnityTutorTools.Check>();
+    }
+    private static Probe probe;
+    private sealed class TutorFrameSampler {}
+    private static PlayerLoopSystem RemoveSampler(PlayerLoopSystem loop)
+    {
+        if (loop.subSystemList != null)
+            loop.subSystemList = loop.subSystemList.Where(s => s.type != typeof(TutorFrameSampler))
+                .Select(RemoveSampler).ToArray();
+        return loop;
+    }
+    private static bool InsertSampler(ref PlayerLoopSystem loop)
+    {
+        if (loop.type == typeof(UnityEngine.PlayerLoop.PreLateUpdate))
+        {
+            var children = (loop.subSystemList ?? Array.Empty<PlayerLoopSystem>()).ToList();
+            children.Add(new PlayerLoopSystem { type = typeof(TutorFrameSampler), updateDelegate = SampleFrame });
+            loop.subSystemList = children.ToArray();
+            return true;
+        }
+        if (loop.subSystemList == null) return false;
+        for (int i = 0; i < loop.subSystemList.Length; i++)
+            if (InsertSampler(ref loop.subSystemList[i])) return true;
+        return false;
+    }
+    private static void InstallSampler()
+    {
+        var loop = RemoveSampler(PlayerLoop.GetCurrentPlayerLoop());
+        if (!InsertSampler(ref loop)) throw new InvalidOperationException("PreLateUpdate not found");
+        PlayerLoop.SetPlayerLoop(loop);
+    }
+    private static void SampleFrame()
+    {
+        if (probe == null || probe.completed || probe.failure != null) return;
+        try { ProbeTick(); }
+        catch (Exception e) { probe.failure = e.Message; }
+    }
+    private static readonly string[] Names = { "Idle", "W", "A", "S", "D", "W+D", "Released" };
+    private static readonly Key[][] Keys = { Array.Empty<Key>(), new[]{Key.W}, new[]{Key.A}, new[]{Key.S}, new[]{Key.D}, new[]{Key.W,Key.D}, Array.Empty<Key>() };
+    private static readonly Vector2[] Directions = { Vector2.zero, Vector2.up, Vector2.left, Vector2.down, Vector2.right, new Vector2(1,1).normalized, Vector2.zero };
+    private static readonly string[] WallNames = { "Approach wall", "Hold W against wall", "Move away", "Released" };
+    private static readonly Key[][] WallKeys = { new[]{Key.W}, new[]{Key.W}, new[]{Key.S}, Array.Empty<Key>() };
+    private static readonly Vector2[] WallDirections = { Vector2.up, Vector2.up, Vector2.down, Vector2.zero };
+    private static readonly Key[][] CameraKeys = { Array.Empty<Key>(), new[]{Key.D}, Array.Empty<Key>() };
+    private static readonly Vector2[] CameraDirections = { Vector2.zero, Vector2.right, Vector2.zero };
+    private static void SetPhase()
+    {
+        probe.sampling = false;
+        probe.phaseForeground = false;
+        probe.phaseStart = EditorApplication.timeSinceStartup;
+        probe.observedFrames = 0;
+        InputSystem.QueueStateEvent(probe.keyboard, new KeyboardState((probe.cameraTest ? CameraKeys : probe.wallTest ? WallKeys : Keys)[probe.index]));
+    }
+    private static void ProbeTick()
+    {
+        var p = probe;
+        if (!EditorApplication.isPlaying || EditorApplication.isPaused || p.player == null)
+            throw new InvalidOperationException("Play session interrupted");
+        var now = EditorApplication.timeSinceStartup;
+        if (now > p.deadline) throw new TimeoutException("No sufficient game frames within test deadline");
+        if (UnityTutorPing.IsUnityForeground()) { p.sawForeground = true; p.phaseForeground = true; }
+        else p.sawBackground = true;
+        if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
+            throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
+        if (p.cameraTest) { CameraTick(p); return; }
+        if (p.wallTest && p.index == WallKeys.Length)
+        {
+            GravityTick(p);
+            return;
+        }
+        var expected = (p.wallTest ? WallDirections : Directions)[p.index];
+        var names = p.wallTest ? WallNames : Names;
+        var keys = p.wallTest ? WallKeys : Keys;
+        var actual = p.action.ReadValue<Vector2>();
+        p.observedFrames++;
+        p.lastInput = actual;
+        p.lastKeyPressed = keys[p.index].All(k => p.keyboard[k].isPressed);
+        if (p.wallTest)
+        {
+            var cc = p.player.GetComponent<CharacterController>();
+            p.maxZ = Mathf.Max(p.maxZ,p.player.transform.position.z);
+            p.penetratedWall |= p.player.transform.position.z > p.wallFront - cc.radius + cc.skinWidth + .05f;
+            p.touchedWall |= (cc.collisionFlags & CollisionFlags.Sides) != 0;
+        }
+        if ((actual - expected).magnitude > .03f)
+        {
+            p.sampling = false;
+            if (now - p.phaseStart > 3) throw new InvalidOperationException(names[p.index] + ": runtime input mismatch; expected " + expected + ", got " + actual +
+                "; requested keys pressed=" + p.lastKeyPressed + "; game frames=" + p.observedFrames +
+                "; position=" + p.player.transform.position.ToString("F3"));
+            return;
+        }
+        if (!p.sampling)
+        {
+            p.sampling = true; p.position = p.player.transform.position;
+            p.gameStart = Time.timeAsDouble; p.frame = Time.frameCount; return;
+        }
+        double dt = Time.timeAsDouble - p.gameStart;
+        if (dt < (p.wallTest && p.index == 0 ? 2.2 : .45) || Time.frameCount - p.frame < 5) return;
+        Vector3 velocity = (p.player.transform.position - p.position) / (float)dt;
+        Vector3 desired = new Vector3(expected.x,0,expected.y) * p.command.expectedSpeed;
+        bool ok = (velocity - desired).magnitude <= .2f && p.lastKeyPressed;
+        string wallDetail = "";
+        if (p.wallTest)
+        {
+            var horizontalVelocity = new Vector3(velocity.x,0,velocity.z);
+            ok = (horizontalVelocity - desired).magnitude <= .2f && p.lastKeyPressed;
+            if (p.index == 0)
+                ok = p.lastKeyPressed && p.touchedWall && !p.penetratedWall &&
+                    p.player.transform.position.z > p.wallFront - 1f;
+            else if (p.index == 1)
+            {
+                desired = Vector3.zero;
+                ok = p.lastKeyPressed && !p.penetratedWall && horizontalVelocity.magnitude <= .2f;
+            }
+            wallDetail = "; max Z=" + p.maxZ.ToString("F3") + "; side collision=" + p.touchedWall +
+                "; penetrated=" + p.penetratedWall;
+        }
+        p.checks.Add(new UnityTutorTools.Check { label = names[p.index], passed = ok,
+            detail = "Input " + actual.ToString("F3") + "; measured " + velocity.ToString("F3") +
+                " units/game-second; expected " + desired.ToString("F3") + "; frames " + (Time.frameCount-p.frame) +
+                "; foreground observed during phase=" + p.phaseForeground + "; runtime keys matched=" + p.lastKeyPressed + wallDetail });
+        p.index++;
+        if (p.index == keys.Length && !p.wallTest) p.completed = true;
+        else if (p.index == keys.Length)
+        {
+            p.phaseForeground = false;
+            InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
+        }
+        else SetPhase();
+    }
+    private static void CameraTick(Probe p)
+    {
+        if (p.outputCamera == null || !p.outputCamera.isActiveAndEnabled || p.brain == null)
+            throw new InvalidOperationException("Output camera unavailable");
+        var actual = p.action.ReadValue<Vector2>();
+        var expected = CameraDirections[p.index];
+        if ((actual-expected).magnitude > .03f)
+        {
+            p.sampling = false;
+            if (EditorApplication.timeSinceStartup - p.phaseStart > 3)
+                throw new InvalidOperationException("Camera test input mismatch: " + actual);
+            return;
+        }
+        var active = p.brain.GetType().GetProperty("ActiveVirtualCamera").GetValue(p.brain);
+        bool live = ReferenceEquals(active, p.virtualCamera);
+        var pos = p.player.transform.position;
+        var cam = p.outputCamera.transform;
+        var offset = new Vector3(0,4,-7);
+        float error = Vector3.Distance(cam.position-pos,offset);
+        var screen = p.outputCamera.WorldToViewportPoint(pos);
+        bool centered = screen.z > 0 && Mathf.Abs(screen.x-.5f)<.08f && Mathf.Abs(screen.y-.5f)<.08f;
+        if (!p.sampling)
+        {
+            p.sampling = true; p.gameStart = Time.timeAsDouble; p.frame = Time.frameCount;
+            p.cameraStart = cam.position; p.targetStart = pos; p.cameraLast = cam.position;
+            p.cameraMaxLag = 0; p.cameraMaxMotion = 0; p.cameraTracking = true; p.cameraMoved = false;
+            p.cameraFirstLag = error;
+            return;
+        }
+        p.cameraTracking &= live;
+        p.cameraMaxLag = Mathf.Max(p.cameraMaxLag,error);
+        p.cameraMaxMotion = Mathf.Max(p.cameraMaxMotion,Vector3.Distance(cam.position,p.cameraLast));
+        p.cameraMoved |= Vector3.Distance(cam.position,p.cameraStart) > .1f;
+        p.cameraLast = cam.position;
+        double dt = Time.timeAsDouble-p.gameStart;
+        if (dt < (p.index==1 ? 1.2 : 1.8) || Time.frameCount-p.frame<8) return;
+        var playerDelta = pos-p.targetStart;
+        var cameraDelta = cam.position-p.cameraStart;
+        bool ok;
+        string label;
+        if (p.index == 0)
+        {
+            label = "Brain selects PlayerCamera; initial composition";
+            ok = live && error < .12f && centered && playerDelta.magnitude < .1f;
+        }
+        else if (p.index == 1)
+        {
+            label = "Camera follows moving player with damping";
+            ok = p.cameraTracking && playerDelta.x > 2.5f && Mathf.Abs(playerDelta.z)<.15f &&
+                p.cameraMoved && cameraDelta.x > 1.5f && p.cameraMaxLag>.04f &&
+                p.cameraMaxLag<2f && error<1.2f && screen.z>0 &&
+                screen.x>0 && screen.x<1 && screen.y>0 && screen.y<1;
+        }
+        else
+        {
+            label = "Released input: settles at offset and centers target";
+            ok = p.cameraTracking && error<.12f && centered && playerDelta.magnitude<.15f;
+        }
+        p.checks.Add(new UnityTutorTools.Check { label = label, passed = ok,
+            detail = "Active PlayerCamera="+live+"; player delta="+playerDelta.ToString("F3")+
+                "; output camera delta="+cameraDelta.ToString("F3")+"; offset="+(cam.position-pos).ToString("F3")+
+                "; offset error="+error.ToString("F3")+"; max lag="+p.cameraMaxLag.ToString("F3")+
+                "; target viewport="+screen.ToString("F3")+"; frames="+(Time.frameCount-p.frame)+
+                "; foreground observed during phase="+p.phaseForeground });
+        if (++p.index == CameraKeys.Length) p.completed=true;
+        else SetPhase();
+    }
+    private static void GravityTick(Probe p)
+    {
+        var cc = p.player.GetComponent<CharacterController>();
+        if (cc == null || !cc.enabled) throw new InvalidOperationException("Controller lost during drop test");
+        if (p.action.ReadValue<Vector2>().magnitude > .03f)
+            throw new InvalidOperationException("Unexpected movement input during drop test");
+        var t = p.player.transform;
+        double now = Time.timeAsDouble;
+        if (!p.dropStarted)
+        {
+            if (!cc.isGrounded) throw new InvalidOperationException("Player not grounded before drop");
+            // Disposable Play session only: place the player above unobstructed ground.
+            cc.enabled = false;
+            t.position = new Vector3(0,3,0);
+            cc.enabled = true;
+            Physics.SyncTransforms();
+            p.dropHeight = p.lastY = p.lowestY = t.position.y;
+            p.dropStartTime = now;
+            p.dropStarted = true;
+            return;
+        }
+        float y = t.position.y;
+        p.dropFrames++;
+        p.lowestY = Mathf.Min(p.lowestY,y);
+        p.airborneObserved |= !cc.isGrounded;
+        p.downwardObserved |= y < p.lastY - .001f && !cc.isGrounded;
+        p.lastY = y;
+        if (!p.landedObserved && p.airborneObserved && cc.isGrounded &&
+            (cc.collisionFlags & CollisionFlags.Below) != 0)
+        {
+            p.landedObserved = true;
+            p.landingTime = now;
+            p.settledMinY = p.settledMaxY = y;
+        }
+        if (p.landedObserved)
+        {
+            p.settledMinY = Mathf.Min(p.settledMinY,y);
+            p.settledMaxY = Mathf.Max(p.settledMaxY,y);
+        }
+        if ((!p.landedObserved || now - p.landingTime < .8) && now-p.dropStartTime < 3.5)
+            return;
+        bool landed = p.landedObserved && cc.isGrounded && Mathf.Abs(y-1f) <= cc.skinWidth + .03f;
+        bool stable = landed && now-p.landingTime >= .8 && p.settledMaxY-p.settledMinY <= cc.skinWidth + .03f;
+        p.checks.Add(new UnityTutorTools.Check { label = "Gravity: airborne and falling",
+            passed = p.airborneObserved && p.downwardObserved && p.dropHeight-p.lowestY > 1.7f,
+            detail = "Start Y=" + p.dropHeight.ToString("F3") + "; lowest Y=" + p.lowestY.ToString("F3") +
+            "; airborne=" + p.airborneObserved + "; downward=" + p.downwardObserved + "; frames=" + p.dropFrames });
+        p.checks.Add(new UnityTutorTools.Check { label = "Gravity: landing and grounded stability",
+            passed = landed && stable, detail = "Landed=" + p.landedObserved + "; grounded=" + cc.isGrounded +
+            "; final Y=" + y.ToString("F3") + "; grounded height range=" + p.settledMinY.ToString("F3") +
+            ".." + p.settledMaxY.ToString("F3") + "; fall time=" +
+            (p.landedObserved ? (p.landingTime-p.dropStartTime).ToString("F3") : "not landed") +
+            "; foreground observed during phase=" + p.phaseForeground });
+        p.completed = true;
+    }
+    private static void Finish(string status, string detail)
+    {
+        var p = probe; probe = null;
+        var errors = new List<string>();
+        void Cleanup(Action a) { try { a(); } catch(Exception e) { errors.Add(e.Message); } }
+        Cleanup(()=> PlayerLoop.SetPlayerLoop(RemoveSampler(PlayerLoop.GetCurrentPlayerLoop())));
+        Cleanup(()=> { if (p.keyboard != null && p.keyboard.added) InputSystem.RemoveDevice(p.keyboard); });
+        Cleanup(()=> { if (p.mouse != null && p.mouse.added) InputSystem.RemoveDevice(p.mouse); });
+        Cleanup(()=> { if (p.player != null) {
+            if (!string.IsNullOrEmpty(p.oldScheme) && p.oldDevices.All(d=>d.added))
+                p.player.SwitchCurrentControlScheme(p.oldScheme,p.oldDevices);
+            p.player.neverAutoSwitchControlSchemes = p.oldAuto;
+        }});
+        Cleanup(()=> {
+            InputSystem.settings = p.settings;
+            p.settings.hideFlags = p.originalFlags;
+        });
+        Cleanup(()=> { Application.runInBackground = p.oldRun; });
+        Cleanup(()=> { if(p.temporary != null) UnityEngine.Object.DestroyImmediate(p.temporary); });
+        if(errors.Count > 0) { status = "INCONCLUSIVE"; detail += "; cleanup: " + string.Join("; ",errors); }
+        var result = UnityTutorTools.State(p.command,status,detail + "; background observed=" + p.sawBackground + "; foreground observed=" + p.sawForeground);
+        result.checks = p.checks.ToArray();
+        UnityTutorTools.Reply(p.command,result);
+    }
+#endif
+}

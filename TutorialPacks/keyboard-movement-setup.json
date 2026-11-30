@@ -1,0 +1,95 @@
+{
+  "id": "keyboard-movement-setup",
+  "title": "Stage 1.3 — Input System setup",
+  "steps": [
+    {
+      "text": "Input System must be enabled. If needed, use Edit > Project Settings > Player > Other Settings > Active Input Handling: Input System Package (New) or Both. Restart Unity if prompted.",
+      "mode": "message",
+      "anchor": "project",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Input System enabled",
+          "kind": "inputSystem"
+        }
+      ]
+    },
+    {
+      "text": "Open InputSystem_Actions in Assets. Under Player > Move, confirm Action Type Value and Control Type Vector2. The existing WASD 2D Vector composite maps W up, S down, A left, D right. Keep the other bindings.",
+      "mode": "asset",
+      "target": "Assets/InputSystem_Actions.inputactions",
+      "anchor": "project",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player/Move action and WASD composite",
+          "kind": "moveAction",
+          "expected": "Assets/InputSystem_Actions.inputactions"
+        }
+      ]
+    },
+    {
+      "text": "Select Player in Hierarchy. In Inspector click Add Component, search Player Input and add it. This component activates the input action map when the player is enabled.",
+      "mode": "hierarchy",
+      "target": "Player",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player Input component",
+          "kind": "component",
+          "target": "Player",
+          "component": "PlayerInput"
+        }
+      ]
+    },
+    {
+      "text": "In Player Input, assign InputSystem_Actions to Actions. Set Default Map to Player, Default Scheme to Keyboard&Mouse, and Behavior to Invoke C Sharp Events. We will poll the action in code, not create event callbacks.",
+      "mode": "inspector",
+      "target": "Player",
+      "component": "PlayerInput",
+      "property": "m_Actions",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player Input configuration",
+          "kind": "playerInput",
+          "target": "Player",
+          "expected": "Assets/InputSystem_Actions.inputactions"
+        }
+      ]
+    },
+    {
+      "text": "Save SampleScene with Ctrl+S. Keep the existing PlayerMovement script attached and enabled. Do not change movement code or enter Play mode yet.",
+      "mode": "message",
+      "anchor": "scene",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Movement script attached",
+          "kind": "script",
+          "target": "Player",
+          "component": "PlayerMovement",
+          "expected": "Assets/Scripts/Player/PlayerMovement.cs"
+        },
+        {
+          "label": "Scene saved in Edit mode",
+          "kind": "sceneSaved",
+          "target": "Assets/Scenes/SampleScene.unity"
+        }
+      ]
+    },
+    {
+      "text": "Input setup complete. Request ChatGPT review to learn how to read the Move action, convert a Vector2 to a horizontal Vector3, and apply frame-independent keyboard movement. Do not write the code yet.",
+      "mode": "message",
+      "anchor": "inspector",
+      "advance": "review"
+    }
+  ]
+}

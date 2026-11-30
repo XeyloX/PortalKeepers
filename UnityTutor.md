@@ -136,3 +136,80 @@ requests or browser input automation are performed by the plugin.
 
 Current pack: movement-setup. It stops before the first C# movement exercise;
 do not invent later setup or implement gameplay code on the learner's behalf.
+
+Stage 1.3 pack: keyboard-movement-setup. Reuses the existing
+Assets/InputSystem_Actions.inputactions asset. New checks:
+inputSystem (compiled ENABLE_INPUT_SYSTEM), moveAction (expected asset path,
+Player/Move Value Vector2 action and WASD composite), playerInput (target
+GameObject, expected exact asset path, one enabled component, Player default
+map, Keyboard&Mouse scheme, Invoke C Sharp Events behavior). The pack stops
+before C# polling of the Move action. It does not edit input bindings, scene
+objects or learner code. Actual keyboard input and movement require a separate
+runtime test after the coding lesson.
+
+## Runtime input probes and focus policy (v0.7)
+
+Only run a test without user focus when every required observation is available
+without focus, and the method has been verified for that environment. A simulation
+test is not a physical keyboard, OS routing, visual or camera verification.
+If a probe is inconclusive, do not mark the test passed.
+
+After explicit authorization, start a clean, disposable Play session with the
+existing play command and confirm it is playing. Send:
+{"id":"movement-probe-1","action":"input.test","kind":"keyboard-movement","target":"Player","expectedSpeed":3,"approved":true}
+
+Poll the same response file until terminal (RUNNING is not a result). The
+probe tests idle, W/A/S/D, normalized W+D, and released using a temporary
+virtual keyboard and mouse paired only to the active PlayerInput. It validates
+both Move values and world displacement per game second, with at least five
+game frames per measurement. It uses a temporary clone of InputSettings,
+restores settings and device pairing where possible, removes its devices,
+and has a 45-second timeout. No operating-system keys are sent. It reports
+foreground observation for each phase; only all-background observations
+establish that this particular probe works without focus. Always stop the
+disposable Play session, verify Edit mode and the script hash, and check
+console errors. On failure, interrupt with input.cancel and stop Play mode.
+Never use this probe in an existing user-owned gameplay session.
+
+For a focus-dependent test, first pause the test workflow and ask the user to
+approve and focus Unity (Game tab for gameplay). Do not send any OS input,
+capture, or run the focus-dependent portion before approval. After the user
+responds, send:
+{"id":"focus-game-1","action":"focus.wait","kind":"game","approved":true}
+
+Without approved=true the command returns NEEDS_APPROVAL. Otherwise it checks
+for actual foreground Unity and the requested window (game or editor) for
+up to 10 seconds, without stealing focus. Poll the response until OK or
+FOCUS_TIMEOUT. Recheck focus immediately before and throughout any physical
+input or capture. Abort safely and release keys on focus loss. A timeout
+means no test ran; report it and request another opportunity. A focus check
+does not itself run any test. The assistant must execute the approved test
+after the focus gate passes. status now includes focused and gameFocused.
+input.cancel cancels an active probe or focus wait.
+
+### Verified runtime measurement (2026-11-30)
+
+Input and displacement sampling now run in a temporary PlayerLoop callback
+after gameplay Update, rather than EditorApplication.update. The editor
+loop owns the timeout, completion report and cleanup. This avoids reading
+the editor's input state instead of the game's input state.
+
+Verified in Unity 6000.3.28f1, Input System 1.20.1, SampleScene, on the
+working tree based on commit 8e9c0d2:
+
+- v07-gameloop-live-1-probe.json: 7/7 movement cases passed in foreground.
+- v07-gameloop-background-1-probe.json: 7/7 cases passed with no foreground
+  observed during any phase. W/A/S/D measured 3 units/game-second;
+  W+D measured 2.121 on each horizontal axis; idle and released were zero.
+- Both sessions returned to clean Edit mode and reported zero captured
+  console errors. PlayerMovement.cs hash was unchanged; the background
+  run also verified the saved scene file hash was unchanged.
+- v07-live-1-deny.json and v07-live-1-focus.json: permission requirement
+  and 10-second focus timeout verified.
+
+These response files are local Library/UnityTutor evidence, not committed
+test assets. Background virtual keyboard movement is now runtime-verified
+for this configuration. This does not verify real keyboard routing,
+visual output, arbitrary input actions, other gameplay systems, or future
+Input System configurations. Use the approval/focus fallback whenever
+the required observations cannot be collected reliably in the background.

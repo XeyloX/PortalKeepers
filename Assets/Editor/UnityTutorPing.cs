@@ -158,7 +158,7 @@ internal static class UnityTutorPing
         if (now >= nextPing)
         {
             EditorGUIUtility.PingObject(activeAsset);
-            nextPing = now + 0.8;
+            nextPing = now + 2.5;
         }
         int seconds = (int)Math.Ceiling(remaining);
         if (seconds != reportedSeconds)

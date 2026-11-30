@@ -1,16 +1,43 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
+    private float speed = 3f;
+    private float gravity = -9.81f;
+    private float verticalVelocity = 0f;
+    
+    private PlayerInput playerInput;
+    private CharacterController controller;
+    
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        
+        playerInput = GetComponent<PlayerInput>();
+        controller = GetComponent<CharacterController>();
     }
 
     // Update is called once per frame
     void Update()
     {
+        #region Turn input to movement
+        Vector2 input = playerInput.actions["Move"].ReadValue<Vector2>();
+        Vector3 direction = new Vector3(input.x, 0f, input.y);
+        #endregion
+
+        #region Calculate gravity
+        if (controller.isGrounded && verticalVelocity < 0f)
+        {
+            verticalVelocity = -2f;
+        }
+        verticalVelocity += gravity * Time.deltaTime;
+        #endregion
         
+        #region Calculate movement
+        float distance = speed * Time.deltaTime;
+        Vector3 movement = direction * distance;
+        movement.y = verticalVelocity * Time.deltaTime;
+        controller.Move(movement);
+        #endregion
     }
 }

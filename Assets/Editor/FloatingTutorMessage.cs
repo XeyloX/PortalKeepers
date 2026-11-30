@@ -3,13 +3,17 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEditor;
 
-// A Windows-owned, click-through, non-activating instruction bubble.
+// A Windows-owned, draggable, non-activating instruction bubble.
 // No keyboard/mouse hooks, input synthesis or desktop capture.
 internal static class FloatingTutorMessage
 {
     private static IntPtr handle;
+    private static IntPtr font;
     private static string lastText;
     private static Vector2 lastAnchor;
+    private static Rect avoid;
+    private static Vector2? draggedPosition;
+    private static Vector2 placedPosition;
     internal static bool Visible { get; private set; }
 
     internal static Vector2 CursorPoint()
@@ -26,19 +30,30 @@ internal static class FloatingTutorMessage
         return point * EditorGUIUtility.pixelsPerPoint;
     }
 
+    internal static void Avoid(Rect editorRect)
+    {
+        float dpi = EditorGUIUtility.pixelsPerPoint;
+        avoid = new Rect(editorRect.position * dpi, editorRect.size * dpi);
+    }
+
     internal static void Show(string text, Vector2 anchor)
     {
 #if UNITY_EDITOR_WIN
         if (!UnityTutorPing.IsUnityForeground()) { Hide(); return; }
         if (handle != IntPtr.Zero && !IsWindow(handle)) handle = IntPtr.Zero;
+        if (handle != IntPtr.Zero && GetWindowRect(handle, out RECT current))
+        {
+            var actual = new Vector2(current.left, current.top);
+            if ((actual - placedPosition).sqrMagnitude > 16) draggedPosition = actual;
+        }
         if (handle != IntPtr.Zero && lastText == text && lastAnchor == anchor)
         { Visible = IsWindowVisible(handle); return; }
         using (var process = System.Diagnostics.Process.GetCurrentProcess())
         {
             IntPtr owner = process.MainWindowHandle;
             if (owner == IntPtr.Zero) { Hide(); return; }
-            int width = Mathf.RoundToInt(360 * EditorGUIUtility.pixelsPerPoint);
-            int height = Mathf.RoundToInt(Mathf.Clamp(115 + text.Length / 55 * 16, 130, 310) * EditorGUIUtility.pixelsPerPoint);
+            int width = Mathf.RoundToInt(520 * EditorGUIUtility.pixelsPerPoint);
+            int height = Mathf.RoundToInt(Mathf.Clamp(155 + text.Length / 48 * 22, 210, 560) * EditorGUIUtility.pixelsPerPoint);
             var p = new POINT { x = Mathf.RoundToInt(anchor.x), y = Mathf.RoundToInt(anchor.y) };
             IntPtr monitor = MonitorFromPoint(p, 2);
             var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
@@ -46,22 +61,32 @@ internal static class FloatingTutorMessage
             {
                 width = Math.Min(width, info.work.right - info.work.left);
                 height = Math.Min(height, info.work.bottom - info.work.top);
-                p.x = Math.Max(info.work.left, Math.Min(p.x, info.work.right - width));
-                p.y = Math.Max(info.work.top, Math.Min(p.y, info.work.bottom - height));
+                var work = Rect.MinMaxRect(info.work.left, info.work.top, info.work.right, info.work.bottom);
+                var pos = draggedPosition ?? ChoosePosition(work, avoid, new Vector2(width,height), anchor);
+                p.x = Mathf.RoundToInt(Mathf.Clamp(pos.x, work.xMin, work.xMax-width));
+                p.y = Mathf.RoundToInt(Mathf.Clamp(pos.y, work.yMin, work.yMax-height));
             }
             if (handle == IntPtr.Zero)
             {
-                // WS_EX_NOACTIVATE | TOOLWINDOW | LAYERED | TRANSPARENT.
-                // Owned popup, intentionally NOT globally topmost.
-                handle = CreateWindowEx(0x080800A0, "STATIC", text,
-                    0x80800000, p.x, p.y, width, height, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                // Caption provides native dragging; the client hit test passes clicks through.
+                handle = CreateWindowEx(0x08080080, "STATIC", "Unity Tutor — drag to move",
+                    0x80C00000, p.x, p.y, width, height, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 if (handle == IntPtr.Zero) return;
+                previousProc = SetWindowLongPtr(handle, -4, Marshal.GetFunctionPointerForDelegate(windowProc));
                 SetLayeredWindowAttributes(handle, 0, 250, 2);
-                SendMessage(handle, 0x30, GetStockObject(17), new IntPtr(1));
+                font = CreateFont(-Mathf.RoundToInt(17 * EditorGUIUtility.pixelsPerPoint),0,0,0,400,0,0,0,1,0,0,5,0,"Segoe UI");
+                body = CreateWindowEx(0, "STATIC", text, 0x50000000, 12, 8, width-32, height-48,
+                    handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                if (body != IntPtr.Zero && font != IntPtr.Zero) SendMessage(body, 0x30, font, new IntPtr(1));
             }
-            SetWindowText(handle, text);
+            if (body != IntPtr.Zero)
+            {
+                SetWindowText(body, text);
+                SetWindowPos(body, IntPtr.Zero,12,8,width-32,height-48,0x0014);
+            }
             SetWindowPos(handle, IntPtr.Zero, p.x, p.y, width, height, 0x0010 | 0x0040);
             ShowWindow(handle, 4);
+            if (GetWindowRect(handle, out RECT actualRect)) placedPosition = new Vector2(actualRect.left,actualRect.top);
             lastText = text; lastAnchor = anchor; Visible = IsWindowVisible(handle);
         }
 #endif
@@ -71,11 +96,51 @@ internal static class FloatingTutorMessage
     {
 #if UNITY_EDITOR_WIN
         if (handle != IntPtr.Zero) DestroyWindow(handle);
+        previousProc = IntPtr.Zero;
+        body = IntPtr.Zero;
+        if (font != IntPtr.Zero) { DeleteObject(font); font = IntPtr.Zero; }
 #endif
         handle = IntPtr.Zero; lastText = null; Visible = false;
     }
 
+    internal static void ResetPlacement() { draggedPosition = null; avoid = Rect.zero; }
+    internal static Vector2 ChoosePosition(Rect work, Rect target, Vector2 size, Vector2 fallback)
+    {
+        if (target.width <= 0 || target.height <= 0) return fallback;
+        const float gap = 16;
+        Vector2[] candidates = { new Vector2(target.xMin-size.x-gap,target.yMin+30),
+            new Vector2(target.xMax+gap,target.yMin+30), new Vector2(target.xMin,target.yMax+gap),
+            new Vector2(target.xMin,target.yMin-size.y-gap) };
+        Vector2 best = fallback;
+        float bestOverlap = float.PositiveInfinity;
+        foreach (var candidate in candidates)
+        {
+            var pos = new Vector2(Mathf.Clamp(candidate.x,work.xMin,work.xMax-size.x),
+                Mathf.Clamp(candidate.y,work.yMin,work.yMax-size.y));
+            var rect = new Rect(pos,size);
+            float overlap = Mathf.Max(0,Mathf.Min(rect.xMax,target.xMax)-Mathf.Max(rect.xMin,target.xMin)) *
+                Mathf.Max(0,Mathf.Min(rect.yMax,target.yMax)-Mathf.Max(rect.yMin,target.yMin));
+            if (overlap < bestOverlap) { best = pos; bestOverlap = overlap; }
+        }
+        return best;
+    }
+
 #if UNITY_EDITOR_WIN
+    private static IntPtr body;
+    private static IntPtr previousProc;
+    private delegate IntPtr WindowProc(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+    private static readonly WindowProc windowProc = HitTest;
+    private static IntPtr HitTest(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp)
+    {
+        IntPtr result = CallWindowProc(previousProc,hwnd,msg,wp,lp);
+        // Preserve drag on caption but allow clicks through the client area.
+        return msg == 0x84 && result.ToInt64() == 1 ? new IntPtr(-1) : result;
+    }
+    [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd,int index,IntPtr value);
+    [DllImport("user32.dll",EntryPoint="CallWindowProcW")] private static extern IntPtr CallWindowProc(IntPtr proc,IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out RECT rect);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateFont(int h,int w,int escapement,int orientation,int weight,uint italic,uint underline,uint strike,uint charset,uint output,uint clip,uint quality,uint pitch,string face);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int x, y; }
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int left, top, right, bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT monitor, work; public uint flags; }

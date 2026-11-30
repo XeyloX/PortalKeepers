@@ -1,0 +1,190 @@
+{
+  "id": "character-controller-setup",
+  "title": "Stage 1.4 — Character Controller and collisions",
+  "steps": [
+    {
+      "text": "Select Player in Hierarchy. In Inspector, open the Capsule Collider component menu (three dots) and choose Remove Component. Keep the mesh, Player Input and Player Movement components.",
+      "mode": "hierarchy",
+      "target": "Player",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Old Capsule Collider removed",
+          "kind": "componentAbsent",
+          "target": "Player",
+          "component": "CapsuleCollider"
+        }
+      ]
+    },
+    {
+      "text": "With Player selected, click Add Component, search Character Controller, and add it. Do not add a Rigidbody.",
+      "mode": "hierarchy",
+      "target": "Player",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Character Controller present",
+          "kind": "component",
+          "target": "Player",
+          "component": "CharacterController"
+        },
+        {
+          "label": "No Rigidbody",
+          "kind": "componentAbsent",
+          "target": "Player",
+          "component": "Rigidbody"
+        }
+      ]
+    },
+    {
+      "text": "In Character Controller, set Center X/Y/Z to 0, Height to 2, Radius to 0.5. Keep Slope Limit 45, Step Offset 0.3, Skin Width 0.08, Min Move Distance 0. The player remains at (0,1,0) with scale (1,1,1).",
+      "mode": "hierarchy",
+      "target": "Player",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Controller dimensions and settings",
+          "kind": "controllerSetup",
+          "target": "Player"
+        },
+        {
+          "label": "Player position",
+          "kind": "position",
+          "target": "Player",
+          "vector": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Player scale",
+          "kind": "scale",
+          "target": "Player",
+          "vector": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Player rotation",
+          "kind": "rotation",
+          "target": "Player",
+          "vector": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "tolerance": 0.01
+        }
+      ]
+    },
+    {
+      "text": "In Hierarchy right-click empty space > 3D Object > Cube. Rename the cube TestWall. Keep it at the scene root.",
+      "mode": "message",
+      "target": "",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "TestWall cube",
+          "kind": "mesh",
+          "target": "TestWall",
+          "expected": "Cube"
+        }
+      ]
+    },
+    {
+      "text": "Select TestWall. In Transform set Position (0,1,5), Rotation (0,0,0), Scale (4,2,1). Keep its Box Collider enabled with Is Trigger unchecked.",
+      "mode": "hierarchy",
+      "target": "TestWall",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Wall position",
+          "kind": "position",
+          "target": "TestWall",
+          "vector": {
+            "x": 0,
+            "y": 1,
+            "z": 5
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Wall rotation",
+          "kind": "rotation",
+          "target": "TestWall",
+          "vector": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Wall scale",
+          "kind": "scale",
+          "target": "TestWall",
+          "vector": {
+            "x": 4,
+            "y": 2,
+            "z": 1
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Solid wall collider",
+          "kind": "solidBox",
+          "target": "TestWall"
+        }
+      ]
+    },
+    {
+      "text": "Save SampleScene with Ctrl+S. Do not enter Play mode yet: the old script still moves the Transform directly and will bypass collision-aware movement. Keep the existing input and movement components.",
+      "mode": "message",
+      "target": "",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Movement script attached",
+          "kind": "script",
+          "target": "Player",
+          "component": "PlayerMovement",
+          "expected": "Assets/Scripts/Player/PlayerMovement.cs"
+        },
+        {
+          "label": "Input configured",
+          "kind": "playerInput",
+          "target": "Player",
+          "expected": "Assets/InputSystem_Actions.inputactions"
+        },
+        {
+          "label": "Scene saved",
+          "kind": "sceneSaved",
+          "target": "Assets/Scenes/SampleScene.unity"
+        }
+      ]
+    },
+    {
+      "text": "Character Controller setup complete. Request ChatGPT review. We will modify the existing movement script one small step at a time, then verify collisions. Do not change the script yet.",
+      "mode": "message",
+      "anchor": "inspector",
+      "advance": "review"
+    }
+  ]
+}

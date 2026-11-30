@@ -1,0 +1,115 @@
+{
+  "id": "cinemachine-camera-setup",
+  "title": "Stage 1.5 — Cinemachine third-person follow camera",
+  "steps": [
+    {
+      "text": "Open Window > Package Management > Package Manager. Select Unity Registry, search Cinemachine, and install a compatible released 3.x version (prefer 3.1.x). Wait for installation and compilation. Do not install 2.x.",
+      "mode": "message",
+      "target": "",
+      "anchor": "scene",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Cinemachine 3 installed",
+          "kind": "cinemachinePackage",
+          "target": ""
+        }
+      ]
+    },
+    {
+      "text": "In Hierarchy select no object, then GameObject > Cinemachine > Targeted Cameras > Follow Camera (or create a Cinemachine Camera and set Position Control to Follow and Rotation Control to Rotation Composer). Rename it PlayerCamera. Keep Main Camera, and confirm it has Cinemachine Brain.",
+      "mode": "message",
+      "target": "",
+      "anchor": "scene",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "PlayerCamera root camera",
+          "kind": "cinemachineCamera",
+          "target": "PlayerCamera"
+        },
+        {
+          "label": "Main Camera has active brain",
+          "kind": "cinemachineBrain",
+          "target": "Main Camera"
+        }
+      ]
+    },
+    {
+      "text": "Select PlayerCamera. In Cinemachine Camera, drag Player from Hierarchy into Tracking Target. Set Position Control to Follow and Rotation Control to Rotation Composer. Do not enable a separate Look At target.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player tracking target",
+          "kind": "cinemachineTarget",
+          "target": "PlayerCamera",
+          "expected": "Player"
+        },
+        {
+          "label": "Follow and Rotation Composer",
+          "kind": "cinemachineBehaviors",
+          "target": "PlayerCamera"
+        }
+      ]
+    },
+    {
+      "text": "On PlayerCamera, under Cinemachine Follow, set Binding Mode to World Space and Follow Offset X=0, Y=4, Z=-7. Set Position Damping to (0.5,0.5,0.5). Leave Rotation Composer settings at their defaults.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "World-space follow settings",
+          "kind": "cinemachineFollow",
+          "target": "PlayerCamera",
+          "vector": {
+            "x": 0,
+            "y": 4,
+            "z": -7
+          }
+        }
+      ]
+    },
+    {
+      "text": "Save SampleScene (Ctrl+S). Keep the movement script and input setup unchanged. Do not enter Play mode yet; the AI checkpoint will verify follow behavior.",
+      "mode": "message",
+      "target": "",
+      "anchor": "scene",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Scene saved",
+          "kind": "sceneSaved",
+          "target": "Assets/Scenes/SampleScene.unity"
+        },
+        {
+          "label": "Movement script attached",
+          "kind": "script",
+          "target": "Player",
+          "component": "PlayerMovement",
+          "expected": "Assets/Scripts/Player/PlayerMovement.cs"
+        },
+        {
+          "label": "Controller ready",
+          "kind": "controllerSetup",
+          "target": "Player"
+        }
+      ]
+    },
+    {
+      "text": "Cinemachine setup complete. Request ChatGPT review to verify the follow camera and prepare camera-relative movement in the next stage. No movement code changes yet.",
+      "mode": "message",
+      "anchor": "inspector",
+      "advance": "review"
+    }
+  ]
+}
