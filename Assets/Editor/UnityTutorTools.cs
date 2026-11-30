@@ -20,6 +20,8 @@ internal static class UnityTutorTools
         public Vector3 position, scale = Vector3.one;
         public Color color = Color.white;
         public Step[] steps;
+        public UnityTutorQueue.QueueStep[] queue;
+        public string pack;
     }
     [Serializable] internal class Step
     {
@@ -38,6 +40,7 @@ internal static class UnityTutorTools
         public string id, status, detail, file;
         public bool playing, paused, dirty;
         public int remaining;
+        public UnityTutorQueue.QueueState queueState;
         public Check[] checks;
         public Sample sample;
         public Entry[] logs;
@@ -104,7 +107,9 @@ internal static class UnityTutorTools
         double now = EditorApplication.timeSinceStartup;
         if (now < nextPoll || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
         nextPoll = now + .2;
-        string request = Path.Combine(Root, "tools.request.json");
+        string request = Path.Combine(Root, "pack.request.json");
+        if (!File.Exists(request)) request = Path.Combine(Root, "queue.request.json");
+        if (!File.Exists(request)) request = Path.Combine(Root, "tools.request.json");
         if (File.Exists(request))
         {
             Command cmd = null;
@@ -158,8 +163,14 @@ internal static class UnityTutorTools
         {
             case "status": Reply(c, "OK", "Unity Tutor tools ready"); break;
             case "selftest": SelfTest(c); break;
+            case "queue.start": case "queue.status": case "queue.next": case "queue.back":
+            case "queue.repeat": case "queue.cancel": case "queue.selftest":
+            case "pack.start": case "pack.status": case "pack.reviewed": case "pack.selftest":
+                var queueResult = State(c, "OK");
+                queueResult.queueState = UnityTutorQueue.Execute(c);
+                Reply(c, queueResult); break;
             case "hierarchy": case "inspector": case "marker": BeginGuide(c); break;
-            case "cancel": UnityTutorPing.CancelAssetPing(); ClearGuide(); Reply(c, "OK"); break;
+            case "cancel": UnityTutorQueue.Cancel(); UnityTutorPing.CancelAssetPing(); ClearGuide(); Reply(c, "OK"); break;
             case "validate":
                 var validation = State(c, "OK"); validation.checks = Evaluate(c.steps);
                 Reply(c, validation); break;
@@ -194,7 +205,7 @@ internal static class UnityTutorTools
     }
 
     // Resolve uniquely by name, or use a full hierarchy path to disambiguate.
-    private static GameObject Resolve(string path)
+    internal static GameObject Resolve(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("GameObject target is required");
         var matches = new List<GameObject>();
@@ -214,7 +225,7 @@ internal static class UnityTutorTools
         return path;
     }
 
-    private static Component FindComponent(GameObject o, string name)
+    internal static Component FindComponent(GameObject o, string name)
     {
         var component = o.GetComponents<Component>().FirstOrDefault(c => c != null &&
             (c.GetType().Name == name || c.GetType().FullName == name));
@@ -294,6 +305,7 @@ internal static class UnityTutorTools
             if (new SerializedObject(component).FindProperty(c.property) == null)
                 throw new ArgumentException("Unknown serialized property: " + c.property);
         }
+        UnityTutorQueue.Cancel();
         UnityTutorPing.CancelAssetPing();
         ClearGuide();
         guide = c; guideObject = obj; remaining = c.seconds; last = EditorApplication.timeSinceStartup;
@@ -431,16 +443,29 @@ internal static class UnityTutorTools
         Handles.EndGUI();
     }
 
-    private static Check[] Evaluate(Step[] steps)
+    internal static Check[] Evaluate(Step[] steps)
     {
         return (steps ?? Array.Empty<Step>()).Take(100).Select(s =>
         {
-            var result = new Check { label = s.label };
+            var result = new Check { label = s?.label ?? "Invalid check" };
             try
             {
+                if (s == null) throw new ArgumentException("Missing validation condition");
                 if (s.kind == "manual") result.passed = s.manual;
-                else if (s.kind == "asset") result.passed = AssetDatabase.LoadMainAssetAtPath(AssetPath(s.target)) != null;
-                else if (s.kind == "folder") result.passed = AssetDatabase.IsValidFolder(AssetPath(s.target));
+                else if (s.kind == "asset" || s.kind == "folder")
+                {
+                    string path = AssetPath(s.target);
+                    result.passed = s.kind == "asset" ? AssetDatabase.LoadMainAssetAtPath(path) != null : AssetDatabase.IsValidFolder(path);
+                    if (!result.passed) result.detail = "Missing " + s.kind + ": " + path;
+                }
+                else if (s.kind == "sceneSaved")
+                {
+                    var scene = SceneManager.GetActiveScene();
+                    result.passed = !EditorApplication.isPlayingOrWillChangePlaymode &&
+                        scene.IsValid() && scene.isLoaded && !scene.isDirty &&
+                        !string.IsNullOrEmpty(scene.path) && (string.IsNullOrEmpty(s.target) || scene.path == s.target);
+                    if (!result.passed) result.detail = "Open the expected scene in Edit mode and save it (Ctrl+S). Current: " + scene.path;
+                }
                 else
                 {
                     var obj = Resolve(s.target);
@@ -448,15 +473,39 @@ internal static class UnityTutorTools
                     {
                         case "object": result.passed = true; break;
                         case "component": FindComponent(obj, s.component); result.passed = true; break;
-                        case "position": result.passed = Vector3.Distance(obj.transform.position, s.vector) <= s.tolerance; break;
-                        case "scale": result.passed = Vector3.Distance(obj.transform.localScale, s.vector) <= s.tolerance; break;
+                        case "script":
+                            var script = AssetDatabase.LoadAssetAtPath<MonoScript>(AssetPath(s.expected));
+                            var behaviour = FindComponent(obj, s.component) as MonoBehaviour;
+                            result.passed = script != null && behaviour != null && behaviour.enabled &&
+                                MonoScript.FromMonoBehaviour(behaviour) == script;
+                            if (!result.passed) result.detail = "Attach and enable " + s.expected + " on " + s.target;
+                            break;
+                        case "position":
+                            result.passed = Vector3.Distance(obj.transform.position, s.vector) <= s.tolerance;
+                            if (!result.passed) result.detail = s.target + " position is " + obj.transform.position.ToString("F2") + "; expected " + s.vector.ToString("F2");
+                            break;
+                        case "scale":
+                            result.passed = Vector3.Distance(obj.transform.localScale, s.vector) <= s.tolerance;
+                            if (!result.passed) result.detail = s.target + " scale is " + obj.transform.localScale.ToString("F2") + "; expected " + s.vector.ToString("F2");
+                            break;
+                        case "rotation":
+                            result.passed = Quaternion.Angle(obj.transform.localRotation, Quaternion.Euler(s.vector)) <= s.tolerance;
+                            if (!result.passed) result.detail = s.target + " local rotation is " + obj.transform.localEulerAngles.ToString("F2") + "; expected " + s.vector.ToString("F2");
+                            break;
+                        case "mesh":
+                            var mesh = obj.GetComponent<MeshFilter>()?.sharedMesh;
+                            result.passed = mesh != null && mesh.name == s.expected;
+                            if (!result.passed) result.detail = s.target + " mesh should be " + s.expected + "; found " + (mesh == null ? "none" : mesh.name);
+                            break;
                         case "property":
                             var prop = new SerializedObject(FindComponent(obj, s.component)).FindProperty(s.property);
-                            result.passed = prop != null && PropertyValue(prop) == s.expected; break;
+                            result.passed = prop != null && PropertyValue(prop) != "<unsupported>" && PropertyValue(prop) == s.expected;
+                            if (!result.passed) result.detail = s.target + "." + s.property + " expected " + s.expected + "; found " + (prop == null ? "missing" : PropertyValue(prop));
+                            break;
                         default: throw new ArgumentException("Unknown validation kind");
                     }
                 }
-                result.detail = result.passed ? "Complete" : "Not yet complete";
+                if (string.IsNullOrEmpty(result.detail)) result.detail = result.passed ? "Complete" : "Not yet complete";
             }
             catch (Exception e) { result.detail = e.Message; }
             return result;
@@ -478,7 +527,7 @@ internal static class UnityTutorTools
         }
     }
 
-    private static Sample Snapshot(Command c)
+    internal static Sample Snapshot(Command c)
     {
         var o = Resolve(c.target);
         var values = new List<string>();

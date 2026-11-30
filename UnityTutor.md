@@ -67,3 +67,72 @@ Hide the overlay without deleting lesson progress using its button or menu.
 - Play transitions report REQUESTED; query status to confirm actual state.
 - A new guide supersedes an existing guide; no simultaneous guide queue.
 - Do not claim runtime success without matching response evidence.
+
+## Guided action queue (v0.5)
+
+Implementation: UnityTutorQueue.cs and FloatingTutorMessage.cs. Queue commands
+can use queue.request.json instead of tools.request.json (same atomic staging
+rules). This avoids old assemblies consuming new commands before a refresh.
+
+Actions: queue.start, queue.status, queue.next, queue.back, queue.repeat,
+queue.cancel, queue.selftest. queue.start accepts a queue array and optional flash.
+Read queue.json for live step state; the per-command result also contains queueState.
+
+Each queue item has text, mode, advance, and optional anchor, target, component,
+property and check. Modes: message, asset, hierarchy, inspector, marker.
+Anchors: cursor, hierarchy, project, inspector, scene. Advancement:
+
+- click: left click the highlighted asset or hierarchy object, or manually Next.
+- manual: use Next after carrying out the instruction.
+- validate: automatic when a check changes from false to true; already-satisfied
+  checks require manual confirmation. Uses the existing lesson check schema.
+- newObject: detects a new matching scene object not present when the step began.
+  check.target is the object name; optional check.component and check.expected
+  are component type and mesh name.
+
+Example:
+{"id":"plane-walkthrough","action":"queue.start","flash":true,"queue":[{"text":"Right-click in the Hierarchy, hover over 3D Object, then click Plane.","mode":"message","anchor":"hierarchy","advance":"newObject","check":{"target":"Plane","component":"MeshFilter","expected":"Plane"}},{"text":"Click the new Plane.","mode":"hierarchy","target":"Plane","anchor":"hierarchy","advance":"click"}]}
+
+The message step covers the full native menu path; individual native menu hover
+and click events are not claimed. The Windows floating instruction is an owned,
+non-activating, click-through popup; no input hooks or synthetic clicks. It is
+positioned beside an editor window or the cursor, clamped to the work area.
+When unavailable, Scene View text and the queue panel provide a fallback.
+Tools > Unity Tutor > Queue provides Open panel, Next, Back, Repeat and Cancel.
+Queue state is retained through script reloads via SessionState; steps do not
+expire and hide when Unity loses focus. A new standalone highlight cancels
+the queue. Native menu visibility, DPI and visual positioning require live
+testing; a successful Win32 window creation does not prove visual correctness.
+
+## Tutorial packs (v0.6)
+
+Versioned lesson packs are data-only JSON files in TutorialPacks/. Each contains
+an id, title, and steps. The automatic steps have advance=validate, autoSkip=true,
+and one check or checks (all must pass). The final step must have advance=review.
+Passed setup steps skip automatically, and all conditions are checked again at
+the final checkpoint. Failure details and optional hints appear in the queue.
+Supported additional checks: rotation (local Euler angles, tolerance in degrees),
+mesh (shared mesh name), script (target, component name, expected asset path,
+enabled), sceneSaved (active scene path, edit mode and not dirty).
+
+Use pack.request.json with the same atomic staging rules as the queue:
+{"id":"movement-setup-run-1","action":"pack.start","pack":"movement-setup","flash":true}
+
+pack.status returns queue state. pack.selftest validates the movement pack's
+schema, current prerequisites and negative cases. Active pack progress is saved
+in Library/UnityTutor/active-pack.json and restored on domain reload or restart.
+Each AI checkpoint writes Library/UnityTutor/reviews/<run-id>.json, including
+the completed checks, scene, Player snapshot, script path/hash and review prompt.
+The checkpoint cannot be skipped using Next. ChatGPT must independently review
+the current state, then send pack.reviewed with target=<run-id> and text=<actual
+review evidence>. This rechecks the prerequisites before acknowledging review.
+
+Request ChatGPT review in the Tutor Queue copies a prepared prompt. If the user
+has configured the exact conversation URL using Tools > Unity Tutor > Set review
+chat URL from clipboard, it also opens that chat. The URL stays in EditorPrefs,
+not source control. The user must send the copied message: the bridge cannot
+initiate a ChatGPT turn or receive live AI feedback by itself. No network
+requests or browser input automation are performed by the plugin.
+
+Current pack: movement-setup. It stops before the first C# movement exercise;
+do not invent later setup or implement gameplay code on the learner's behalf.

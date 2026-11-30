@@ -1,0 +1,200 @@
+{
+  "id": "movement-setup",
+  "title": "Stage 1: Movement setup",
+  "steps": [
+    {
+      "text": "Create a Plane in the Hierarchy and name it Ground. A plane is a flat mesh that provides the floor.",
+      "mode": "message",
+      "anchor": "hierarchy",
+      "advance": "validate",
+      "autoSkip": true,
+      "hint": "Check the exact name and mesh type.",
+      "checks": [
+        {
+          "label": "Ground plane exists",
+          "kind": "mesh",
+          "target": "Ground",
+          "expected": "Plane"
+        },
+        {
+          "label": "Ground collider",
+          "kind": "component",
+          "target": "Ground",
+          "component": "MeshCollider"
+        }
+      ]
+    },
+    {
+      "text": "Set Ground Transform Position to (0, 0, 0), Rotation to (0, 0, 0), Scale to (3, 1, 3). This makes a 30 by 30 unit floor.",
+      "mode": "inspector",
+      "target": "Ground",
+      "component": "Transform",
+      "property": "m_LocalScale",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Ground position",
+          "kind": "position",
+          "target": "Ground",
+          "vector": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Ground rotation",
+          "kind": "rotation",
+          "target": "Ground",
+          "vector": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Ground scale",
+          "kind": "scale",
+          "target": "Ground",
+          "vector": {
+            "x": 3,
+            "y": 1,
+            "z": 3
+          },
+          "tolerance": 0.01
+        }
+      ]
+    },
+    {
+      "text": "Create a Capsule and name it Player. A GameObject is a container for components.",
+      "mode": "message",
+      "anchor": "hierarchy",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player capsule",
+          "kind": "mesh",
+          "target": "Player",
+          "expected": "Capsule"
+        },
+        {
+          "label": "Player collider",
+          "kind": "component",
+          "target": "Player",
+          "component": "CapsuleCollider"
+        }
+      ]
+    },
+    {
+      "text": "Set Player Position to (0, 1, 0), Rotation to zero and Scale to (1, 1, 1). The capsule pivot is at its center.",
+      "mode": "inspector",
+      "target": "Player",
+      "component": "Transform",
+      "property": "m_LocalPosition",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player position",
+          "kind": "position",
+          "target": "Player",
+          "vector": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Player rotation",
+          "kind": "rotation",
+          "target": "Player",
+          "vector": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Player scale",
+          "kind": "scale",
+          "target": "Player",
+          "vector": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          },
+          "tolerance": 0.01
+        }
+      ]
+    },
+    {
+      "text": "Create Assets/Scripts/Player using Create > Folder. This keeps player code organized.",
+      "mode": "message",
+      "anchor": "project",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Scripts folder",
+          "kind": "folder",
+          "target": "Assets/Scripts"
+        },
+        {
+          "label": "Player folder",
+          "kind": "folder",
+          "target": "Assets/Scripts/Player"
+        }
+      ]
+    },
+    {
+      "text": "Create a MonoBehaviour script named PlayerMovement in Assets/Scripts/Player. Wait for Unity to compile.",
+      "mode": "message",
+      "anchor": "project",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Movement script",
+          "kind": "asset",
+          "target": "Assets/Scripts/Player/PlayerMovement.cs"
+        }
+      ]
+    },
+    {
+      "text": "Drag PlayerMovement onto Player. Ensure the component is enabled. Save the scene with Ctrl+S.",
+      "mode": "asset",
+      "target": "Assets/Scripts/Player/PlayerMovement.cs",
+      "anchor": "project",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Correct movement script attached and enabled",
+          "kind": "script",
+          "target": "Player",
+          "component": "PlayerMovement",
+          "expected": "Assets/Scripts/Player/PlayerMovement.cs"
+        },
+        {
+          "label": "SampleScene saved",
+          "kind": "sceneSaved",
+          "target": "Assets/Scenes/SampleScene.unity"
+        }
+      ]
+    },
+    {
+      "text": "Setup complete. Return to ChatGPT to learn MonoBehaviour, Start, Update, Vector3 and deltaTime before writing your first movement code. Click Request ChatGPT review.",
+      "mode": "message",
+      "anchor": "project",
+      "advance": "review"
+    }
+  ]
+}

@@ -87,6 +87,7 @@ internal static class UnityTutorPing
     {
         UnityEngine.Object asset = AssetDatabase.LoadMainAssetAtPath(path);
         if (asset == null) throw new FileNotFoundException("Asset not found", path);
+        UnityTutorQueue.Cancel();
         UnityTutorTools.ClearGuide();
         StopFlashing();
         activeId = id;
@@ -242,6 +243,7 @@ internal static class UnityTutorPing
     [MenuItem("Tools/Unity Tutor/Cancel Highlight")]
     internal static void CancelHighlight()
     {
+        UnityTutorQueue.Cancel();
         if (activeId != null) Finish("CANCELLED", activePath);
         UnityTutorTools.ClearGuide();
     }

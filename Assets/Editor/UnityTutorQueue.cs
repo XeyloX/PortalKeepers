@@ -1,0 +1,518 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+[InitializeOnLoad]
+internal static class UnityTutorQueue
+{
+    [Serializable] internal class QueueStep
+    {
+        public string text, mode, target, component, property, anchor, advance;
+        public UnityTutorTools.Step check;
+        public UnityTutorTools.Step[] checks;
+        public string hint;
+        public bool autoSkip;
+    }
+    [Serializable] internal class QueueState
+    {
+        public string id, status, text, mode, detail;
+        public int index, total;
+        public bool focused, floating, exactHighlight, conditionMet;
+        public string pack, reviewId;
+        public UnityTutorTools.Check[] checks;
+    }
+    [Serializable] private class Saved
+    {
+        public string id;
+        public QueueStep[] steps;
+        public int index;
+        public bool flash;
+        public bool conditionInitiallyMet;
+        public bool sawFalse;
+        public int[] baseline;
+        public string pack, reviewId;
+        public bool awaitingReview;
+    }
+
+    private const string Key = "UnityTutor.queue.v1";
+    private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/UnityTutor"));
+    private static readonly string PackStatePath = Path.Combine(Root, "active-pack.json");
+    private static Saved active;
+    private static QueueState state = new QueueState { status = "IDLE" };
+    private static GameObject objectTarget;
+    private static Object assetTarget;
+    private static string assetGuid;
+    private static bool entered, focused, exact, clickPending;
+    private static double nextTick, nextPing;
+    private static Vector2 anchorPoint;
+    private static bool hasAnchor;
+    private static string lastState;
+    private static QueueStep Current => active != null && active.index >= 0 && active.index < active.steps.Length
+        ? active.steps[active.index] : null;
+
+    static UnityTutorQueue()
+    {
+        try
+        {
+            var saved = SessionState.GetString(Key, "");
+            if (string.IsNullOrEmpty(saved) && File.Exists(PackStatePath)) saved = File.ReadAllText(PackStatePath);
+            if (!string.IsNullOrEmpty(saved)) active = JsonUtility.FromJson<Saved>(saved);
+            if (Current == null) active = null;
+        }
+        catch { active = null; }
+        EditorApplication.update += Tick;
+        EditorApplication.hierarchyWindowItemOnGUI += HierarchyGUI;
+        EditorApplication.projectWindowItemOnGUI += ProjectGUI;
+        SceneView.duringSceneGui += SceneGUI;
+        AssemblyReloadEvents.beforeAssemblyReload += CleanupVisuals;
+        EditorApplication.quitting += CleanupVisuals;
+    }
+
+    internal static QueueState Execute(UnityTutorTools.Command c)
+    {
+        switch (c.action)
+        {
+            case "queue.start": Start(c.id, c.queue, c.flash); break;
+            case "queue.next": Move(1); break;
+            case "queue.back": Move(-1); break;
+            case "queue.repeat": Repeat(); break;
+            case "queue.cancel": Cancel(); break;
+            case "queue.selftest": return SelfTest();
+            case "pack.start":
+                var pack = UnityTutorPack.Load(c.pack);
+                Start(c.id, pack.steps, c.flash, pack.id);
+                break;
+            case "pack.status": break;
+            case "pack.reviewed":
+                if (active == null || !active.awaitingReview || c.target != active.reviewId)
+                    throw new InvalidOperationException("No matching pending review");
+                if (active.steps.Where(s => s.advance == "validate").SelectMany(EvaluateStep).Any(x => !x.passed))
+                    throw new InvalidOperationException("Setup changed since review request; recheck the current scene");
+                UnityTutorPack.MarkReviewed(active.reviewId, c.text);
+                Finish("DONE", "AI review acknowledged");
+                break;
+            case "pack.selftest": return UnityTutorPack.SelfTest();
+        }
+        return state;
+    }
+
+    private static void Start(string id, QueueStep[] steps, bool flash, string pack = null)
+    {
+        if (steps == null || steps.Length == 0 || steps.Length > 100) throw new ArgumentException("Queue needs 1-100 steps");
+        foreach (var s in steps)
+        {
+            if (s == null || string.IsNullOrWhiteSpace(s.text) || s.text.Length > 500)
+                throw new ArgumentException("Every step needs instruction text (1-500 characters)");
+            if (!new[] {"message","asset","hierarchy","inspector","marker"}.Contains(s.mode))
+                throw new ArgumentException("Unknown guidance mode");
+            if (!new[] {"manual","click","validate","newObject","review"}.Contains(s.advance))
+                throw new ArgumentException("Unknown advancement mode");
+            if (s.advance == "click" && s.mode != "hierarchy" && s.mode != "asset")
+                throw new ArgumentException("Click advancement is supported for assets and hierarchy items");
+            if (s.advance == "validate" && s.check == null && (s.checks == null || s.checks.Length == 0))
+                throw new ArgumentException("Validation step requires a check");
+            if (s.advance == "review" && (string.IsNullOrEmpty(pack) || s != steps[steps.Length-1]))
+                throw new ArgumentException("AI review must be the final step of a pack");
+            if (s.advance == "newObject" && (s.check == null || string.IsNullOrEmpty(s.check.target)))
+                throw new ArgumentException("New object step needs check.target");
+            if (s.mode == "asset" && (string.IsNullOrEmpty(s.target) ||
+                (s.target != "Assets" && !s.target.StartsWith("Assets/", StringComparison.Ordinal)) ||
+                s.target.Contains("..") || s.target.Contains("\\") || s.target.Contains(":")))
+                throw new ArgumentException("Expected an Assets-relative target");
+        }
+        Cancel();
+        UnityTutorPing.CancelAssetPing();
+        UnityTutorTools.ClearGuide();
+        active = new Saved { id = id, steps = steps, index = 0, flash = flash, pack = pack };
+        PrepareStep();
+    }
+
+    private static void PrepareStep()
+    {
+        CleanupVisuals();
+        entered = false; focused = false; exact = false; clickPending = false; hasAnchor = false;
+        objectTarget = null; assetTarget = null; assetGuid = null;
+        nextPing = 0;
+        if (Current.advance == "review")
+        {
+            int failed = Array.FindIndex(active.steps, s => s.advance == "validate" && !EvaluateStep(s).All(x => x.passed));
+            if (failed >= 0)
+            {
+                active.index = failed;
+                PrepareStep();
+                return;
+            }
+            active.awaitingReview = true;
+            active.reviewId = active.id;
+            Save();
+            UnityTutorPack.CreateReview(active.reviewId, active.pack, Current.text,
+                active.steps.Where(s => s.advance == "validate").SelectMany(EvaluateStep).ToArray());
+            Publish("REVIEW_REQUIRED", "Return to ChatGPT for the next session");
+            return;
+        }
+        active.baseline = Current.advance == "newObject" ? ObjectIds(Current.check) : Array.Empty<int>();
+        active.conditionInitiallyMet = Current.advance == "validate" && CheckCondition();
+        active.sawFalse = !active.conditionInitiallyMet;
+        Save();
+        Publish("WAITING", "Ready for Unity focus");
+    }
+
+    private static void Save()
+    {
+        if (active == null) SessionState.EraseString(Key);
+        else SessionState.SetString(Key, JsonUtility.ToJson(active));
+        if (active != null && !string.IsNullOrEmpty(active.pack))
+        {
+            Directory.CreateDirectory(Root);
+            string temp = PackStatePath + ".tmp";
+            File.WriteAllText(temp, JsonUtility.ToJson(active, true));
+            if (File.Exists(PackStatePath)) File.Replace(temp, PackStatePath, null);
+            else File.Move(temp, PackStatePath);
+        }
+        else if (File.Exists(PackStatePath)) File.Delete(PackStatePath);
+    }
+
+    private static void Move(int delta)
+    {
+        if (active == null) return;
+        if (active.awaitingReview) return;
+        if (delta < 0 && active.index == 0) return;
+        if (delta > 0 && (Current.advance == "validate" || Current.advance == "newObject") && !CheckCondition())
+        {
+            Publish("ACTIVE", "Complete the validation condition before continuing");
+            return;
+        }
+        active.index += delta;
+        if (active.index == active.steps.Length)
+        {
+            Finish("DONE", "Walkthrough completed");
+            return;
+        }
+        PrepareStep();
+    }
+
+    private static void Repeat()
+    {
+        if (active == null) return;
+        if (active.awaitingReview) { OpenPanel(); return; }
+        CleanupVisuals();
+        entered = false; focused = false; exact = false; hasAnchor = false; nextPing = 0;
+        Publish("WAITING", "Repeat current step");
+    }
+
+    internal static void Cancel()
+    {
+        if (active != null)
+        {
+            if (active.awaitingReview) UnityTutorPack.CancelReview(active.reviewId);
+            Finish("CANCELLED", "Walkthrough cancelled");
+        }
+    }
+
+    private static void Finish(string status, string detail)
+    {
+        CleanupVisuals();
+        Publish(status, detail);
+        active = null;
+        Save();
+    }
+
+    private static void CleanupVisuals()
+    {
+        if (active != null) Highlighter.Stop();
+        FloatingTutorMessage.Hide();
+        if (active != null) UnityTutorPing.StopFlashing();
+        exact = false; focused = false;
+        EditorApplication.RepaintHierarchyWindow();
+        EditorApplication.RepaintProjectWindow();
+        SceneView.RepaintAll();
+    }
+
+    private static void Tick()
+    {
+        double now = EditorApplication.timeSinceStartup;
+        if (active == null || now < nextTick || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+        nextTick = now + .2;
+        try
+        {
+            if (active.awaitingReview)
+            {
+                var failed = active.steps.Where(s => s.advance == "validate").SelectMany(EvaluateStep)
+                    .Where(x => !x.passed).ToArray();
+                bool foreground = UnityTutorPing.IsUnityForeground();
+                if (!foreground) { FloatingTutorMessage.Hide(); focused = false; return; }
+                if (!focused)
+                {
+                    UnityTutorPing.StopFlashing();
+                    focused = true;
+                    OpenPanel();
+                }
+                Publish("REVIEW_REQUIRED", failed.Length == 0 ?
+                    "Return to ChatGPT; use Request review in Tutor Queue" :
+                    "Setup changed since checkpoint. Correct the failed conditions before requesting review.");
+                return;
+            }
+            // A pack can validate pre-existing work without a redundant confirmation.
+            if (Current.advance == "validate" && Current.autoSkip && CheckCondition())
+            { Move(1); return; }
+            if (!UnityTutorPing.IsUnityForeground())
+            {
+                if (focused) { CleanupVisuals(); entered = false; }
+                if (active.flash) UnityTutorPing.FlashTaskbar();
+                Publish("WAITING", "Focus Unity to continue");
+                return;
+            }
+            if (!focused)
+            {
+                UnityTutorPing.StopFlashing();
+                focused = true; entered = false; nextPing = 0;
+            }
+            var step = Current;
+            if (!entered)
+            {
+                Enter(step);
+                entered = true;
+            }
+            if (clickPending)
+            {
+                clickPending = false; Move(1); return;
+            }
+            bool valid = CheckCondition();
+            if (step.advance == "validate" && !valid && !active.sawFalse)
+            { active.sawFalse = true; Save(); }
+            if ((step.advance == "validate" && active.sawFalse && valid) ||
+                (step.advance == "newObject" && valid))
+            { Move(1); return; }
+            if (now >= nextPing)
+            {
+                nextPing = now + .8;
+                if (step.mode == "asset" && assetTarget != null) { EditorGUIUtility.PingObject(assetTarget); exact = true; }
+                if (step.mode == "hierarchy" && objectTarget != null) { EditorGUIUtility.PingObject(objectTarget); exact = true; }
+                if (step.mode == "inspector" && objectTarget != null && Selection.activeGameObject == objectTarget)
+                    exact = Highlighter.Highlight("Inspector", step.property, HighlightSearchMode.Identifier);
+                EditorApplication.RepaintHierarchyWindow();
+                EditorApplication.RepaintProjectWindow();
+                SceneView.RepaintAll();
+            }
+            if (!hasAnchor) { anchorPoint = FindAnchor(step.anchor); hasAnchor = true; }
+            string suffix = step.advance == "manual" ? "Use Tools > Unity Tutor > Queue > Next after the action." :
+                step.advance == "click" ? "Click the target. If it is not exposed, use Next." :
+                valid && !active.sawFalse && step.advance == "validate" ? "Already satisfied. Use Next to confirm." :
+                "Advances automatically when the result is detected.";
+            string message = "UNITY TUTOR  " + (active.index + 1) + "/" + active.steps.Length + "\n" +
+                step.text + "\n" + suffix;
+            if (step.advance == "validate" && !valid)
+            {
+                string correction = string.Join("; ", EvaluateStep(step).Where(x => !x.passed).Select(x => x.detail));
+                if (!string.IsNullOrEmpty(step.hint)) correction = step.hint + " " + correction;
+                message += "\n" + (correction.Length > 230 ? correction.Substring(0, 230) : correction);
+            }
+            FloatingTutorMessage.Show(message, anchorPoint);
+            Publish("ACTIVE", exact ? "Exact target highlight" : "Floating instruction");
+        }
+        catch (Exception e)
+        {
+            Finish("ERROR", e.Message);
+            Debug.LogWarning("[Unity Tutor Queue] " + e.Message);
+        }
+    }
+
+    private static void Enter(QueueStep s)
+    {
+        objectTarget = null; assetTarget = null; assetGuid = null; exact = false;
+        // Missing or inaccessible UI targets fall back to text, never execute menu actions.
+        if (s.mode == "asset")
+        {
+            assetTarget = AssetDatabase.LoadMainAssetAtPath(s.target);
+            assetGuid = AssetDatabase.AssetPathToGUID(s.target);
+            if (assetTarget != null) EditorUtility.FocusProjectWindow();
+        }
+        else if (s.mode != "message")
+        {
+            try { objectTarget = UnityTutorTools.Resolve(s.target); }
+            catch (ArgumentException) { return; }
+            if (s.mode == "inspector")
+            {
+                try
+                {
+                    if (new SerializedObject(UnityTutorTools.FindComponent(objectTarget, s.component))
+                        .FindProperty(s.property) == null) { objectTarget = null; return; }
+                    Selection.activeGameObject = objectTarget;
+                    EditorApplication.ExecuteMenuItem("Window/General/Inspector");
+                }
+                catch (ArgumentException) { objectTarget = null; }
+            }
+            else if (s.mode == "hierarchy") EditorApplication.ExecuteMenuItem("Window/General/Hierarchy");
+            else if (s.mode == "marker") SceneView.lastActiveSceneView?.Focus();
+        }
+    }
+
+    private static Vector2 FindAnchor(string anchor)
+    {
+        if (anchor == "cursor") return FloatingTutorMessage.CursorPoint();
+        string type = anchor == "project" ? "ProjectBrowser" : anchor == "inspector" ? "InspectorWindow" :
+            anchor == "hierarchy" ? "SceneHierarchyWindow" : anchor == "scene" ? "SceneView" : "";
+        var window = Resources.FindObjectsOfTypeAll<EditorWindow>().FirstOrDefault(w => w.GetType().Name == type);
+        if (window == null) return FloatingTutorMessage.CursorPoint();
+        Rect r = window.position;
+        return FloatingTutorMessage.EditorPoint(new Vector2(r.xMax + 8, r.y + 42));
+    }
+
+    private static bool CheckCondition()
+    {
+        if (Current == null) return false;
+        if (Current.advance == "validate")
+            return EvaluateStep(Current).All(x => x.passed);
+        if (Current.advance == "newObject")
+            return ObjectIds(Current.check).Any(id => !(active.baseline ?? Array.Empty<int>()).Contains(id));
+        return false;
+    }
+
+    private static UnityTutorTools.Check[] EvaluateStep(QueueStep step)
+    {
+        var conditions = step.checks != null && step.checks.Length > 0 ? step.checks : new[] { step.check };
+        return UnityTutorTools.Evaluate(conditions);
+    }
+
+    private static int[] ObjectIds(UnityTutorTools.Step check)
+    {
+        return Resources.FindObjectsOfTypeAll<GameObject>().Where(o =>
+            o.scene.IsValid() && o.scene.isLoaded && !EditorUtility.IsPersistent(o) &&
+            o.name == check.target &&
+            (string.IsNullOrEmpty(check.component) || o.GetComponents<Component>().Any(c =>
+                c != null && c.GetType().Name == check.component)) &&
+            (string.IsNullOrEmpty(check.expected) ||
+                (o.GetComponent<MeshFilter>()?.sharedMesh?.name == check.expected)))
+            .Select(o => o.GetInstanceID()).ToArray();
+    }
+
+    private static void HierarchyGUI(int id, Rect rect)
+    {
+        if (!focused || Current?.mode != "hierarchy" || objectTarget == null ||
+            id != objectTarget.GetInstanceID()) return;
+        ItemGUI(rect);
+    }
+
+    private static void ProjectGUI(string guid, Rect rect)
+    {
+        if (!focused || Current?.mode != "asset" || assetTarget == null || guid != assetGuid) return;
+        ItemGUI(rect);
+    }
+
+    private static void ItemGUI(Rect rect)
+    {
+        var e = Event.current;
+        if (e.rawType == EventType.MouseDown && e.button == 0 && rect.Contains(e.mousePosition) &&
+            Current.advance == "click") clickPending = true;
+        if (e.type != EventType.Repaint) return;
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 2), Color.yellow);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 2, rect.width, 2), Color.yellow);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 2, rect.height), Color.yellow);
+        EditorGUI.DrawRect(new Rect(rect.xMax - 2, rect.y, 2, rect.height), Color.yellow);
+    }
+
+    private static void SceneGUI(SceneView view)
+    {
+        if (!focused || Current == null) return;
+        if (Current.mode == "marker" && objectTarget != null && Event.current.type == EventType.Repaint)
+        {
+            Vector3 p = objectTarget.transform.position;
+            float size = HandleUtility.GetHandleSize(p);
+            var old = Handles.color;
+            Handles.color = Color.yellow; Handles.DrawWireDisc(p, Vector3.up, size * .7f);
+            Handles.color = Color.red;
+            Vector3 tip = p + Vector3.up * size * .3f;
+            Handles.DrawAAPolyLine(5, tip + Vector3.up * size * 1.5f, tip);
+            Handles.ConeHandleCap(0, tip, Quaternion.LookRotation(Vector3.down), size * .3f, EventType.Repaint);
+            Handles.color = old;
+            exact = true;
+        }
+        if (!FloatingTutorMessage.Visible)
+        {
+            Handles.BeginGUI();
+            GUI.Label(new Rect(12, 155, Mathf.Max(0, Mathf.Min(380, view.position.width - 24)), 90),
+                "Unity Tutor " + (active.index + 1) + "/" + active.steps.Length + "\n" + Current.text,
+                EditorStyles.helpBox);
+            Handles.EndGUI();
+        }
+    }
+
+    private static void Publish(string status, string detail)
+    {
+        if (active == null) return;
+        state = new QueueState { id = active.id, status = status, text = Current?.text,
+            mode = Current?.mode, detail = detail, index = Math.Min(active.index + 1, active.steps.Length),
+            total = active.steps.Length, focused = focused, floating = FloatingTutorMessage.Visible,
+            exactHighlight = exact, conditionMet = Current != null && CheckCondition(),
+            pack = active.pack, reviewId = active.reviewId,
+            checks = active.awaitingReview ? active.steps.Where(s => s.advance == "validate").SelectMany(EvaluateStep).ToArray() :
+                Current?.advance == "validate" ? EvaluateStep(Current) : Array.Empty<UnityTutorTools.Check>() };
+        string json = JsonUtility.ToJson(state, true);
+        if (lastState == json) return;
+        try
+        {
+            Directory.CreateDirectory(Root);
+            string dest = Path.Combine(Root, "queue.json"), tmp = dest + ".tmp";
+            File.WriteAllText(tmp, json);
+            if (File.Exists(dest)) File.Replace(tmp, dest, null); else File.Move(tmp, dest);
+            lastState = json;
+        }
+        catch (IOException e) { Debug.LogWarning("[Unity Tutor Queue] " + e.Message); }
+    }
+
+    private static QueueState SelfTest()
+    {
+        var step = new QueueStep { text = "Test", mode = "message", advance = "validate",
+            check = new UnityTutorTools.Step { kind = "object", target = "Player" } };
+        var saved = new Saved { id = "test", steps = new[] { step }, index = 0, baseline = new[] { 123 }, sawFalse = true };
+        var copy = JsonUtility.FromJson<Saved>(JsonUtility.ToJson(saved));
+        bool ok = copy.steps.Length == 1 && copy.steps[0].text == "Test" && copy.baseline[0] == 123 &&
+            copy.sawFalse && UnityTutorTools.Evaluate(new[] { step.check })[0].passed;
+        return new QueueState { status = ok ? "OK" : "FAIL", detail = "Queue serialization and live validation; visual behavior requires separate verification." };
+    }
+
+    [MenuItem("Tools/Unity Tutor/Queue/Open panel")]
+    private static void OpenPanel() => EditorWindow.GetWindow<QueuePanel>("Tutor Queue");
+    [MenuItem("Tools/Unity Tutor/Queue/Next")]
+    private static void NextMenu() => Move(1);
+    [MenuItem("Tools/Unity Tutor/Queue/Back")]
+    private static void BackMenu() => Move(-1);
+    [MenuItem("Tools/Unity Tutor/Queue/Repeat")]
+    private static void RepeatMenu() => Repeat();
+    [MenuItem("Tools/Unity Tutor/Queue/Cancel")]
+    private static void CancelMenu() => Cancel();
+
+    internal class QueuePanel : EditorWindow
+    {
+        private void OnInspectorUpdate() => Repaint();
+        private void OnGUI()
+        {
+            EditorGUILayout.LabelField("Guided action queue", EditorStyles.boldLabel);
+            if (active == null) { EditorGUILayout.HelpBox(state.status, MessageType.Info); return; }
+            EditorGUILayout.LabelField((active.index + 1) + " / " + active.steps.Length);
+            EditorGUILayout.HelpBox(Current.text, MessageType.Info);
+            EditorGUILayout.LabelField(state.detail ?? "", EditorStyles.wordWrappedMiniLabel);
+            if (active.awaitingReview)
+            {
+                foreach (var check in state.checks ?? Array.Empty<UnityTutorTools.Check>())
+                    if (!check.passed) EditorGUILayout.HelpBox(check.detail, MessageType.Warning);
+                using (new EditorGUI.DisabledScope((state.checks ?? Array.Empty<UnityTutorTools.Check>()).Any(x => !x.passed)))
+                    if (GUILayout.Button("Request ChatGPT review")) UnityTutorPack.CopyReview(active.reviewId);
+                if (GUILayout.Button("Cancel walkthrough")) Cancel();
+                return;
+            }
+            foreach (var check in state.checks ?? Array.Empty<UnityTutorTools.Check>())
+                EditorGUILayout.HelpBox(check.detail, check.passed ? MessageType.Info : MessageType.Warning);
+            EditorGUILayout.BeginHorizontal();
+            using (new EditorGUI.DisabledScope(active.index == 0)) if (GUILayout.Button("Back")) Move(-1);
+            if (GUILayout.Button("Repeat")) Repeat();
+            if (GUILayout.Button("Next")) Move(1);
+            EditorGUILayout.EndHorizontal();
+            if (GUILayout.Button("Cancel")) Cancel();
+        }
+    }
+}
