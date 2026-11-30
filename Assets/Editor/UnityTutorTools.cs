@@ -1,0 +1,689 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+// Fixed command vocabulary; no arbitrary code evaluation, networking, or external paths.
+[InitializeOnLoad]
+internal static class UnityTutorTools
+{
+    [Serializable] internal class Command
+    {
+        public string id, action, target, component, property, label, path, source, kind, text;
+        public float seconds = 20, tolerance = .01f;
+        public bool flash = true;
+        public Vector3 position, scale = Vector3.one;
+        public Color color = Color.white;
+        public Step[] steps;
+    }
+    [Serializable] internal class Step
+    {
+        public string label, kind, target, component, property, expected;
+        public Vector3 vector;
+        public float tolerance = .01f;
+        public bool manual;
+    }
+    [Serializable] internal class Check
+    {
+        public string label, detail;
+        public bool passed;
+    }
+    [Serializable] internal class Result
+    {
+        public string id, status, detail, file;
+        public bool playing, paused, dirty;
+        public int remaining;
+        public Check[] checks;
+        public Sample sample;
+        public Entry[] logs;
+    }
+    [Serializable] internal class Sample
+    {
+        public string target, scene;
+        public bool playing, active;
+        public Vector3 position, rotation, scale, velocity;
+        public string[] components;
+        public string[] values;
+    }
+    [Serializable] internal class Entry
+    {
+        public string type, message, stack, time;
+    }
+
+    private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/UnityTutor"));
+    private static readonly List<Entry> Logs = new List<Entry>();
+    private static Command guide, monitor;
+    private static GameObject guideObject;
+    private static double remaining, last, nextPoll, nextHighlight, nextMonitor;
+    private static bool wasFocused;
+    private static int lastRemaining = -1;
+    private static bool inspectorMatched;
+    private static Step[] lesson = Array.Empty<Step>();
+    private static Check[] checks = Array.Empty<Check>();
+    private static bool showLessonOverlay = true;
+    private const string LessonKey = "UnityTutor.lesson";
+    private const string MonitorKey = "UnityTutor.monitor";
+
+    static UnityTutorTools()
+    {
+        try
+        {
+            var savedLesson = SessionState.GetString(LessonKey, "");
+            if (!string.IsNullOrEmpty(savedLesson))
+                lesson = JsonUtility.FromJson<Command>(savedLesson)?.steps ?? Array.Empty<Step>();
+            var savedMonitor = SessionState.GetString(MonitorKey, "");
+            if (!string.IsNullOrEmpty(savedMonitor))
+                monitor = JsonUtility.FromJson<Command>(savedMonitor);
+            showLessonOverlay = SessionState.GetBool("UnityTutor.overlay", true);
+        }
+        catch (Exception e) { Debug.LogWarning("[Unity Tutor] Restore: " + e.Message); }
+        EditorApplication.update += Poll;
+        EditorApplication.hierarchyWindowItemOnGUI += HierarchyGUI;
+        SceneView.duringSceneGui += SceneGUI;
+        Application.logMessageReceived += OnLog;
+        AssemblyReloadEvents.beforeAssemblyReload += () => { ClearGuide(); Application.logMessageReceived -= OnLog; };
+        EditorApplication.quitting += ClearGuide;
+    }
+
+    private static void OnLog(string message, string stack, LogType type)
+    {
+        Logs.Add(new Entry { type = type.ToString(), message = Limit(message, 3000),
+            stack = Limit(stack, 6000), time = DateTime.UtcNow.ToString("o") });
+        if (Logs.Count > 200) Logs.RemoveAt(0);
+    }
+
+    private static string Limit(string s, int count) => s == null ? "" : s.Substring(0, Math.Min(s.Length, count));
+
+    private static void Poll()
+    {
+        double now = EditorApplication.timeSinceStartup;
+        if (now < nextPoll || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+        nextPoll = now + .2;
+        string request = Path.Combine(Root, "tools.request.json");
+        if (File.Exists(request))
+        {
+            Command cmd = null;
+            try
+            {
+                cmd = new Command();
+                JsonUtility.FromJsonOverwrite(File.ReadAllText(request), cmd);
+                File.Delete(request);
+                if (cmd == null || !SafeId(cmd.id)) throw new ArgumentException("Invalid request ID");
+                Execute(cmd);
+            }
+            catch (Exception e)
+            {
+                if (cmd != null && SafeId(cmd.id)) Reply(cmd, "ERROR", e.Message);
+                else Debug.LogWarning("[Unity Tutor] Invalid request: " + e.Message);
+            }
+        }
+        TickGuide(now);
+        if (monitor != null && now >= nextMonitor)
+        {
+            nextMonitor = now + .5;
+            try { Write("monitor.json", new Result { id = monitor.id, status = "OK", sample = Snapshot(monitor) }); }
+            catch (Exception e) { Write("monitor.json", new Result { id = monitor.id, status = "ERROR", detail = e.Message }); }
+        }
+    }
+
+    private static bool SafeId(string s) => !string.IsNullOrEmpty(s) && s.Length <= 80 &&
+        s.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_');
+
+    private static void Write(string file, Result result)
+    {
+        Directory.CreateDirectory(Root);
+        string dest = Path.Combine(Root, file);
+        string temp = dest + ".tmp";
+        File.WriteAllText(temp, JsonUtility.ToJson(result, true));
+        if (File.Exists(dest)) File.Replace(temp, dest, null);
+        else File.Move(temp, dest);
+    }
+
+    private static Result State(Command c, string status, string detail = "") => new Result {
+        id = c.id, status = status, detail = detail, playing = EditorApplication.isPlaying,
+        paused = EditorApplication.isPaused, dirty = Enumerable.Range(0, SceneManager.sceneCount)
+            .Any(i => SceneManager.GetSceneAt(i).isDirty) };
+    private static void Reply(Command c, string status, string detail = "") =>
+        Write(c.id + ".json", State(c, status, detail));
+    private static void Reply(Command c, Result r) => Write(c.id + ".json", r);
+
+    private static void Execute(Command c)
+    {
+        switch (c.action)
+        {
+            case "status": Reply(c, "OK", "Unity Tutor tools ready"); break;
+            case "selftest": SelfTest(c); break;
+            case "hierarchy": case "inspector": case "marker": BeginGuide(c); break;
+            case "cancel": UnityTutorPing.CancelAssetPing(); ClearGuide(); Reply(c, "OK"); break;
+            case "validate":
+                var validation = State(c, "OK"); validation.checks = Evaluate(c.steps);
+                Reply(c, validation); break;
+            case "lesson":
+                lesson = (c.steps ?? Array.Empty<Step>()).Take(100).ToArray(); checks = Evaluate(lesson);
+                showLessonOverlay = true; SessionState.SetBool("UnityTutor.overlay", true);
+                SaveLesson();
+                TutorLessonWindow.Open(); Reply(c, "OK", "Lesson loaded"); break;
+            case "lesson.clear":
+                lesson = Array.Empty<Step>(); checks = Array.Empty<Check>(); SaveLesson(); Reply(c, "OK"); break;
+            case "lesson.status":
+                var progress = State(c, "OK"); progress.checks = Evaluate(lesson);
+                Reply(c, progress); break;
+            case "snapshot":
+                var snapshot = State(c, "OK"); snapshot.sample = Snapshot(c); Reply(c, snapshot); break;
+            case "monitor.start":
+                Snapshot(c); monitor = c; nextMonitor = 0;
+                SessionState.SetString(MonitorKey, JsonUtility.ToJson(c));
+                Reply(c, "OK", "monitor.json"); break;
+            case "monitor.stop": monitor = null; SessionState.EraseString(MonitorKey); Reply(c, "OK"); break;
+            case "console":
+                var console = State(c, "OK");
+                console.logs = Logs.Where(x => string.IsNullOrEmpty(c.kind) || x.type == c.kind).ToArray();
+                Reply(c, console); break;
+            case "console.test": Debug.LogWarning("[Unity Tutor] verification warning"); Reply(c, "OK"); break;
+            case "capture": Capture(c); break;
+            case "play": Play(c); break;
+            case "primitive": case "material": case "prefab": case "prefab.create": case "material.apply": case "import":
+                Insert(c); break;
+            default: throw new ArgumentException("Unknown action: " + c.action);
+        }
+    }
+
+    // Resolve uniquely by name, or use a full hierarchy path to disambiguate.
+    private static GameObject Resolve(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("GameObject target is required");
+        var matches = new List<GameObject>();
+        foreach (var o in Resources.FindObjectsOfTypeAll<GameObject>())
+        {
+            if (!o.scene.IsValid() || !o.scene.isLoaded || EditorUtility.IsPersistent(o)) continue;
+            if (path.Contains("/") ? HierarchyPath(o) == path : o.name == path) matches.Add(o);
+        }
+        if (matches.Count != 1) throw new ArgumentException("Expected one scene object for " + path + "; found " + matches.Count);
+        return matches[0];
+    }
+
+    private static string HierarchyPath(GameObject o)
+    {
+        string path = o.name;
+        for (Transform p = o.transform.parent; p != null; p = p.parent) path = p.name + "/" + path;
+        return path;
+    }
+
+    private static Component FindComponent(GameObject o, string name)
+    {
+        var component = o.GetComponents<Component>().FirstOrDefault(c => c != null &&
+            (c.GetType().Name == name || c.GetType().FullName == name));
+        if (component == null) throw new ArgumentException("Missing component: " + name);
+        return component;
+    }
+
+    // Read-only smoke tests; visual behavior and scene mutations need separate tests.
+    private static void SelfTest(Command c)
+    {
+        var results = new List<Check>();
+        void Test(string label, Func<bool> run)
+        {
+            try
+            {
+                bool passed = run();
+                results.Add(new Check { label = label, passed = passed,
+                    detail = passed ? "Passed" : "Assertion failed" });
+            }
+            catch (Exception e)
+            {
+                results.Add(new Check { label = label, detail = e.Message });
+            }
+        }
+        Test("README asset resolution", () => AssetDatabase.LoadMainAssetAtPath("Assets/Readme.asset") != null);
+        Test("Hierarchy and marker target resolution", () => Resolve("Player") != null && Resolve("Ground") != null);
+        Test("Inspector property resolution", () =>
+            new SerializedObject(FindComponent(Resolve("Player"), "Transform")).FindProperty("m_LocalPosition") != null);
+        Test("Lesson validation: positive and negative checks", () =>
+        {
+            var tested = Evaluate(new[] {
+                new Step { kind = "object", target = "Player" },
+                new Step { kind = "asset", target = "Assets/Readme.asset" },
+                new Step { kind = "object", target = "__UnityTutorMissingObject__" }
+            });
+            return tested.Length == 3 && tested[0].passed && tested[1].passed && !tested[2].passed;
+        });
+        Test("Live snapshot", () =>
+        {
+            var sample = Snapshot(new Command { target = "Player" });
+            return sample.target == "Player" && sample.components.Contains("Transform");
+        });
+        Test("Lesson serialization", () =>
+        {
+            var roundTrip = JsonUtility.FromJson<Command>(JsonUtility.ToJson(new Command {
+                steps = new[] { new Step { label = "Manual check", kind = "manual", manual = true } }
+            }));
+            return roundTrip.steps.Length == 1 && roundTrip.steps[0].manual;
+        });
+        Test("Console callback", () =>
+        {
+            const string message = "[Unity Tutor] self-test log";
+            Debug.Log(message);
+            return Logs.Any(x => x.message == message && x.type == "Log");
+        });
+        Test("Asset path protection", () =>
+        {
+            try { NewAssetPath("Assets/Readme.asset"); return false; }
+            catch (IOException) { }
+            try { AssetPath("Assets/../outside"); return false; }
+            catch (ArgumentException) { return true; }
+        });
+        var response = State(c, results.All(x => x.passed) ? "OK" : "FAIL",
+            "Read-only smoke tests; visual behavior, Play transitions and asset writes are separate.");
+        response.checks = results.ToArray();
+        Reply(c, response);
+    }
+
+    private static void BeginGuide(Command c)
+    {
+        var obj = Resolve(c.target);
+        if (c.seconds < 1 || c.seconds > 120 || float.IsNaN(c.seconds))
+            throw new ArgumentException("Duration must be 1-120 seconds");
+        if (c.action == "inspector")
+        {
+            var component = FindComponent(obj, c.component);
+            if (new SerializedObject(component).FindProperty(c.property) == null)
+                throw new ArgumentException("Unknown serialized property: " + c.property);
+        }
+        UnityTutorPing.CancelAssetPing();
+        ClearGuide();
+        guide = c; guideObject = obj; remaining = c.seconds; last = EditorApplication.timeSinceStartup;
+        wasFocused = false; lastRemaining = -1; nextHighlight = 0; inspectorMatched = false;
+        GuideResult("WAITING");
+    }
+
+    private static void GuideResult(string status, string detail = null)
+    {
+        if (guide == null) return;
+        var r = State(guide, status, detail ?? guide.target);
+        r.remaining = (int)Math.Ceiling(Math.Max(0, remaining));
+        Reply(guide, r);
+    }
+
+    private static void TickGuide(double now)
+    {
+        if (guide == null) return;
+        if (guideObject == null) { GuideResult("ERROR", "Target removed"); ClearGuide(false); return; }
+        bool focused = UnityTutorPing.IsUnityForeground();
+        if (!focused)
+        {
+            if (wasFocused || lastRemaining < 0) GuideResult("WAITING");
+            wasFocused = false; last = now;
+            lastRemaining = (int)Math.Ceiling(remaining);
+            if (guide.flash) UnityTutorPing.FlashTaskbar();
+            return;
+        }
+        if (!wasFocused)
+        {
+            UnityTutorPing.StopFlashing();
+            if (guide.action == "hierarchy") EditorApplication.ExecuteMenuItem("Window/General/Hierarchy");
+            if (guide.action == "inspector")
+            {
+                Selection.activeGameObject = guideObject;
+                EditorApplication.ExecuteMenuItem("Window/General/Inspector");
+            }
+            if (guide.action == "marker") SceneView.lastActiveSceneView?.Focus();
+            nextHighlight = 0; lastRemaining = -1;
+        }
+        else remaining -= Math.Max(0, now - last);
+        wasFocused = true; last = now;
+        if (remaining <= 0)
+        {
+            GuideResult(guide.action == "inspector" && !inspectorMatched ? "NOT_VISIBLE" : "DONE");
+            ClearGuide(false); return;
+        }
+        if (now >= nextHighlight)
+        {
+            nextHighlight = now + .8;
+            if (guide.action == "hierarchy") EditorGUIUtility.PingObject(guideObject);
+            if (guide.action == "inspector")
+            {
+                inspectorMatched |= Highlighter.Highlight("Inspector", guide.property, HighlightSearchMode.Identifier);
+            }
+            EditorApplication.RepaintHierarchyWindow();
+            SceneView.RepaintAll();
+        }
+        int n = (int)Math.Ceiling(remaining);
+        if (n != lastRemaining)
+        {
+            GuideResult(guide.action == "inspector" && !inspectorMatched ? "SEARCHING" : "ACTIVE");
+            lastRemaining = n;
+        }
+    }
+
+    internal static void ClearGuide() => ClearGuide(true);
+    private static void ClearGuide(bool report)
+    {
+        if (guide == null) return;
+        if (report) GuideResult("CANCELLED");
+        if (guide.action == "inspector") Highlighter.Stop();
+        UnityTutorPing.StopFlashing();
+        guide = null; guideObject = null;
+        EditorApplication.RepaintHierarchyWindow(); SceneView.RepaintAll();
+    }
+
+    private static void HierarchyGUI(int instanceId, Rect rect)
+    {
+        if (guide == null || guide.action != "hierarchy" || !wasFocused || guideObject == null ||
+            instanceId != guideObject.GetInstanceID()) return;
+        var evt = Event.current;
+        if (evt.rawType == EventType.MouseDown && evt.button == 0 && rect.Contains(evt.mousePosition))
+        { GuideResult("FOUND"); ClearGuide(false); return; }
+        if (evt.type != EventType.Repaint) return;
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 2), Color.yellow);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.yMax-2, rect.width, 2), Color.yellow);
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 2, rect.height), Color.yellow);
+        EditorGUI.DrawRect(new Rect(rect.xMax-2, rect.y, 2, rect.height), Color.yellow);
+    }
+
+    private static void SceneGUI(SceneView view)
+    {
+        DrawLessonOverlay(view);
+        if (guide == null || guide.action != "marker" || !wasFocused || guideObject == null ||
+            Event.current.type != EventType.Repaint) return;
+        Vector3 position = guideObject.transform.position;
+        float size = HandleUtility.GetHandleSize(position);
+        Color old = Handles.color;
+        Handles.color = Color.yellow;
+        Handles.DrawWireDisc(position, Vector3.up, size * .7f);
+        Handles.color = Color.red;
+        Vector3 tip = position + Vector3.up * size * .3f;
+        Vector3 start = tip + Vector3.up * size * 1.5f;
+        Handles.DrawAAPolyLine(5, start, tip);
+        Handles.ConeHandleCap(0, tip, Quaternion.LookRotation(Vector3.down), size * .3f, EventType.Repaint);
+        Handles.color = old;
+        Handles.Label(start, string.IsNullOrEmpty(guide.label) ? guide.target : guide.label, EditorStyles.boldLabel);
+    }
+
+    private static void SaveLesson()
+    {
+        SessionState.SetString(LessonKey, JsonUtility.ToJson(new Command { steps = lesson }));
+        SceneView.RepaintAll();
+    }
+
+    private static double nextLessonCheck;
+    private static void DrawLessonOverlay(SceneView view)
+    {
+        if (lesson.Length == 0 || !showLessonOverlay) return;
+        if (EditorApplication.timeSinceStartup >= nextLessonCheck)
+        {
+            checks = Evaluate(lesson);
+            nextLessonCheck = EditorApplication.timeSinceStartup + .5;
+        }
+        int complete = checks.Count(x => x.passed);
+        var next = checks.FirstOrDefault(x => !x.passed);
+        Handles.BeginGUI();
+        GUILayout.BeginArea(new Rect(12, 34, Mathf.Min(310, view.position.width - 24), 106), EditorStyles.helpBox);
+        GUILayout.Label("Unity Tutor: " + complete + "/" + checks.Length, EditorStyles.boldLabel);
+        GUILayout.Label(next == null ? "Lesson complete" : "Next: " + next.label, EditorStyles.wordWrappedMiniLabel);
+        if (GUILayout.Button("Open lesson checklist")) TutorLessonWindow.Open();
+        if (GUILayout.Button("Hide overlay")) { showLessonOverlay = false; SessionState.SetBool("UnityTutor.overlay", false); }
+        GUILayout.EndArea();
+        Handles.EndGUI();
+    }
+
+    private static Check[] Evaluate(Step[] steps)
+    {
+        return (steps ?? Array.Empty<Step>()).Take(100).Select(s =>
+        {
+            var result = new Check { label = s.label };
+            try
+            {
+                if (s.kind == "manual") result.passed = s.manual;
+                else if (s.kind == "asset") result.passed = AssetDatabase.LoadMainAssetAtPath(AssetPath(s.target)) != null;
+                else if (s.kind == "folder") result.passed = AssetDatabase.IsValidFolder(AssetPath(s.target));
+                else
+                {
+                    var obj = Resolve(s.target);
+                    switch (s.kind)
+                    {
+                        case "object": result.passed = true; break;
+                        case "component": FindComponent(obj, s.component); result.passed = true; break;
+                        case "position": result.passed = Vector3.Distance(obj.transform.position, s.vector) <= s.tolerance; break;
+                        case "scale": result.passed = Vector3.Distance(obj.transform.localScale, s.vector) <= s.tolerance; break;
+                        case "property":
+                            var prop = new SerializedObject(FindComponent(obj, s.component)).FindProperty(s.property);
+                            result.passed = prop != null && PropertyValue(prop) == s.expected; break;
+                        default: throw new ArgumentException("Unknown validation kind");
+                    }
+                }
+                result.detail = result.passed ? "Complete" : "Not yet complete";
+            }
+            catch (Exception e) { result.detail = e.Message; }
+            return result;
+        }).ToArray();
+    }
+
+    private static string PropertyValue(SerializedProperty p)
+    {
+        switch (p.propertyType)
+        {
+            case SerializedPropertyType.Integer: return p.longValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            case SerializedPropertyType.Float: return p.doubleValue.ToString("G", System.Globalization.CultureInfo.InvariantCulture);
+            case SerializedPropertyType.Boolean: return p.boolValue ? "true" : "false";
+            case SerializedPropertyType.String: return p.stringValue;
+            case SerializedPropertyType.Enum: return p.enumValueIndex >= 0 && p.enumValueIndex < p.enumNames.Length ? p.enumNames[p.enumValueIndex] : p.enumValueIndex.ToString();
+            case SerializedPropertyType.Vector3: return p.vector3Value.ToString("F3");
+            case SerializedPropertyType.ObjectReference: return p.objectReferenceValue == null ? "null" : p.objectReferenceValue.name;
+            default: return "<unsupported>";
+        }
+    }
+
+    private static Sample Snapshot(Command c)
+    {
+        var o = Resolve(c.target);
+        var values = new List<string>();
+        var components = o.GetComponents<Component>().Where(x => x != null).ToArray();
+        foreach (var component in components)
+        {
+            if (!string.IsNullOrEmpty(c.component) && component.GetType().Name != c.component) continue;
+            if (!(component is MonoBehaviour) && string.IsNullOrEmpty(c.component)) continue;
+            var iterator = new SerializedObject(component).GetIterator();
+            bool enter = true;
+            while (iterator.NextVisible(enter) && values.Count < 100)
+            {
+                enter = false;
+                if (iterator.propertyPath == "m_Script") continue;
+                values.Add(component.GetType().Name + "." + iterator.propertyPath + "=" + PropertyValue(iterator));
+            }
+        }
+        var rb = o.GetComponent<Rigidbody>();
+        var controller = o.GetComponent<CharacterController>();
+        if (controller != null) values.Add("CharacterController.isGrounded=" + controller.isGrounded);
+        return new Sample { target = HierarchyPath(o), scene = o.scene.name, playing = EditorApplication.isPlaying,
+            active = o.activeInHierarchy, position = o.transform.position, rotation = o.transform.eulerAngles,
+            scale = o.transform.localScale, velocity = rb != null ? rb.linearVelocity :
+                controller != null ? controller.velocity : Vector3.zero,
+            components = components.Select(x => x.GetType().Name).ToArray(), values = values.ToArray() };
+    }
+
+    private static void Capture(Command c)
+    {
+        // Screen pixels are only read on explicit request, with Unity in foreground.
+        if (c.kind != "scene" && c.kind != "game" && c.kind != "inspector")
+            throw new ArgumentException("Capture kind must be scene, game, or inspector");
+        if (!UnityTutorPing.IsUnityForeground()) { Reply(c, "WAIT_FOCUS", "Focus Unity and retry"); return; }
+        EditorWindow window = c.kind == "scene" ? SceneView.lastActiveSceneView :
+            Resources.FindObjectsOfTypeAll<EditorWindow>().FirstOrDefault(w =>
+                w.GetType().Name == (c.kind == "game" ? "GameView" : "InspectorWindow"));
+        if (window == null) throw new ArgumentException("Requested window is unavailable");
+        if (EditorWindow.focusedWindow != window) { Reply(c, "WAIT_FOCUS", "Focus the requested editor tab and retry"); return; }
+        Rect rect = window.position;
+        int width = Mathf.RoundToInt(rect.width), height = Mathf.RoundToInt(rect.height);
+        if (width <= 0 || height <= 0 || width > 8192 || height > 8192 || (long)width * height > 25000000)
+            throw new ArgumentException("Invalid screenshot dimensions");
+        var pixels = UnityEditorInternal.InternalEditorUtility.ReadScreenPixel(rect.position, width, height);
+        if (pixels == null || pixels.Length != width * height) throw new InvalidOperationException("Unexpected screenshot pixel count");
+        var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+        string file = c.id + ".png";
+        try { texture.SetPixels(pixels); texture.Apply(); File.WriteAllBytes(Path.Combine(Root, file), texture.EncodeToPNG()); }
+        finally { Object.DestroyImmediate(texture); }
+        var result = State(c, "OK"); result.file = file; Reply(c, result);
+    }
+
+    private static void Play(Command c)
+    {
+        switch (c.kind)
+        {
+            case "start":
+                if (Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).isDirty))
+                    throw new InvalidOperationException("Save your scenes before starting Play mode");
+                EditorApplication.isPlaying = true; break;
+            case "stop": EditorApplication.isPlaying = false; break;
+            case "pause":
+                if (!EditorApplication.isPlaying) throw new InvalidOperationException("Not in Play mode");
+                EditorApplication.isPaused = true; break;
+            case "resume":
+                if (!EditorApplication.isPlaying) throw new InvalidOperationException("Not in Play mode");
+                EditorApplication.isPaused = false; break;
+            case "step":
+                if (!EditorApplication.isPlaying || !EditorApplication.isPaused) throw new InvalidOperationException("Pause Play mode first");
+                EditorApplication.Step(); break;
+            default: throw new ArgumentException("Unknown Play action");
+        }
+        Reply(c, "REQUESTED", c.kind);
+    }
+
+    private static string AssetPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("Assets/", StringComparison.Ordinal) ||
+            path.Contains("..") || path.Contains("\\") || path.Contains(":"))
+            throw new ArgumentException("Expected a project-relative Assets/ path");
+        return path;
+    }
+
+    private static string NewAssetPath(string path)
+    {
+        path = AssetPath(path);
+        string directory = Path.GetDirectoryName(path).Replace('\\','/');
+        if (!AssetDatabase.IsValidFolder(directory)) throw new ArgumentException("Destination folder does not exist");
+        string physical = Path.Combine(Path.GetDirectoryName(Application.dataPath), path);
+        if (File.Exists(physical) || Directory.Exists(physical) || File.Exists(physical + ".meta"))
+            throw new IOException("Destination exists; will not overwrite");
+        return path;
+    }
+
+    private static void Insert(Command c)
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Asset insertion requires Edit mode");
+        switch (c.action)
+        {
+            case "primitive":
+                if (!Enum.TryParse<PrimitiveType>(c.kind, true, out var type) || !Enum.IsDefined(typeof(PrimitiveType), type))
+                    throw new ArgumentException("Unknown primitive");
+                var go = GameObject.CreatePrimitive(type);
+                go.name = string.IsNullOrWhiteSpace(c.label) ? type.ToString() : c.label;
+                go.transform.position = c.position; go.transform.localScale = c.scale;
+                Undo.RegisterCreatedObjectUndo(go, "Unity Tutor create primitive");
+                EditorSceneManager.MarkSceneDirty(go.scene);
+                Reply(c, "OK", HierarchyPath(go)); break;
+            case "material":
+                string materialPath = NewAssetPath(c.path);
+                if (!materialPath.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Use .mat");
+                var shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) throw new InvalidOperationException("URP Lit shader not found");
+                var mat = new Material(shader); mat.SetColor("_BaseColor", c.color);
+                AssetDatabase.CreateAsset(mat, materialPath);
+                AssetDatabase.SaveAssets(); Reply(c, "OK", materialPath); break;
+            case "prefab":
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetPath(c.path));
+                if (prefab == null || !PrefabUtility.IsPartOfPrefabAsset(prefab)) throw new ArgumentException("Prefab asset required");
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                Undo.RegisterCreatedObjectUndo(instance, "Unity Tutor instantiate prefab");
+                instance.transform.position = c.position;
+                EditorSceneManager.MarkSceneDirty(instance.scene);
+                Reply(c, "OK", HierarchyPath(instance)); break;
+            case "prefab.create":
+                string prefabPath = NewAssetPath(c.path);
+                if (!prefabPath.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Use .prefab");
+                if (PrefabUtility.SaveAsPrefabAsset(Resolve(c.target), prefabPath) == null)
+                    throw new IOException("Prefab save failed");
+                Reply(c, "OK", prefabPath); break;
+            case "material.apply":
+                var renderer = Resolve(c.target).GetComponent<Renderer>();
+                var applied = AssetDatabase.LoadAssetAtPath<Material>(AssetPath(c.path));
+                if (renderer == null || applied == null) throw new ArgumentException("Renderer and material asset required");
+                Undo.RecordObject(renderer, "Unity Tutor apply material");
+                renderer.sharedMaterial = applied;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+                EditorSceneManager.MarkSceneDirty(renderer.gameObject.scene);
+                Reply(c, "OK", c.target); break;
+            case "import":
+                string dest = NewAssetPath(c.path);
+                string source = c.source;
+                if (string.IsNullOrEmpty(source) || source != Path.GetFileName(source) || source.Contains(":"))
+                    throw new ArgumentException("Source must be a filename staged in Library/UnityTutor/imports");
+                string ext = Path.GetExtension(source).ToLowerInvariant();
+                if (!new[] { ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".tga", ".wav", ".ogg", ".mp3" }.Contains(ext) ||
+                    !string.Equals(Path.GetExtension(dest), ext, StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Unsupported or mismatched asset extension");
+                string staged = Path.Combine(Root, "imports", source);
+                if (!File.Exists(staged)) throw new FileNotFoundException("Staged file not found");
+                if ((File.GetAttributes(staged) & FileAttributes.ReparsePoint) != 0) throw new ArgumentException("Symlink source not allowed");
+                File.Copy(staged, Path.Combine(Path.GetDirectoryName(Application.dataPath), dest), false);
+                AssetDatabase.ImportAsset(dest, ImportAssetOptions.ForceSynchronousImport);
+                if (AssetDatabase.LoadMainAssetAtPath(dest) == null) throw new IOException("Import did not produce an asset");
+                Reply(c, "OK", dest); break;
+        }
+    }
+
+    internal class TutorLessonWindow : EditorWindow
+    {
+        private Vector2 scroll;
+        private double nextRefresh;
+        internal static void Open() => GetWindow<TutorLessonWindow>("Unity Tutor");
+        private void OnInspectorUpdate()
+        {
+            if (EditorApplication.timeSinceStartup < nextRefresh) return;
+            nextRefresh = EditorApplication.timeSinceStartup + .5;
+            checks = Evaluate(lesson); Repaint();
+        }
+        private void OnGUI()
+        {
+            EditorGUILayout.LabelField("Unity Tutor — Lesson", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(checks.Count(x => x.passed) + "/" + checks.Length + " complete");
+            scroll = EditorGUILayout.BeginScrollView(scroll);
+            for (int i = 0; i < lesson.Length && i < checks.Length; i++)
+            {
+                var step = lesson[i]; var check = checks[i];
+                EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+                if (step.kind == "manual")
+                {
+                    bool old = step.manual;
+                    step.manual = EditorGUILayout.ToggleLeft(step.label, step.manual);
+                    if (old != step.manual) SaveLesson();
+                }
+                else EditorGUILayout.LabelField((check.passed ? "[OK] " : "[ ] ") + step.label, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField(check.detail ?? "", EditorStyles.wordWrappedMiniLabel);
+                if (!check.passed && step.kind != "asset" && step.kind != "folder" &&
+                    step.kind != "manual" && GUILayout.Button("Show object"))
+                {
+                    try { BeginGuide(new Command { id = "lesson-guide", action = "hierarchy", target = step.target, seconds = 20, flash = false }); }
+                    catch (Exception e) { ShowNotification(new GUIContent(e.Message)); }
+                }
+                EditorGUILayout.EndVertical();
+            }
+            EditorGUILayout.EndScrollView();
+        }
+    }
+
+    [MenuItem("Tools/Unity Tutor/Lesson")]
+    private static void OpenLesson() => TutorLessonWindow.Open();
+
+    [MenuItem("Tools/Unity Tutor/Toggle Scene Lesson Overlay")]
+    private static void ToggleOverlay()
+    {
+        showLessonOverlay = !showLessonOverlay;
+        SessionState.SetBool("UnityTutor.overlay", showLessonOverlay);
+        SceneView.RepaintAll();
+    }
+}
