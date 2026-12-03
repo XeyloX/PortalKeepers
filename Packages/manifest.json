@@ -1,5 +1,7 @@
 {
   "dependencies": {
+    "com.needle.compilation-visualizer": "https://github.com/needle-tools/compilation-visualizer.git#b98214a52f228ea8923daed94949ceb4b45b7615",
+    "com.oddworm.minieditoriterationprofiler": "https://github.com/pschraut/UnityMiniEditorIterationProfiler.git#dcf8d9b89d1dcba72316f705a2938de969a4a798",
     "com.unity.ai.navigation": "2.0.16",
     "com.unity.cinemachine": "3.1.8",
     "com.unity.collab-proxy": "2.14.0",

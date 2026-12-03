@@ -1,5 +1,19 @@
 {
   "dependencies": {
+    "com.needle.compilation-visualizer": {
+      "version": "https://github.com/needle-tools/compilation-visualizer.git#b98214a52f228ea8923daed94949ceb4b45b7615",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "b98214a52f228ea8923daed94949ceb4b45b7615"
+    },
+    "com.oddworm.minieditoriterationprofiler": {
+      "version": "https://github.com/pschraut/UnityMiniEditorIterationProfiler.git#dcf8d9b89d1dcba72316f705a2938de969a4a798",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "dcf8d9b89d1dcba72316f705a2938de969a4a798"
+    },
     "com.unity.ai.navigation": {
       "version": "2.0.16",
       "depth": 0,
