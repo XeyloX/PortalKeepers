@@ -5,9 +5,7 @@ public class PlayerInteraction : MonoBehaviour
 {
     #region Serialized variables
     [SerializeField] private float interactionRange = 2f;
-    
-    
-
+    [SerializeField] private GameObject interactionPrompt;
     #endregion
     
     #region Varaibles and components
@@ -18,20 +16,23 @@ public class PlayerInteraction : MonoBehaviour
     void Start()
     {
         playerInput = GetComponent<PlayerInput>();
+        interactionPrompt.SetActive(false);
     }
 
     // Update is called once per frame
     void Update()
     {
-        if (playerInput.actions["Interact"].WasPressedThisFrame())
+        IInteractable target = null;
+        bool active = Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, interactionRange) 
+                      && hit.collider.TryGetComponent<IInteractable>(out target);
+        if (interactionPrompt.activeSelf != active)
         {
-            if (Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, interactionRange))
-            {
-                if (hit.collider.TryGetComponent<IInteractable>(out var target))
-                {
-                    target.Interact();
-                }
-            }
+            interactionPrompt.SetActive(active);
+        }
+        
+        if (active && playerInput.actions["Interact"].WasPressedThisFrame())
+        {
+            target.Interact();
         }
     }
 }

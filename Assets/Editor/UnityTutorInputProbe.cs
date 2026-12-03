@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint" && c.kind != "interaction" && c.kind != "interaction-switch") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint" && c.kind != "interaction" && c.kind != "interaction-switch" && c.kind != "interaction-prompt") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -97,7 +97,9 @@ internal static class UnityTutorInputProbe
             throw new InvalidOperationException("Move must be an enabled Vector2 action");
         if (player.actions.FindControlSchemeIndex("Keyboard&Mouse") < 0)
             throw new InvalidOperationException("Keyboard&Mouse scheme missing");
-        bool switchTest=c.kind=="interaction-switch";
+        bool promptTest=c.kind=="interaction-prompt";
+        bool switchTest=c.kind=="interaction-switch" || promptTest;
+        GameObject interactionPrompt=null;
         bool interactionTest = c.kind == "interaction" || switchTest;
         Renderer switchRenderer=null;
         GameObject interactionTarget=null;
@@ -106,6 +108,14 @@ internal static class UnityTutorInputProbe
             var input=player.currentActionMap.FindAction("Interact");
             var behaviour=obj.GetComponents<MonoBehaviour>().FirstOrDefault(b=>b!=null && b.isActiveAndEnabled && b.GetType().Name=="PlayerInteraction");
             var range=behaviour==null?null:new SerializedObject(behaviour).FindProperty("interactionRange");
+            if(promptTest)
+            {
+                var prop=behaviour==null?null:new SerializedObject(behaviour).FindProperty("interactionPrompt");
+                interactionPrompt=prop?.objectReferenceValue as GameObject;
+                if(interactionPrompt==null || interactionPrompt!=UnityTutorTools.Resolve("Canvas/InteractionPrompt") ||
+                    interactionPrompt.GetComponent<RectTransform>()==null)
+                    throw new InvalidOperationException("Prompt reference or RectTransform missing");
+            }
             interactionTarget=UnityTutorTools.Resolve("InteractionTarget");
             var collider=interactionTarget.GetComponent<BoxCollider>();
             if(input==null || !input.enabled || input.type!=InputActionType.Button || range==null ||
@@ -182,7 +192,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
-            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest, interactionTest=interactionTest, interactionTarget=interactionTarget, switchTest=switchTest, switchRenderer=switchRenderer,
+            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest, interactionTest=interactionTest, interactionTarget=interactionTarget, switchTest=switchTest, switchRenderer=switchRenderer, interactionPrompt=interactionPrompt, promptTest=promptTest,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -306,6 +316,8 @@ internal static class UnityTutorInputProbe
         public GameObject interactionTarget, nonInteractable;
         public bool switchTest, switchColorCaptured, switchColorMismatch;
         public Renderer switchRenderer;
+        public GameObject interactionPrompt;
+        public bool promptTest, promptMismatch;
         public Color switchOriginalColor;
         public BoxCollider isolatedInteractionCollider;
         public bool isolatedInteractionColliderEnabled;
@@ -417,6 +429,7 @@ internal static class UnityTutorInputProbe
         {
             probe.interactionLogs=probe.interactionOtherLogs=0;
             probe.switchColorMismatch=false;
+            probe.promptMismatch=false;
             var player=probe.player.transform;
             // All fixture changes are confined to an authorized disposable Play session.
             player.rotation=Quaternion.Euler(0,probe.index==5?270:90,0);
@@ -589,6 +602,9 @@ internal static class UnityTutorInputProbe
             if(Time.timeAsDouble-p.gameStart>.1 && !ColorMatches(color,p.index>=1 && p.index<=6?Color.green:p.switchOriginalColor))
                 p.switchColorMismatch=true;
         }
+        bool expectedPrompt=p.index!=3 && p.index!=5 && p.index<8;
+        if(p.promptTest && Time.timeAsDouble-p.gameStart>.1 &&
+            p.interactionPrompt.activeInHierarchy!=expectedPrompt) p.promptMismatch=true;
         if(Time.timeAsDouble-p.gameStart<.7 || Time.frameCount-p.frame<8)return;
         var t=p.player.transform;
         bool expectedHit=p.index!=3 && p.index!=5;
@@ -602,6 +618,26 @@ internal static class UnityTutorInputProbe
             p.checks.Add(new UnityTutorTools.Check{label=SwitchNames[p.index],
                 passed=fixtureMatches && !p.switchColorMismatch && ColorMatches(observed,expectedColor),
                 detail=$"E held={pressed}; ray hit={(hit?info.collider.name:"none")}; color={observed}; expected={expectedColor}; stable={!p.switchColorMismatch}"});
+            if(p.promptTest)
+            {
+                bool visible=p.interactionPrompt.activeInHierarchy;
+                bool fits=true;
+                string bounds="hidden";
+                if(expectedPrompt && visible)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var rect=p.interactionPrompt.GetComponent<RectTransform>();
+                    var corners=new Vector3[4];rect.GetWorldCorners(corners);
+                    var canvas=rect.GetComponentInParent<Canvas>();
+                    Camera cam=canvas!=null && canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
+                    var screen=corners.Select(c=>RectTransformUtility.WorldToScreenPoint(cam,c)).ToArray();
+                    fits=screen.All(v=>v.x>=0 && v.x<=Screen.width && v.y>=0 && v.y<=Screen.height);
+                    bounds=$"rect={screen[0]}..{screen[2]}; screen={Screen.width}x{Screen.height}";
+                }
+                p.checks.Add(new UnityTutorTools.Check{label=$"Prompt phase {p.index+1}: {(expectedPrompt?"visible":"hidden")}",
+                    passed=fixtureMatches && !p.promptMismatch && visible==expectedPrompt && fits,
+                    detail=$"active={visible}; expected={expectedPrompt}; stable={!p.promptMismatch}; within screen={fits}; {bounds}"});
+            }
             if(++p.index==SwitchNames.Length)p.completed=true;else SetPhase();
             return;
         }
