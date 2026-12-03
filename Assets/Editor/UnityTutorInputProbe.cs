@@ -322,7 +322,8 @@ internal static class UnityTutorInputProbe
         public InputAction lookAction;
         public InputActionAsset lookAsset;
         public UnityEngine.InputSystem.Utilities.ReadOnlyArray<InputDevice>? oldLookDevices;
-        public float orbitStartX, orbitStartY, orbitStartYaw, orbitMaxInput, orbitSumInput;
+        public float orbitStartX, orbitStartY, orbitStartYaw, orbitMaxInput, orbitSumInput, orbitVerticalMouseDelta;
+        public Vector2 orbitVerticalRange;
         public int orbitSamples;
         public Vector3 orbitStartPos, orbitStartCamera;
         public float rotationSpeed, rotationMaxError, rotationTravel, rotationStartError;
@@ -445,6 +446,12 @@ internal static class UnityTutorInputProbe
             probe.orbitMaxInput=probe.orbitSumInput=0;
             probe.orbitStartX=OrbitAxis(probe,"HorizontalAxis");
             probe.orbitStartY=OrbitAxis(probe,"VerticalAxis");
+            var vertical=probe.orbital.GetType().GetField("VerticalAxis").GetValue(probe.orbital);
+            probe.orbitVerticalRange=(Vector2)vertical.GetType().GetField("Range").GetValue(vertical);
+            // The camera can start near either limit after prior tests or Fast Play.
+            // Choose the direction with more travel, without modifying the camera.
+            probe.orbitVerticalMouseDelta=probe.orbitVerticalRange.y-probe.orbitStartY >=
+                probe.orbitStartY-probe.orbitVerticalRange.x ? -10f : 10f;
             probe.orbitStartPos=probe.player.transform.position;
             probe.orbitStartCamera=probe.outputCamera.transform.position;
             probe.orbitStartYaw=probe.outputCamera.transform.eulerAngles.y;
@@ -709,7 +716,7 @@ internal static class UnityTutorInputProbe
     {
         if(!ReferenceEquals(p.brain.GetType().GetProperty("ActiveVirtualCamera").GetValue(p.brain),p.virtualCamera))
             throw new InvalidOperationException("PlayerCamera is not live");
-        var delta=p.index==1?new Vector2(20,0):p.index==2?new Vector2(0,-10):Vector2.zero;
+        var delta=p.index==1?new Vector2(20,0):p.index==2?new Vector2(0,p.orbitVerticalMouseDelta):Vector2.zero;
         // Queue a delta for the following Input System update, rather than changing the orbit fields.
         if(p.orbitSamples<20 && delta!=Vector2.zero)
             InputSystem.QueueDeltaStateEvent(p.mouse.delta,delta);
@@ -733,7 +740,12 @@ internal static class UnityTutorInputProbe
         {
             case 0: label="Idle orbit stable"; ok=Mathf.Abs(dx)<.1f && Mathf.Abs(dy)<.1f && movement.magnitude<.1f; break;
             case 1: label="Mouse X drives horizontal orbit"; ok=p.orbitMaxInput>10 && dx>40 && Mathf.Abs(dx-p.orbitSumInput*.2f)<3 && Mathf.Abs(dy)<.5f && Mathf.Abs(Mathf.DeltaAngle(p.orbitStartYaw,p.outputCamera.transform.eulerAngles.y))>35; break;
-            case 2: label="Mouse Y drives vertical orbit"; ok=p.orbitMaxInput>5 && dy>15 && Mathf.Abs(dy-Mathf.Min(60-p.orbitStartY,-p.orbitSumInput*.2f))<3 && Mathf.Abs(dx)<.5f; break;
+            case 2:
+                label="Mouse Y drives vertical orbit";
+                float expectedY=Mathf.Clamp(p.orbitStartY-p.orbitSumInput*.2f,p.orbitVerticalRange.x,p.orbitVerticalRange.y)-p.orbitStartY;
+                ok=p.orbitMaxInput>5 && Mathf.Abs(expectedY)>15 && Mathf.Abs(dy)>15 &&
+                    Mathf.Abs(dy-expectedY)<3 && Mathf.Abs(dx)<.5f;
+                break;
             case 3: label="W follows orbited camera"; ok=movement.magnitude>1 && Vector3.Dot(movement.normalized,forward)>.95f && p.action.ReadValue<Vector2>().y>.95f && Vector3.Dot(p.player.transform.forward,forward)>.95f && Mathf.Abs(dx)<.1f && Mathf.Abs(dy)<.1f; break;
             default: label="Released mouse and movement stay idle"; ok=Mathf.Abs(dx)<.1f && Mathf.Abs(dy)<.1f && movement.magnitude<.15f && p.action.ReadValue<Vector2>().magnitude<.03f; break;
         }

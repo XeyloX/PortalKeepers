@@ -94,6 +94,17 @@ internal static class UnityTutorTools
         Application.logMessageReceived += OnLog;
         AssemblyReloadEvents.beforeAssemblyReload += () => { ClearGuide(); Application.logMessageReceived -= OnLog; };
         EditorApplication.quitting += ClearGuide;
+        // Fast Play mode retains editor statics. Keep console evidence session-local
+        // and release transient scene references at both Play mode boundaries.
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == PlayModeStateChange.ExitingEditMode) Logs.Clear();
+            if (state == PlayModeStateChange.ExitingEditMode || state == PlayModeStateChange.ExitingPlayMode)
+            {
+                ClearGuide();
+                UnityTutorPing.CancelAssetPing();
+            }
+        };
     }
 
     private static void OnLog(string message, string stack, LogType type)
@@ -205,6 +216,7 @@ internal static class UnityTutorTools
             case "input.test": UnityTutorInputProbe.Begin(c); break;
             case "input.cancel": UnityTutorInputProbe.Cancel(); Reply(c, "OK"); break;
             case "play": Play(c); break;
+            case "play.reload": PlayReload(c); break;
             case "primitive": case "material": case "prefab": case "prefab.create": case "material.apply": case "import":
                 Insert(c); break;
             default: throw new ArgumentException("Unknown action: " + c.action);
@@ -811,6 +823,26 @@ internal static class UnityTutorTools
         try { texture.SetPixels(pixels); texture.Apply(); File.WriteAllBytes(Path.Combine(Root, file), texture.EncodeToPNG()); }
         finally { Object.DestroyImmediate(texture); }
         var result = State(c, "OK"); result.file = file; Reply(c, result);
+    }
+
+    // Fixed, reversible options; never disable scene reload or mutate settings
+    // in a dirty scene or during a Play transition.
+    private static void PlayReload(Command c)
+    {
+        if (c.kind != "status")
+        {
+            if (!c.approved || EditorApplication.isPlayingOrWillChangePlaymode ||
+                Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).isDirty))
+                throw new InvalidOperationException("Reload change requires approval and clean Edit mode");
+            if (c.kind != "fast" && c.kind != "default")
+                throw new ArgumentException("Expected status, fast or default");
+            EditorSettings.enterPlayModeOptionsEnabled = true;
+            EditorSettings.enterPlayModeOptions = c.kind == "fast" ?
+                EnterPlayModeOptions.DisableDomainReload : EnterPlayModeOptions.None;
+            AssetDatabase.SaveAssets();
+        }
+        var options=EditorSettings.enterPlayModeOptionsEnabled ? EditorSettings.enterPlayModeOptions : EnterPlayModeOptions.None;
+        Reply(c, "OK", $"Domain reload={!options.HasFlag(EnterPlayModeOptions.DisableDomainReload)}; scene reload={!options.HasFlag(EnterPlayModeOptions.DisableSceneReload)}");
     }
 
     private static void Play(Command c)

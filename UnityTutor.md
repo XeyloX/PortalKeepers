@@ -32,6 +32,7 @@ are still accepted. Default manual README ping is 20 seconds.
 | console | optional kind (Log, Warning, Error, Assert, Exception) |
 | capture | kind: scene, game or inspector; requires requested tab focused and visible |
 | play | kind: start, stop, pause, resume, step; start refuses dirty scenes |
+| play.reload | kind: status, fast or default; changes require approved=true and clean Edit mode |
 | primitive | kind: Cube, Sphere, Capsule, Plane etc; label, position, scale |
 | material | path (new .mat under Assets), color (r/g/b/a) |
 | material.apply | target, path (existing material) |
@@ -65,6 +66,11 @@ Hide the overlay without deleting lesson progress using its button or menu.
   and visible serialized fields, not arbitrary private C# state. Monitor and
   lessons survive script domain reload via SessionState.
 - Play transitions report REQUESTED; query status to confirm actual state.
+- Portal Keepers uses Fast Play mode (domain reload disabled, scene reload enabled).
+  This does not skip recompilation or script-change domain reloads. Runtime static fields
+  and static event subscriptions need explicit reset/cleanup as new gameplay systems are added.
+  The bridge clears session logs and transient guides at Play boundaries and cancels active input probes.
+  Use play.reload with kind default and approved=true to restore both reloads when investigating state leakage.
 - A new guide supersedes an existing guide; no simultaneous guide queue.
 - Do not claim runtime success without matching response evidence.
 
