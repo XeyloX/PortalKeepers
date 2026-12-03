@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint" && c.kind != "interaction") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -97,6 +97,21 @@ internal static class UnityTutorInputProbe
             throw new InvalidOperationException("Move must be an enabled Vector2 action");
         if (player.actions.FindControlSchemeIndex("Keyboard&Mouse") < 0)
             throw new InvalidOperationException("Keyboard&Mouse scheme missing");
+        bool interactionTest = c.kind == "interaction";
+        GameObject interactionTarget=null;
+        if(interactionTest)
+        {
+            var input=player.currentActionMap.FindAction("Interact");
+            var behaviour=obj.GetComponents<MonoBehaviour>().FirstOrDefault(b=>b!=null && b.isActiveAndEnabled && b.GetType().Name=="PlayerInteraction");
+            var range=behaviour==null?null:new SerializedObject(behaviour).FindProperty("interactionRange");
+            interactionTarget=UnityTutorTools.Resolve("InteractionTarget");
+            var collider=interactionTarget.GetComponent<BoxCollider>();
+            if(input==null || !input.enabled || input.type!=InputActionType.Button || range==null ||
+                range.propertyType!=SerializedPropertyType.Float || Mathf.Abs(range.floatValue-2f)>.001f ||
+                collider==null || !collider.enabled || !interactionTarget.activeInHierarchy ||
+                obj.GetComponent<CharacterController>()==null)
+                throw new InvalidOperationException("Interaction probe requires Interact, PlayerInteraction range 2, and active InteractionTarget collider");
+        }
         bool sprintTest = c.kind == "sprint";
         if(sprintTest)
         {
@@ -157,7 +172,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
-            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest,
+            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest, interactionTest=interactionTest, interactionTarget=interactionTarget,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -219,6 +234,29 @@ internal static class UnityTutorInputProbe
                 probe.oldOffset = (Vector3)field.GetValue(follow);
                 field.SetValue(follow, new Vector3(-7,4,0));
             }
+            if(interactionTest)
+            {
+                probe.interactionOldPosition=interactionTarget.transform.position;
+                probe.interactionOldRotation=obj.transform.rotation;
+                probe.interactionPoseCaptured=true;
+                Application.logMessageReceived+=InteractionLog;
+            }
+            // Keep the new interaction fixture from obstructing existing free-movement
+            // measurements. Restore the collider even if a probe is interrupted.
+            if(sprintTest || orbitTest)
+            {
+                var fixture=GameObject.Find("InteractionTarget");
+                if(fixture!=null)
+                {
+                    probe.isolatedInteractionCollider=fixture.GetComponent<BoxCollider>();
+                    if(probe.isolatedInteractionCollider!=null)
+                    {
+                        probe.isolatedInteractionColliderEnabled=probe.isolatedInteractionCollider.enabled;
+                        probe.isolatedInteractionCollider.enabled=false;
+                        Physics.SyncTransforms();
+                    }
+                }
+            }
             InstallSampler();
             SetPhase();
             UnityTutorTools.Reply(c, UnityTutorTools.State(c, "RUNNING", "Virtual keyboard; no OS input"));
@@ -248,7 +286,13 @@ internal static class UnityTutorInputProbe
         public bool wallTest, touchedWall, penetratedWall;
         public bool cameraTest;
         public bool rotationTest;
-        public bool jumpTest, sprintTest;
+        public bool jumpTest, sprintTest, interactionTest, interactionPoseCaptured;
+        public GameObject interactionTarget;
+        public BoxCollider isolatedInteractionCollider;
+        public bool isolatedInteractionColliderEnabled;
+        public Vector3 interactionOldPosition;
+        public Quaternion interactionOldRotation;
+        public int interactionLogs, interactionOtherLogs;
         public float jumpHeight, jumpBase, jumpPeak, jumpLastY, jumpMaxDt;
         public double jumpStart, jumpLanded;
         public int jumpPhase, jumpFrames;
@@ -349,6 +393,17 @@ internal static class UnityTutorInputProbe
         probe.relativeFrames = 0;
         probe.rotationMaxError=probe.rotationTravel=0;
         probe.rotationSteps=0;
+        if(probe.interactionTest)
+        {
+            probe.interactionLogs=probe.interactionOtherLogs=0;
+            var player=probe.player.transform;
+            // All fixture changes are confined to an authorized disposable Play session.
+            player.rotation=Quaternion.Euler(0,probe.index==5?270:90,0);
+            probe.interactionTarget.transform.position=player.position+Vector3.right*(probe.index==3?4f:1.5f);
+            Physics.SyncTransforms();
+            InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState(probe.index%2==1?new[]{Key.E}:Array.Empty<Key>()));
+            return;
+        }
         if(probe.sprintTest)
         {
             InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState(SprintKeys[probe.index]));
@@ -393,6 +448,7 @@ internal static class UnityTutorInputProbe
         else p.sawBackground = true;
         if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
             throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
+        if (p.interactionTest) { InteractionTick(p); return; }
         if (p.sprintTest) { SprintTick(p); return; }
         if (p.jumpTest) { JumpTick(p); return; }
         if (p.cameraTest) { CameraTick(p); return; }
@@ -464,6 +520,38 @@ internal static class UnityTutorInputProbe
             InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
         }
         else SetPhase();
+    }
+    private static void InteractionLog(string message,string stack,LogType type)
+    {
+        var p=probe;
+        if(p==null || !p.interactionTest || type!=LogType.Log)return;
+        if(message=="InteractionTarget")p.interactionLogs++;
+        else if(stack.Contains("PlayerInteraction:Update") || stack.Contains("PlayerInteraction.Update"))p.interactionOtherLogs++;
+    }
+    private static readonly string[] InteractionNames={"No input does not interact","Press and hold E logs one hit","Release does not interact","Out of range does not hit","Release before facing test","Facing away does not hit","Release before repeat","New press facing target hits again"};
+    private static void InteractionTick(Probe p)
+    {
+        var input=p.player.currentActionMap.FindAction("Interact");
+        bool pressed=p.index%2==1;
+        if(input.IsPressed()!=pressed || !p.player.GetComponent<CharacterController>().isGrounded)
+        {
+            if(EditorApplication.timeSinceStartup-p.phaseStart>4)throw new InvalidOperationException("Interaction input/ground mismatch");
+            return;
+        }
+        if(!p.sampling)
+        {
+            p.sampling=true;p.gameStart=Time.timeAsDouble;p.frame=Time.frameCount;
+        }
+        if(Time.timeAsDouble-p.gameStart<.7 || Time.frameCount-p.frame<8)return;
+        var t=p.player.transform;
+        bool expectedHit=p.index!=3 && p.index!=5;
+        bool hit=Physics.Raycast(t.position,t.forward,out RaycastHit info,2f);
+        bool fixtureMatches=expectedHit?hit && info.collider.gameObject==p.interactionTarget:!hit;
+        int expectedLogs=p.index==1||p.index==7?1:0;
+        p.checks.Add(new UnityTutorTools.Check{label=InteractionNames[p.index],
+            passed=fixtureMatches && p.interactionLogs==expectedLogs && p.interactionOtherLogs==0,
+            detail=$"E held={pressed}; ray hit={(hit?info.collider.name:"none")}; target logs={p.interactionLogs}; expected={expectedLogs}; other interaction logs={p.interactionOtherLogs}"});
+        if(++p.index==InteractionNames.Length)p.completed=true;else SetPhase();
     }
     private static void SprintTick(Probe p)
     {
@@ -841,6 +929,22 @@ internal static class UnityTutorInputProbe
         var errors = new List<string>();
         void Cleanup(Action a) { try { a(); } catch(Exception e) { errors.Add(e.Message); } }
         Cleanup(()=> PlayerLoop.SetPlayerLoop(RemoveSampler(PlayerLoop.GetCurrentPlayerLoop())));
+        Cleanup(()=> {if(p.interactionTest)Application.logMessageReceived-=InteractionLog;});
+        Cleanup(()=> {
+            if(p.isolatedInteractionCollider!=null)
+            {
+                p.isolatedInteractionCollider.enabled=p.isolatedInteractionColliderEnabled;
+                Physics.SyncTransforms();
+            }
+        });
+        Cleanup(()=> {
+            if(p.interactionPoseCaptured)
+            {
+                if(p.interactionTarget!=null)p.interactionTarget.transform.position=p.interactionOldPosition;
+                if(p.player!=null)p.player.transform.rotation=p.interactionOldRotation;
+                Physics.SyncTransforms();
+            }
+        });
         Cleanup(()=> {if(p.lookRestricted && p.lookAsset!=null)p.lookAsset.devices=p.oldLookDevices;});
         Cleanup(()=> { if(p.follow!=null && p.followOffset!=null) p.followOffset.SetValue(p.follow,p.oldOffset); });
         Cleanup(()=> { if (p.keyboard != null && p.keyboard.added) InputSystem.RemoveDevice(p.keyboard); });

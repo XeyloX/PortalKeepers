@@ -14,7 +14,7 @@ public class PlayerMovement : MonoBehaviour
 
     #endregion
 
-    #region Varaibles
+    #region Varaibles and components
     private float gravity = -9.81f;
     private float verticalVelocity = 0f;
     
@@ -52,7 +52,7 @@ public class PlayerMovement : MonoBehaviour
         {
             currentSpeed = sprintSpeed;
         }
-        else if  (currentSpeed >= sprintSpeed)
+        else
         {
             currentSpeed = walkSpeed;
         }
