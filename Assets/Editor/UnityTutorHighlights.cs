@@ -13,7 +13,7 @@ internal static class UnityTutorHighlights
     const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     static readonly Type InspectorType = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
     static readonly Dictionary<VisualElement,VisualElement> Borders = new();
-    static readonly List<VisualElement> RectBorders = new();
+    static readonly Dictionary<(VisualElement root, Rect rect),VisualElement> RectBorders = new();
     static readonly Color Tint = new Color(1,.75f,.25f,.85f);
     internal static int Count => Borders.Count + RectBorders.Count;
     internal static IEnumerable<VisualElement> Walk(VisualElement root)
@@ -62,13 +62,30 @@ internal static class UnityTutorHighlights
     {
         foreach(var b in Borders.Values) b.RemoveFromHierarchy();
         Borders.Clear();
-        foreach(var b in RectBorders) b.RemoveFromHierarchy();
+        foreach(var b in RectBorders.Values) b.RemoveFromHierarchy();
         RectBorders.Clear();
+    }
+    // Reconcile persistent outlines after resolving every field. The IMGUI resolver
+    // repaints synchronously, so removing outlines before resolution causes visible flashing.
+    static void OutlineRect(VisualElement root, Rect rect, HashSet<(VisualElement root, Rect rect)> keep)
+    {
+        var key=(root,rect);
+        keep.Add(key);
+        if(RectBorders.TryGetValue(key,out var current) && current.parent==root) return;
+        var b=NewBorder();
+        b.style.left=rect.x;b.style.top=rect.y;b.style.width=rect.width;b.style.height=rect.height;
+        root.hierarchy.Add(b);
+        RectBorders[key]=b;
+    }
+    static void PruneRects(HashSet<(VisualElement root, Rect rect)> keep)
+    {
+        foreach(var key in RectBorders.Keys.Where(k=>!keep.Contains(k)).ToArray())
+        { RectBorders[key].RemoveFromHierarchy(); RectBorders.Remove(key); }
     }
     // Tutorial Framework is a version-pinned IMGUI rectangle resolver only. Never call Mask().
     static Type PackageType(string name) => AppDomain.CurrentDomain.GetAssemblies()
         .Select(a=>a.GetType("Unity.Tutorials.Core.Editor."+name)).FirstOrDefault(t=>t!=null);
-    static string Imgui(EditorWindow[] windows,Component c,string path)
+    static string Imgui(EditorWindow[] windows,Component c,string path,HashSet<(VisualElement root, Rect rect)> keep)
     {
         var selector=PackageType("GuiControlSelector");
         var view=PackageType("UnmaskedView");
@@ -98,17 +115,14 @@ internal static class UnityTutorHighlights
             foreach(Rect rect in rects)
             {
                 if(rect.width<1 || rect.height<1 || !new Rect(0,0,root.layout.width,root.layout.height).Overlaps(rect))continue;
-                var b=NewBorder();
-                b.style.left=rect.x;b.style.top=rect.y;b.style.width=rect.width;b.style.height=rect.height;
-                root.hierarchy.Add(b);RectBorders.Add(b);count++;
+                OutlineRect(root,rect,keep);count++;
             }
         }
         return count==0 ? "Not visible — open or expand the Inspector" : (bool)args[1] ? "Parent highlight — expand the field" : "Exact";
     }
     internal static string[] Refresh(UnityTutorQueue.PingStep[] pings)
     {
-        foreach(var b in RectBorders)b.RemoveFromHierarchy();
-        RectBorders.Clear();
+        var keepRects=new HashSet<(VisualElement root, Rect rect)>();
         var keep=new HashSet<VisualElement>();
         var result=new string[pings.Length];
         try
@@ -129,7 +143,7 @@ internal static class UnityTutorHighlights
                     // Do not use IMGUI fallback for an off-screen UI Toolkit property.
                     if(!nodes.Any(e=>Matches(e,ping.property)) && target.GetComponents(component.GetType()).Length==1)
                     {
-                        result[i]=Imgui(windows,component,ping.property);
+                        result[i]=Imgui(windows,component,ping.property,keepRects);
                         if(result[i]=="Exact" || result[i].StartsWith("Parent highlight"))continue;
                     }
                     var parent=ping.property;
@@ -145,6 +159,7 @@ internal static class UnityTutorHighlights
             }
             foreach(var field in Borders.Keys.Where(e=>!keep.Contains(e)).ToArray())
             { Borders[field].RemoveFromHierarchy(); Borders.Remove(field); }
+            PruneRects(keepRects);
             return result;
         }
         catch{Clear();throw;}

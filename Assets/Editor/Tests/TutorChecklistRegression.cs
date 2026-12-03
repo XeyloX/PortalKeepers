@@ -89,6 +89,32 @@ public class TutorChecklistRegression
             Assert.That(parent.Children().Single(),Is.SameAs(unrelated));
         }finally{Call(Highlights,"Clear");}
     }
+    [Test] public void ImguiOutlinesPersistAcrossRefreshAndPruneIndividually()
+    {
+        var root=new VisualElement();
+        var first=new Rect(0,0,100,20);var second=new Rect(0,20,100,20);
+        var keep=new HashSet<(VisualElement root,Rect rect)>();
+        try
+        {
+            Call(Highlights,"OutlineRect",root,first,keep);
+            Call(Highlights,"OutlineRect",root,second,keep);
+            var initial=root.Children().ToArray();
+            Assert.That(initial.Length,Is.EqualTo(2));
+            keep.Clear();
+            Call(Highlights,"OutlineRect",root,first,keep);
+            Call(Highlights,"OutlineRect",root,second,keep);
+            Call(Highlights,"PruneRects",keep);
+            Assert.That(root.Children().ToArray(),Is.EqualTo(initial));
+            keep.Clear();
+            Call(Highlights,"OutlineRect",root,second,keep);
+            Call(Highlights,"PruneRects",keep);
+            Assert.That(root.Children().Single(),Is.SameAs(initial[1]));
+            Assert.That(initial[1].pickingMode,Is.EqualTo(PickingMode.Ignore));
+            Call(Highlights,"Clear");
+            Assert.That(root.Children(),Is.Empty);
+        }
+        finally{Call(Highlights,"Clear");}
+    }
     [Test] public void BindingPathsAreExactAndVirtualizedChildrenTraversed()
     {
         var root=new ListView();var e=new FloatField{bindingPath="HorizontalAxis.Range.x"};root.hierarchy.Add(e);

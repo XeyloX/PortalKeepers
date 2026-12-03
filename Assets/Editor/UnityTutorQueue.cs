@@ -320,7 +320,7 @@ internal static class UnityTutorQueue
             string pingKey = string.Join("|", pings.Select(p => p.target + "/" + p.component + "/" + p.property));
             if (pingKey != lastPingKey)
             {
-                Highlighter.Stop(); UnityTutorHighlights.Clear(); exact = false; nextPing = 0; hasAnchor = false;
+                Highlighter.Stop(); exact = false; nextPing = 0; hasAnchor = false;
                 lastPingKey = pingKey;
             }
             pingTarget = ping?.target; pingProperty = ping?.property; pingLabel = ping?.label;
