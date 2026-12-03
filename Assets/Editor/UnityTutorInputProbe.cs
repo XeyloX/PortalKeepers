@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -97,6 +97,19 @@ internal static class UnityTutorInputProbe
             throw new InvalidOperationException("Move must be an enabled Vector2 action");
         if (player.actions.FindControlSchemeIndex("Keyboard&Mouse") < 0)
             throw new InvalidOperationException("Keyboard&Mouse scheme missing");
+        bool sprintTest = c.kind == "sprint";
+        if(sprintTest)
+        {
+            var sprint=player.currentActionMap.FindAction("Sprint");
+            var movement=obj.GetComponents<MonoBehaviour>().FirstOrDefault(b=>b!=null && b.GetType().Name=="PlayerMovement");
+            var so=movement==null?null:new SerializedObject(movement);
+            var walk=so?.FindProperty("walkSpeed");var run=so?.FindProperty("sprintSpeed");
+            if(sprint==null || !sprint.enabled || sprint.type!=InputActionType.Button ||
+                walk==null || walk.propertyType!=SerializedPropertyType.Float || Mathf.Abs(walk.floatValue-3f)>.001f ||
+                run==null || run.propertyType!=SerializedPropertyType.Float || Mathf.Abs(run.floatValue-6f)>.001f ||
+                obj.GetComponent<CharacterController>()==null)
+                throw new InvalidOperationException("Sprint probe requires enabled Sprint, CharacterController, walkSpeed 3 and sprintSpeed 6");
+        }
         bool jumpTest = c.kind == "jump";
         float jumpHeight=0;
         if(jumpTest)
@@ -144,7 +157,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
-            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight,
+            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -235,7 +248,7 @@ internal static class UnityTutorInputProbe
         public bool wallTest, touchedWall, penetratedWall;
         public bool cameraTest;
         public bool rotationTest;
-        public bool jumpTest;
+        public bool jumpTest, sprintTest;
         public float jumpHeight, jumpBase, jumpPeak, jumpLastY, jumpMaxDt;
         public double jumpStart, jumpLanded;
         public int jumpPhase, jumpFrames;
@@ -321,6 +334,10 @@ internal static class UnityTutorInputProbe
     private static readonly Key[][] RotationKeys = { Array.Empty<Key>(), new[]{Key.D}, new[]{Key.A}, new[]{Key.S}, new[]{Key.W}, new[]{Key.W,Key.D}, Array.Empty<Key>() };
     private static readonly Vector2[] RotationDirections = { Vector2.zero, Vector2.right, Vector2.left, Vector2.down, Vector2.up, new Vector2(1,1).normalized, Vector2.zero };
     private static readonly string[] RotationNames = {"Idle", "Turn right", "Reverse left", "Face backward", "Face forward", "Diagonal facing", "Release and hold facing"};
+    private static readonly Key[][] SprintKeys = {Array.Empty<Key>(),new[]{Key.D},new[]{Key.D,Key.LeftShift},new[]{Key.D},new[]{Key.LeftShift},new[]{Key.A,Key.S,Key.LeftShift},Array.Empty<Key>()};
+    private static readonly Vector2[] SprintDirections = {Vector2.zero,Vector2.right,Vector2.right,Vector2.right,Vector2.zero,new Vector2(-1,-1).normalized,Vector2.zero};
+    private static readonly float[] SprintSpeeds = {0,3,6,3,0,6,0};
+    private static readonly string[] SprintNames = {"Idle","Walk","Hold Shift to sprint","Release Shift while walking","Shift without movement","Diagonal sprint","Release all input"};
     private static void SetPhase()
     {
         probe.sampling = false;
@@ -332,6 +349,11 @@ internal static class UnityTutorInputProbe
         probe.relativeFrames = 0;
         probe.rotationMaxError=probe.rotationTravel=0;
         probe.rotationSteps=0;
+        if(probe.sprintTest)
+        {
+            InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState(SprintKeys[probe.index]));
+            return;
+        }
         if(probe.jumpTest)
         {
             InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState());
@@ -371,6 +393,7 @@ internal static class UnityTutorInputProbe
         else p.sawBackground = true;
         if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
             throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
+        if (p.sprintTest) { SprintTick(p); return; }
         if (p.jumpTest) { JumpTick(p); return; }
         if (p.cameraTest) { CameraTick(p); return; }
         if (p.orbitTest) { OrbitTick(p); return; }
@@ -441,6 +464,35 @@ internal static class UnityTutorInputProbe
             InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
         }
         else SetPhase();
+    }
+    private static void SprintTick(Probe p)
+    {
+        var cc=p.player.GetComponent<CharacterController>();
+        var sprint=p.player.currentActionMap.FindAction("Sprint");
+        var actual=p.action.ReadValue<Vector2>();
+        var expected=SprintDirections[p.index];
+        bool held=SprintKeys[p.index].Contains(Key.LeftShift);
+        var pos=p.player.transform.position;
+        if((actual-expected).magnitude>.03f || sprint.IsPressed()!=held || !cc.isGrounded)
+        {
+            p.sampling=false;
+            if(EditorApplication.timeSinceStartup-p.phaseStart>4)
+                throw new InvalidOperationException(SprintNames[p.index]+": input or ground condition not reached");
+            return;
+        }
+        if(!p.sampling)
+        {
+            p.sampling=true;p.position=pos;p.gameStart=Time.timeAsDouble;p.frame=Time.frameCount;
+            return;
+        }
+        double elapsed=Time.timeAsDouble-p.gameStart;
+        if(elapsed<.35 || Time.frameCount-p.frame<8)return;
+        var velocity=Vector3.ProjectOnPlane(pos-p.position,Vector3.up)/(float)elapsed;
+        float speed=velocity.magnitude;
+        bool pass=Mathf.Abs(speed-SprintSpeeds[p.index])<.25f;
+        p.checks.Add(new UnityTutorTools.Check{label=SprintNames[p.index],passed=pass,
+            detail=$"Measured {speed:F3} m/s; expected {SprintSpeeds[p.index]:F1}; Sprint held={held}; Move={actual:F3}; frames={Time.frameCount-p.frame}"});
+        if(++p.index==SprintKeys.Length)p.completed=true;else SetPhase();
     }
     // Observe actual post-Update movement with virtual keyboard input only.
     private static void JumpTick(Probe p)

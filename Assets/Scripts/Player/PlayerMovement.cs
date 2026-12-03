@@ -7,8 +7,9 @@ public class PlayerMovement : MonoBehaviour
     #region Serialized varaiables
     [SerializeField] private float rotationSpeed = 720f;
     [SerializeField] private float jumpHeight = 1.5f;
-    [SerializeField] private float speed = 3f;
-
+    [SerializeField] private float walkSpeed = 3f;
+    [SerializeField] private float sprintSpeed = 6f;
+    private float currentSpeed = 0f;
     
 
     #endregion
@@ -28,6 +29,7 @@ public class PlayerMovement : MonoBehaviour
         playerInput = GetComponent<PlayerInput>();
         controller = GetComponent<CharacterController>();
         cameraTransform = Camera.main.transform;
+        currentSpeed = walkSpeed;
     }
 
     // Update is called once per frame
@@ -44,6 +46,19 @@ public class PlayerMovement : MonoBehaviour
         Vector3 direction = input.x * cameraRight + input.y  * cameraForward;
         #endregion
 
+        #region Sprint
+
+        if (playerInput.actions["Sprint"].IsPressed())
+        {
+            currentSpeed = sprintSpeed;
+        }
+        else if  (currentSpeed >= sprintSpeed)
+        {
+            currentSpeed = walkSpeed;
+        }
+        
+
+        #endregion
         #region Jump
         bool jumped = playerInput.actions["Jump"].WasPressedThisFrame();
         if (controller.isGrounded && jumped)
@@ -53,6 +68,7 @@ public class PlayerMovement : MonoBehaviour
         
 
         #endregion
+        
         #region Rotation
         if (direction.sqrMagnitude > 0.001f)
         {
@@ -71,7 +87,7 @@ public class PlayerMovement : MonoBehaviour
         #endregion
         
         #region Calculate movement
-        float distance = speed * Time.deltaTime;
+        float distance = currentSpeed * Time.deltaTime;
         Vector3 movement = direction * distance;
         movement.y = verticalVelocity * Time.deltaTime;
         controller.Move(movement);
