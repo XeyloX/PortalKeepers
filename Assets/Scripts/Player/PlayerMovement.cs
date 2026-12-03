@@ -3,6 +3,16 @@ using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
+    #region Serialized fields
+    [SerializeField] private float rotationSpeed = 720f;
+
+    
+
+    #endregion
+
+
+
+    #region Varaibles
     private float speed = 3f;
     private float gravity = -9.81f;
     private float verticalVelocity = 0f;
@@ -10,7 +20,8 @@ public class PlayerMovement : MonoBehaviour
     private PlayerInput playerInput;
     private CharacterController controller;
     private Transform cameraTransform;
-
+    #endregion
+    
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -33,6 +44,13 @@ public class PlayerMovement : MonoBehaviour
         Vector3 direction = input.x * cameraRight + input.y  * cameraForward;
         #endregion
 
+        if (direction.sqrMagnitude > 0.001f)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(direction);
+            transform.rotation =
+                Quaternion.RotateTowards(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
+        }
+            
         #region Calculate gravity
         if (controller.isGrounded && verticalVelocity < 0f)
         {

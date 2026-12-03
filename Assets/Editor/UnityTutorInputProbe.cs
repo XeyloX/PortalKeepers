@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -102,7 +102,8 @@ internal static class UnityTutorInputProbe
         Camera outputCamera = null;
         Behaviour brain = null, virtualCamera = null;
         bool relativeTest = c.kind == "camera-relative";
-        if (cameraTest || relativeTest)
+        bool rotationTest = c.kind == "player-rotation";
+        if (cameraTest || relativeTest || rotationTest)
         {
             outputCamera = Camera.main;
             brain = outputCamera == null ? null : outputCamera.GetComponents<Behaviour>().FirstOrDefault(b =>
@@ -129,6 +130,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
+            rotationTest = rotationTest,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -152,6 +154,15 @@ internal static class UnityTutorInputProbe
             probe.keyboard = InputSystem.AddDevice<Keyboard>();
             probe.mouse = InputSystem.AddDevice<Mouse>();
             player.SwitchCurrentControlScheme("Keyboard&Mouse", probe.keyboard, probe.mouse);
+            if (rotationTest)
+            {
+                var movement = obj.GetComponents<MonoBehaviour>().FirstOrDefault(b => b != null && b.GetType().Name == "PlayerMovement");
+                var speed = movement == null ? null : new SerializedObject(movement).FindProperty("rotationSpeed");
+                if (speed == null || speed.propertyType != SerializedPropertyType.Float ||
+                    !(speed.floatValue >= 90 && speed.floatValue <= 1440))
+                    throw new InvalidOperationException("Rotation test requires serialized rotation speed between 90 and 1440 degrees/s");
+                probe.rotationSpeed = speed.floatValue;
+            }
             if (relativeTest)
             {
                 var follow = virtualCamera.GetComponents<Behaviour>().FirstOrDefault(b => b != null &&
@@ -193,6 +204,11 @@ internal static class UnityTutorInputProbe
         public bool completed;
         public bool wallTest, touchedWall, penetratedWall;
         public bool cameraTest;
+        public bool rotationTest;
+        public float rotationSpeed, rotationMaxError, rotationTravel, rotationStartError;
+        public int rotationSteps;
+        public Quaternion previousRotation;
+        public Vector3 previousForward, previousRight;
         public bool relativeTest, relativeReady;
         public Behaviour follow;
         public System.Reflection.FieldInfo followOffset;
@@ -258,6 +274,9 @@ internal static class UnityTutorInputProbe
     private static readonly Vector2[] WallDirections = { Vector2.up, Vector2.up, Vector2.down, Vector2.zero };
     private static readonly Key[][] CameraKeys = { Array.Empty<Key>(), new[]{Key.D}, Array.Empty<Key>() };
     private static readonly Vector2[] CameraDirections = { Vector2.zero, Vector2.right, Vector2.zero };
+    private static readonly Key[][] RotationKeys = { Array.Empty<Key>(), new[]{Key.D}, new[]{Key.A}, new[]{Key.S}, new[]{Key.W}, new[]{Key.W,Key.D}, Array.Empty<Key>() };
+    private static readonly Vector2[] RotationDirections = { Vector2.zero, Vector2.right, Vector2.left, Vector2.down, Vector2.up, new Vector2(1,1).normalized, Vector2.zero };
+    private static readonly string[] RotationNames = {"Idle", "Turn right", "Reverse left", "Face backward", "Face forward", "Diagonal facing", "Release and hold facing"};
     private static void SetPhase()
     {
         probe.sampling = false;
@@ -267,7 +286,18 @@ internal static class UnityTutorInputProbe
         probe.expectedIntegral = Vector3.zero;
         probe.maxStepError = 0;
         probe.relativeFrames = 0;
-        InputSystem.QueueStateEvent(probe.keyboard, new KeyboardState((probe.cameraTest ? CameraKeys : probe.wallTest ? WallKeys : Keys)[probe.index]));
+        probe.rotationMaxError=probe.rotationTravel=0;
+        probe.rotationSteps=0;
+        if(probe.rotationTest)
+        {
+            probe.previousRotation=probe.player.transform.rotation;
+            probe.previousForward=Vector3.ProjectOnPlane(probe.outputCamera.transform.forward,Vector3.up).normalized;
+            probe.previousRight=Vector3.ProjectOnPlane(probe.outputCamera.transform.right,Vector3.up).normalized;
+            var direction=RotationDirections[probe.index];
+            probe.rotationStartError=direction.sqrMagnitude>0 ? Quaternion.Angle(probe.previousRotation,
+                Quaternion.LookRotation(probe.previousForward*direction.y+probe.previousRight*direction.x)) : 0;
+        }
+        InputSystem.QueueStateEvent(probe.keyboard, new KeyboardState((probe.rotationTest ? RotationKeys : probe.cameraTest ? CameraKeys : probe.wallTest ? WallKeys : Keys)[probe.index]));
     }
     private static void ProbeTick()
     {
@@ -281,6 +311,7 @@ internal static class UnityTutorInputProbe
         if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
             throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
         if (p.cameraTest) { CameraTick(p); return; }
+        if (p.rotationTest) { RotationTick(p); return; }
         if (p.relativeTest) { RelativeTick(p); return; }
         if (p.wallTest && p.index == WallKeys.Length)
         {
@@ -346,6 +377,55 @@ internal static class UnityTutorInputProbe
             p.phaseForeground = false;
             InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
         }
+        else SetPhase();
+    }
+    private static void RotationTick(Probe p)
+    {
+        if(p.outputCamera==null || p.brain==null || !ReferenceEquals(p.brain.GetType().GetProperty("ActiveVirtualCamera").GetValue(p.brain),p.virtualCamera))
+            throw new InvalidOperationException("PlayerCamera is not live");
+        var expected=RotationDirections[p.index];
+        var actual=p.action.ReadValue<Vector2>();
+        var rotation=p.player.transform.rotation;
+        var direction=p.previousForward*expected.y+p.previousRight*expected.x;
+        var desired=expected.sqrMagnitude>0 ? Quaternion.LookRotation(direction) : p.previousRotation;
+        var before=p.previousRotation;
+        p.previousRotation=rotation;
+        p.previousForward=Vector3.ProjectOnPlane(p.outputCamera.transform.forward,Vector3.up).normalized;
+        p.previousRight=Vector3.ProjectOnPlane(p.outputCamera.transform.right,Vector3.up).normalized;
+        if((actual-expected).magnitude>.03f)
+        {
+            if(p.sampling || EditorApplication.timeSinceStartup-p.phaseStart>3)
+                throw new InvalidOperationException("Rotation input mismatch: "+actual);
+            return;
+        }
+        if(!p.sampling)
+        {
+            p.sampling=true;
+            p.gameStart=Time.timeAsDouble-Time.deltaTime;
+            p.frame=Time.frameCount;
+            p.position=p.player.transform.position;
+        }
+        var predicted=Quaternion.RotateTowards(before,desired,p.rotationSpeed*Time.deltaTime);
+        float step=Quaternion.Angle(before,rotation);
+        p.rotationTravel+=step;
+        p.rotationMaxError=Mathf.Max(p.rotationMaxError,Quaternion.Angle(predicted,rotation));
+        if(step>.25f) p.rotationSteps++;
+        double dt=Time.timeAsDouble-p.gameStart;
+        // Allow enough game time to complete a 180 degree turn at the configured speed.
+        if(dt<Mathf.Max(.55f,180f/p.rotationSpeed+.25f) || Time.frameCount-p.frame<8) return;
+        var currentDirection=p.previousForward*expected.y+p.previousRight*expected.x;
+        float alignment=expected.sqrMagnitude>0 ? Vector3.Angle(p.player.transform.forward,currentDirection) : 0;
+        bool keysMatch=new[]{Key.W,Key.A,Key.S,Key.D}.All(k=>p.keyboard[k].isPressed==RotationKeys[p.index].Contains(k));
+        bool moving=expected.sqrMagnitude>0;
+        bool ok=keysMatch && p.rotationMaxError<1.5f && (moving
+            ? alignment<3f && (p.rotationStartError<30 || p.rotationSteps>=2)
+            : p.rotationTravel<.5f && Vector3.Distance(p.position,p.player.transform.position)<.1f);
+        p.checks.Add(new UnityTutorTools.Check {label=RotationNames[p.index],passed=ok,
+            detail="speed="+p.rotationSpeed.ToString("F1")+" deg/s; start error="+p.rotationStartError.ToString("F2")+
+            "; final alignment="+alignment.ToString("F2")+"; total turn="+p.rotationTravel.ToString("F2")+
+            "; turning frames="+p.rotationSteps+"; max per-frame prediction error="+p.rotationMaxError.ToString("F2")+
+            "; foreground="+p.phaseForeground+"; keys matched="+keysMatch});
+        if(++p.index==RotationKeys.Length) p.completed=true;
         else SetPhase();
     }
     private static void RelativeTick(Probe p)
