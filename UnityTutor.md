@@ -213,3 +213,19 @@ for this configuration. This does not verify real keyboard routing,
 visual output, arbitrary input actions, other gameplay systems, or future
 Input System configurations. Use the approval/focus fallback whenever
 the required observations cannot be collected reliably in the background.
+
+### Checklist-based guidance (2026-12-03)
+
+Validation groups now show every check in Tutor Queue, including current and
+expected values when available. Author independent checks in Inspector order;
+use human-readable labels and serialized property paths only for targeting.
+All incomplete visible fields on the selected object are outlined together.
+Collapsed or off-screen fields are reported as such; parent outlines are
+fallback guidance, not exact matches. The existing validators, pack review
+and gameplay probe contracts remain unchanged. Tutorial Framework 5.0.4 is
+pinned for IMGUI rectangle resolution, not masking; the Tutor owns non-picking
+outlines and clears them when guidance ends. Unity MCP remains an optional
+isolated evaluation dependency, not a production dependency.
+
+Run UnityTutor.EditModeTests in the Unity Test Runner for regression checks.
+Visual Inspector acceptance and gameplay input probes are separate checks.

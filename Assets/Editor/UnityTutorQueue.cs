@@ -31,6 +31,14 @@ internal static class UnityTutorQueue
         public string pack, reviewId;
         public UnityTutorTools.Check[] checks;
         public string pingTarget, pingProperty, pingLabel;
+        public ChecklistItem[] checklist;
+        public PingStep[] pendingHighlights;
+        public string[] highlightStatuses;
+    }
+    [Serializable] internal class ChecklistItem
+    {
+        public string label, current, expected, detail, target, component, property;
+        public bool passed;
     }
     [Serializable] private class Saved
     {
@@ -59,6 +67,8 @@ internal static class UnityTutorQueue
     private static bool hasAnchor;
     private static string pingTarget, pingProperty, pingLabel, lastPingKey;
     private static string lastState;
+    private static PingStep[] pendingHighlights = Array.Empty<PingStep>();
+    private static string[] highlightStatuses = Array.Empty<string>();
     private static QueueStep Current => active != null && active.index >= 0 && active.index < active.steps.Length
         ? active.steps[active.index] : null;
 
@@ -78,6 +88,8 @@ internal static class UnityTutorQueue
         SceneView.duringSceneGui += SceneGUI;
         AssemblyReloadEvents.beforeAssemblyReload += CleanupVisuals;
         EditorApplication.quitting += CleanupVisuals;
+        EditorApplication.playModeStateChanged += _ => { UnityTutorHighlights.Clear(); if(active!=null) Highlighter.Stop(); entered = false; };
+        Selection.selectionChanged += () => { UnityTutorHighlights.Clear(); if(active != null) { Highlighter.Stop(); nextPing = 0; } };
     }
 
     internal static QueueState Execute(UnityTutorTools.Command c)
@@ -234,6 +246,9 @@ internal static class UnityTutorQueue
 
     private static void CleanupVisuals()
     {
+        UnityTutorHighlights.Clear();
+        pendingHighlights = Array.Empty<PingStep>();
+        highlightStatuses = Array.Empty<string>();
         if (active != null) Highlighter.Stop();
         FloatingTutorMessage.Hide();
         if (active != null) UnityTutorPing.StopFlashing();
@@ -248,6 +263,7 @@ internal static class UnityTutorQueue
         double now = EditorApplication.timeSinceStartup;
         if (active == null || now < nextTick || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
         nextTick = now + .2;
+        if (EditorApplication.isPlayingOrWillChangePlaymode) { if(focused || entered) CleanupVisuals(); entered = false; return; }
         try
         {
             if (active.awaitingReview)
@@ -298,36 +314,36 @@ internal static class UnityTutorQueue
             if ((step.advance == "validate" && active.sawFalse && valid) ||
                 (step.advance == "newObject" && valid))
             { Move(1); return; }
-            var ping = NextInspectorPing(step);
-            string pingKey = ping == null ? "" : ping.target + "/" + ping.component + "/" + ping.property;
+            var pings = PendingInspectorPings(step);
+            var ping = pings.FirstOrDefault();
+            pendingHighlights = pings;
+            string pingKey = string.Join("|", pings.Select(p => p.target + "/" + p.component + "/" + p.property));
             if (pingKey != lastPingKey)
             {
-                Highlighter.Stop(); exact = false; nextPing = 0; hasAnchor = false;
+                Highlighter.Stop(); UnityTutorHighlights.Clear(); exact = false; nextPing = 0; hasAnchor = false;
                 lastPingKey = pingKey;
             }
             pingTarget = ping?.target; pingProperty = ping?.property; pingLabel = ping?.label;
-            if (now >= nextPing)
+            if (pings.Length > 0)
             {
-                nextPing = now + 2.5;
-                if (ping != null)
+                highlightStatuses = UnityTutorHighlights.Refresh(pings);
+                exact = highlightStatuses.All(x => x == "Exact");
+            }
+            else
+            {
+                UnityTutorHighlights.Clear();
+                highlightStatuses = Array.Empty<string>();
+                if (now >= nextPing)
                 {
-                    try
-                    {
-                        var target = UnityTutorTools.Resolve(ping.target);
-                        if (Selection.activeGameObject == target &&
-                            new SerializedObject(UnityTutorTools.FindComponent(target,ping.component)).FindProperty(ping.property) != null)
-                            exact = Highlighter.Highlight("Inspector", ping.property, HighlightSearchMode.Identifier);
-                        else exact = false;
-                    }
-                    catch (ArgumentException) { exact = false; }
+                    nextPing = now + 2.5;
+                    if (step.mode == "asset" && assetTarget != null) { EditorGUIUtility.PingObject(assetTarget); exact = true; }
+                    else if (step.mode == "hierarchy" && objectTarget != null) { exact = true; }
+                    else if (step.mode == "inspector" && objectTarget != null && Selection.activeGameObject == objectTarget && step.advance != "validate")
+                        exact = Highlighter.Highlight("Inspector", step.property, HighlightSearchMode.Identifier);
+                    EditorApplication.RepaintHierarchyWindow();
+                    EditorApplication.RepaintProjectWindow();
+                    SceneView.RepaintAll();
                 }
-                else if (step.mode == "asset" && assetTarget != null) { EditorGUIUtility.PingObject(assetTarget); exact = true; }
-                else if (step.mode == "hierarchy" && objectTarget != null) { exact = true; }
-                else if (step.mode == "inspector" && objectTarget != null && Selection.activeGameObject == objectTarget)
-                    exact = Highlighter.Highlight("Inspector", step.property, HighlightSearchMode.Identifier);
-                EditorApplication.RepaintHierarchyWindow();
-                EditorApplication.RepaintProjectWindow();
-                SceneView.RepaintAll();
             }
             if (!hasAnchor) { anchorPoint = FindAnchor(ping != null ? "inspector" : step.anchor); hasAnchor = true; }
             string suffix = step.advance == "manual" ? "Use Tools > Unity Tutor > Queue > Next after the action." :
@@ -336,15 +352,20 @@ internal static class UnityTutorQueue
                 "Advances automatically when the result is detected.";
             string message = "UNITY TUTOR  " + (active.index + 1) + "/" + active.steps.Length + "\n" +
                 step.text + "\n" + suffix;
-            if (ping != null) message += "\nNext field: " + ping.label;
+            if (ping != null) message += "\nComplete the pending fields in any order.";
             if (step.advance == "validate" && !valid)
             {
                 string correction = string.Join("; ", EvaluateStep(step).Where(x => !x.passed).Select(x => x.detail));
                 if (!string.IsNullOrEmpty(step.hint)) correction = step.hint + " " + correction;
                 message += "\n" + (correction.Length > 230 ? correction.Substring(0, 230) : correction);
             }
-            FloatingTutorMessage.Show(message, anchorPoint);
-            Publish("ACTIVE", exact ? "Exact target highlight" : "Floating instruction");
+            if (step.advance == "validate" && (step.checks?.Length > 1 || pings.Length > 0))
+            {
+                FloatingTutorMessage.Hide();
+                if (!Resources.FindObjectsOfTypeAll<QueuePanel>().Any()) OpenPanel();
+            }
+            else FloatingTutorMessage.Show(message, anchorPoint);
+            Publish("ACTIVE", pings.Length > 0 ? $"{highlightStatuses.Count(x => x == "Exact")}/{pings.Length} exact field highlights" : exact ? "Exact target highlight" : "Follow the instruction");
         }
         catch (Exception e)
         {
@@ -395,25 +416,72 @@ internal static class UnityTutorQueue
         return FloatingTutorMessage.EditorPoint(new Vector2(r.xMax + 8, r.y + 42));
     }
 
-    private static PingStep NextInspectorPing(QueueStep step)
+    internal static PingStep PingFor(UnityTutorTools.Step condition)
     {
-        if (step.pings != null)
-            foreach (var ping in step.pings)
-                if (ping != null && ping.check != null && !UnityTutorTools.Evaluate(new[]{ping.check})[0].passed)
-                    return ping;
-        var conditions = step.checks ?? new[]{step.check};
-        foreach (var condition in conditions)
-        {
-            if (condition == null || UnityTutorTools.Evaluate(new[]{condition})[0].passed) continue;
-            string property = condition.kind == "position" ? "m_LocalPosition" :
-                condition.kind == "scale" ? "m_LocalScale" :
-                condition.kind == "rotation" ? "m_LocalRotation" : null;
-            if (property != null)
-                return new PingStep { target = condition.target, component = "Transform", property = property, label = condition.label, check = condition };
-            if (condition.kind == "property")
-                return new PingStep { target = condition.target, component = condition.component, property = condition.property, label = condition.label, check = condition };
-        }
+        if (condition == null) return null;
+        string property = condition.kind == "position" ? "m_LocalPosition" :
+            condition.kind == "scale" ? "m_LocalScale" :
+            condition.kind == "rotation" ? "m_LocalRotation" : null;
+        if(property != null)
+            return new PingStep { target=condition.target, component="Transform", property=property,
+                label=ObjectNames.NicifyVariableName(condition.kind), check=condition };
+        if(condition.kind == "property")
+            return new PingStep { target=condition.target, component=condition.component, property=condition.property,
+                label=ReadableLabel(condition), check=condition };
         return null;
+    }
+    internal static string ReadableLabel(UnityTutorTools.Step c)
+    {
+        if(c==null)return "Invalid check";
+        if(c.kind=="position" || c.kind=="rotation" || c.kind=="scale")return ObjectNames.NicifyVariableName(c.kind);
+        if(!string.IsNullOrWhiteSpace(c.label) && c.label!=c.property && !c.label.StartsWith("m_"))return c.label;
+        if(c.kind=="property" && !string.IsNullOrEmpty(c.property))
+        {
+            try
+            {
+                var obj=UnityTutorTools.Resolve(c.target);
+                var p=new SerializedObject(UnityTutorTools.FindComponent(obj,c.component)).FindProperty(c.property);
+                if(p!=null)return p.displayName;
+            }
+            catch(ArgumentException){}
+            return ObjectNames.NicifyVariableName(c.property.Split('.').Last());
+        }
+        return ObjectNames.NicifyVariableName(c.kind ?? "Check");
+    }
+    static UnityTutorTools.Step[] Conditions(QueueStep step) =>
+        step.checks != null && step.checks.Length > 0 ? step.checks : new[]{step.check};
+    internal static PingStep[] PendingInspectorPings(QueueStep step)
+    {
+        if(step.advance!="validate")return Array.Empty<PingStep>();
+        var pings=(step.pings ?? Array.Empty<PingStep>()).Where(p=>p?.check!=null && !UnityTutorTools.Evaluate(new[]{p.check})[0].passed)
+            .Concat(Conditions(step).Where(c=>c!=null && !UnityTutorTools.Evaluate(new[]{c})[0].passed).Select(PingFor).Where(p=>p!=null));
+        return pings.Where(p=>!string.IsNullOrEmpty(p.property)).GroupBy(p=> (p.target,p.component,p.property)).Select(g=>g.First()).ToArray();
+    }
+    internal static ChecklistItem[] BuildChecklist(QueueStep step)
+    {
+        if(step==null || step.advance!="validate")return Array.Empty<ChecklistItem>();
+        return Conditions(step).Where(c=>c!=null).Select(c=>{
+            var check=UnityTutorTools.Evaluate(new[]{c})[0];
+            var ping=PingFor(c);
+            var item=new ChecklistItem{label=ReadableLabel(c),passed=check.passed,detail=check.detail,
+                target=ping?.target,component=ping?.component,property=ping?.property,expected=c.expected};
+            try
+            {
+                if(c.kind=="position" || c.kind=="rotation" || c.kind=="scale")
+                {
+                    var t=UnityTutorTools.Resolve(c.target).transform;
+                    item.expected=c.vector.ToString("F2");
+                    item.current=(c.kind=="position"?t.position:c.kind=="rotation"?t.localEulerAngles:t.localScale).ToString("F2");
+                }
+                else if(ping!=null)
+                {
+                    var prop=new SerializedObject(UnityTutorTools.FindComponent(UnityTutorTools.Resolve(ping.target),ping.component)).FindProperty(ping.property);
+                    item.current=prop==null?"Missing":UnityTutorTools.PropertyValue(prop);
+                }
+            }
+            catch(ArgumentException){item.current="Missing";}
+            return item;
+        }).ToArray();
     }
 
     private static bool CheckCondition()
@@ -505,6 +573,7 @@ internal static class UnityTutorQueue
             exactHighlight = exact, conditionMet = Current != null && CheckCondition(),
             pack = active.pack, reviewId = active.reviewId,
             pingTarget = pingTarget, pingProperty = pingProperty, pingLabel = pingLabel,
+            checklist = BuildChecklist(Current), pendingHighlights = pendingHighlights, highlightStatuses = highlightStatuses,
             checks = active.awaitingReview ? active.steps.Where(s => s.advance == "validate").SelectMany(EvaluateStep).ToArray() :
                 Current?.advance == "validate" ? EvaluateStep(Current) : Array.Empty<UnityTutorTools.Check>() };
         string json = JsonUtility.ToJson(state, true);
@@ -544,10 +613,11 @@ internal static class UnityTutorQueue
 
     internal class QueuePanel : EditorWindow
     {
+        private Vector2 scroll;
         private void OnInspectorUpdate() => Repaint();
         private void OnGUI()
         {
-            EditorGUILayout.LabelField("Guided action queue", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Unity Tutor Checklist", EditorStyles.boldLabel);
             if (active == null) { EditorGUILayout.HelpBox(state.status, MessageType.Info); return; }
             EditorGUILayout.LabelField((active.index + 1) + " / " + active.steps.Length);
             EditorGUILayout.HelpBox(Current.text, MessageType.Info);
@@ -561,12 +631,29 @@ internal static class UnityTutorQueue
                 if (GUILayout.Button("Cancel walkthrough")) Cancel();
                 return;
             }
-            foreach (var check in state.checks ?? Array.Empty<UnityTutorTools.Check>())
-                EditorGUILayout.HelpBox(check.detail, check.passed ? MessageType.Info : MessageType.Warning);
+            var items=state.checklist ?? Array.Empty<ChecklistItem>();
+            EditorGUILayout.LabelField($"{items.Count(x=>x.passed)} / {items.Length} complete",EditorStyles.boldLabel);
+            scroll=EditorGUILayout.BeginScrollView(scroll);
+            foreach(var item in items)
+            {
+                EditorGUILayout.LabelField((item.passed?"DONE | ":"TODO | ")+item.label,EditorStyles.boldLabel);
+                if(!string.IsNullOrEmpty(item.current) || !string.IsNullOrEmpty(item.expected))
+                    EditorGUILayout.LabelField($"Current: {item.current ?? "—"}    Expected: {item.expected ?? "—"}",EditorStyles.wordWrappedMiniLabel);
+                if(!item.passed)
+                {
+                    if(string.IsNullOrEmpty(item.property)) EditorGUILayout.LabelField(item.detail,EditorStyles.wordWrappedMiniLabel);
+                    var index=Array.FindIndex(state.pendingHighlights ?? Array.Empty<PingStep>(),p=>p.target==item.target && p.component==item.component && p.property==item.property);
+                    if(index>=0 && index<(state.highlightStatuses?.Length ?? 0) && state.highlightStatuses[index]!="Exact")
+                        EditorGUILayout.LabelField(state.highlightStatuses[index],EditorStyles.wordWrappedMiniLabel);
+                }
+                EditorGUILayout.Space(4);
+            }
+            EditorGUILayout.EndScrollView();
             EditorGUILayout.BeginHorizontal();
             using (new EditorGUI.DisabledScope(active.index == 0)) if (GUILayout.Button("Back")) Move(-1);
             if (GUILayout.Button("Repeat")) Repeat();
-            if (GUILayout.Button("Next")) Move(1);
+            using(new EditorGUI.DisabledScope(Current.advance=="validate" && !state.conditionMet))
+                if (GUILayout.Button("Next")) Move(1);
             EditorGUILayout.EndHorizontal();
             if (GUILayout.Button("Cancel")) Cancel();
         }

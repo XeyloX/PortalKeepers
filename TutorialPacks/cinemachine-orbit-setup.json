@@ -60,6 +60,22 @@
           "expected": "WorldSpace"
         },
         {
+          "label": "Position Damping",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "TrackerSettings.PositionDamping",
+          "expected": "(0.500, 0.500, 0.500)"
+        },
+        {
+          "label": "Target Offset",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "TargetOffset",
+          "expected": "(0.000, 0.000, 0.000)"
+        },
+        {
           "label": "Orbit Style",
           "kind": "property",
           "target": "PlayerCamera",
@@ -74,22 +90,6 @@
           "component": "CinemachineOrbitalFollow",
           "property": "Radius",
           "expected": "8"
-        },
-        {
-          "label": "Target Offset",
-          "kind": "property",
-          "target": "PlayerCamera",
-          "component": "CinemachineOrbitalFollow",
-          "property": "TargetOffset",
-          "expected": "(0.000, 0.000, 0.000)"
-        },
-        {
-          "label": "Position Damping",
-          "kind": "property",
-          "target": "PlayerCamera",
-          "component": "CinemachineOrbitalFollow",
-          "property": "TrackerSettings.PositionDamping",
-          "expected": "(0.500, 0.500, 0.500)"
         }
       ],
       "pings": []

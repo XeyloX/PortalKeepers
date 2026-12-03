@@ -65,17 +65,6 @@
           "tolerance": 0.01
         },
         {
-          "label": "Player scale",
-          "kind": "scale",
-          "target": "Player",
-          "vector": {
-            "x": 1,
-            "y": 1,
-            "z": 1
-          },
-          "tolerance": 0.01
-        },
-        {
           "label": "Player rotation",
           "kind": "rotation",
           "target": "Player",
@@ -83,6 +72,17 @@
             "x": 0,
             "y": 0,
             "z": 0
+          },
+          "tolerance": 0.01
+        },
+        {
+          "label": "Player scale",
+          "kind": "scale",
+          "target": "Player",
+          "vector": {
+            "x": 1,
+            "y": 1,
+            "z": 1
           },
           "tolerance": 0.01
         }

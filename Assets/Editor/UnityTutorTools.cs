@@ -745,7 +745,7 @@ internal static class UnityTutorTools
 #endif
     }
 
-    private static string PropertyValue(SerializedProperty p)
+    internal static string PropertyValue(SerializedProperty p)
     {
         switch (p.propertyType)
         {
