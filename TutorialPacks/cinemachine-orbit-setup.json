@@ -1,0 +1,369 @@
+{
+  "id": "cinemachine-orbit-setup",
+  "title": "Stage 1.8 — Mouse-controlled camera orbit",
+  "steps": [
+    {
+      "text": "Select PlayerCamera. In the Cinemachine Camera component, open Position Control and choose Orbital Follow (not Follow). Keep Rotation Control = Rotation Composer. Adding Input Axis Controller alone does not change Position Control.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Orbital Follow and Rotation Composer",
+          "kind": "orbitComponents",
+          "target": "PlayerCamera"
+        },
+        {
+          "label": "Tracking target",
+          "kind": "cinemachineTarget",
+          "target": "PlayerCamera",
+          "expected": "Player"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Add or enable Cinemachine Input Axis Controller on PlayerCamera. If already present, this step skips automatically.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Input Axis Controller enabled",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_Enabled",
+          "expected": "true"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "In Orbital Follow, set Binding Mode = World Space, Orbit Style = Sphere, Radius = 8, Target Offset = (0,0,0), Position Damping = (0.5,0.5,0.5).",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Binding Mode",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "TrackerSettings.BindingMode",
+          "expected": "WorldSpace"
+        },
+        {
+          "label": "Orbit Style",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "OrbitStyle",
+          "expected": "Sphere"
+        },
+        {
+          "label": "Radius",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "Radius",
+          "expected": "8"
+        },
+        {
+          "label": "Target Offset",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "TargetOffset",
+          "expected": "(0.000, 0.000, 0.000)"
+        },
+        {
+          "label": "Position Damping",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "TrackerSettings.PositionDamping",
+          "expected": "(0.500, 0.500, 0.500)"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Set Horizontal Axis range -180 to 180 and Wrap on. Set Vertical Axis range -10 to 60 and Wrap off. Disable recentering for every axis; radial range stays 1 to 1.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Horizontal range",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "HorizontalAxis.Range",
+          "expected": "(-180.000, 180.000)"
+        },
+        {
+          "label": "Horizontal Wrap",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "HorizontalAxis.Wrap",
+          "expected": "true"
+        },
+        {
+          "label": "Vertical range",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "VerticalAxis.Range",
+          "expected": "(-10.000, 60.000)"
+        },
+        {
+          "label": "Vertical Wrap",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "VerticalAxis.Wrap",
+          "expected": "false"
+        },
+        {
+          "label": "HorizontalAxis recentering",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "HorizontalAxis.Recentering.Enabled",
+          "expected": "false"
+        },
+        {
+          "label": "VerticalAxis recentering",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "VerticalAxis.Recentering.Enabled",
+          "expected": "false"
+        },
+        {
+          "label": "RadialAxis recentering",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "RadialAxis.Recentering.Enabled",
+          "expected": "false"
+        },
+        {
+          "label": "Radial range",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "RadialAxis.Range",
+          "expected": "(1.000, 1.000)"
+        },
+        {
+          "label": "Radial value",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineOrbitalFollow",
+          "property": "RadialAxis.Value",
+          "expected": "1"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Input Axis Controller: Player Index = -1, Auto Enable Inputs on. Synchronize Controllers if the orbit rows are missing.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Player Index",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "PlayerIndex",
+          "expected": "-1"
+        },
+        {
+          "label": "Auto Enable Inputs",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "AutoEnableInputs",
+          "expected": "true"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Look Orbit X: enable the row, choose Player/Look from InputSystem_Actions, Gain = 0.2, Cancel Delta Time on, Accel Time and Decel Time = 0. Expand the row to expose the fields.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Look Orbit X enabled",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[0].Enabled",
+          "expected": "true"
+        },
+        {
+          "label": "Look Orbit X Gain",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[0].Input.Gain",
+          "expected": "0.2"
+        },
+        {
+          "label": "Look Orbit X Cancel Delta Time",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[0].Input.CancelDeltaTime",
+          "expected": "true"
+        },
+        {
+          "label": "Look Orbit X Accel Time",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[0].Driver.AccelTime",
+          "expected": "0"
+        },
+        {
+          "label": "Look Orbit X Decel Time",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[0].Driver.DecelTime",
+          "expected": "0"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Look Orbit Y: enable the row, choose Player/Look from InputSystem_Actions, Gain = -0.2, Cancel Delta Time on, Accel Time and Decel Time = 0. Expand the row to expose the fields.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Look Orbit Y enabled",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[1].Enabled",
+          "expected": "true"
+        },
+        {
+          "label": "Look Orbit Y Gain",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[1].Input.Gain",
+          "expected": "-0.2"
+        },
+        {
+          "label": "Look Orbit Y Cancel Delta Time",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[1].Input.CancelDeltaTime",
+          "expected": "true"
+        },
+        {
+          "label": "Look Orbit Y Accel Time",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[1].Driver.AccelTime",
+          "expected": "0"
+        },
+        {
+          "label": "Look Orbit Y Decel Time",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[1].Driver.DecelTime",
+          "expected": "0"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Disable Orbit Scale. Confirm both Look Orbit X and Y use Player/Look from InputSystem_Actions (not another Look action).",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Orbit Scale enabled",
+          "kind": "property",
+          "target": "PlayerCamera",
+          "component": "CinemachineInputAxisController",
+          "property": "m_ControllerManager.Controllers.Array.data[2].Enabled",
+          "expected": "false"
+        },
+        {
+          "label": "Mouse look bindings",
+          "kind": "orbitInputs",
+          "target": "PlayerCamera",
+          "expected": "Assets/InputSystem_Actions.inputactions"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Save scene (Ctrl+S). Keep PlayerMovement unchanged. Do not enter Play mode yet.",
+      "mode": "hierarchy",
+      "target": "PlayerCamera",
+      "anchor": "inspector",
+      "advance": "validate",
+      "autoSkip": true,
+      "checks": [
+        {
+          "label": "Scene saved",
+          "kind": "sceneSaved",
+          "target": "Assets/Scenes/SampleScene.unity"
+        },
+        {
+          "label": "Brain",
+          "kind": "cinemachineBrain",
+          "target": "Main Camera"
+        },
+        {
+          "label": "Movement script",
+          "kind": "script",
+          "target": "Player",
+          "component": "PlayerMovement",
+          "expected": "Assets/Scripts/Player/PlayerMovement.cs"
+        }
+      ],
+      "pings": []
+    },
+    {
+      "text": "Orbit setup complete. Request ChatGPT runtime review.",
+      "mode": "message",
+      "anchor": "inspector",
+      "advance": "review"
+    }
+  ]
+}

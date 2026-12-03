@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -103,7 +103,8 @@ internal static class UnityTutorInputProbe
         Behaviour brain = null, virtualCamera = null;
         bool relativeTest = c.kind == "camera-relative";
         bool rotationTest = c.kind == "player-rotation";
-        if (cameraTest || relativeTest || rotationTest)
+        bool orbitTest = c.kind == "camera-orbit";
+        if (cameraTest || relativeTest || rotationTest || orbitTest)
         {
             outputCamera = Camera.main;
             brain = outputCamera == null ? null : outputCamera.GetComponents<Behaviour>().FirstOrDefault(b =>
@@ -130,7 +131,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
-            rotationTest = rotationTest,
+            rotationTest = rotationTest, orbitTest = orbitTest,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -154,6 +155,22 @@ internal static class UnityTutorInputProbe
             probe.keyboard = InputSystem.AddDevice<Keyboard>();
             probe.mouse = InputSystem.AddDevice<Mouse>();
             player.SwitchCurrentControlScheme("Keyboard&Mouse", probe.keyboard, probe.mouse);
+            if (orbitTest)
+            {
+                probe.orbital = virtualCamera.GetComponents<Behaviour>().FirstOrDefault(b=>b!=null && b.isActiveAndEnabled && b.GetType().FullName=="Unity.Cinemachine.CinemachineOrbitalFollow");
+                if(probe.orbital==null) throw new InvalidOperationException("Orbital Follow missing");
+                var controller = virtualCamera.GetComponents<Behaviour>().FirstOrDefault(b=>b!=null && b.isActiveAndEnabled && b.GetType().FullName=="Unity.Cinemachine.CinemachineInputAxisController");
+                if(controller==null) throw new InvalidOperationException("Input Axis Controller missing");
+                // Isolate the referenced Look asset from physical pointer devices during this disposable test.
+                var entries = new SerializedObject(controller).FindProperty("m_ControllerManager.Controllers");
+                var reference = entries.GetArrayElementAtIndex(0).FindPropertyRelative("Input.InputAction").objectReferenceValue as InputActionReference;
+                if(reference==null || reference.action==null) throw new InvalidOperationException("Look reference missing");
+                probe.lookAction=reference.action;
+                probe.lookAsset=reference.action.actionMap.asset;
+                probe.oldLookDevices=probe.lookAsset.devices;
+                probe.lookAsset.devices=new InputDevice[]{probe.keyboard,probe.mouse};
+                probe.lookRestricted=true;
+            }
             if (rotationTest)
             {
                 var movement = obj.GetComponents<MonoBehaviour>().FirstOrDefault(b => b != null && b.GetType().Name == "PlayerMovement");
@@ -205,6 +222,14 @@ internal static class UnityTutorInputProbe
         public bool wallTest, touchedWall, penetratedWall;
         public bool cameraTest;
         public bool rotationTest;
+        public bool orbitTest, lookRestricted;
+        public Behaviour orbital;
+        public InputAction lookAction;
+        public InputActionAsset lookAsset;
+        public UnityEngine.InputSystem.Utilities.ReadOnlyArray<InputDevice>? oldLookDevices;
+        public float orbitStartX, orbitStartY, orbitStartYaw, orbitMaxInput, orbitSumInput;
+        public int orbitSamples;
+        public Vector3 orbitStartPos, orbitStartCamera;
         public float rotationSpeed, rotationMaxError, rotationTravel, rotationStartError;
         public int rotationSteps;
         public Quaternion previousRotation;
@@ -288,6 +313,18 @@ internal static class UnityTutorInputProbe
         probe.relativeFrames = 0;
         probe.rotationMaxError=probe.rotationTravel=0;
         probe.rotationSteps=0;
+        if(probe.orbitTest)
+        {
+            probe.orbitSamples=0;
+            probe.orbitMaxInput=probe.orbitSumInput=0;
+            probe.orbitStartX=OrbitAxis(probe,"HorizontalAxis");
+            probe.orbitStartY=OrbitAxis(probe,"VerticalAxis");
+            probe.orbitStartPos=probe.player.transform.position;
+            probe.orbitStartCamera=probe.outputCamera.transform.position;
+            probe.orbitStartYaw=probe.outputCamera.transform.eulerAngles.y;
+            InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState(probe.index==3?new[]{Key.W}:Array.Empty<Key>()));
+            return;
+        }
         if(probe.rotationTest)
         {
             probe.previousRotation=probe.player.transform.rotation;
@@ -311,6 +348,7 @@ internal static class UnityTutorInputProbe
         if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
             throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
         if (p.cameraTest) { CameraTick(p); return; }
+        if (p.orbitTest) { OrbitTick(p); return; }
         if (p.rotationTest) { RotationTick(p); return; }
         if (p.relativeTest) { RelativeTick(p); return; }
         if (p.wallTest && p.index == WallKeys.Length)
@@ -378,6 +416,46 @@ internal static class UnityTutorInputProbe
             InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
         }
         else SetPhase();
+    }
+    private static float OrbitAxis(Probe p,string name)
+    {
+        var axis=p.orbital.GetType().GetField(name).GetValue(p.orbital);
+        return (float)axis.GetType().GetField("Value").GetValue(axis);
+    }
+    private static void OrbitTick(Probe p)
+    {
+        if(!ReferenceEquals(p.brain.GetType().GetProperty("ActiveVirtualCamera").GetValue(p.brain),p.virtualCamera))
+            throw new InvalidOperationException("PlayerCamera is not live");
+        var delta=p.index==1?new Vector2(20,0):p.index==2?new Vector2(0,-10):Vector2.zero;
+        // Queue a delta for the following Input System update, rather than changing the orbit fields.
+        if(p.orbitSamples<20 && delta!=Vector2.zero)
+            InputSystem.QueueDeltaStateEvent(p.mouse.delta,delta);
+        var look=p.lookAction.ReadValue<Vector2>();
+        p.orbitMaxInput=Mathf.Max(p.orbitMaxInput,look.magnitude);
+        p.orbitSumInput+=p.index==1?look.x:p.index==2?look.y:look.magnitude;
+        p.orbitSamples++;
+        if(!p.sampling){p.sampling=true;p.gameStart=Time.timeAsDouble;p.frame=Time.frameCount;}
+        if(p.orbitSamples<30 || Time.timeAsDouble-p.gameStart<.75) return;
+        float dx=Mathf.DeltaAngle(p.orbitStartX,OrbitAxis(p,"HorizontalAxis"));
+        float dy=OrbitAxis(p,"VerticalAxis")-p.orbitStartY;
+        var pos=p.player.transform.position;
+        var movement=Vector3.ProjectOnPlane(pos-p.orbitStartPos,Vector3.up);
+        var forward=Vector3.ProjectOnPlane(p.outputCamera.transform.forward,Vector3.up).normalized;
+        var view=p.outputCamera.WorldToViewportPoint(pos);
+        var distance=Vector3.Distance(pos,p.outputCamera.transform.position);
+        bool framed=view.z>0 && Mathf.Abs(view.x-.5f)<.12f && Mathf.Abs(view.y-.5f)<.12f && Mathf.Abs(distance-8)<1;
+        bool ok;
+        string label;
+        switch(p.index)
+        {
+            case 0: label="Idle orbit stable"; ok=Mathf.Abs(dx)<.1f && Mathf.Abs(dy)<.1f && movement.magnitude<.1f; break;
+            case 1: label="Mouse X drives horizontal orbit"; ok=p.orbitMaxInput>10 && dx>40 && Mathf.Abs(dx-p.orbitSumInput*.2f)<3 && Mathf.Abs(dy)<.5f && Mathf.Abs(Mathf.DeltaAngle(p.orbitStartYaw,p.outputCamera.transform.eulerAngles.y))>35; break;
+            case 2: label="Mouse Y drives vertical orbit"; ok=p.orbitMaxInput>5 && dy>15 && Mathf.Abs(dy-Mathf.Min(60-p.orbitStartY,-p.orbitSumInput*.2f))<3 && Mathf.Abs(dx)<.5f; break;
+            case 3: label="W follows orbited camera"; ok=movement.magnitude>1 && Vector3.Dot(movement.normalized,forward)>.95f && p.action.ReadValue<Vector2>().y>.95f && Vector3.Dot(p.player.transform.forward,forward)>.95f && Mathf.Abs(dx)<.1f && Mathf.Abs(dy)<.1f; break;
+            default: label="Released mouse and movement stay idle"; ok=Mathf.Abs(dx)<.1f && Mathf.Abs(dy)<.1f && movement.magnitude<.15f && p.action.ReadValue<Vector2>().magnitude<.03f; break;
+        }
+        p.checks.Add(new UnityTutorTools.Check{label=label,passed=ok&&framed,detail="axis delta=("+dx.ToString("F2")+", "+dy.ToString("F2")+"); look peak="+p.orbitMaxInput.ToString("F2")+"; look sum="+p.orbitSumInput.ToString("F2")+"; movement="+movement.ToString("F3")+"; forward="+forward.ToString("F3")+"; radius="+distance.ToString("F2")+"; viewport="+view.ToString("F3")+"; frames="+p.orbitSamples});
+        if(++p.index==5)p.completed=true;else SetPhase();
     }
     private static void RotationTick(Probe p)
     {
@@ -619,6 +697,7 @@ internal static class UnityTutorInputProbe
         var errors = new List<string>();
         void Cleanup(Action a) { try { a(); } catch(Exception e) { errors.Add(e.Message); } }
         Cleanup(()=> PlayerLoop.SetPlayerLoop(RemoveSampler(PlayerLoop.GetCurrentPlayerLoop())));
+        Cleanup(()=> {if(p.lookRestricted && p.lookAsset!=null)p.lookAsset.devices=p.oldLookDevices;});
         Cleanup(()=> { if(p.follow!=null && p.followOffset!=null) p.followOffset.SetValue(p.follow,p.oldOffset); });
         Cleanup(()=> { if (p.keyboard != null && p.keyboard.added) InputSystem.RemoveDevice(p.keyboard); });
         Cleanup(()=> { if (p.mouse != null && p.mouse.added) InputSystem.RemoveDevice(p.mouse); });

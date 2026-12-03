@@ -554,6 +554,12 @@ internal static class UnityTutorTools
                             result.passed = CheckCinemachine(obj, s, out string cameraDetail);
                             result.detail = cameraDetail;
                             break;
+                        case "orbitComponents":
+                        case "orbitGeometry":
+                        case "orbitInputs":
+                            result.passed = CheckOrbit(obj,s,out string orbitDetail);
+                            result.detail = orbitDetail;
+                            break;
                         case "component": FindComponent(obj, s.component); result.passed = true; break;
                         case "componentAbsent":
                             result.passed = !obj.GetComponents<Component>().Any(c => c != null &&
@@ -605,7 +611,11 @@ internal static class UnityTutorTools
                             break;
                         case "property":
                             var prop = new SerializedObject(FindComponent(obj, s.component)).FindProperty(s.property);
-                            result.passed = prop != null && PropertyValue(prop) != "<unsupported>" && PropertyValue(prop) == s.expected;
+                              result.passed = prop != null && PropertyValue(prop) != "<unsupported>" &&
+                                  (PropertyValue(prop) == s.expected ||
+                                   prop.propertyType == SerializedPropertyType.Float &&
+                                   float.TryParse(s.expected,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float expectedFloat) &&
+                                   Mathf.Abs(prop.floatValue-expectedFloat)<.001f);
                             if (!result.passed) result.detail = s.target + "." + s.property + " expected " + s.expected + "; found " + (prop == null ? "missing" : PropertyValue(prop));
                             break;
                         default: throw new ArgumentException("Unknown validation kind");
@@ -668,6 +678,73 @@ internal static class UnityTutorTools
         return correct;
     }
 
+    private static bool CheckOrbit(GameObject obj, Step s, out string detail)
+    {
+        Behaviour Enabled(string type) => obj.GetComponents<Behaviour>().FirstOrDefault(b =>
+            b != null && b.isActiveAndEnabled && b.GetType().FullName == "Unity.Cinemachine."+type);
+        var orbital = Enabled("CinemachineOrbitalFollow");
+        var aim = Enabled("CinemachineRotationComposer");
+        if (orbital == null || aim == null || Enabled("CinemachineCamera") == null || Enabled("CinemachineFollow") != null)
+        { detail="Set Position Control to Orbital Follow and Rotation Control to Rotation Composer."; return false; }
+        if (s.kind=="orbitComponents") { detail="Complete"; return true; }
+        var so = new SerializedObject(orbital);
+        bool Float(SerializedObject o,string path,float value) => o.FindProperty(path) is SerializedProperty p &&
+            p.propertyType==SerializedPropertyType.Float && Mathf.Abs(p.floatValue-value)<.001f;
+        bool Bool(SerializedObject o,string path,bool value) => o.FindProperty(path) is SerializedProperty p &&
+            p.propertyType==SerializedPropertyType.Boolean && p.boolValue==value;
+        bool Vec(SerializedObject o,string path,Vector3 value) => o.FindProperty(path) is SerializedProperty p &&
+            p.propertyType==SerializedPropertyType.Vector3 && Vector3.Distance(p.vector3Value,value)<.01f;
+        bool Range(string path,Vector2 value) => so.FindProperty(path) is SerializedProperty p &&
+            p.propertyType==SerializedPropertyType.Vector2 && Vector2.Distance(p.vector2Value,value)<.01f;
+        if (s.kind=="orbitGeometry")
+        {
+            bool ok=PropertyValue(so.FindProperty("TrackerSettings.BindingMode"))=="WorldSpace" &&
+                PropertyValue(so.FindProperty("OrbitStyle"))=="Sphere" && Float(so,"Radius",8) &&
+                Vec(so,"TargetOffset",Vector3.zero) && Vec(so,"TrackerSettings.PositionDamping",Vector3.one*.5f) &&
+                Range("HorizontalAxis.Range",new Vector2(-180,180)) && Bool(so,"HorizontalAxis.Wrap",true) &&
+                Range("VerticalAxis.Range",new Vector2(-10,60)) && Bool(so,"VerticalAxis.Wrap",false) &&
+                Range("RadialAxis.Range",Vector2.one) && Float(so,"RadialAxis.Value",1) &&
+                new[]{"HorizontalAxis","VerticalAxis","RadialAxis"}.All(a=>Bool(so,a+".Recentering.Enabled",false));
+            detail=ok?"Complete":"Check World Space, Sphere, radius 8, zero offset, damping .5, ranges and recentering.";
+            return ok;
+        }
+        var controller=Enabled("CinemachineInputAxisController");
+        if(controller==null){detail="Add enabled Cinemachine Input Axis Controller.";return false;}
+        var cs=new SerializedObject(controller);
+        var entries=cs.FindProperty("m_ControllerManager.Controllers");
+        if(entries==null || !entries.isArray){detail="Controller list unavailable; synchronize controllers.";return false;}
+#if ENABLE_INPUT_SYSTEM
+        var asset=AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(AssetPath(s.expected));
+        var look=asset?.FindActionMap("Player")?.FindAction("Look");
+        if(look==null || look.expectedControlType!="Vector2" ||
+            !look.bindings.Any(b=>b.path=="<Pointer>/delta")) {detail="Expected Player/Look Vector2 with pointer delta.";return false;}
+        bool Axis(string name,float gain,bool enabled)
+        {
+            for(int i=0;i<entries.arraySize;i++)
+            {
+                var e=entries.GetArrayElementAtIndex(i);
+                if(e.FindPropertyRelative("Name")?.stringValue!=name ||
+                    e.FindPropertyRelative("Owner")?.objectReferenceValue!=orbital) continue;
+                if(e.FindPropertyRelative("Enabled")?.boolValue!=enabled) return false;
+                if(!enabled)return true;
+                var reference=e.FindPropertyRelative("Input.InputAction")?.objectReferenceValue as UnityEngine.InputSystem.InputActionReference;
+                return reference!=null && reference.action==look &&
+                    Mathf.Abs((e.FindPropertyRelative("Input.Gain")?.floatValue ?? 999)-gain)<.001f &&
+                    e.FindPropertyRelative("Input.CancelDeltaTime")?.boolValue==true &&
+                    Mathf.Abs(e.FindPropertyRelative("Driver.AccelTime")?.floatValue ?? 999)<.001f &&
+                    Mathf.Abs(e.FindPropertyRelative("Driver.DecelTime")?.floatValue ?? 999)<.001f;
+            }
+            return false;
+        }
+        bool correct=cs.FindProperty("PlayerIndex")?.intValue==-1 && Bool(cs,"AutoEnableInputs",true) &&
+            Axis("Look Orbit X",.2f,true) && Axis("Look Orbit Y",-.2f,true) && Axis("Orbit Scale",0,false);
+        detail=correct?"Complete":"Check Player Index -1, Auto Enable, both Player/Look references, gains +.2/-.2, Cancel Delta Time, zero acceleration/deceleration, disabled Orbit Scale.";
+        return correct;
+#else
+        detail="Input System disabled.";return false;
+#endif
+    }
+
     private static string PropertyValue(SerializedProperty p)
     {
         switch (p.propertyType)
@@ -677,7 +754,8 @@ internal static class UnityTutorTools
             case SerializedPropertyType.Boolean: return p.boolValue ? "true" : "false";
             case SerializedPropertyType.String: return p.stringValue;
             case SerializedPropertyType.Enum: return p.enumValueIndex >= 0 && p.enumValueIndex < p.enumNames.Length ? p.enumNames[p.enumValueIndex] : p.enumValueIndex.ToString();
-            case SerializedPropertyType.Vector3: return p.vector3Value.ToString("F3");
+              case SerializedPropertyType.Vector2: return p.vector2Value.ToString("F3");
+              case SerializedPropertyType.Vector3: return p.vector3Value.ToString("F3");
             case SerializedPropertyType.ObjectReference: return p.objectReferenceValue == null ? "null" : p.objectReferenceValue.name;
             default: return "<unsupported>";
         }
