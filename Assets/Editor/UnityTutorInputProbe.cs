@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -101,7 +101,8 @@ internal static class UnityTutorInputProbe
         bool cameraTest = c.kind == "camera-follow";
         Camera outputCamera = null;
         Behaviour brain = null, virtualCamera = null;
-        if (cameraTest)
+        bool relativeTest = c.kind == "camera-relative";
+        if (cameraTest || relativeTest)
         {
             outputCamera = Camera.main;
             brain = outputCamera == null ? null : outputCamera.GetComponents<Behaviour>().FirstOrDefault(b =>
@@ -129,7 +130,7 @@ internal static class UnityTutorInputProbe
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
             wallTest = wallTest, wallFront = wallFront,
-            cameraTest = cameraTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
+            cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
             oldAuto = player.neverAutoSwitchControlSchemes, oldRun = Application.runInBackground,
             deadline = EditorApplication.timeSinceStartup + 45 };
@@ -151,6 +152,19 @@ internal static class UnityTutorInputProbe
             probe.keyboard = InputSystem.AddDevice<Keyboard>();
             probe.mouse = InputSystem.AddDevice<Mouse>();
             player.SwitchCurrentControlScheme("Keyboard&Mouse", probe.keyboard, probe.mouse);
+            if (relativeTest)
+            {
+                var follow = virtualCamera.GetComponents<Behaviour>().FirstOrDefault(b => b != null &&
+                    b.isActiveAndEnabled && b.GetType().FullName == "Unity.Cinemachine.CinemachineFollow");
+                if (follow == null) throw new InvalidOperationException("Cinemachine Follow missing");
+                var field = follow.GetType().GetField("FollowOffset");
+                if (field == null || field.FieldType != typeof(Vector3))
+                    throw new InvalidOperationException("Cinemachine FollowOffset unavailable");
+                probe.follow = follow;
+                probe.followOffset = field;
+                probe.oldOffset = (Vector3)field.GetValue(follow);
+                field.SetValue(follow, new Vector3(-7,4,0));
+            }
             InstallSampler();
             SetPhase();
             UnityTutorTools.Reply(c, UnityTutorTools.State(c, "RUNNING", "Virtual keyboard; no OS input"));
@@ -179,6 +193,12 @@ internal static class UnityTutorInputProbe
         public bool completed;
         public bool wallTest, touchedWall, penetratedWall;
         public bool cameraTest;
+        public bool relativeTest, relativeReady;
+        public Behaviour follow;
+        public System.Reflection.FieldInfo followOffset;
+        public Vector3 oldOffset, expectedIntegral, lastPlayerPosition;
+        public float maxStepError;
+        public int relativeFrames;
         public Camera outputCamera;
         public Behaviour brain, virtualCamera;
         public Vector3 cameraStart, targetStart, cameraLast, cameraTargetStart;
@@ -244,6 +264,9 @@ internal static class UnityTutorInputProbe
         probe.phaseForeground = false;
         probe.phaseStart = EditorApplication.timeSinceStartup;
         probe.observedFrames = 0;
+        probe.expectedIntegral = Vector3.zero;
+        probe.maxStepError = 0;
+        probe.relativeFrames = 0;
         InputSystem.QueueStateEvent(probe.keyboard, new KeyboardState((probe.cameraTest ? CameraKeys : probe.wallTest ? WallKeys : Keys)[probe.index]));
     }
     private static void ProbeTick()
@@ -258,6 +281,7 @@ internal static class UnityTutorInputProbe
         if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
             throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
         if (p.cameraTest) { CameraTick(p); return; }
+        if (p.relativeTest) { RelativeTick(p); return; }
         if (p.wallTest && p.index == WallKeys.Length)
         {
             GravityTick(p);
@@ -322,6 +346,69 @@ internal static class UnityTutorInputProbe
             p.phaseForeground = false;
             InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
         }
+        else SetPhase();
+    }
+    private static void RelativeTick(Probe p)
+    {
+        if (p.outputCamera == null || p.brain == null || p.follow == null)
+            throw new InvalidOperationException("Camera components lost");
+        var active = p.brain.GetType().GetProperty("ActiveVirtualCamera").GetValue(p.brain);
+        var pos = p.player.transform.position;
+        var cam = p.outputCamera.transform;
+        var forward = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
+        var right = Vector3.ProjectOnPlane(cam.right, Vector3.up).normalized;
+        var actual = p.action.ReadValue<Vector2>();
+        var expected = Directions[p.index];
+        bool live = ReferenceEquals(active,p.virtualCamera);
+        if (!p.relativeReady)
+        {
+            if (!live || Vector3.Distance(cam.position-pos,new Vector3(-7,4,0)) > .05f ||
+                Vector3.Dot(forward,Vector3.right)<.99f || actual.magnitude>.03f)
+            {
+                if (EditorApplication.timeSinceStartup-p.phaseStart>8)
+                    throw new InvalidOperationException("Rotated camera failed to settle");
+                return;
+            }
+            p.relativeReady=true;
+            p.checks.Add(new UnityTutorTools.Check {label="90-degree camera setup",passed=true,
+                detail="Live PlayerCamera; offset="+(cam.position-pos).ToString("F3")+"; forward="+forward.ToString("F3")});
+        }
+        if (!live || Vector3.Dot(forward,Vector3.right)<.95f)
+            throw new InvalidOperationException("Rotated camera basis no longer valid");
+        if ((actual-expected).magnitude>.03f)
+        {
+            p.sampling=false;
+            p.expectedIntegral=Vector3.zero;
+            p.relativeFrames=0;
+            p.maxStepError=0;
+            if (EditorApplication.timeSinceStartup-p.phaseStart>3)
+                throw new InvalidOperationException("Relative input mismatch: "+actual);
+            return;
+        }
+        var desired=(forward*expected.y+right*expected.x)*p.command.expectedSpeed;
+        if (!p.sampling)
+        {
+            p.sampling=true; p.position=pos; p.lastPlayerPosition=pos;
+            p.gameStart=Time.timeAsDouble; p.frame=Time.frameCount; return;
+        }
+        var step=Vector3.ProjectOnPlane(pos-p.lastPlayerPosition,Vector3.up);
+        p.lastPlayerPosition=pos;
+        var predicted=desired*Time.deltaTime;
+        p.expectedIntegral+=predicted;
+        p.maxStepError=Mathf.Max(p.maxStepError,(step-predicted).magnitude);
+        p.relativeFrames++;
+        double dt=Time.timeAsDouble-p.gameStart;
+        if(dt<.45 || p.relativeFrames<8) return;
+        var velocity=Vector3.ProjectOnPlane(pos-p.position,Vector3.up)/(float)dt;
+        var reference=p.expectedIntegral/(float)dt;
+        bool keysMatch=new[]{Key.W,Key.A,Key.S,Key.D}.All(k=>p.keyboard[k].isPressed==Keys[p.index].Contains(k));
+        bool ok=keysMatch && (velocity-reference).magnitude<.2f &&
+            Mathf.Abs(pos.y-p.position.y)<.12f && p.maxStepError<.08f;
+        p.checks.Add(new UnityTutorTools.Check {label="Rotated "+Names[p.index],passed=ok,
+            detail="input="+actual.ToString("F3")+"; velocity="+velocity.ToString("F3")+
+            "; expected="+reference.ToString("F3")+"; max frame error="+p.maxStepError.ToString("F3")+
+            "; frames="+p.relativeFrames+"; keys matched="+keysMatch+"; foreground="+p.phaseForeground});
+        if(++p.index==Keys.Length) p.completed=true;
         else SetPhase();
     }
     private static void CameraTick(Probe p)
@@ -452,6 +539,7 @@ internal static class UnityTutorInputProbe
         var errors = new List<string>();
         void Cleanup(Action a) { try { a(); } catch(Exception e) { errors.Add(e.Message); } }
         Cleanup(()=> PlayerLoop.SetPlayerLoop(RemoveSampler(PlayerLoop.GetCurrentPlayerLoop())));
+        Cleanup(()=> { if(p.follow!=null && p.followOffset!=null) p.followOffset.SetValue(p.follow,p.oldOffset); });
         Cleanup(()=> { if (p.keyboard != null && p.keyboard.added) InputSystem.RemoveDevice(p.keyboard); });
         Cleanup(()=> { if (p.mouse != null && p.mouse.added) InputSystem.RemoveDevice(p.mouse); });
         Cleanup(()=> { if (p.player != null) {

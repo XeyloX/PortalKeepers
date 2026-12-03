@@ -9,12 +9,14 @@ public class PlayerMovement : MonoBehaviour
     
     private PlayerInput playerInput;
     private CharacterController controller;
-    
+    private Transform cameraTransform;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         playerInput = GetComponent<PlayerInput>();
         controller = GetComponent<CharacterController>();
+        cameraTransform = Camera.main.transform;
     }
 
     // Update is called once per frame
@@ -22,7 +24,13 @@ public class PlayerMovement : MonoBehaviour
     {
         #region Turn input to movement
         Vector2 input = playerInput.actions["Move"].ReadValue<Vector2>();
-        Vector3 direction = new Vector3(input.x, 0f, input.y);
+        Vector3 cameraForward = cameraTransform.forward;
+        Vector3 cameraRight = cameraTransform.right;
+        cameraForward.y = 0f;
+        cameraRight.y = 0f;
+        cameraForward.Normalize();
+        cameraRight.Normalize();
+        Vector3 direction = input.x * cameraRight + input.y  * cameraForward;
         #endregion
 
         #region Calculate gravity
