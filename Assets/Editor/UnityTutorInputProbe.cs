@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -97,6 +97,19 @@ internal static class UnityTutorInputProbe
             throw new InvalidOperationException("Move must be an enabled Vector2 action");
         if (player.actions.FindControlSchemeIndex("Keyboard&Mouse") < 0)
             throw new InvalidOperationException("Keyboard&Mouse scheme missing");
+        bool jumpTest = c.kind == "jump";
+        float jumpHeight=0;
+        if(jumpTest)
+        {
+            var jump=player.currentActionMap.FindAction("Jump");
+            var movement=obj.GetComponents<MonoBehaviour>().FirstOrDefault(b=>b!=null && b.GetType().Name=="PlayerMovement");
+            var height=movement==null?null:new SerializedObject(movement).FindProperty("jumpHeight");
+            var cc=obj.GetComponent<CharacterController>();
+            if(jump==null || !jump.enabled || jump.type!=InputActionType.Button || cc==null || !cc.enabled ||
+                height==null || height.propertyType!=SerializedPropertyType.Float || !(height.floatValue>=.5f && height.floatValue<=3f))
+                throw new InvalidOperationException("Jump probe requires enabled Jump, CharacterController and serialized height .5-3");
+            jumpHeight=height.floatValue;
+        }
         bool wallTest = c.kind == "wall-collision";
         bool cameraTest = c.kind == "camera-follow";
         Camera outputCamera = null;
@@ -131,7 +144,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
-            rotationTest = rotationTest, orbitTest = orbitTest,
+            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -222,6 +235,12 @@ internal static class UnityTutorInputProbe
         public bool wallTest, touchedWall, penetratedWall;
         public bool cameraTest;
         public bool rotationTest;
+        public bool jumpTest;
+        public float jumpHeight, jumpBase, jumpPeak, jumpLastY, jumpMaxDt;
+        public double jumpStart, jumpLanded;
+        public int jumpPhase, jumpFrames;
+        public bool jumpAirborne, jumpDescending, jumpRepress, jumpRepressInAir, jumpInputSeen, jumpUnexpectedRise;
+        public Vector3 jumpOrigin;
         public bool orbitTest, lookRestricted;
         public Behaviour orbital;
         public InputAction lookAction;
@@ -313,6 +332,11 @@ internal static class UnityTutorInputProbe
         probe.relativeFrames = 0;
         probe.rotationMaxError=probe.rotationTravel=0;
         probe.rotationSteps=0;
+        if(probe.jumpTest)
+        {
+            InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState());
+            return;
+        }
         if(probe.orbitTest)
         {
             probe.orbitSamples=0;
@@ -347,6 +371,7 @@ internal static class UnityTutorInputProbe
         else p.sawBackground = true;
         if (!p.player.devices.Contains(p.keyboard) || !p.keyboard.enabled)
             throw new InvalidOperationException("Virtual keyboard is not paired and enabled");
+        if (p.jumpTest) { JumpTick(p); return; }
         if (p.cameraTest) { CameraTick(p); return; }
         if (p.orbitTest) { OrbitTick(p); return; }
         if (p.rotationTest) { RotationTick(p); return; }
@@ -416,6 +441,73 @@ internal static class UnityTutorInputProbe
             InputSystem.QueueStateEvent(p.keyboard, new KeyboardState());
         }
         else SetPhase();
+    }
+    // Observe actual post-Update movement with virtual keyboard input only.
+    private static void JumpTick(Probe p)
+    {
+        var cc=p.player.GetComponent<CharacterController>();
+        var jump=p.player.currentActionMap.FindAction("Jump");
+        var pos=p.player.transform.position;
+        double now=Time.timeAsDouble;
+        void KeyState(bool pressed)=>InputSystem.QueueStateEvent(p.keyboard,new KeyboardState(pressed?new[]{Key.Space}:Array.Empty<Key>()));
+        void Check(string label,bool pass,string detail)=>p.checks.Add(new UnityTutorTools.Check{label=label,passed=pass,detail=detail});
+        if(p.jumpPhase==0)
+        {
+            if(!cc.isGrounded || jump.IsPressed()){p.jumpFrames=0;return;}
+            if(++p.jumpFrames<10)return;
+            p.jumpOrigin=pos;p.jumpBase=p.jumpLastY=pos.y;p.jumpPeak=pos.y;
+            p.jumpStart=now;p.jumpPhase=1;KeyState(true);return;
+        }
+        double elapsed=now-p.jumpStart;
+        if(p.jumpPhase==1)
+        {
+            p.jumpInputSeen|=jump.IsPressed();
+            p.jumpAirborne|=!cc.isGrounded && pos.y-p.jumpBase>.1f;
+            p.jumpMaxDt=Mathf.Max(p.jumpMaxDt,Time.deltaTime);
+            p.jumpPeak=Mathf.Max(p.jumpPeak,pos.y);
+            if(p.jumpAirborne && pos.y<p.jumpLastY-.005f)p.jumpDescending=true;
+            if(p.jumpDescending && pos.y>p.jumpLastY+.03f && !cc.isGrounded)p.jumpUnexpectedRise=true;
+            // Release during ascent, then press again in the air; hold through landing.
+            if(p.jumpAirborne && elapsed>.18 && !p.jumpRepress){p.jumpRepress=true;KeyState(false);}
+            else if(p.jumpRepress && !p.jumpRepressInAir && !jump.IsPressed() && !cc.isGrounded && elapsed>.28)
+            {p.jumpRepressInAir=true;KeyState(true);}
+            p.jumpLastY=pos.y;
+            if(p.jumpAirborne && cc.isGrounded && elapsed>.45)
+            {
+                float height=p.jumpPeak-p.jumpBase;
+                string detail=$"height={height:F3} m; target={p.jumpHeight:F3}; duration={elapsed:F3}s; max dt={p.jumpMaxDt:F3}s";
+                Check("Space launches from ground",p.jumpInputSeen&&p.jumpAirborne,detail);
+                Check("Jump reaches configured height",Mathf.Abs(height-p.jumpHeight)<=Mathf.Max(.18f,p.jumpHeight*.18f),detail);
+                Check("Airborne press does not launch again",p.jumpRepressInAir&&p.jumpDescending&&!p.jumpUnexpectedRise,detail+"; airborne re-press="+p.jumpRepressInAir);
+                Check("Returns to original ground",Mathf.Abs(pos.y-p.jumpBase)<.15f,detail+"; landing Y="+pos.y.ToString("F3"));
+                p.jumpLanded=now;p.jumpPhase=2;return;
+            }
+            if(elapsed>5)throw new InvalidOperationException("Jump never completed; peak="+(p.jumpPeak-p.jumpBase).ToString("F3"));
+            return;
+        }
+        if(p.jumpPhase==2)
+        {
+            if(!cc.isGrounded || pos.y-p.jumpBase>.15f || !jump.IsPressed())p.jumpUnexpectedRise=true;
+            if(now-p.jumpLanded<.65)return;
+            Check("Held Space does not repeat jump",!p.jumpUnexpectedRise&&cc.isGrounded,"Held through landing for .65 game seconds");
+            Check("Idle jump preserves horizontal position",Vector3.ProjectOnPlane(pos-p.jumpOrigin,Vector3.up).magnitude<.1f,"Horizontal displacement="+Vector3.ProjectOnPlane(pos-p.jumpOrigin,Vector3.up).magnitude.ToString("F3"));
+            KeyState(false);p.jumpPhase=3;return;
+        }
+        if(p.jumpPhase==3)
+        {
+            if(jump.IsPressed())return;
+            p.jumpPhase=4;p.jumpStart=now;KeyState(true);return;
+        }
+        if(!cc.isGrounded && pos.y-p.jumpBase>.1f)
+        {
+            Check("New grounded press launches again",true,"Second takeoff after release");
+            KeyState(false);p.completed=true;
+        }
+        else if(now-p.jumpStart>2)
+        {
+            Check("New grounded press launches again",false,"No second takeoff");
+            KeyState(false);p.completed=true;
+        }
     }
     private static float OrbitAxis(Probe p,string name)
     {
