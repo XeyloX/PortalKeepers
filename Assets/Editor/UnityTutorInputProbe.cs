@@ -84,7 +84,7 @@ internal static class UnityTutorInputProbe
         if (probe != null) throw new InvalidOperationException("Test already running");
         if (!EditorApplication.isPlaying || EditorApplication.isPaused || !c.approved)
             throw new InvalidOperationException("Requires an explicitly authorized, unpaused disposable Play session");
-        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint" && c.kind != "interaction") throw new ArgumentException("Unsupported test kind");
+        if (c.kind != "keyboard-movement" && c.kind != "wall-collision" && c.kind != "camera-follow" && c.kind != "camera-relative" && c.kind != "player-rotation" && c.kind != "camera-orbit" && c.kind != "jump" && c.kind != "sprint" && c.kind != "interaction" && c.kind != "interaction-switch") throw new ArgumentException("Unsupported test kind");
         if (float.IsNaN(c.expectedSpeed) || c.expectedSpeed < 1 || c.expectedSpeed > 10)
             throw new ArgumentException("Expected speed must be 1-10");
         var obj = UnityTutorTools.Resolve(c.target);
@@ -97,7 +97,9 @@ internal static class UnityTutorInputProbe
             throw new InvalidOperationException("Move must be an enabled Vector2 action");
         if (player.actions.FindControlSchemeIndex("Keyboard&Mouse") < 0)
             throw new InvalidOperationException("Keyboard&Mouse scheme missing");
-        bool interactionTest = c.kind == "interaction";
+        bool switchTest=c.kind=="interaction-switch";
+        bool interactionTest = c.kind == "interaction" || switchTest;
+        Renderer switchRenderer=null;
         GameObject interactionTarget=null;
         if(interactionTest)
         {
@@ -111,6 +113,14 @@ internal static class UnityTutorInputProbe
                 collider==null || !collider.enabled || !interactionTarget.activeInHierarchy ||
                 obj.GetComponent<CharacterController>()==null)
                 throw new InvalidOperationException("Interaction probe requires Interact, PlayerInteraction range 2, and active InteractionTarget collider");
+        }
+        if(switchTest)
+        {
+            switchRenderer=interactionTarget.GetComponent<Renderer>();
+            var switchBehaviour=interactionTarget.GetComponents<MonoBehaviour>().FirstOrDefault(b=>b!=null && b.isActiveAndEnabled &&
+                b.GetType().GetInterfaces().Any(i=>i.Name=="IInteractable"));
+            if(switchRenderer==null || !switchRenderer.enabled || switchBehaviour==null)
+                throw new InvalidOperationException("Switch probe requires an enabled Renderer and IInteractable implementation");
         }
         bool sprintTest = c.kind == "sprint";
         if(sprintTest)
@@ -172,7 +182,7 @@ internal static class UnityTutorInputProbe
             wallFront = wall.bounds.min.z;
         }
         probe = new Probe { command = c, player = player, action = action, settings = InputSystem.settings,
-            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest, interactionTest=interactionTest, interactionTarget=interactionTarget,
+            rotationTest = rotationTest, orbitTest = orbitTest, jumpTest=jumpTest, jumpHeight=jumpHeight, sprintTest=sprintTest, interactionTest=interactionTest, interactionTarget=interactionTarget, switchTest=switchTest, switchRenderer=switchRenderer,
             wallTest = wallTest, wallFront = wallFront,
             cameraTest = cameraTest, relativeTest = relativeTest, outputCamera = outputCamera, brain = brain, virtualCamera = virtualCamera,
             oldDevices = player.devices.ToArray(), oldScheme = player.currentControlScheme,
@@ -239,7 +249,13 @@ internal static class UnityTutorInputProbe
                 probe.interactionOldPosition=interactionTarget.transform.position;
                 probe.interactionOldRotation=obj.transform.rotation;
                 probe.interactionPoseCaptured=true;
-                Application.logMessageReceived+=InteractionLog;
+                if(switchTest)
+                {
+                    probe.nonInteractable=new GameObject("UnityTutor_NonInteractable");
+                    probe.nonInteractable.AddComponent<BoxCollider>();
+                    probe.nonInteractable.SetActive(false);
+                }
+                else Application.logMessageReceived+=InteractionLog;
             }
             // Keep the new interaction fixture from obstructing existing free-movement
             // measurements. Restore the collider even if a probe is interrupted.
@@ -287,7 +303,10 @@ internal static class UnityTutorInputProbe
         public bool cameraTest;
         public bool rotationTest;
         public bool jumpTest, sprintTest, interactionTest, interactionPoseCaptured;
-        public GameObject interactionTarget;
+        public GameObject interactionTarget, nonInteractable;
+        public bool switchTest, switchColorCaptured, switchColorMismatch;
+        public Renderer switchRenderer;
+        public Color switchOriginalColor;
         public BoxCollider isolatedInteractionCollider;
         public bool isolatedInteractionColliderEnabled;
         public Vector3 interactionOldPosition;
@@ -396,10 +415,16 @@ internal static class UnityTutorInputProbe
         if(probe.interactionTest)
         {
             probe.interactionLogs=probe.interactionOtherLogs=0;
+            probe.switchColorMismatch=false;
             var player=probe.player.transform;
             // All fixture changes are confined to an authorized disposable Play session.
             player.rotation=Quaternion.Euler(0,probe.index==5?270:90,0);
-            probe.interactionTarget.transform.position=player.position+Vector3.right*(probe.index==3?4f:1.5f);
+            probe.interactionTarget.transform.position=player.position+Vector3.right*((probe.index==3 || probe.index>=8)?4f:1.5f);
+            if(probe.switchTest)
+            {
+                probe.nonInteractable.SetActive(probe.index>=8);
+                probe.nonInteractable.transform.position=player.position+Vector3.right*1.5f;
+            }
             Physics.SyncTransforms();
             InputSystem.QueueStateEvent(probe.keyboard,new KeyboardState(probe.index%2==1?new[]{Key.E}:Array.Empty<Key>()));
             return;
@@ -529,6 +554,8 @@ internal static class UnityTutorInputProbe
         else if(stack.Contains("PlayerInteraction:Update") || stack.Contains("PlayerInteraction.Update"))p.interactionOtherLogs++;
     }
     private static readonly string[] InteractionNames={"No input does not interact","Press and hold E logs one hit","Release does not interact","Out of range does not hit","Release before facing test","Facing away does not hit","Release before repeat","New press facing target hits again"};
+    private static readonly string[] SwitchNames={"Idle retains original color","Press and hold E turns green","Release retains green","Out-of-range press retains green","Release before facing test","Facing-away press retains green","Release before toggle","Second valid press restores original","Release before plain collider","Plain collider safely ignored"};
+    private static bool ColorMatches(Color a,Color b)=>Vector4.Distance((Vector4)a,(Vector4)b)<.02f;
     private static void InteractionTick(Probe p)
     {
         var input=p.player.currentActionMap.FindAction("Interact");
@@ -542,11 +569,35 @@ internal static class UnityTutorInputProbe
         {
             p.sampling=true;p.gameStart=Time.timeAsDouble;p.frame=Time.frameCount;
         }
+        if(p.switchTest)
+        {
+            var color=p.switchRenderer.material.color;
+            if(!p.switchColorCaptured)
+            {
+                p.switchOriginalColor=color;p.switchColorCaptured=true;
+                if(ColorMatches(color,Color.green))throw new InvalidOperationException("Switch baseline must differ from green");
+            }
+            // Allow the input event to reach Update, then require the expected color
+            // to remain stable for the remainder of the hold or release phase.
+            if(Time.timeAsDouble-p.gameStart>.1 && !ColorMatches(color,p.index>=1 && p.index<=6?Color.green:p.switchOriginalColor))
+                p.switchColorMismatch=true;
+        }
         if(Time.timeAsDouble-p.gameStart<.7 || Time.frameCount-p.frame<8)return;
         var t=p.player.transform;
         bool expectedHit=p.index!=3 && p.index!=5;
         bool hit=Physics.Raycast(t.position,t.forward,out RaycastHit info,2f);
         bool fixtureMatches=expectedHit?hit && info.collider.gameObject==p.interactionTarget:!hit;
+        if(p.switchTest)
+        {
+            if(p.index>=8)fixtureMatches=hit && info.collider.gameObject==p.nonInteractable;
+            var expectedColor=p.index>=1 && p.index<=6?Color.green:p.switchOriginalColor;
+            var observed=p.switchRenderer.material.color;
+            p.checks.Add(new UnityTutorTools.Check{label=SwitchNames[p.index],
+                passed=fixtureMatches && !p.switchColorMismatch && ColorMatches(observed,expectedColor),
+                detail=$"E held={pressed}; ray hit={(hit?info.collider.name:"none")}; color={observed}; expected={expectedColor}; stable={!p.switchColorMismatch}"});
+            if(++p.index==SwitchNames.Length)p.completed=true;else SetPhase();
+            return;
+        }
         int expectedLogs=p.index==1||p.index==7?1:0;
         p.checks.Add(new UnityTutorTools.Check{label=InteractionNames[p.index],
             passed=fixtureMatches && p.interactionLogs==expectedLogs && p.interactionOtherLogs==0,
@@ -930,6 +981,7 @@ internal static class UnityTutorInputProbe
         void Cleanup(Action a) { try { a(); } catch(Exception e) { errors.Add(e.Message); } }
         Cleanup(()=> PlayerLoop.SetPlayerLoop(RemoveSampler(PlayerLoop.GetCurrentPlayerLoop())));
         Cleanup(()=> {if(p.interactionTest)Application.logMessageReceived-=InteractionLog;});
+        Cleanup(()=> {if(p.nonInteractable!=null){p.nonInteractable.SetActive(false);UnityEngine.Object.Destroy(p.nonInteractable);}});
         Cleanup(()=> {
             if(p.isolatedInteractionCollider!=null)
             {

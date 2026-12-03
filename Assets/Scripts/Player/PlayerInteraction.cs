@@ -27,7 +27,10 @@ public class PlayerInteraction : MonoBehaviour
         {
             if (Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, interactionRange))
             {
-                Debug.Log(hit.collider.name);
+                if (hit.collider.TryGetComponent<IInteractable>(out var target))
+                {
+                    target.Interact();
+                }
             }
         }
     }
