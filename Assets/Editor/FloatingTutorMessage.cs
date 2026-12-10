@@ -36,7 +36,7 @@ internal static class FloatingTutorMessage
         avoid = new Rect(editorRect.position * dpi, editorRect.size * dpi);
     }
 
-    internal static void Show(string text, Vector2 anchor)
+    internal static void Show(string text, Vector2 anchor, string buttonLabel, bool enabled, Action onContinue)
     {
 #if UNITY_EDITOR_WIN
         if (!UnityTutorPing.IsUnityForeground()) { Hide(); return; }
@@ -46,14 +46,15 @@ internal static class FloatingTutorMessage
             var actual = new Vector2(current.left, current.top);
             if ((actual - placedPosition).sqrMagnitude > 16) draggedPosition = actual;
         }
-        if (handle != IntPtr.Zero && lastText == text && lastAnchor == anchor)
+        continuation = onContinue;
+        if (handle != IntPtr.Zero && lastText == text && lastAnchor == anchor && lastButtonLabel == buttonLabel && lastEnabled == enabled)
         { Visible = IsWindowVisible(handle); return; }
         using (var process = System.Diagnostics.Process.GetCurrentProcess())
         {
             IntPtr owner = process.MainWindowHandle;
             if (owner == IntPtr.Zero) { Hide(); return; }
             int width = Mathf.RoundToInt(520 * EditorGUIUtility.pixelsPerPoint);
-            int height = Mathf.RoundToInt(Mathf.Clamp(155 + text.Length / 48 * 22, 210, 560) * EditorGUIUtility.pixelsPerPoint);
+            int height = Mathf.RoundToInt(Mathf.Clamp(195 + text.Length / 48 * 22, 210, 560) * EditorGUIUtility.pixelsPerPoint);
             var p = new POINT { x = Mathf.RoundToInt(anchor.x), y = Mathf.RoundToInt(anchor.y) };
             IntPtr monitor = MonitorFromPoint(p, 2);
             var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
@@ -78,12 +79,23 @@ internal static class FloatingTutorMessage
                 body = CreateWindowEx(0, "STATIC", text, 0x50000000, 12, 8, width-32, height-48,
                     handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 if (body != IntPtr.Zero && font != IntPtr.Zero) SendMessage(body, 0x30, font, new IntPtr(1));
+                button = CreateWindowEx(0, "BUTTON", buttonLabel, 0x50000000,
+                    12, height-80, width-32, 32, handle, new IntPtr(1001), IntPtr.Zero, IntPtr.Zero);
+                if (button == IntPtr.Zero || body == IntPtr.Zero) { Hide(); return; }
+                if (font != IntPtr.Zero) SendMessage(button, 0x30, font, new IntPtr(1));
             }
             if (body != IntPtr.Zero)
             {
                 SetWindowText(body, text);
-                SetWindowPos(body, IntPtr.Zero,12,8,width-32,height-48,0x0014);
+                SetWindowPos(body, IntPtr.Zero,12,8,width-32,height-90,0x0014);
             }
+            if (button != IntPtr.Zero)
+            {
+                SetWindowText(button, buttonLabel);
+                EnableWindow(button, enabled);
+                SetWindowPos(button, IntPtr.Zero,12,height-80,width-32,32,0x0014);
+            }
+            lastButtonLabel = buttonLabel; lastEnabled = enabled;
             SetWindowPos(handle, IntPtr.Zero, p.x, p.y, width, height, 0x0010 | 0x0040);
             ShowWindow(handle, 4);
             if (GetWindowRect(handle, out RECT actualRect)) placedPosition = new Vector2(actualRect.left,actualRect.top);
@@ -97,7 +109,8 @@ internal static class FloatingTutorMessage
 #if UNITY_EDITOR_WIN
         if (handle != IntPtr.Zero) DestroyWindow(handle);
         previousProc = IntPtr.Zero;
-        body = IntPtr.Zero;
+        body = button = IntPtr.Zero;
+        continuation = null; lastButtonLabel = null;
         if (font != IntPtr.Zero) { DeleteObject(font); font = IntPtr.Zero; }
 #endif
         handle = IntPtr.Zero; lastText = null; Visible = false;
@@ -126,15 +139,33 @@ internal static class FloatingTutorMessage
     }
 
 #if UNITY_EDITOR_WIN
-    private static IntPtr body;
+    private static IntPtr body, button;
+    private static Action continuation;
+    private static string lastButtonLabel;
+    private static bool lastEnabled;
     private static IntPtr previousProc;
     private delegate IntPtr WindowProc(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
     private static readonly WindowProc windowProc = HitTest;
     private static IntPtr HitTest(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp)
     {
+        if (msg == 0x21) return new IntPtr(3); // MA_NOACTIVATE
+        if (msg == 0x111 && lp == button && button != IntPtr.Zero && lastEnabled && continuation != null)
+        {
+            var callback = continuation;
+            EditorApplication.delayCall += () => callback();
+            return IntPtr.Zero;
+        }
         IntPtr result = CallWindowProc(previousProc,hwnd,msg,wp,lp);
-        // Preserve drag on caption but allow clicks through the client area.
-        return msg == 0x84 && result.ToInt64() == 1 ? new IntPtr(-1) : result;
+        // Keep the instruction body click-through, but allow the real button to receive clicks.
+        if (msg == 0x84 && result.ToInt64() == 1)
+        {
+            long coords = lp.ToInt64();
+            int x = (short)(coords & 0xffff), y = (short)((coords >> 16) & 0xffff);
+            if (button != IntPtr.Zero && GetWindowRect(button, out RECT bounds) &&
+                x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom) return result;
+            return new IntPtr(-1);
+        }
+        return result;
     }
     [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd,int index,IntPtr value);
     [DllImport("user32.dll",EntryPoint="CallWindowProcW")] private static extern IntPtr CallWindowProc(IntPtr proc,IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
@@ -156,6 +187,7 @@ internal static class FloatingTutorMessage
     [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool EnableWindow(IntPtr window, bool enabled);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("gdi32.dll")] private static extern IntPtr GetStockObject(int index);
 #endif

@@ -477,13 +477,27 @@ internal static class UnityTutorTools
                     result.passed = s.kind == "asset" ? AssetDatabase.LoadMainAssetAtPath(path) != null : AssetDatabase.IsValidFolder(path);
                     if (!result.passed) result.detail = "Missing " + s.kind + ": " + path;
                 }
-                else if (s.kind == "sceneSaved")
+                else if (s.kind == "selectedAsset" || s.kind == "scriptAsset")
+                {
+                    string path = AssetPath(s.target);
+                    if (s.kind == "selectedAsset")
+                        result.passed = Selection.activeObject != null && AssetDatabase.GetAssetPath(Selection.activeObject) == path;
+                    else
+                    {
+                        var source = AssetDatabase.LoadAssetAtPath<MonoScript>(path);
+                        var type = source != null ? source.GetClass() : null;
+                        result.passed = type != null && typeof(MonoBehaviour).IsAssignableFrom(type) &&
+                            (string.IsNullOrEmpty(s.expected) || type.Name == s.expected || type.FullName == s.expected);
+                    }
+                    if (!result.passed) result.detail = "Expected " + s.kind + ": " + path;
+                }
+                else if (s.kind == "sceneSaved" || s.kind == "sceneOpen")
                 {
                     var scene = SceneManager.GetActiveScene();
                     result.passed = !EditorApplication.isPlayingOrWillChangePlaymode &&
-                        scene.IsValid() && scene.isLoaded && !scene.isDirty &&
+                        scene.IsValid() && scene.isLoaded && (s.kind == "sceneOpen" || !scene.isDirty) &&
                         !string.IsNullOrEmpty(scene.path) && (string.IsNullOrEmpty(s.target) || scene.path == s.target);
-                    if (!result.passed) result.detail = "Open the expected scene in Edit mode and save it (Ctrl+S). Current: " + scene.path;
+                    if (!result.passed) result.detail = (s.kind == "sceneSaved" ? "Open the expected scene in Edit mode and save it (Ctrl+S). Current: " : "Open the expected scene in Edit mode. Current: ") + scene.path;
                 }
                 else if (s.kind == "cinemachinePackage")
                 {
@@ -558,6 +572,29 @@ internal static class UnityTutorTools
                     switch (s.kind)
                     {
                         case "object": result.passed = true; break;
+                        case "tag":
+                            result.passed = obj.tag == s.expected;
+                            result.detail = result.passed ? "Complete" : "Set " + s.target + " tag to " + s.expected + "; current: " + obj.tag;
+                            break;
+                        case "layer":
+                            result.passed = LayerMask.LayerToName(obj.layer) == s.expected;
+                            result.detail = result.passed ? "Complete" : "Set " + s.target + " layer to " + s.expected;
+                            break;
+                        case "active":
+                            result.passed = (obj.activeSelf ? "true" : "false") == s.expected;
+                            break;
+                        case "selected":
+                            result.passed = Selection.activeGameObject == obj;
+                            break;
+                        case "parent":
+                            result.passed = string.IsNullOrEmpty(s.expected) ? obj.transform.parent == null :
+                                obj.transform.parent == Resolve(s.expected).transform;
+                            break;
+                        case "componentEnabled":
+                            var enabledProperty = new SerializedObject(FindComponent(obj, s.component)).FindProperty("m_Enabled");
+                            result.passed = enabledProperty != null && enabledProperty.propertyType == SerializedPropertyType.Boolean &&
+                                (enabledProperty.boolValue ? "true" : "false") == s.expected;
+                            break;
                         case "cinemachineCamera":
                         case "cinemachineBrain":
                         case "cinemachineTarget":
@@ -571,6 +608,10 @@ internal static class UnityTutorTools
                         case "orbitInputs":
                             result.passed = CheckOrbit(obj,s,out string orbitDetail);
                             result.detail = orbitDetail;
+                            break;
+                        case "prefabInstance":
+                            result.passed = PrefabUtility.IsPartOfPrefabInstance(obj) &&
+                                PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(obj) == AssetPath(s.expected);
                             break;
                         case "component": FindComponent(obj, s.component); result.passed = true; break;
                         case "componentAbsent":

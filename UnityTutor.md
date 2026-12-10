@@ -44,8 +44,15 @@ Example: {"id":"player-guide-1","action":"hierarchy","target":"Player","seconds"
 
 Example: {"id":"check-1","action":"validate","steps":[{"label":"Player exists","kind":"object","target":"Player"},{"label":"Correct height","kind":"position","target":"Player","vector":{"x":0,"y":1,"z":0},"tolerance":0.01}]}
 
-Supported checks: object, component, asset, folder, position, scale, property,
-manual. Property checks compare supported serialized scalar values with expected
+Supported checks include object, component, componentAbsent, componentEnabled,
+asset, folder, scriptAsset, script, position, rotation, scale, property, mesh,
+tag, layer, active, selected, selectedAsset, parent, prefabInstance, sceneOpen,
+sceneSaved and manual. Use expected="true"/"false" for active/componentEnabled,
+tag or layer name for tag/layer, parent hierarchy path (empty for root) for parent,
+and an Assets-relative path for prefabInstance. For scriptAsset, target is the
+script path and expected is the optional compiled MonoBehaviour type name; script
+checks require target object, component type, and expected exact script asset path.
+Checks verify resulting state, not individual menu clicks. Property checks compare supported serialized scalar values with expected
 (string). Lesson checks are live, not historical proof of completing a task.
 Hide the overlay without deleting lesson progress using its button or menu.
 
@@ -89,9 +96,13 @@ property and check. Modes: message, asset, hierarchy, inspector, marker.
 Anchors: cursor, hierarchy, project, inspector, scene. Advancement:
 
 - click: left click the highlighted asset or hierarchy object, or manually Next.
-- manual: use Next after carrying out the instruction.
-- validate: automatic when a check changes from false to true; already-satisfied
-  checks require manual confirmation. Uses the existing lesson check schema.
+- manual: use the visible Next button after carrying out the instruction, or Finish on the last step. Validated steps cannot be bypassed by these buttons. AI review checkpoints still require review.
+- validate: automatic when a check changes from false to true, including after a
+  script reload or while Unity is unfocused. Set autoSkip=true to skip already
+  satisfied checks. Omit advance entirely to default to validate + autoSkip
+  when check/checks are supplied, otherwise manual. Explicit manual stays manual.
+  Author explicit checks for tags, script attachment, saved scenes, and Inspector
+  edits instead of relying on instruction-text interpretation.
 - newObject: detects a new matching scene object not present when the step began.
   check.target is the object name; optional check.component and check.expected
   are component type and mesh name.
@@ -101,7 +112,7 @@ Example:
 
 The message step covers the full native menu path; individual native menu hover
 and click events are not claimed. The Windows floating instruction is an owned,
-non-activating, click-through popup; no input hooks or synthetic clicks. It is
+non-activating popup with a click-through instruction body and a real Next/Finish button; no input hooks or synthetic clicks. It is
 positioned beside an editor window or the cursor, clamped to the work area.
 When unavailable, Scene View text and the queue panel provide a fallback.
 Tools > Unity Tutor > Queue provides Open panel, Next, Back, Repeat and Cancel.
@@ -235,3 +246,7 @@ isolated evaluation dependency, not a production dependency.
 
 Run UnityTutor.EditModeTests in the Unity Test Runner for regression checks.
 Visual Inspector acceptance and gameplay input probes are separate checks.
+
+### Automatic lesson authoring
+
+Use a concrete check for each observable outcome. Omit advance to select automatic validation when a check is supplied. For example, use tag with target Player and expected Player, scriptAsset with the C# asset path, script with the target object, component type and exact script path, and sceneSaved with the scene asset path. Queue status exposes continueLabel and canContinue for normal steps. Never mark these detectable actions manual merely because their instructions are written as text.

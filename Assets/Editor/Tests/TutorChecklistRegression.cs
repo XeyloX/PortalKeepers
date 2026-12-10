@@ -122,6 +122,117 @@ public class TutorChecklistRegression
         Assert.That(Call(Highlights,"Matches",e,"HorizontalAxis.Range"),Is.False);
         Assert.That(((IEnumerable<VisualElement>)Call(Highlights,"Walk",root)).Contains(e),Is.True);
     }
+    [Test] public void CommonObjectStateRecognition()
+    {
+        var scene=EditorSceneManager.NewPreviewScene();
+        var obj=new GameObject("Tutor regression object");
+        var parent=new GameObject("Tutor regression parent");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,scene);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(parent,scene);
+        try
+        {
+            var collider=obj.AddComponent<BoxCollider>();
+            var group=Group(Check("tag",obj.name,expected:"Player"),
+                Check("layer",obj.name,expected:"Ignore Raycast"),
+                Check("active",obj.name,expected:"false"),
+                Check("parent",obj.name,expected:parent.name),
+                Check("componentEnabled",obj.name,expected:"false",component:"BoxCollider"));
+            Assert.That(Rows(group).All(x=>!Get<bool>(x,"passed")),Is.True);
+            obj.tag="Player"; obj.layer=2; obj.transform.SetParent(parent.transform);
+            collider.enabled=false; obj.SetActive(false);
+            Assert.That(Rows(group).All(x=>Get<bool>(x,"passed")),Is.True);
+            obj.tag="Untagged";
+            Assert.That(Get<bool>(Rows(group)[0],"passed"),Is.False);
+        }
+        finally { EditorSceneManager.ClosePreviewScene(scene); }
+    }
+    [Test] public void ScriptCreationAndAttachmentRecognition()
+    {
+        const string path="Assets/Scripts/Player/PlayerMovement.cs";
+        var script=AssetDatabase.LoadAssetAtPath<MonoScript>(path);
+        Assert.That(script,Is.Not.Null);
+        var scene=EditorSceneManager.NewPreviewScene();
+        var obj=new GameObject("Tutor regression script target");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,scene);
+        try
+        {
+            var group=Group(Check("scriptAsset",path,expected:"PlayerMovement"),
+                Check("script",obj.name,expected:path,component:"PlayerMovement"));
+            Assert.That(Get<bool>(Rows(group)[0],"passed"),Is.True);
+            Assert.That(Get<bool>(Rows(group)[1],"passed"),Is.False);
+            var behaviour=(Behaviour)obj.AddComponent(script.GetClass());
+            Assert.That(Get<bool>(Rows(group)[1],"passed"),Is.True);
+            behaviour.enabled=false;
+            Assert.That(Get<bool>(Rows(group)[1],"passed"),Is.False);
+        }
+        finally { EditorSceneManager.ClosePreviewScene(scene); }
+    }
+    [Test] public void AutomaticQueueAdvancesOnTagAndScriptAndRejectsStaleButton()
+    {
+        var activeField=Queue.GetField("active",F);
+        if(activeField.GetValue(null)!=null) Assert.Ignore("Preserve the active learner queue.");
+        var scene=EditorSceneManager.NewPreviewScene();
+        var obj=new GameObject("Tutor regression queue target");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,scene);
+        const string path="Assets/Scripts/Player/PlayerMovement.cs";
+        var script=AssetDatabase.LoadAssetAtPath<MonoScript>(path);
+        const string id="regression-auto-queue";
+        var stepType=TypeOf("UnityTutorQueue+QueueStep");
+        var steps=Array.CreateInstance(stepType,3);
+        object CreateStep(string text,object check)
+        {
+            var step=Activator.CreateInstance(stepType,true);
+            Set(step,"text",text);Set(step,"mode","message");
+            if(check!=null) Set(step,"check",check);
+            return step;
+        }
+        int Index()=>Get<int>(activeField.GetValue(null),"index");
+        void Tick()
+        {
+            Queue.GetField("nextTick",F).SetValue(null,0d);
+            Call(Queue,"Tick");
+        }
+        try
+        {
+            Assert.That(script,Is.Not.Null);
+            steps.SetValue(CreateStep("Set tag",Check("tag",obj.name,expected:"Player")),0);
+            steps.SetValue(CreateStep("Attach script",Check("script",obj.name,expected:path,component:"PlayerMovement")),1);
+            steps.SetValue(CreateStep("Confirm",null),2);
+            Call(Queue,"Start",id,steps,false,null);
+            Assert.That(Index(),Is.Zero);
+            Assert.That(Get<string>(steps.GetValue(0),"advance"),Is.EqualTo("validate"));
+            Call(Queue,"Move",1);
+            Assert.That(Index(),Is.Zero);
+            obj.tag="Player"; Tick();
+            Assert.That(Index(),Is.EqualTo(1));
+            obj.AddComponent(script.GetClass()); Tick();
+            Assert.That(Index(),Is.EqualTo(2));
+            var state=Queue.GetField("state",F).GetValue(null);
+            Assert.That(Get<string>(state,"continueLabel"),Is.EqualTo("Finish"));
+            Assert.That(Get<bool>(state,"canContinue"),Is.True);
+            Call(Queue,"ContinueIfCurrent",id,1);
+            Assert.That(Index(),Is.EqualTo(2));
+            Call(Queue,"ContinueIfCurrent",id,2);
+            Assert.That(activeField.GetValue(null),Is.Null);
+            Assert.That(Get<string>(Queue.GetField("state",F).GetValue(null),"status"),Is.EqualTo("DONE"));
+        }
+        finally
+        {
+            Call(Queue,"Cancel");
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+    [Test] public void ContinuationLabelsAndValidationGuard()
+    {
+        Assert.That(Call(Queue,"ContinueLabel",0,2),Is.EqualTo("Next"));
+        Assert.That(Call(Queue,"ContinueLabel",1,2),Is.EqualTo("Finish"));
+        Assert.That(Call(Queue,"CanContinue","manual",false),Is.True);
+        Assert.That(Call(Queue,"CanContinue","click",false),Is.True);
+        Assert.That(Call(Queue,"CanContinue","validate",false),Is.False);
+        Assert.That(Call(Queue,"CanContinue","newObject",false),Is.False);
+        Assert.That(Call(Queue,"CanContinue","validate",true),Is.True);
+        Assert.That(Call(Queue,"CanContinue","review",true),Is.False);
+    }
     [Test] public void OldPackSchemasRemainLoadable()
     {
         foreach(var id in new[]{"movement-setup","keyboard-movement-setup","character-controller-setup","cinemachine-camera-setup","cinemachine-orbit-setup"})
