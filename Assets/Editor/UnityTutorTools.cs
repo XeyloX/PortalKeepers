@@ -177,6 +177,7 @@ internal static class UnityTutorTools
         switch (c.action)
         {
             case "status": Reply(c, "OK", "Unity Tutor tools ready"); break;
+            case "progression.test": UnityTutorProgressionProbe.Start(c); break;
             case "selftest": SelfTest(c); break;
             case "queue.start": case "queue.status": case "queue.next": case "queue.back":
             case "queue.repeat": case "queue.cancel": case "queue.selftest":
