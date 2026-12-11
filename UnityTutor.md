@@ -250,3 +250,46 @@ Visual Inspector acceptance and gameplay input probes are separate checks.
 ### Automatic lesson authoring
 
 Use a concrete check for each observable outcome. Omit advance to select automatic validation when a check is supplied. For example, use tag with target Player and expected Player, scriptAsset with the C# asset path, script with the target object, component type and exact script path, and sceneSaved with the scene asset path. Queue status exposes continueLabel and canContinue for normal steps. Never mark these detectable actions manual merely because their instructions are written as text.
+
+
+### Optional official Pipeline diagnostics (2026-12-11)
+
+Unity Tutor remains the primary learning bridge; the optional Node 18+ host-side
+adapter at `TutorTools/pipeline.mjs` uses the official Unity CLI and the project's
+existing `com.unity.pipeline` package for read-only readiness and diagnostics.
+No gameplay code, lesson state, scene, package version or Editor preference is changed.
+Run from a checkout containing the Tutor; the adapter pins every invocation to
+that checkout's canonical project directory and refuses missing/ambiguous targets.
+
+```powershell
+node TutorTools/pipeline.mjs --self-test
+node TutorTools/pipeline.mjs status
+node TutorTools/pipeline.mjs status --wait
+node TutorTools/pipeline.mjs evidence
+```
+
+The default checks Pipeline status, Editor lifecycle and actual Console status.
+`--wait` explicitly requests a bounded 20-second readiness wait; subprocesses
+have a 35-second deadline. `evidence` additionally reads last compilation and
+last test status where supported. Unknown output schemas, no CLI, missing
+Pipeline, wrong project, dialogs and compile errors are never treated as clean.
+A clean report is only an observation, not a build/test receipt for changed
+source. A historical completed test does not verify today's code. The adapter
+never starts Play mode, triggers compilation, runs tests, changes background
+settings, clears logs, installs packages, or automatically falls back to a
+mutation through another backend. The Tutor's existing file bridge, focus gates
+and probes are unchanged and remain available when appropriate.
+
+For actual compile/test work, inspect the installed package's Documentation~
+for its version, discover supported commands, use `unity recompile` pinned to
+this checkout, check compilation diagnostics, and only then run the required
+filtered Unity Test Runner tests. Do not trust results from old assemblies.
+Use versioned temporary test source outside Assets with supported Pipeline
+script-run/dry-run commands when appropriate, rather than adding a permanent
+probe for every new check. Explicitly authorize any runtime operation and
+restore disposable sessions. Never change the learner's saved gameplay.
+
+Upstream guidance: [Unity CLI](https://github.com/Unity-Technologies/skills/tree/47a7723ca7f8d4e8fccd26eeb9bb98ab29716ae3/skills/unity-cli),
+[Unity Pipeline](https://github.com/Unity-Technologies/skills/tree/47a7723ca7f8d4e8fccd26eeb9bb98ab29716ae3/skills/unity-pipeline).
+The adapter's self-test uses deterministic mock CLI results; actual CLI/package
+compatibility and visual/runtime behavior require a live Editor acceptance check.
