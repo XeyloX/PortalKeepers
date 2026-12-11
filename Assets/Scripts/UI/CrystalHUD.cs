@@ -32,4 +32,18 @@ public class CrystalHUD : MonoBehaviour
     {
         tmpText.text = $"Crystals: {count}";
     }
+
+    public void SetInventory(PlayerInventory newInventory)
+    {
+        if (newInventory == null || newInventory == inventory) 
+            return; 
+        if (inventory != null)
+            inventory.OnCrystalCountChanged -= UpdateText;
+        inventory = newInventory;
+        if (isActiveAndEnabled)
+        {
+            inventory.OnCrystalCountChanged += UpdateText;
+            UpdateText(inventory.GetCrystalCount());
+        }
+    }
 }

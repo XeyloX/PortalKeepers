@@ -5,17 +5,18 @@ public class PlayerInteraction : MonoBehaviour
 {
     #region Serialized variables
     [SerializeField] private float interactionRange = 2f;
-    [SerializeField] private GameObject interactionPrompt;
-    #endregion
     
+    [SerializeField] private GameObject interactionPrompt;
+    [SerializeField] private PlayerInput playerInput;
+
+    #endregion
+
     #region Varaibles and components
-    private PlayerInput playerInput;
     #endregion
     
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        playerInput = GetComponent<PlayerInput>();
         interactionPrompt.SetActive(false);
     }
 

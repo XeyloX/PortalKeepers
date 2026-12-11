@@ -9,16 +9,18 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float jumpHeight = 1.5f;
     [SerializeField] private float walkSpeed = 3f;
     [SerializeField] private float sprintSpeed = 6f;
-    private float currentSpeed = 0f;
-    
+
+    [SerializeField] private PlayerInput playerInput;
+
+
 
     #endregion
 
     #region Varaibles and components
+    private float currentSpeed = 0f;
     private float gravity = -9.81f;
     private float verticalVelocity = 0f;
     
-    private PlayerInput playerInput;
     private CharacterController controller;
     private Transform cameraTransform;
     #endregion
@@ -26,7 +28,6 @@ public class PlayerMovement : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        playerInput = GetComponent<PlayerInput>();
         controller = GetComponent<CharacterController>();
         cameraTransform = Camera.main.transform;
         currentSpeed = walkSpeed;
