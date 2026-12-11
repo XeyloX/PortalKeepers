@@ -54,7 +54,7 @@ internal static class FloatingTutorMessage
             IntPtr owner = process.MainWindowHandle;
             if (owner == IntPtr.Zero) { Hide(); return; }
             int width = Mathf.RoundToInt(520 * EditorGUIUtility.pixelsPerPoint);
-            int height = Mathf.RoundToInt(Mathf.Clamp(195 + text.Length / 48 * 22, 210, 560) * EditorGUIUtility.pixelsPerPoint);
+            int height = Mathf.RoundToInt(Mathf.Clamp(195 + text.Split('\n').Length * 22 + text.Length / 48 * 22, 210, 560) * EditorGUIUtility.pixelsPerPoint);
             var p = new POINT { x = Mathf.RoundToInt(anchor.x), y = Mathf.RoundToInt(anchor.y) };
             IntPtr monitor = MonitorFromPoint(p, 2);
             var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };

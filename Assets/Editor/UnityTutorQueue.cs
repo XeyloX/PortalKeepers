@@ -364,15 +364,16 @@ internal static class UnityTutorQueue
             string suffix = step.advance == "manual" ? "Click " + label + " after the action." :
                 step.advance == "click" ? "Click the target or " + label + "." :
                 valid && !active.sawFalse && step.advance == "validate" ? "Already satisfied. Click " + label + " to confirm." :
-                "Advances automatically when the result is detected.";
-            string message = "UNITY TUTOR  " + (active.index + 1) + "/" + active.steps.Length + "\n" +
-                step.text + "\n" + suffix;
-            if (ping != null) message += "\nComplete the pending fields in any order.";
+                "";
+            string message = "UNITY TUTOR  " + (active.index + 1) + "/" + active.steps.Length + "\n\n" +
+                step.text;
+            if (!string.IsNullOrEmpty(suffix)) message += "\n\n" + suffix;
+            if (ping != null) message += "\n\nComplete the pending fields in any order.";
             if (step.advance == "validate" && !valid)
             {
                 string correction = string.Join("; ", EvaluateStep(step).Where(x => !x.passed).Select(x => x.detail));
-                if (!string.IsNullOrEmpty(step.hint)) correction = step.hint + " " + correction;
-                message += "\n" + (correction.Length > 230 ? correction.Substring(0, 230) : correction);
+                if (!string.IsNullOrEmpty(step.hint)) correction = step.hint + "\n\n" + correction;
+                message += "\n\n" + (correction.Length > 230 ? correction.Substring(0, 230) : correction);
             }
             if (step.advance == "validate" && (step.checks?.Length > 1 || pings.Length > 0))
             {
@@ -588,7 +589,7 @@ internal static class UnityTutorQueue
             Handles.BeginGUI();
             float width = Mathf.Max(0, Mathf.Min(380, view.position.width - 24));
             GUI.Label(new Rect(12, 155, width, 90),
-                "Unity Tutor " + (active.index + 1) + "/" + active.steps.Length + "\n" + Current.text,
+                "Unity Tutor " + (active.index + 1) + "/" + active.steps.Length + "\n\n" + Current.text,
                 EditorStyles.helpBox);
             using (new EditorGUI.DisabledScope(!CanContinue(Current.advance, CheckCondition())))
                 if (GUI.Button(new Rect(12, 247, width, 26), ContinueLabel(active.index, active.steps.Length)))
