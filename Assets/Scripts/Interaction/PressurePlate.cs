@@ -23,7 +23,6 @@ public class PressurePlate : MonoBehaviour
     private void OnTriggerEnter(Collider other)
     {
         if (!other.CompareTag("Player")) return;
-        Debug.Log("Enter Pressure Plate");
         occupants.Add(other);
         if (occupants.Count == 1)
             UpdatePlateState();
@@ -32,7 +31,6 @@ public class PressurePlate : MonoBehaviour
     private void OnTriggerExit(Collider other)
     {
         if (!other.CompareTag("Player")) return;
-        Debug.Log("Exit Pressure Plate");
         occupants.Remove(other);
         if (occupants.Count == 0)
             UpdatePlateState();
@@ -42,6 +40,6 @@ public class PressurePlate : MonoBehaviour
     {
         isPlateActive = occupants.Count > 0;
         rend.material.color = isPlateActive ? Color.green : originalColor;
-        puzzleDoor?.SetOpen(isPlateActive);
+        puzzleDoor?.SetPlateActive(this, isPlateActive);
     }
 }

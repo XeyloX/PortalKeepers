@@ -1,12 +1,14 @@
 using System;
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections.Generic;
 
 public class PuzzleDoor : MonoBehaviour
 {
     private Collider col;
     private Renderer rend;
     private NavMeshObstacle obstacle;
+    private HashSet<PressurePlate> activePlates = new();
     
     private void Awake()
     {
@@ -15,10 +17,19 @@ public class PuzzleDoor : MonoBehaviour
         obstacle = GetComponent<NavMeshObstacle>();
     }
 
-    public void SetOpen(bool isOpen)
+    private void SetOpen(bool isOpen)
     {
         col.enabled = !isOpen;
         rend.enabled = !isOpen;
         obstacle.enabled = !isOpen;
+    }
+
+    public void SetPlateActive(PressurePlate plate, bool active)
+    {
+        if (active)
+            activePlates.Add(plate);
+        else
+            activePlates.Remove(plate);
+        SetOpen(activePlates.Count > 0);
     }
 }
