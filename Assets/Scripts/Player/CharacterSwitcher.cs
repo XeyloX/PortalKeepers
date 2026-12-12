@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Unity.Cinemachine;
+using UnityEngine.AI;
 
 public class CharacterSwitcher : MonoBehaviour
 {
@@ -8,7 +9,7 @@ public class CharacterSwitcher : MonoBehaviour
     [SerializeField] private GameObject companion;
     [SerializeField] private CinemachineCamera playerCamera;
     [SerializeField] private CrystalHUD crystalHUD;
-
+    
     private GameObject controlled;
     private PlayerInput playerInput;
     private CharacterController characterController;
@@ -18,6 +19,8 @@ public class CharacterSwitcher : MonoBehaviour
         controlled = player;
         playerInput = controlled.GetComponent<PlayerInput>();
         characterController = controlled.GetComponent<CharacterController>();
+        SetControlled(companion, false);
+        SetControlled(player, true);
     }
     private void Update()
     {
@@ -30,12 +33,16 @@ public class CharacterSwitcher : MonoBehaviour
         }
     }
 
-    public void SetControlled(GameObject character, bool isEnabled)
+    public void SetControlled(GameObject character, bool isHumanControlled)
     {
-        character.GetComponent<PlayerMovement>().enabled = isEnabled;
-        character.GetComponent<PlayerInteraction>().enabled = isEnabled;
-        characterController = character.GetComponent<CharacterController>();
-        if (isEnabled)
+        character.GetComponent<PlayerMovement>().enabled = isHumanControlled;
+        character.GetComponent<PlayerInteraction>().enabled = isHumanControlled;
+        character.GetComponent<CompanionFollow>().enabled = !isHumanControlled;
+        character.GetComponent<NavMeshAgent>().enabled = !isHumanControlled;
+        if (isHumanControlled)
+        {
+            characterController = character.GetComponent<CharacterController>();
             playerCamera.Target.TrackingTarget = character.transform;
+        }
     }
 }

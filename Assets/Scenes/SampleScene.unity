@@ -402,6 +402,7 @@ GameObject:
   - component: {fileID: 85031622}
   - component: {fileID: 85031623}
   - component: {fileID: 85031624}
+  - component: {fileID: 85031625}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -602,6 +603,20 @@ NavMeshAgent:
   m_BaseOffset: 1
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &85031625
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 85031614}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 980f53350ab5120438ddb4cb961724fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CompanionFollow
+  target: {fileID: 308970346}
+  updateRate: 0.2
 --- !u!1 &202599133
 GameObject:
   m_ObjectHideFlags: 0
@@ -666,6 +681,7 @@ GameObject:
   - component: {fileID: 308970340}
   - component: {fileID: 308970339}
   - component: {fileID: 308970347}
+  - component: {fileID: 308970348}
   m_Layer: 0
   m_Name: Companion
   m_TagString: Player
@@ -821,7 +837,7 @@ NavMeshAgent:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 308970338}
-  m_Enabled: 0
+  m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.5
   m_Speed: 3
@@ -836,6 +852,20 @@ NavMeshAgent:
   m_BaseOffset: 1
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &308970348
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 308970338}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 980f53350ab5120438ddb4cb961724fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CompanionFollow
+  target: {fileID: 85031618}
+  updateRate: 0.2
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
