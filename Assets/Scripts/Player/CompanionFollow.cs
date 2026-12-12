@@ -17,23 +17,37 @@ public class CompanionFollow : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (target == null)
+        if (target == null || agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh || agent.isStopped)
             return;
         timer += Time.deltaTime;
         if (timer >= updateRate)
         {
-            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
-            {
-                agent.SetDestination(target.position);
-            }
+            agent.SetDestination(target.position);
             timer = 0f;
         }
     }
-
+    
     public void SetTarget(Transform newTarget)
     {
         target = newTarget;
         timer = 0f;
+    }
+
+    public void ToggleFollowing()
+    {
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+        {
+            agent.isStopped = !agent.isStopped;
+        }
+    }
+    
+    public void ResumeFollowing()
+    {
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+        {
+            agent.isStopped = false;
+            timer = updateRate;
+        }
     }
     
 }

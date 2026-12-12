@@ -31,14 +31,27 @@ public class CharacterSwitcher : MonoBehaviour
             crystalHUD.SetInventory(controlled.GetComponent<PlayerInventory>());
             SetControlled(controlled, true);
         }
+
+        if (playerInput.actions["ToggleFollow"].WasPressedThisFrame())
+        {
+            GameObject follower = controlled == player ? companion : player;
+            follower.GetComponent<CompanionFollow>().ToggleFollowing();
+        }
     }
 
     public void SetControlled(GameObject character, bool isHumanControlled)
     {
         character.GetComponent<PlayerMovement>().enabled = isHumanControlled;
         character.GetComponent<PlayerInteraction>().enabled = isHumanControlled;
-        character.GetComponent<CompanionFollow>().enabled = !isHumanControlled;
+        
+        CompanionFollow follow = character.GetComponent<CompanionFollow>();
+        follow.enabled = !isHumanControlled;
+        
         character.GetComponent<NavMeshAgent>().enabled = !isHumanControlled;
+        
+        if (!isHumanControlled)
+            follow.ResumeFollowing();
+        
         if (isHumanControlled)
         {
             characterController = character.GetComponent<CharacterController>();
