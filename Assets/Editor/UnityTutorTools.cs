@@ -71,7 +71,6 @@ internal static class UnityTutorTools
     private static bool inspectorMatched;
     private static Step[] lesson = Array.Empty<Step>();
     private static Check[] checks = Array.Empty<Check>();
-    private static bool showLessonOverlay = true;
     private const string LessonKey = "UnityTutor.lesson";
     private const string MonitorKey = "UnityTutor.monitor";
 
@@ -85,7 +84,6 @@ internal static class UnityTutorTools
             var savedMonitor = SessionState.GetString(MonitorKey, "");
             if (!string.IsNullOrEmpty(savedMonitor))
                 monitor = JsonUtility.FromJson<Command>(savedMonitor);
-            showLessonOverlay = SessionState.GetBool("UnityTutor.overlay", true);
         }
         catch (Exception e) { Debug.LogWarning("[Unity Tutor] Restore: " + e.Message); }
         EditorApplication.update += Poll;
@@ -192,7 +190,6 @@ internal static class UnityTutorTools
                 Reply(c, validation); break;
             case "lesson":
                 lesson = (c.steps ?? Array.Empty<Step>()).Take(100).ToArray(); checks = Evaluate(lesson);
-                showLessonOverlay = true; SessionState.SetBool("UnityTutor.overlay", true);
                 SaveLesson();
                 TutorLessonWindow.Open(); Reply(c, "OK", "Lesson loaded"); break;
             case "lesson.clear":
@@ -419,7 +416,6 @@ internal static class UnityTutorTools
 
     private static void SceneGUI(SceneView view)
     {
-        DrawLessonOverlay(view);
         if (guide == null || guide.action != "marker" || !wasFocused || guideObject == null ||
             Event.current.type != EventType.Repaint) return;
         Vector3 position = guideObject.transform.position;
@@ -440,27 +436,6 @@ internal static class UnityTutorTools
     {
         SessionState.SetString(LessonKey, JsonUtility.ToJson(new Command { steps = lesson }));
         SceneView.RepaintAll();
-    }
-
-    private static double nextLessonCheck;
-    private static void DrawLessonOverlay(SceneView view)
-    {
-        if (lesson.Length == 0 || !showLessonOverlay) return;
-        if (EditorApplication.timeSinceStartup >= nextLessonCheck)
-        {
-            checks = Evaluate(lesson);
-            nextLessonCheck = EditorApplication.timeSinceStartup + .5;
-        }
-        int complete = checks.Count(x => x.passed);
-        var next = checks.FirstOrDefault(x => !x.passed);
-        Handles.BeginGUI();
-        GUILayout.BeginArea(new Rect(12, 34, Mathf.Min(310, view.position.width - 24), 106), EditorStyles.helpBox);
-        GUILayout.Label("Unity Tutor: " + complete + "/" + checks.Length, EditorStyles.boldLabel);
-        GUILayout.Label(next == null ? "Lesson complete" : "Next: " + next.label, EditorStyles.wordWrappedMiniLabel);
-        if (GUILayout.Button("Open lesson checklist")) TutorLessonWindow.Open();
-        if (GUILayout.Button("Hide overlay")) { showLessonOverlay = false; SessionState.SetBool("UnityTutor.overlay", false); }
-        GUILayout.EndArea();
-        Handles.EndGUI();
     }
 
     internal static Check[] Evaluate(Step[] steps)
@@ -997,7 +972,20 @@ internal static class UnityTutorTools
     {
         private Vector2 scroll;
         private double nextRefresh;
-        internal static void Open() => GetWindow<TutorLessonWindow>("Unity Tutor");
+        [SerializeField] private Vector2 queueScroll;
+        private string queueKey;
+        internal static void Open(bool focus = true)
+        {
+            var windows = Resources.FindObjectsOfTypeAll<TutorLessonWindow>();
+            if (windows.Length > 0)
+            {
+                if (focus) windows[0].Focus();
+                for (int i = 1; i < windows.Length; i++) windows[i].Close();
+                return;
+            }
+            var window = GetWindow<TutorLessonWindow>("Unity Tutor", focus);
+            window.minSize = new Vector2(280, 240);
+        }
         private void OnInspectorUpdate()
         {
             if (EditorApplication.timeSinceStartup < nextRefresh) return;
@@ -1006,6 +994,14 @@ internal static class UnityTutorTools
         }
         private void OnGUI()
         {
+            var queue = UnityTutorQueue.PresentationState;
+            if (UnityTutorQueue.HasActiveQueue || lesson.Length == 0)
+            {
+                string key = queue.id + "/" + queue.index;
+                if (key != queueKey) { queueScroll = Vector2.zero; queueKey = key; }
+                UnityTutorQueue.DrawPanel(ref queueScroll);
+                return;
+            }
             EditorGUILayout.LabelField("Unity Tutor — Lesson", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(checks.Count(x => x.passed) + "/" + checks.Length + " complete");
             scroll = EditorGUILayout.BeginScrollView(scroll);
@@ -1036,11 +1032,9 @@ internal static class UnityTutorTools
     [MenuItem("Tools/Unity Tutor/Lesson")]
     private static void OpenLesson() => TutorLessonWindow.Open();
 
-    [MenuItem("Tools/Unity Tutor/Toggle Scene Lesson Overlay")]
+    [MenuItem("Tools/Unity Tutor/Open panel")]
     private static void ToggleOverlay()
     {
-        showLessonOverlay = !showLessonOverlay;
-        SessionState.SetBool("UnityTutor.overlay", showLessonOverlay);
-        SceneView.RepaintAll();
+        TutorLessonWindow.Open();
     }
 }

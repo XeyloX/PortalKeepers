@@ -25,7 +25,7 @@ are still accepted. Default manual README ping is 20 seconds.
 | hierarchy / marker | target (unique name or Parent/Child), seconds, flash; marker label optional |
 | inspector | target, component, property (serialized property path), seconds, flash |
 | cancel | none; stops both guide and asset ping |
-| validate / lesson | steps array (see below); lesson opens panel and Scene overlay |
+| validate / lesson | steps array (see below); lesson opens the shared Unity Tutor panel |
 | lesson.status / lesson.clear | none |
 | snapshot / monitor.start | target, optional component name |
 | monitor.stop | none; monitor.json updates twice per second while active |
@@ -54,7 +54,7 @@ script path and expected is the optional compiled MonoBehaviour type name; scrip
 checks require target object, component type, and expected exact script asset path.
 Checks verify resulting state, not individual menu clicks. Property checks compare supported serialized scalar values with expected
 (string). Lesson checks are live, not historical proof of completing a task.
-Hide the overlay without deleting lesson progress using its button or menu.
+Close the Unity Tutor panel without deleting lesson progress; reopen it from Tools > Unity Tutor > Open panel.
 
 ## Safety and limitations
 
@@ -81,9 +81,9 @@ Hide the overlay without deleting lesson progress using its button or menu.
 - A new guide supersedes an existing guide; no simultaneous guide queue.
 - Do not claim runtime success without matching response evidence.
 
-## Guided action queue (v0.5)
+## Guided action queue (single-window presentation)
 
-Implementation: UnityTutorQueue.cs and FloatingTutorMessage.cs. Queue commands
+Implementation: UnityTutorQueue.cs and UnityTutorTools.cs (TutorLessonWindow). Queue commands
 can use queue.request.json instead of tools.request.json (same atomic staging
 rules). This avoids old assemblies consuming new commands before a refresh.
 
@@ -111,16 +111,18 @@ Example:
 {"id":"plane-walkthrough","action":"queue.start","flash":true,"queue":[{"text":"Right-click in the Hierarchy, hover over 3D Object, then click Plane.","mode":"message","anchor":"hierarchy","advance":"newObject","check":{"target":"Plane","component":"MeshFilter","expected":"Plane"}},{"text":"Click the new Plane.","mode":"hierarchy","target":"Plane","anchor":"hierarchy","advance":"click"}]}
 
 The message step covers the full native menu path; individual native menu hover
-and click events are not claimed. The Windows floating instruction is an owned,
-non-activating popup with a click-through instruction body and a real Next/Finish button; no input hooks or synthetic clicks. It is
-positioned beside an editor window or the cursor, clamped to the work area.
-When unavailable, Scene View text and the queue panel provide a fallback.
-Tools > Unity Tutor > Queue provides Open panel, Next, Back, Repeat and Cancel.
-Queue state is retained through script reloads via SessionState; steps do not
-expire and hide when Unity loses focus. A new standalone highlight cancels
-the queue. Native menu visibility, DPI and visual positioning require live
-testing; a successful Win32 window creation does not prove visual correctness.
-
+and click events are not claimed. All instruction modes, live checklists, hints,
+current/expected values, and Back/Repeat/Next/Finish/Cancel controls now share
+the existing grey, dockable Unity Tutor EditorWindow. No separate native white
+popup or Scene View instruction box is shown. Hierarchy, Project, Inspector and
+Scene marker highlights remain independent of the instruction panel. The window
+is not repositioned automatically; the learner can dock, move, resize or close it.
+Tools > Unity Tutor > Open panel (and the existing Lesson and Queue/Open panel
+menus) reopen the same window. Queue state is retained through script reloads
+via SessionState; terminal results are restored from queue.json. A new standalone
+highlight cancels the queue. The legacy anchor field and floating response field
+are retained for protocol compatibility (floating is always false).
+Manual docking, resizing and readability require live visual acceptance.
 ## Tutorial packs (v0.6)
 
 Versioned lesson packs are data-only JSON files in TutorialPacks/. Each contains
@@ -144,7 +146,7 @@ The checkpoint cannot be skipped using Next. ChatGPT must independently review
 the current state, then send pack.reviewed with target=<run-id> and text=<actual
 review evidence>. This rechecks the prerequisites before acknowledging review.
 
-Request ChatGPT review in the Tutor Queue copies a prepared prompt. If the user
+Request ChatGPT review in the Unity Tutor panel copies a prepared prompt. If the user
 has configured the exact conversation URL using Tools > Unity Tutor > Set review
 chat URL from clipboard, it also opens that chat. The URL stays in EditorPrefs,
 not source control. The user must send the copied message: the bridge cannot
@@ -233,7 +235,7 @@ the required observations cannot be collected reliably in the background.
 
 ### Checklist-based guidance (2026-12-03)
 
-Validation groups now show every check in Tutor Queue, including current and
+Validation groups now show every check in the Unity Tutor panel, including current and
 expected values when available. Author independent checks in Inspector order;
 use human-readable labels and serialized property paths only for targeting.
 All incomplete visible fields on the selected object are outlined together.
