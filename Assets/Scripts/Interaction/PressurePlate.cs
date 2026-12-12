@@ -4,9 +4,9 @@ using System.Collections.Generic;
 
 public class PressurePlate : MonoBehaviour
 {
+    [SerializeField] private PuzzleDoor puzzleDoor;
     
     #region Varaibles and components
-
     private HashSet<Collider> occupants = new();
     private bool isPlateActive;
     private Renderer rend;
@@ -26,7 +26,7 @@ public class PressurePlate : MonoBehaviour
         Debug.Log("Enter Pressure Plate");
         occupants.Add(other);
         if (occupants.Count == 1)
-            TogglePlate();
+            UpdatePlateState();
     }
 
     private void OnTriggerExit(Collider other)
@@ -35,12 +35,13 @@ public class PressurePlate : MonoBehaviour
         Debug.Log("Exit Pressure Plate");
         occupants.Remove(other);
         if (occupants.Count == 0)
-            TogglePlate();
+            UpdatePlateState();
     }
 
-    private void TogglePlate()
+    private void UpdatePlateState()
     {
         isPlateActive = occupants.Count > 0;
         rend.material.color = isPlateActive ? Color.green : originalColor;
+        puzzleDoor?.SetOpen(isPlateActive);
     }
 }
