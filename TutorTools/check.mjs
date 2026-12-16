@@ -54,7 +54,10 @@ async function waitMode(playing){
 }
 if(mode==='suite'){
   assert.equal(arg,'--disposable','Use --disposable for fresh Play sessions in SampleScene');
-  for(const file of ['switching','plate','progression']){
+  const scenarios=['switching','plate','progression'];
+  const selected=process.argv[4];
+  if(selected) assert(scenarios.includes(selected),'Unknown scenario');
+  for(const file of selected?[selected]:scenarios){
     const state=await send({action:'snapshot',target:'Player'});
     assert(state.status==='OK' && state.sample.scene==='SampleScene' && !state.playing && !state.dirty);
     const cmd=file==='progression'?{action:'progression.test',approved:true}:

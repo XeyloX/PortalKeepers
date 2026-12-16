@@ -364,3 +364,45 @@ collider, renderer and NavMeshObstacle together. Each takes expected as a
 boolean string. billboard checks visible TMP alignment within tolerance in
 degrees. orbit checks Main Camera rotation beyond tolerance since sequence
 start. See switching.json and plate.json for executable examples.
+
+
+## Smart checks and Live Watch
+
+From the project root, use `node TutorTools/smart.mjs plan` for a read-only
+preview. It hashes tracked and unignored files in Assets, Packages,
+ProjectSettings and TutorTools. It includes staged and unstaged content
+and compares the working files to the last successful local run. The
+affected list follows serialized GUID references through text assets,
+materials, scenes and prefabs. It cannot infer dynamic loads or all C#
+dependencies. Scenario selection uses conservative explicit rules.
+
+- `node TutorTools/smart.mjs run --disposable` waits for a clean editor,
+  checks the scene and runs selected scenarios in disposable Play sessions.
+  Save changes first. Shared, unknown, new and deleted files select the
+  full suite. PuzzleDoor and PressurePlate select plate. PortalTrigger,
+  EnergyCrystal, NotificationHUD, InteractionSwitch and Portal.prefab
+  select progression. Scenario JSON edits select that scenario. No changes
+  means an audit only. Unsaved source buffers are invisible to the scan.
+- `node TutorTools/smart.mjs full --disposable` forces all three scenarios.
+  Use this after external changes, before releases or whenever uncertain.
+  The same Stage 2.11.5 prerequisites as the unattended suite apply.
+- `node TutorTools/smart.mjs status` shows completed scenarios and whether
+  the saved pending run matches the current files. Rerun with run to resume
+  after the last completed scenario. Incomplete scenarios start in fresh
+  Play mode. Held keys never resume. Evidence is kept locally under
+  Library/UnityTutor/smart-v1.json. Deleting Library resets this history.
+  If the Node process crashes, check the PID in smart.lock, confirm no
+  runner is active and return to Edit mode before removing the stale lock.
+- `node TutorTools/smart.mjs review` offers line-specific questions about
+  common per-frame patterns. This is a lightweight text scan. Confirm the
+  code path before changing code. `node TutorTools/smart.mjs test` runs
+  the planner checks without touching Unity.
+
+Open Tools > Unity Tutor > Live Watch, select a scene object and optionally
+pin it. In Play mode, inspect velocity, grounded state and up to 64 simple
+project fields. The bridge action watch.fields accepts a target. Both read
+declared fields directly without calling gameplay property getters. Strings
+and collections are excluded. Scene guides are opt-in. Cyan shows forward,
+green shows velocity scaled by 0.4, yellow shows the current navigation path
+and magenta shows world-aligned trigger bounds. Closing the window removes
+the guides. No scene objects are created or saved.

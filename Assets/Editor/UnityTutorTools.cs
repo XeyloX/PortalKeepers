@@ -186,6 +186,11 @@ internal static partial class UnityTutorTools
         if (job != null && (c.action == "input.test" || c.action == "progression.test")) throw new InvalidOperationException("Sequence busy");
         switch (c.action)
         {
+            case "watch.fields":
+                var watch = State(c, "OK");
+                watch.findings = UnityTutorWatch.Read(Resolve(c.target));
+                Reply(c, watch);
+                break;
             case "snapshot.multi": case "runtime.assert": case "audit.scene":
             case "api.inspect": case "capture.background": case "diagnostics": Inspect(c); break;
             case "input.sequence": StartSequence(c); break;
