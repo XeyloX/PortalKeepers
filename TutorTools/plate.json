@@ -1,0 +1,156 @@
+{
+  "action": "input.sequence",
+  "target": "Player",
+  "approved": true,
+  "phases": [
+    {
+      "duration": 0.2,
+      "keys": [
+        "Space"
+      ],
+      "assertions": [
+        {
+          "kind": "grounded",
+          "target": "Player",
+          "expected": "false",
+          "label": "Player grounded false"
+        }
+      ]
+    },
+    {
+      "duration": 2,
+      "until": [
+        {
+          "kind": "grounded",
+          "target": "Player",
+          "label": "Landed",
+          "expected": "true"
+        }
+      ]
+    },
+    {
+      "duration": 1.6,
+      "keys": [
+        "W"
+      ],
+      "until": [
+        {
+          "kind": "position",
+          "target": "Player",
+          "label": "Reached turn",
+          "vector": {
+            "x": 0,
+            "y": 1.08,
+            "z": 3
+          },
+          "tolerance": 0.32
+        }
+      ]
+    },
+    {
+      "duration": 3,
+      "keys": [
+        "A"
+      ],
+      "until": [
+        {
+          "kind": "doorOpen",
+          "target": "PuzzleDoor",
+          "expected": "true",
+          "label": "PuzzleDoor doorOpen true"
+        }
+      ]
+    },
+    {
+      "duration": 0.25,
+      "keys": [
+        "A"
+      ]
+    },
+    {
+      "duration": 0.35,
+      "assertions": [
+        {
+          "kind": "grounded",
+          "target": "Player",
+          "expected": "true",
+          "label": "Player grounded true"
+        },
+        {
+          "kind": "doorOpen",
+          "target": "PuzzleDoor",
+          "expected": "true",
+          "label": "PuzzleDoor doorOpen true"
+        }
+      ]
+    },
+    {
+      "duration": 0.22,
+      "keys": [
+        "Digit2"
+      ],
+      "assertions": [
+        {
+          "kind": "doorOpen",
+          "target": "PuzzleDoor",
+          "expected": "true",
+          "label": "PuzzleDoor doorOpen true"
+        }
+      ]
+    },
+    {
+      "duration": 0.2,
+      "keys": [
+        "F"
+      ],
+      "assertions": [
+        {
+          "kind": "waiting",
+          "target": "Player",
+          "expected": "true",
+          "label": "Player waiting true"
+        },
+        {
+          "kind": "doorOpen",
+          "target": "PuzzleDoor",
+          "expected": "true",
+          "label": "PuzzleDoor doorOpen true"
+        }
+      ]
+    },
+    {
+      "duration": 0.55,
+      "keys": [
+        "D"
+      ],
+      "assertions": [
+        {
+          "kind": "doorOpen",
+          "target": "PuzzleDoor",
+          "expected": "true",
+          "label": "PuzzleDoor doorOpen true"
+        }
+      ]
+    },
+    {
+      "duration": 0.18,
+      "keys": [
+        "F"
+      ]
+    },
+    {
+      "duration": 3,
+      "keys": [
+        "D"
+      ],
+      "until": [
+        {
+          "kind": "doorOpen",
+          "target": "PuzzleDoor",
+          "expected": "false",
+          "label": "PuzzleDoor doorOpen false"
+        }
+      ]
+    }
+  ]
+}

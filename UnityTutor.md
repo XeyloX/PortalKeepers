@@ -295,3 +295,72 @@ Upstream guidance: [Unity CLI](https://github.com/Unity-Technologies/skills/tree
 [Unity Pipeline](https://github.com/Unity-Technologies/skills/tree/47a7723ca7f8d4e8fccd26eeb9bb98ab29716ae3/skills/unity-pipeline).
 The adapter's self-test uses deterministic mock CLI results; actual CLI/package
 compatibility and visual/runtime behavior require a live Editor acceptance check.
+
+## Unattended checks and recovery
+
+From the project root with the editor open, use Node on a local filesystem
+supporting hard links. Run one client at a time. Commands target the local
+Library/UnityTutor folder. No browser or desktop focus switch is needed.
+
+```sh
+node TutorTools/check.mjs selftest
+node TutorTools/check.mjs bench
+node TutorTools/check.mjs suite --disposable
+node TutorTools/check.mjs run path-to-command.json
+node TutorTools/check.mjs recover job-UUID
+node TutorTools/check.mjs diff job-UUID job-UUID
+node TutorTools/check.mjs replay job-UUID
+```
+
+- selftest expects clean Edit mode in SampleScene. Four expected ERROR
+  responses test invalid or unsafe requests. It also checks the scene, API,
+  lesson pack and duplicate suppression. The pack self-test selects the
+  replacement collider checks once Player has a CharacterController.
+- bench compares three separate reads with a single snapshot.multi request
+  in a stationary scene. It compares the shared fields and prints wall time.
+- suite --disposable starts and stops fresh Play sessions for switching.json,
+  plate.json and progression.test. It requires the Stage 2.11.5 scene, waiting
+  labels, controls and gameplay changes. Earlier checkouts can fail these
+  assertions. It never saves the scene. Allow roughly a minute. Each session
+  alters runtime state. Stop on failure and examine the result ID.
+- run reads a JSON command. The runner assigns a fresh ID and publishes a
+  complete request without overwriting a pending command. IDs go to stderr.
+  For job- IDs the editor claims each once before dispatch. Retain .claim,
+  .request and .json evidence together in Library. recover reads the result
+  without resending. Missing or RUNNING after interruption means uncertain.
+  Inspect current state before any retry. Never automatically repeat writes.
+  replay explicitly reissues only a recorded input.sequence with a new ID
+  in Play mode. No physical keyboard events are recorded.
+- cancel-test requires a disposable, idle Play session. It interrupts a
+  simultaneous two-key sequence. Use input.cancel to stop a running sequence.
+  Play exit and assembly reload cancel sequences. Restart from a fresh scene
+  after interruption. The runner never resumes held keys.
+
+### Read-only commands
+
+| Action | Fields and scope |
+| --- | --- |
+| snapshot.multi | targets array of 1–16 unique scene paths or names, optional component filter. Includes enabled flags and agent waiting state. diff compares two saved results with the same targets. |
+| diagnostics | Unity version, frame and active sequence ID. elapsedMs measures editor work only. |
+| audit.scene | Loaded scene objects including inactive children, missing scripts and broken visible MonoBehaviour references. Reports up to 100 findings. Unassigned fields with zero instance ID are excluded. |
+| api.inspect | component type name, optional property member name. Reports loaded Component types and public member counts. Check counts before relying on a method. |
+| capture.background | kind game or scene. Renders the main or Scene camera into a temporary texture, width 960. Excludes editor chrome and screen-space overlay UI. PNG stays in Library. |
+| runtime.assert | Play only, steps array of 1–100 non-manual checks. Any failed check returns FAIL. |
+
+### Virtual input
+
+Use action input.sequence, approved true, target Player and phases.
+Each phase holds the listed Input System keys and sends one optional dx/dy
+mouse delta. An empty keys array releases previous keys. duration is 0.05–5
+seconds, up to 64 phases and 25 seconds total. An optional until array ends
+the phase early when all conditions pass, failing on timeout. assertions
+are sampled at phase end. Results include individual evidence. The runner
+restores the paired devices and background setting and removes its virtual
+devices on completion, error or cancellation.
+
+In addition to the existing checks, waiting reads a live enabled on-mesh
+agent's stopped state, grounded reads CharacterController, doorOpen checks
+collider, renderer and NavMeshObstacle together. Each takes expected as a
+boolean string. billboard checks visible TMP alignment within tolerance in
+degrees. orbit checks Main Camera rotation beyond tolerance since sequence
+start. See switching.json and plate.json for executable examples.

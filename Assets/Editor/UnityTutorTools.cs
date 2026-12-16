@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 // Fixed command vocabulary; no arbitrary code evaluation, networking, or external paths.
 [InitializeOnLoad]
-internal static class UnityTutorTools
+internal static partial class UnityTutorTools
 {
     [Serializable] internal class Command
     {
@@ -24,6 +24,8 @@ internal static class UnityTutorTools
         public Step[] steps;
         public UnityTutorQueue.QueueStep[] queue;
         public string pack;
+        public string[] targets;
+        public Phase[] phases;
     }
     [Serializable] internal class Step
     {
@@ -45,6 +47,9 @@ internal static class UnityTutorTools
         public UnityTutorQueue.QueueState queueState;
         public Check[] checks;
         public Sample sample;
+        public Sample[] samples;
+        public string[] findings;
+        public float elapsedMs;
         public Entry[] logs;
         public bool focused, gameFocused;
     }
@@ -131,6 +136,12 @@ internal static class UnityTutorTools
                 JsonUtility.FromJsonOverwrite(File.ReadAllText(request), cmd);
                 File.Delete(request);
                 if (cmd == null || !SafeId(cmd.id)) throw new ArgumentException("Invalid request ID");
+                if (cmd.id.StartsWith("job-",StringComparison.Ordinal))
+                {
+                    string claim = Path.Combine(Root,cmd.id+".claim");
+                    if (File.Exists(claim) || File.Exists(Path.Combine(Root,cmd.id+".json"))) return;
+                    using (File.Open(claim,FileMode.CreateNew,FileAccess.Write)) {}
+                }
                 Execute(cmd);
             }
             catch (Exception e)
@@ -172,8 +183,12 @@ internal static class UnityTutorTools
 
     private static void Execute(Command c)
     {
+        if (job != null && (c.action == "input.test" || c.action == "progression.test")) throw new InvalidOperationException("Sequence busy");
         switch (c.action)
         {
+            case "snapshot.multi": case "runtime.assert": case "audit.scene":
+            case "api.inspect": case "capture.background": case "diagnostics": Inspect(c); break;
+            case "input.sequence": StartSequence(c); break;
             case "status": Reply(c, "OK", "Unity Tutor tools ready"); break;
             case "progression.test": UnityTutorProgressionProbe.Start(c); break;
             case "selftest": SelfTest(c); break;
@@ -212,7 +227,7 @@ internal static class UnityTutorTools
             case "capture": Capture(c); break;
             case "focus.wait": UnityTutorInputProbe.WaitForFocus(c); break;
             case "input.test": UnityTutorInputProbe.Begin(c); break;
-            case "input.cancel": UnityTutorInputProbe.Cancel(); Reply(c, "OK"); break;
+            case "input.cancel": Interrupt(); UnityTutorInputProbe.Cancel(); Reply(c, "OK"); break;
             case "play": Play(c); break;
             case "play.reload": PlayReload(c); break;
             case "primitive": case "material": case "prefab": case "prefab.create": case "material.apply": case "import":

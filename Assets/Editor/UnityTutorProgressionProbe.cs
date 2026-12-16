@@ -8,6 +8,7 @@ internal static class UnityTutorProgressionProbe
 {
     private static UnityTutorTools.Command command;
     private static IEnumerator<int> run;
+    internal static bool Busy => run != null;
     private static List<UnityTutorTools.Check> checks;
     private static CharacterController controller;
     private static PlayerMovement movement;

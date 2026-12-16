@@ -1,0 +1,195 @@
+{
+  "action": "input.sequence",
+  "target": "Player",
+  "approved": true,
+  "phases": [
+    {
+      "duration": 0.32,
+      "keys": [],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Player",
+          "kind": "componentEnabled",
+          "expected": "true",
+          "component": "PlayerMovement",
+          "label": "Player PlayerMovement true"
+        },
+        {
+          "target": "Companion",
+          "kind": "waiting",
+          "expected": "false",
+          "label": "Companion waiting false"
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [
+        "F"
+      ],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Companion",
+          "kind": "waiting",
+          "expected": "true",
+          "label": "Companion waiting true"
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [],
+      "dx": 42,
+      "assertions": [
+        {
+          "kind": "orbit",
+          "target": "Main Camera",
+          "label": "Orbit",
+          "tolerance": 1
+        },
+        {
+          "kind": "billboard",
+          "target": "WaitingLabel_Companion",
+          "label": "Waiting label faces camera",
+          "tolerance": 2
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [
+        "Digit2"
+      ],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Companion",
+          "kind": "componentEnabled",
+          "expected": "true",
+          "component": "PlayerMovement",
+          "label": "Companion PlayerMovement true"
+        },
+        {
+          "target": "Player",
+          "kind": "componentEnabled",
+          "expected": "false",
+          "component": "PlayerMovement",
+          "label": "Player PlayerMovement false"
+        },
+        {
+          "target": "Player",
+          "kind": "waiting",
+          "expected": "true",
+          "label": "Player waiting true"
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [],
+      "dx": 0,
+      "assertions": []
+    },
+    {
+      "duration": 0.32,
+      "keys": [
+        "Digit2"
+      ],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Player",
+          "kind": "componentEnabled",
+          "expected": "true",
+          "component": "PlayerMovement",
+          "label": "Player PlayerMovement true"
+        },
+        {
+          "target": "Companion",
+          "kind": "waiting",
+          "expected": "true",
+          "label": "Companion waiting true"
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [],
+      "dx": 0,
+      "assertions": []
+    },
+    {
+      "duration": 0.32,
+      "keys": [
+        "F"
+      ],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Companion",
+          "kind": "waiting",
+          "expected": "false",
+          "label": "Companion waiting false"
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [],
+      "dx": 0,
+      "assertions": []
+    },
+    {
+      "duration": 0.32,
+      "keys": [
+        "Digit2"
+      ],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Companion",
+          "kind": "componentEnabled",
+          "expected": "true",
+          "component": "PlayerMovement",
+          "label": "Companion PlayerMovement true"
+        },
+        {
+          "target": "Player",
+          "kind": "waiting",
+          "expected": "false",
+          "label": "Player waiting false"
+        }
+      ]
+    },
+    {
+      "duration": 0.32,
+      "keys": [],
+      "dx": 0,
+      "assertions": []
+    },
+    {
+      "duration": 0.32,
+      "keys": [
+        "Digit2"
+      ],
+      "dx": 0,
+      "assertions": [
+        {
+          "target": "Player",
+          "kind": "componentEnabled",
+          "expected": "true",
+          "component": "PlayerMovement",
+          "label": "Player PlayerMovement true"
+        },
+        {
+          "target": "Companion",
+          "kind": "waiting",
+          "expected": "false",
+          "label": "Companion waiting false"
+        }
+      ]
+    }
+  ]
+}

@@ -365,6 +365,7 @@ internal static class UnityTutorInputProbe
         public List<UnityTutorTools.Check> checks = new List<UnityTutorTools.Check>();
     }
     private static Probe probe;
+    internal static bool Busy => probe != null;
     private sealed class TutorFrameSampler {}
     private static PlayerLoopSystem RemoveSampler(PlayerLoopSystem loop)
     {

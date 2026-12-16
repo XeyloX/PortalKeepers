@@ -138,6 +138,17 @@ internal static class UnityTutorPack
     {
         var pack = Load("movement-setup");
         var checks = pack.steps.Where(s => s.advance == "validate").SelectMany(s => s.checks ?? new[] { s.check }).ToArray();
+        // Keep the historical lesson intact. Validate the replacement collider on later scenes.
+        if (UnityTutorTools.Resolve("Player").GetComponent<CharacterController>())
+        {
+            var replacement = Load("character-controller-setup").steps.SelectMany(s => s.checks ?? new[] { s.check })
+                .Where(s => s != null && s.target == "Player" &&
+                    ((s.kind == "componentAbsent" && s.component == "CapsuleCollider") ||
+                     (s.kind == "component" && s.component == "CharacterController"))).ToArray();
+            if (replacement.Length != 2) throw new InvalidOperationException("Missing controller fixture");
+            checks = checks.Where(s => !(s.kind == "component" && s.target == "Player" && s.component == "CapsuleCollider"))
+                .Concat(replacement).ToArray();
+        }
         var results = UnityTutorTools.Evaluate(checks);
         var bad = UnityTutorTools.Evaluate(new[] { new UnityTutorTools.Step {
             kind = "object", target = "__MissingTutorTestObject__" },
