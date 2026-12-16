@@ -45,7 +45,8 @@ internal static partial class UnityTutorTools
 
     [Serializable] private class Profile
     {
-        public string id,scene,utc,unity;
+        public string id,scene,utc,unity,workload;
+        public float seconds;
         public int frames,collections;
         public float medianMs,p95Ms,peakMs,heapMiB;
         public double meanMainThreadMs=-1,meanGcBytes=-1;
@@ -101,7 +102,7 @@ internal static partial class UnityTutorTools
             if(EditorApplication.timeSinceStartup<stopAt && times.Count<4096) return;
             if(times.Count<5) throw new Exception("Too few frames to sample");
             times.Sort();
-            var p=new Profile{id=c.id,scene=SceneManager.GetActiveScene().name,utc=DateTime.UtcNow.ToString("o"),
+            var p=new Profile{id=c.id,workload=c.label,seconds=c.seconds,scene=SceneManager.GetActiveScene().name,utc=DateTime.UtcNow.ToString("o"),
                 unity=Application.unityVersion,frames=times.Count,collections=GC.CollectionCount(0)-collections,
                 medianMs=times[(times.Count-1)/2],p95Ms=times[Mathf.CeilToInt(times.Count*.95f)-1],
                 peakMs=times[times.Count-1],heapMiB=GC.GetTotalMemory(false)/1048576f};

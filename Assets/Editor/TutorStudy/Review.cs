@@ -22,7 +22,7 @@ namespace TutorStudy
         [Serializable] public class Record
         {
             public string id, version;
-            public int streak, attempts, hints, reviews, last=-1;
+            public int streak, attempts, hints, reviews, last=-1, demonstrations, markedReview;
             public long due;
             public bool solved;
         }
@@ -102,6 +102,7 @@ namespace TutorStudy
         {
             try {
                 cards=Parse(Directory.Exists(Folder)?Directory.GetFiles(Folder,"*.json").OrderBy(x=>x).Select(File.ReadAllText).ToArray():Array.Empty<string>());
+                if(cards.Length==0) cards=StudyWindow.Starter();
                 history=File.Exists(PathName)?JsonUtility.FromJson<History>(File.ReadAllText(PathName)):new History();
                 if(history?.items==null) throw new InvalidDataException("Unreadable review history");
                 error=null;
@@ -120,7 +121,7 @@ namespace TutorStudy
                 GUILayout.Label("Concepts",EditorStyles.boldLabel);
                 foreach(var group in cards.GroupBy(x=>x.concept)){
                     var records=group.Select(history.For).ToArray();
-                    GUILayout.Label($"{group.Key}   •   {records.Count(x=>x.streak>=2)}/{records.Length} recalled twice",EditorStyles.wordWrappedMiniLabel);
+                    GUILayout.Label($"{group.Key}   •   {records.Count(x=>x.streak>=2)}/{records.Length} recalled twice • {records.Sum(x=>x.demonstrations)} self-reported exercises",EditorStyles.wordWrappedMiniLabel);
                 }
                 if(c==null){
                     long due=cards.Min(x=>history.For(x).due);
@@ -147,6 +148,12 @@ namespace TutorStudy
                     EditorGUILayout.HelpBox(c.explanation,MessageType.Info);
                     GUILayout.Label("Try it",EditorStyles.boldLabel);
                     GUILayout.Label(c.exercise,EditorStyles.wordWrappedLabel);
+                    if(r.streak==0) GUILayout.Label("Walk through one example with a hint, then repeat without it.",EditorStyles.wordWrappedMiniLabel);
+                    if(r.streak>=2) GUILayout.Label("Challenge: change one assumption and predict the outcome before testing.",EditorStyles.wordWrappedMiniLabel);
+                    if(r.markedReview<r.reviews && GUILayout.Button("I tested this exercise")){
+                        r.markedReview=r.reviews; r.demonstrations++;
+                        Save();
+                    }
                     if(GUILayout.Button("Continue")){Advance(history,r);Save();scroll=Vector2.zero;}
                 }
             } finally { EditorGUILayout.EndScrollView(); }

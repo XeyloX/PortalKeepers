@@ -185,7 +185,7 @@ async function main(){
     if(job.passed[name]) continue;
     assert(all.includes(name));
     assert.equal(hash(JSON.stringify(scan().hashes)),fingerprint,'Project changed during verification');
-    const output=run(process.execPath,['TutorTools/check.mjs','suite','--disposable',name],125000).trim();
+    const output=run(process.execPath,['TutorTools/check.mjs','suite','--disposable',name],220000).trim();
     assert(output.startsWith(name+' job-'),output);
     job.passed[name]=output;
     checkpoint(state);

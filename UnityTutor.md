@@ -483,7 +483,7 @@ successes return after ten minutes. First-try recall without hints schedules
 summary counts cards recalled independently twice in succession. Times are
 stored in UTC and displayed locally. Review history stays in
 UserSettings/TutorReviews-v1.json. The editor-only TutorStudy.Editor assembly
-is independent of gameplay types. To reuse it, copy Assets/Editor/TutorStudy
+is independent of gameplay types. For a manual source install, copy Assets/Editor/TutorStudy
 and a practice deck into another Unity project and call TutorStudy.Review.Draw()
 from an editor window's OnGUI. Other tutor tools still use Portal Keepers types.
 
@@ -509,3 +509,46 @@ No Play session or held input is resumed.
   excludes other assemblies, generators and external source trees. It is
   separate from Unity compilation. A direct controller velocity passed to
   CharacterController.Move is flagged for displacement review.
+
+## Tutor Study 1.0.0
+
+In a different Unity 6000.3 project open Package Manager, choose Install
+package from tarball and select TutorTools/Releases/com.xeylox.tutor-study-1.0.0.tgz.
+Keep the archive at a stable location. Portal Keepers already builds these
+sources directly. Do not install a second copy there. Rebuild a local archive
+with node TutorTools/package.mjs using Node and tar. The new file goes under
+Library/UnityTutor. Releases use a versioned archive and a matching package
+manifest. Never include UserSettings or Library evidence in the package.
+
+Tools > Unity Tutor > Spaced Review and Live Watch are available without
+Portal Keepers. Two starter cards appear if no local decks exist. Exercises
+marked as tested are learner reports, separate from automatic test results.
+Review offers guided repetition after a missed question and a variation
+challenge after two independent recalls. Live Watch uses the ProjectGuides
+event for project-specific rendering. PortalKeepersTutorAdapter supplies the
+interaction and walk-jump guides. The command bridge, lesson packs, input
+tests, custom gameplay checks and command-line tools remain project-specific.
+
+Live Watch reports the last six observed overlap transitions on the selected
+object during Play. It uses sampled geometry and the default physics scene.
+It can miss short contacts, resting contacts and unsupported collider pairs.
+It does not add scripts to objects or claim to log Unity callback delivery.
+
+## Regression evidence
+
+Run node TutorTools/check.mjs profile 3 idle during Play to label a sample.
+Use the same label, scene, Unity version, duration, hardware and workload
+when comparing. A minimum of three earlier matching samples with at least
+30 frames are required. The last five eligible samples supply median values.
+Check p95 frame time, mean main-thread time and mean per-frame allocations.
+A review alert requires both a rise over 25 percent and an absolute increase
+over 2 ms, 1 ms or 4096 bytes respectively. Alerts are diagnostic prompts.
+Unlabelled samples still work and are excluded from automatic comparisons.
+
+A failed assertion in a disposable suite gets one repeat in a fresh Play
+session. The original failure remains a failure. A local job-ID.failure.json
+records the first failed assertion, both job IDs when available, Git revision,
+changed paths, a troubleshooting hint and a rerun command. Matching number
+and label count as a repeated failure. A passing rerun flags intermittency.
+Unknown transport outcomes are never automatically retried. Run
+node TutorTools/check.mjs diagnostic-test for the comparison fixtures.

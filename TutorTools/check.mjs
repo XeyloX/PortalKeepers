@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {report,compare,selftest} from './diagnostics.mjs';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
@@ -52,7 +53,7 @@ async function waitMode(playing){
   }
   throw Error('Play transition not confirmed');
 }
-if(mode==='history'){
+if(mode==='diagnostic-test'){ selftest(); }else if(mode==='history'){
   const rows=fs.readFileSync(root+'profiles.jsonl','utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line));
   const last=rows.at(-1);
   const comparable=rows.filter(r=>r.scene===last.scene && r.unity===last.unity).slice(-10);
@@ -61,9 +62,15 @@ if(mode==='history'){
     gcBytes:Math.round(r.meanGcBytes),collections:r.collections})));
   if(comparable.length>1) console.log('p95 change (ms)',(last.p95Ms-comparable.at(-2).p95Ms).toFixed(2));
 }else if(mode==='profile'){
-  const result=await send({action:'profile.sample',seconds:Number(arg??3)});
+  const workload=process.argv[4]??'';
+  assert(/^[a-zA-Z0-9_-]{0,40}$/.test(workload));
+  const result=await send({action:'profile.sample',seconds:Number(arg??3),label:workload});
   assert.equal(result.status,'OK',result.detail);
   console.log(result.detail);
+  if(workload){
+    const rows=fs.readFileSync(root+'profiles.jsonl','utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line));
+    console.log(compare(rows));
+  }
 }else if(mode==='lab'){
   for(const action of ['lab.selftest','audit.prefabs']){
     const r=await send({action});
@@ -84,25 +91,31 @@ if(mode==='history'){
   const selected=process.argv[4];
   if(selected) assert(scenarios.includes(selected),'Unknown scenario');
   for(const file of selected?[selected]:scenarios){
-    const state=await send({action:'snapshot',target:'Player'});
-    assert(state.status==='OK' && state.sample.scene==='SampleScene' && !state.playing && !state.dirty);
     const cmd=file==='progression'?{action:'progression.test',approved:true}:
       JSON.parse(fs.readFileSync(new URL(file+'.json',import.meta.url),'utf8'));
-    const start=await send({action:'play',kind:'start'});
-    assert.equal(start.status,'REQUESTED',start.detail);
-    try {
-      await waitMode(true);
-      await sleep(1300);
-      const result=await send(cmd);
-      console.log(file,result.id,result.status,result.detail,result.checks.length);
-      assert(['OK','PASS'].includes(result.status) && result.checks.length>0 &&
-        result.checks.every(c=>c.passed),JSON.stringify(result.checks.filter(c=>!c.passed)));
-    } finally {
-      await send({action:'play',kind:'stop'});
-      assert(!(await waitMode(false)).dirty);
+    async function attempt(){
+      const state=await send({action:'snapshot',target:'Player'});
+      assert(state.status==='OK' && state.sample.scene==='SampleScene' && !state.playing && !state.dirty);
+      const start=await send({action:'play',kind:'start'});
+      assert.equal(start.status,'REQUESTED',start.detail);
+      try {
+        await waitMode(true);
+        await sleep(1300);
+        return await send(cmd);
+      } finally {
+        await send({action:'play',kind:'stop'});
+        assert(!(await waitMode(false)).dirty);
+      }
     }
-  }
-}else if(mode==='selftest'){
+    const result=await attempt();
+    console.log(file,result.id,result.status,result.detail,result.checks.length);
+    let repeat;
+    if(result.status==='FAIL' && result.checks.some(c=>!c.passed)){
+      try {repeat=await attempt();}
+      catch(e){repeat={status:'INTERRUPTED',detail:e.message};}
+    }
+    report(root,file,result,repeat);
+  }}else if(mode==='selftest'){
   const initial=await send({action:'status'});
   assert.equal(initial.status,'OK');
   assert(!initial.playing && !initial.dirty,'Requires clean Edit mode');

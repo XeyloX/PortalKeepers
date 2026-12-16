@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 // Only project scripts and simple field values. Never invoke gameplay getters.
-internal sealed class UnityTutorWatch : EditorWindow
+public sealed class UnityTutorWatch : EditorWindow
 {
     private GameObject pinned;
     private Vector2 scroll;
@@ -17,12 +17,13 @@ internal sealed class UnityTutorWatch : EditorWindow
     [MenuItem("Tools/Unity Tutor/Live Watch")]
     private static void Open() => GetWindow<UnityTutorWatch>("Live Watch");
 
-    internal static string[] Read(GameObject target)
+    public static event Action<GameObject> ProjectGuides;
+    public static string[] Read(GameObject target)
     {
         var lines = new List<string>();
         foreach (var script in target.GetComponents<MonoBehaviour>())
         {
-            if (!script || script.GetType().Assembly.GetName().Name != "Assembly-CSharp") continue;
+            if (!script || !AssetDatabase.GetAssetPath(MonoScript.FromMonoBehaviour(script)).StartsWith("Assets/",StringComparison.Ordinal)) continue;
             var type = script.GetType();
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public |
                                                  BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
@@ -59,12 +60,14 @@ internal sealed class UnityTutorWatch : EditorWindow
     private bool frozen;
     private int cursor;
 
+    private readonly TutorStudy.ContactHistory contacts=new TutorStudy.ContactHistory();
     private void SampleTarget()
     {
         if(tracked!=Target){
-            tracked=Target; history.Clear(); frozen=false; cursor=0;
+            tracked=Target; history.Clear(); contacts.Reset(); frozen=false; cursor=0;
         }
         if(!tracked || frozen || !EditorApplication.isPlaying || EditorApplication.isPaused) return;
+        contacts.Poll(tracked);
         var motor=tracked.GetComponent<CharacterController>();
         float speed=motor && motor.enabled?motor.velocity.magnitude:0;
         if(history.Count==150) history.RemoveAt(0);
@@ -118,6 +121,7 @@ internal sealed class UnityTutorWatch : EditorWindow
         try
         {
             var sample=Timeline(target);
+            if(target==tracked) foreach(var message in contacts.Messages) GUILayout.Label(message,EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.LabelField("Position",(sample?.position??target.transform.position).ToString("F2"));
             var motor = target.GetComponent<CharacterController>();
             if (sample==null && motor && motor.enabled)
@@ -141,43 +145,7 @@ internal sealed class UnityTutorWatch : EditorWindow
         var motor=t.GetComponent<CharacterController>();
         if (motor && motor.enabled)
             using (new Handles.DrawingScope(Color.green)) Handles.DrawLine(p,p+motor.velocity*.4f,3);
-        var interaction=t.GetComponent<PlayerInteraction>();
-        if(interaction){
-            using var serialized=new SerializedObject(interaction);
-            float range=serialized.FindProperty("interactionRange")?.floatValue??0;
-            if(range>0){
-                bool blocked=Physics.Raycast(p,t.transform.forward,out var hit,range);
-                Vector3 end=blocked?hit.point:p+t.transform.forward*range;
-                using (new Handles.DrawingScope(blocked?Color.yellow:Color.cyan)){
-                    Handles.DrawDottedLine(p,end,4);
-                    Handles.Label(end,blocked?hit.collider.name:"Range "+range.ToString("F1")+" m");
-                }
-            }
-        }
-        if(motor && motor.enabled){
-            var floor=t.transform.TransformPoint(motor.center-Vector3.up*(motor.height*.5f));
-            using(new Handles.DrawingScope(motor.isGrounded?Color.green:Color.red))
-                Handles.DrawWireDisc(floor,Vector3.up,motor.radius*Mathf.Abs(t.transform.lossyScale.x));
-            var movement=t.GetComponent<PlayerMovement>();
-            if(movement){
-                using var data=new SerializedObject(movement);
-                float height=data.FindProperty("jumpHeight")?.floatValue??0;
-                float speed=data.FindProperty("walkSpeed")?.floatValue??0;
-                object raw=typeof(PlayerMovement).GetField("gravity",BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(movement);
-                if(raw is float gravity && gravity<0 && height>0){
-                    float up=Mathf.Sqrt(-2*gravity*height);
-                    var points=new Vector3[25];
-                    for(int i=0;i<points.Length;i++){
-                        float time=(-2*up/gravity)*i/(points.Length-1);
-                        points[i]=p+t.transform.forward*(speed*time)+Vector3.up*(up*time+.5f*gravity*time*time);
-                    }
-                    using(new Handles.DrawingScope(new Color(1,.55f,.1f))){
-                        Handles.DrawAAPolyLine(2,points);
-                        Handles.Label(points[12],"Walk jump estimate");
-                    }
-                }
-            }
-        }
+        ProjectGuides?.Invoke(t);
         var agent=t.GetComponent<NavMeshAgent>();
         if (agent && agent.isActiveAndEnabled && agent.isOnNavMesh && agent.hasPath)
             using (new Handles.DrawingScope(Color.yellow)) Handles.DrawAAPolyLine(3,agent.path.corners);

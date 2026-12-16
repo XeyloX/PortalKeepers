@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+namespace TutorStudy
+{
+    // Sampled geometry only. No components are added to game objects.
+    public sealed class ContactHistory
+    {
+        private Dictionary<int,string> previous=new Dictionary<int,string>();
+        private readonly Queue<string> messages=new Queue<string>();
+        public IEnumerable<string> Messages => messages;
+        public void Reset(){ previous.Clear(); messages.Clear(); }
+        private void Log(string text)
+        {
+            if(messages.Count>=6) messages.Dequeue();
+            messages.Enqueue(Time.time.ToString("F1")+"s  "+text);
+        }
+        public void Poll(GameObject target)
+        {
+            var current=new Dictionary<int,string>();
+            if(target && target.activeInHierarchy)
+            foreach(var self in target.GetComponents<Collider>())
+            {
+                if(!self.enabled) continue;
+                var b=self.bounds;
+                foreach(var other in Physics.OverlapBox(b.center,b.extents,Quaternion.identity,~0,QueryTriggerInteraction.Collide))
+                {
+                    if(other.gameObject==target || other.transform.IsChildOf(target.transform)) continue;
+                    if(Physics.GetIgnoreLayerCollision(target.layer,other.gameObject.layer) || Physics.GetIgnoreCollision(self,other)) continue;
+                    if(!Physics.ComputePenetration(self,self.transform.position,self.transform.rotation,
+                        other,other.transform.position,other.transform.rotation,out _,out _)) continue;
+                    current[other.GetInstanceID()]=(other.isTrigger || self.isTrigger?"trigger ":"collider ")+other.name;
+                }
+            }
+            foreach(var pair in previous) if(!current.ContainsKey(pair.Key)) Log("Left "+pair.Value);
+            foreach(var pair in current) if(!previous.ContainsKey(pair.Key)) Log("Overlapping "+pair.Value);
+            previous=current;
+        }
+    }
+
+    public sealed class StudyWindow : EditorWindow
+    {
+        [MenuItem("Tools/Unity Tutor/Spaced Review")]
+        private static void Open() => GetWindow<StudyWindow>("Spaced Review");
+        private void OnInspectorUpdate() => Repaint();
+        private void OnGUI() => Review.Draw();
+
+        public static Review.Card[] Starter() => new[]{
+            new Review.Card{
+                id="starter-motion",concept="Movement",prompt="At 60 frames per second, how far should a constant 6 m/s walk move in one frame?",
+                options=new[]{"6 metres","0.1 metres","360 metres"},answer=1,
+                hints=new[]{"Find the duration of one frame.","Multiply metres per second by seconds per frame."},
+                feedback=new[]{"That is the distance over a whole second.","Correct.","That multiplies speed by frame rate."},
+                explanation="Six metres divided by sixty frames gives 0.1 metres per frame.",
+                exercise="Predict the distance per frame at 30 FPS and explain why speed stays constant."},
+            new Review.Card{
+                id="starter-trigger",concept="Physics",prompt="What happens when a collider is marked as a trigger?",
+                options=new[]{"It reports overlaps without blocking movement.","It always prevents objects from passing."},answer=0,
+                hints=new[]{"Think of a pickup zone.","Separate detection from solid collision."},
+                feedback=new[]{"Correct.","A solid wall uses a non-trigger collider."},
+                explanation="Trigger colliders detect compatible overlaps. Physics setup determines which events are delivered.",
+                exercise="Compare a solid wall with an invisible checkpoint and choose each collider mode."}
+        };
+    }
+}
