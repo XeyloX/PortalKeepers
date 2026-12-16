@@ -39,9 +39,12 @@ namespace TutorStudy
             var r=new Response{id=q.id,status="OK",unity=Application.unityVersion,playing=EditorApplication.isPlaying,dirty=scene.isDirty};
             switch(q.action){
                 case "status":
-                    r.items=new[]{"physics","review","lessons","watch"};
+                    r.items=new[]{"physics","review","lessons","watch","project","selected","frames"};
                     r.detail=scene.isLoaded?"Scene loaded":"Waiting for scene";
                     break;
+                case "project": r.items=Discovery.Report(); break;
+                case "selected": r.items=Discovery.Selected(); break;
+                case "frames": r.items=FrameTrace.Recent(); break;
                 case "catalog":r.items=Lessons.Catalog();break;
                 case "check":
                     var result=Lessons.Inspect(q.lesson,q.index);
@@ -66,15 +69,31 @@ namespace TutorStudy
             if(a.pathStatus==NavMeshPathStatus.PathInvalid) return "Invalid path. Check the destination and bake.";
             return $"Complete path. Remaining distance {a.remainingDistance:F2} m";
         }
+        // An interrupted request is a read only. Resume at most one recent,
+        // well-formed claim per poll, only while this session is enabled.
+        public static bool CanResume(string name,DateTime written,DateTime now)
+        {
+            return name.Length==41 && name.StartsWith("read-",StringComparison.Ordinal) &&
+                name.EndsWith(".tmp",StringComparison.Ordinal) && Guid.TryParseExact(name.Substring(5,32),"N",out _) &&
+                written<=now && now-written<=TimeSpan.FromMinutes(10);
+        }
         private static void Poll()
         {
             if(EditorApplication.timeSinceStartup<next || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
             next=EditorApplication.timeSinceStartup+.4;
             var input=Path.Combine(Root,"request.json");
-            if(!File.Exists(input)) return;
-            string processing=Path.Combine(Root,"read-"+Guid.NewGuid().ToString("N")+".tmp");
+            string processing=null;
             try{
-                File.Move(input,processing);
+                if(File.Exists(input)){
+                    var claim=Path.Combine(Root,"read-"+Guid.NewGuid().ToString("N")+".tmp");
+                    File.Move(input,claim);
+                    processing=claim;
+                }else{
+                    if(!Directory.Exists(Root)) return;
+                    processing=Directory.EnumerateFiles(Root,"read-*.tmp")
+                        .FirstOrDefault(p=>CanResume(Path.GetFileName(p),File.GetLastWriteTimeUtc(p),DateTime.UtcNow));
+                    if(processing==null) return;
+                }
                 var file=new FileInfo(processing);
                 if(file.Length>8192 || (file.Attributes & FileAttributes.ReparsePoint)!=0) return;
                 var request=JsonUtility.FromJson<Request>(File.ReadAllText(processing));
@@ -84,10 +103,17 @@ namespace TutorStudy
                 Response r;
                 try{r=Inspect(request);}
                 catch(Exception e){r=new Response{id=request.id,status="ERROR",detail=e.GetType().Name};}
-                File.WriteAllText(processing,JsonUtility.ToJson(r));
-                File.Move(processing,output);
+                string tmp=Path.Combine(Root,Guid.NewGuid().ToString("N")+".reply");
+                try {
+                    using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write))
+                    using(var writer=new StreamWriter(stream)) writer.Write(JsonUtility.ToJson(r));
+                    File.Move(tmp,output);
+                } finally {if(File.Exists(tmp)) File.Delete(tmp);}
             }catch(Exception e){Debug.LogWarning("Tutor local check failed: "+e.GetType().Name);}
-            finally{if(File.Exists(processing)) File.Delete(processing);}
+            finally{
+                try{if(processing!=null && File.Exists(processing)) File.Delete(processing);}
+                catch(IOException){} catch(UnauthorizedAccessException){}
+            }
         }
     }
 }

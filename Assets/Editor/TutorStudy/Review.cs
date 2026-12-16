@@ -93,23 +93,21 @@ namespace TutorStudy
         }
         private static void Save()
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(PathName));
-            string tmp=PathName+".tmp";
-            File.WriteAllText(tmp,JsonUtility.ToJson(history,true));
-            if(File.Exists(PathName)) File.Replace(tmp,PathName,null); else File.Move(tmp,PathName);
+            ProgressStore.Save(PathName,history,ProgressStore.ValidHistory);
         }
         private static void Reload()
         {
             try {
                 cards=Parse(Directory.Exists(Folder)?Directory.GetFiles(Folder,"*.json").OrderBy(x=>x).Select(File.ReadAllText).ToArray():Array.Empty<string>());
                 if(cards.Length==0) cards=StudyWindow.Starter();
-                history=File.Exists(PathName)?JsonUtility.FromJson<History>(File.ReadAllText(PathName)):new History();
+                history=ProgressStore.Load<History>(PathName,ProgressStore.ValidHistory);
                 if(history?.items==null) throw new InvalidDataException("Unreadable review history");
                 error=null;
             } catch(Exception e){error=e.Message;}
         }
         public static void Draw()
         {
+            if(!string.IsNullOrEmpty(ProgressStore.Notice)) EditorGUILayout.HelpBox(ProgressStore.Notice,MessageType.Info);
             if(cards==null && error==null) Reload();
             if(GUILayout.Button("Reload review decks")) Reload();
             if(error!=null){EditorGUILayout.HelpBox(error,MessageType.Warning);return;}
@@ -139,7 +137,7 @@ namespace TutorStudy
                         if(GUILayout.Button(c.options[i],button)){
                             history.selected=c.id; Answer(c,r,i,now); Save();
                         }
-                    if(!r.solved && r.last>=0) EditorGUILayout.HelpBox(c.feedback[r.last],MessageType.Info);
+                    if(!r.solved && r.last>=0 && r.last<c.feedback.Length) EditorGUILayout.HelpBox(c.feedback[r.last],MessageType.Info);
                     for(int i=0;i<r.hints;i++) EditorGUILayout.HelpBox(c.hints[i],MessageType.None);
                     if(!r.solved && r.hints<2 && GUILayout.Button("Reveal hint "+(r.hints+1))){
                         history.selected=c.id; r.hints++; Save();

@@ -8,25 +8,31 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.1.0',
-  description:'Local guided lessons, spaced review and live scene inspection.',
-  unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0'}};
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.2.0',
+  description:'Local lessons, review, debugging exercises, frame history and gameplay checks.',
+  unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
+    'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
 const entries=new Map();
 function add(name,data){
-  const bytes=Buffer.from(data);
+  const bytes=Buffer.from(data.toString().replace(/\r\n/g,'\n'));
+  assert(Buffer.byteLength('package/'+name)<100 && !name.includes('..'),'Invalid package path');
+  assert(!/devquest|chatgpt|portalkeepers|xeylox|itays|cloudflare|workers\.dev|github\.com/i.test(bytes.toString()),'Project or service identifier in '+name);
   assert(!entries.has('package/'+name));
   assert(!/https?:\/\/|UnityWebRequest|HttpClient|System\.Net|Application\.OpenURL|systemCopyBuffer|[a-z]:[\\/]|@\w+\.|api[_-]?key|Bearer |password|token\s*=|BEGIN .*PRIVATE KEY/i.test(bytes.toString()),'Unexpected external reference in '+name);
   entries.set('package/'+name,bytes);
 }
 add('package.json',JSON.stringify(metadata,null,2));
 add('Editor.meta',fs.readFileSync(source+'.meta'));
-for(const file of ['Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
+add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
+for(const file of ['DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+  'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.1.0
+add('README.md',`# Tutor Study 1.2.0
 
-Install the .tgz with Package Manager in Unity 6000.3. Remove any previous
-TutorStudy.Editor package or source copy before installing. Keep the file
-at a stable location. No account, service, companion app or login required.
+Install the .tgz with Package Manager in Unity 6000.3. Keep the file at
+a stable location. To upgrade from 1.1.0, choose the new tarball and keep
+UserSettings. Remove any differently named older package or source copy
+before installing. No account, service, companion app or login required.
 
 Use Tools > Unity Tutor > Guided Lessons in a practice scene. Create a
 Checkpoint object, then configure a trigger. Highlight object pings an
@@ -45,8 +51,50 @@ UserSettings holds lesson and review progress. Share only the original
 archive. Local checks this session is optional and disabled by default.
 It reads request.json in Library/TutorStudy and writes an ID-named result.
 Use a unique 32-character hexadecimal id and action status, catalog,
-navigation or check. The check action takes a lesson id and zero-based
+project, selected, frames, navigation or check. The check action takes a lesson id and zero-based
 index. No remote requests, scene edits or automatic submissions are made.
+
+## Runtime Lab
+
+Refresh the project overview for packages, scenes and missing scripts.
+In Play mode select an object, choose Trace selection, then pause or step.
+Turn off Follow latest frame to inspect the last 600 samples. The slider
+browses history without rewinding the game. Grounding uses CharacterController.
+Use Capture Game view with UI while the game is running and visible. Check
+the decoded dimensions and path under Library/TutorStudy/Captures.
+
+## Gameplay Takes
+
+This optional menu needs Input System 1.7 or newer, dynamic updates and one
+active PlayerInput with a paired keyboard and mouse. Select it in Play mode
+in a practice scene. Gameplay can trigger normal save logic. Test forward
+movement uses a virtual W bound to Move for 0.4 seconds. Replay virtual
+movement test uses that test's samples and reports peak displacement.
+
+Record arms for five seconds. Focus Game to begin. Leave Game to finish.
+Only keys bound to Move, Look, Jump, Sprint, Crouch and Interact and bound
+mouse delta are sampled, up to 10 seconds or 1200 samples. Replay last
+take uses the same action map and control scheme. Stay in the same Play
+session. Takes live in memory. Replays preserve key transitions but timing,
+physics and starting state can change the outcome. Pause cancels playback.
+
+## Debug Lab
+
+Run three in-memory experiments for movement, pressure plates and jump
+buffering. Try a different strategy and compare the first failing event.
+Script questions examines up to 12 selected scripts under Assets or scripts
+on selected objects. Click a line reference to open the source, then reveal
+an explanation and a test. These pattern checks are suggestions. They do
+not compile, edit or submit code.
+
+## Progress and local inspection
+
+A previous generation is kept beside each progress file. If the primary
+is damaged the tutor tries a staged checkpoint and then the previous save.
+If none can be validated the files are retained for manual recovery.
+An interrupted read from the last ten minutes can resume when local checks
+are enabled. Input, captures and changes to play state are unavailable over
+the local read interface.
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

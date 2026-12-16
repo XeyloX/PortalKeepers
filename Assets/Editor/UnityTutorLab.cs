@@ -124,7 +124,7 @@ internal static partial class UnityTutorTools
     [MenuItem("Tools/Unity Tutor/Record gameplay (12 seconds)")]
     private static void Arm()
     {
-        if(!EditorApplication.isPlaying || EditorApplication.isPaused || recording || job!=null || UnityTutorInputProbe.Busy || UnityTutorProgressionProbe.Busy)
+        if(!EditorApplication.isPlaying || EditorApplication.isPaused || recording || TutorStudy.GameplayTakes.Busy || job!=null || UnityTutorInputProbe.Busy || UnityTutorProgressionProbe.Busy)
             throw new InvalidOperationException("Requires an idle Play session");
         recording=Resolve("Player").GetComponent<PlayerInput>();
         if(!recording || !recording.isActiveAndEnabled) throw new InvalidOperationException("Missing active PlayerInput");
@@ -153,7 +153,7 @@ internal static partial class UnityTutorTools
     private static void RecordTick()
     {
         double now=EditorApplication.timeSinceStartup;
-        if(!recording || EditorApplication.isPaused || !EditorApplication.isPlaying || job!=null ||
+        if(!recording || EditorApplication.isPaused || !EditorApplication.isPlaying || TutorStudy.GameplayTakes.Busy || job!=null ||
            UnityTutorInputProbe.Busy || UnityTutorProgressionProbe.Busy){StopRecording();return;}
         if(!UnityTutorInputProbe.GameFocused){
             if(started>0 || now-lastChange>10) StopRecording();

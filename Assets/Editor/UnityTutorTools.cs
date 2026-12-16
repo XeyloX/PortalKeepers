@@ -184,11 +184,39 @@ internal static partial class UnityTutorTools
 
     private static void Execute(Command c)
     {
+        if (TutorStudy.GameplayTakes.Busy && (c.action=="input.test" || c.action=="input.sequence" || c.action=="progression.test"))
+            throw new InvalidOperationException("Gameplay take active");
         if (job != null && (c.action == "input.test" || c.action == "progression.test")) throw new InvalidOperationException("Sequence busy");
         switch (c.action)
         {
             case "audit.prefabs": AuditPrefabs(c); break;
             case "profile.sample": StartProfile(c); break;
+            case "take.repeat":
+            case "take.probe":
+                if(!c.approved || job!=null || recording || UnityTutorInputProbe.Busy || UnityTutorProgressionProbe.Busy)
+                    throw new InvalidOperationException("Requires an approved idle session");
+                TutorStudy.GameplayTakes.Start(Resolve(c.target),c.action=="take.probe"?"probe":"repeat");
+                Reply(c,"REQUESTED"); break;
+            case "take.cancel":
+                if(!c.approved) throw new InvalidOperationException("Approval required");
+                TutorStudy.GameplayTakes.Cancel(); Reply(c,"OK"); break;
+            case "take.status":
+                var take=State(c,TutorStudy.GameplayTakes.Busy?"RUNNING":"OK",TutorStudy.GameplayTakes.Status);
+                var user=Resolve(c.target).GetComponent<UnityEngine.InputSystem.PlayerInput>();
+                take.remaining=TutorStudy.GameplayTakes.DemoCount;
+                take.findings=new[]{"devices="+UnityEngine.InputSystem.InputSystem.devices.Count,
+                    "background="+Application.runInBackground,"autoDisabled="+user.neverAutoSwitchControlSchemes,
+                    "paired="+string.Join(",",user.devices.Select(d=>d.deviceId))};
+                Reply(c,take); break;
+            case "trace.start": TutorStudy.FrameTrace.Start(Resolve(c.target)); Reply(c,"OK"); break;
+            case "trace.stop": TutorStudy.FrameTrace.Stop(); Reply(c,"OK"); break;
+            case "trace.status":
+                var trace=State(c,"OK",TutorStudy.FrameTrace.Count.ToString());
+                trace.findings=TutorStudy.FrameTrace.Recent(); Reply(c,trace); break;
+            case "capture.hud": TutorStudy.GameCapture.Start(); Reply(c,"REQUESTED"); break;
+            case "capture.hud.status":
+                var hud=State(c,"OK",TutorStudy.GameCapture.Message);
+                hud.file=TutorStudy.GameCapture.LastPath;Reply(c,hud);break;
             case "lab.selftest": LabCheck(c); break;
             case "watch.fields":
                 var watch = State(c, "OK");

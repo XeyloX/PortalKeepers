@@ -1,0 +1,21 @@
+{
+  "name": "TutorStudy.Input.Editor",
+  "references": [
+    "TutorStudy.Editor",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.inputsystem",
+      "expression": "1.7.0",
+      "define": "TUTOR_INPUT"
+    }
+  ],
+  "defineConstraints": [
+    "TUTOR_INPUT"
+  ],
+  "autoReferenced": true
+}

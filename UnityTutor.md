@@ -553,7 +553,45 @@ and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
 
-## Sharing Tutor Study 1.1.0
+## Sharing Tutor Study 1.2.0
+
+Send just TutorTools/Releases/com.tutorstudy.editor-1.2.0.tgz. Keep the file
+in a stable location outside Assets. Choose Package Manager > Install
+package from tarball in another Unity 6000.3 project. Upgrading from 1.1.0
+keeps the same identifier and local progress files. Remove the differently
+named 1.0.0 package first. Portal Keepers already has the source installed.
+
+Open Tools > Unity Tutor. Try Debug Lab > Experiments without entering
+Play mode. Each run starts with new state. For a script review, select a
+script or a GameObject with behaviours, then choose Script questions and
+Read selected scripts. Questions link to the original lines. Reveal an
+explanation or a suggested test separately. Rerun after editing the file.
+
+In a practice scene open Runtime Lab, refresh the overview, then enter
+Play mode. Select a moving object and trace it. Pause, step or stop and
+browse the most recent 600 frames. Browsing does not rewind game state.
+Capture the rendered game and HUD while unpaused. Images are kept under
+Library/TutorStudy/Captures. Selected objects, project facts and recent
+frames also have read-only queries named selected, project and frames.
+Local checks default to off. Once enabled they can recover an interrupted
+read for ten minutes. Progress uses a validated .tmp file and one .previous
+generation. Preserve all copies if no progress file passes validation.
+
+Gameplay Takes is optional. Use one active PlayerInput paired to keyboard
+and mouse, dynamic updates and Input System 1.7 or later. Select the player,
+test W movement and replay the virtual test. Peak displacement depends on
+the scene and timing. Recording a personal take requires explicit arming
+and Game view focus. Switching focus stops it. Takes stay in memory for
+the current session. Normal game logic can save data during playback.
+The optional input assembly was exercised with version 1.20.1.
+
+Rebuild with node TutorTools/package.mjs. The output in Library/UnityTutor
+uses a fixed list of Editor files, neutral tar headers and LF line endings.
+Compare its SHA-256 with the release before sharing. The package README
+contains the standalone instructions. The Portal Keepers automation,
+tests, saved data, captures and project files stay outside the archive.
+
+## Sharing Tutor Study 1.1.0 (historical release)
 
 Share only TutorTools/Releases/com.tutorstudy.editor-1.1.0.tgz. This is an
 independent Unity 6000.3 editor package with a neutral package identifier.

@@ -126,17 +126,14 @@ namespace TutorStudy
                 var folder=Path.Combine(Root,"TutorialPacks","Lessons");
                 var custom=Directory.Exists(folder)?Directory.GetFiles(folder,"*.json").OrderBy(x=>x).Select(f=>JsonUtility.FromJson<Pack>(File.ReadAllText(f))).ToArray():Array.Empty<Pack>();
                 packs=Validate(Starter().Concat(custom).ToArray());
-                book=File.Exists(FileName)?JsonUtility.FromJson<Book>(File.ReadAllText(FileName)):new Book();
+                book=ProgressStore.Load<Book>(FileName,ProgressStore.ValidBook);
                 if(book?.items==null || book.items.Any(x=>x==null)) throw new InvalidDataException("Unreadable lesson progress");
                 problem=null;
             }catch(Exception e){problem=e.Message;}
         }
         private static void Save()
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FileName));
-            string tmp=FileName+".tmp";
-            File.WriteAllText(tmp,JsonUtility.ToJson(book,true));
-            if(File.Exists(FileName)) File.Replace(tmp,FileName,null); else File.Move(tmp,FileName);
+            ProgressStore.Save(FileName,book,ProgressStore.ValidBook);
         }
         public static string[] Catalog()
         {
@@ -153,6 +150,7 @@ namespace TutorStudy
         }
         public static void Draw()
         {
+            if(!string.IsNullOrEmpty(ProgressStore.Notice)) EditorGUILayout.HelpBox(ProgressStore.Notice,MessageType.Info);
             if(packs==null && problem==null) Reload();
             if(GUILayout.Button("Reload lessons")) Reload();
             if(problem!=null){EditorGUILayout.HelpBox(problem,MessageType.Warning);return;}
