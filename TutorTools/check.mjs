@@ -52,7 +52,33 @@ async function waitMode(playing){
   }
   throw Error('Play transition not confirmed');
 }
-if(mode==='suite'){
+if(mode==='history'){
+  const rows=fs.readFileSync(root+'profiles.jsonl','utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line));
+  const last=rows.at(-1);
+  const comparable=rows.filter(r=>r.scene===last.scene && r.unity===last.unity).slice(-10);
+  console.table(comparable.map(r=>({utc:r.utc,frames:r.frames,median:r.medianMs.toFixed(2),
+    p95:r.p95Ms.toFixed(2),main:r.meanMainThreadMs.toFixed(2),heap:r.heapMiB.toFixed(1),
+    gcBytes:Math.round(r.meanGcBytes),collections:r.collections})));
+  if(comparable.length>1) console.log('p95 change (ms)',(last.p95Ms-comparable.at(-2).p95Ms).toFixed(2));
+}else if(mode==='profile'){
+  const result=await send({action:'profile.sample',seconds:Number(arg??3)});
+  assert.equal(result.status,'OK',result.detail);
+  console.log(result.detail);
+}else if(mode==='lab'){
+  for(const action of ['lab.selftest','audit.prefabs']){
+    const r=await send({action});
+    assert.equal(r.status,'OK',r.detail);
+    console.log(r.detail,...r.findings);
+  }
+}else if(mode==='take'){
+  assert(/^take-[a-f0-9]{32}$/.test(arg));
+  const recorded=JSON.parse(fs.readFileSync(root+arg+'.json','utf8'));
+  assert(recorded.action==='input.sequence' && recorded.target==='Player');
+  const phases=recorded.phases.map(({keys,duration})=>({keys,duration}));
+  const r=await send({action:'input.sequence',approved:true,target:'Player',phases});
+  assert.equal(r.status,'OK',r.detail);
+  console.log('Finished replay',r.id);
+}else if(mode==='suite'){
   assert.equal(arg,'--disposable','Use --disposable for fresh Play sessions in SampleScene');
   const scenarios=['switching','plate','progression'];
   const selected=process.argv[4];

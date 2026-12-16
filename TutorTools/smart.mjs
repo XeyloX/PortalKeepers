@@ -150,6 +150,13 @@ function tests(){
 }
 async function main(){
   if(mode==='test') return tests();
+  if(mode==='analyze'){
+    const output=path.join(cache,'review');
+    run('dotnet',['build','TutorTools/Review/Review.csproj','--artifacts-path',output,'--nologo','-v:q'],90000);
+    const dll=path.join(output,'bin','Review','debug','Review.dll');
+    if(arg==='--test') return console.log(run('dotnet',[dll,'--test']).trim());
+    return console.log(run('dotnet',[dll]).trim());
+  }
   assert(['plan','review','run','full','status'].includes(mode),'Use plan, review, status, test, run or full');
   const state=fs.existsSync(stateFile)?JSON.parse(fs.readFileSync(stateFile,'utf8')):{};
   const current=scan(), fingerprint=hash(JSON.stringify(current.hashes));
@@ -172,6 +179,8 @@ async function main(){
   if(job.tests.length) await compile();
   const audit=bridge({action:'audit.scene'});
   console.log(audit.detail);
+  const prefabs=bridge({action:'audit.prefabs'});
+  console.log(prefabs.detail);
   for(const name of job.tests){
     if(job.passed[name]) continue;
     assert(all.includes(name));
@@ -204,4 +213,4 @@ async function exclusive(){
   }
   try { await main(); } finally { fs.unlinkSync(lock); }
 }
-exclusive().catch(e=>{console.error(e.stderr?.toString().slice(-1000)||e.message);process.exitCode=1;});
+exclusive().catch(e=>{console.error(e.stderr?.toString().slice(-1000)||e.stdout?.toString().slice(0,1500)||e.message);process.exitCode=1;});

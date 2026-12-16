@@ -186,6 +186,9 @@ internal static partial class UnityTutorTools
         if (job != null && (c.action == "input.test" || c.action == "progression.test")) throw new InvalidOperationException("Sequence busy");
         switch (c.action)
         {
+            case "audit.prefabs": AuditPrefabs(c); break;
+            case "profile.sample": StartProfile(c); break;
+            case "lab.selftest": LabCheck(c); break;
             case "watch.fields":
                 var watch = State(c, "OK");
                 watch.findings = UnityTutorWatch.Read(Resolve(c.target));
@@ -994,6 +997,7 @@ internal static partial class UnityTutorTools
         private double nextRefresh;
         [SerializeField] private Vector2 queueScroll;
         private string queueKey;
+        [SerializeField] private int practiceTab;
         internal static void Open(bool focus = true)
         {
             var windows = Resources.FindObjectsOfTypeAll<TutorLessonWindow>();
@@ -1014,6 +1018,8 @@ internal static partial class UnityTutorTools
         }
         private void OnGUI()
         {
+            practiceTab = GUILayout.Toolbar(practiceTab,new[]{"Lesson","Practice"});
+            if(practiceTab==1){ UnityTutorPractice.Draw(); return; }
             var queue = UnityTutorQueue.PresentationState;
             if (UnityTutorQueue.HasActiveQueue || lesson.Length == 0)
             {

@@ -406,3 +406,64 @@ and collections are excluded. Scene guides are opt-in. Cyan shows forward,
 green shows velocity scaled by 0.4, yellow shows the current navigation path
 and magenta shows world-aligned trigger bounds. Closing the window removes
 the guides. No scene objects are created or saved.
+
+## Practice and diagnostics
+
+Open Tools > Unity Tutor > Open panel and choose Practice. Five questions
+cover control transfer, plate occupancy, interaction direction, displacement
+and jump buffering. Each offers two optional hints and an explanation after
+a correct answer. The first-try score excludes answers reached with hints.
+Progress is saved after each action in UserSettings/TutorPractice-v1.json.
+Returning to Lesson leaves the practice checkpoint intact. This practice
+deck does not change lesson completion or DevQuest milestones.
+
+Live Watch scene guides also show an interaction ray with its first hit,
+a grounded-state disc and an orange walk-jump estimate. The estimate assumes
+constant forward walk speed, the current jump height and gravity, a level
+landing and no collisions. It is illustrative. The ground disc shows the
+controller base and its most recent grounded flag.
+
+Run commands from the project root with the editor connected.
+
+- `node TutorTools/check.mjs lab` runs isolated practice and action-conversion
+  checks and lists prefab overrides. The audit.prefabs command reads loaded
+  scene instances. It counts structural overrides and lists up to 15 property
+  paths per root, with 150 lines total. Missing prefabs fail the audit.
+  Overrides can be intentional. No apply or revert occurs.
+- `node TutorTools/check.mjs profile 3` samples 1–8 seconds of unpaused Play
+  mode. profile.sample records up to 4096 observations. Frame times and
+  main-thread times are milliseconds. Heap size is managed MiB, allocations
+  are mean bytes per observed frame and collections count generation zero.
+  A counter value of -1 means unavailable. These measurements include Editor
+  activity and can miss frames. Use matching workloads and focus conditions.
+- `node TutorTools/check.mjs history` compares the last ten samples for
+  the latest scene and Unity version from Library/UnityTutor/profiles.jsonl.
+- `node TutorTools/smart.mjs analyze` builds the optional local Roslyn tool
+  with a .NET 10 compatible SDK. Build output stays under Library/UnityTutor.
+  It parses Assets/Scripts, maps project type names and flags possible
+  repeated lookups, unmatched event handlers and input timing issues.
+  Name matching is approximate. Check conditional paths and actual binding
+  before changing code. Use analyze --test for the small fixture.
+- `node TutorTools/smart.mjs run --disposable` now includes the prefab audit.
+
+### Gameplay takes
+
+In a disposable Play session choose Tools > Unity Tutor > Record gameplay
+(12 seconds) and focus Game within ten seconds. The recorder samples only
+the Player actions Move, Jump, Sprint, Interact, Next and ToggleFollow.
+It maps movement to discrete keyboard directions. No typing, pointer
+motion, camera orbit or audio is captured. Leaving Game stops the take.
+Pause, Play exit or 64 phases also end capture. The Console prints the
+local Library/UnityTutor/take-ID.json path. Use a fresh Play session with
+the same initial conditions and run `node TutorTools/check.mjs take take-ID`
+without the extension. Short phases are rounded up to 50 ms. Frame timing,
+bindings, obstacles and camera orientation can change the outcome.
+Replay completion alone does not prove the gameplay result.
+
+### Integration decisions
+
+The public CoplayDev/unity-mcp documentation describes multi-instance
+routing and a Python-backed setup. AnkleBreaker-Studio/unity-mcp-server
+documents profiling, prefab operations and test jobs. This project retains
+the existing local bridge, editor counters and scoped read-only audits.
+No third-party MCP package, server or source code was added.
