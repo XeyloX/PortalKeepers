@@ -1,0 +1,124 @@
+{
+  "cards": [
+    {
+      "id": "wait",
+      "concept": "Control transfer",
+      "prompt": "Why can reading the old follower’s waiting state after switching return false?",
+      "options": [
+        "Its navigation agent has already been disabled.",
+        "The camera has moved."
+      ],
+      "answer": 0,
+      "feedback": [
+        "Read the waiting flag before changing either role.",
+        "Camera orientation affects aiming. Which component reports the waiting state?"
+      ],
+      "hints": [
+        "Find IsWaiting.",
+        "Check the enabled condition."
+      ],
+      "explanation": "Read the waiting flag before changing either role.",
+      "exercise": "Trace both characters during a reverse switch."
+    },
+    {
+      "id": "plate",
+      "concept": "Triggers",
+      "prompt": "Two colliders enter a plate and one exits. What should the plate do?",
+      "options": [
+        "Close on the first exit.",
+        "Remain active while occupied."
+      ],
+      "answer": 1,
+      "feedback": [
+        "An exit concerns just one collider. What about the other occupant?",
+        "An occupancy set remains nonempty until the last collider leaves."
+      ],
+      "hints": [
+        "Track identities.",
+        "Remove only the exiting collider."
+      ],
+      "explanation": "An occupancy set remains nonempty until the last collider leaves.",
+      "exercise": "Predict the result if an entry is reported twice."
+    },
+    {
+      "id": "door",
+      "concept": "Triggers",
+      "prompt": "Two plates hold one door open. The first plate clears. What determines whether the door closes?",
+      "options": [
+        "Which plate is closer.",
+        "Whether any active plates remain."
+      ],
+      "answer": 1,
+      "feedback": [
+        "Distance does not describe occupancy. Inspect the door’s active set.",
+        "The door closes only when its active set becomes empty."
+      ],
+      "hints": [
+        "Consider the door’s responsibilities.",
+        "Count active plates after removal."
+      ],
+      "explanation": "The door closes only when its active set becomes empty.",
+      "exercise": "Explain why the plate and door need separate sets."
+    },
+    {
+      "id": "jump",
+      "concept": "Movement timing",
+      "prompt": "You press jump just before landing. Which timestamp lets you honor that press?",
+      "options": [
+        "The latest jump request.",
+        "The last grounded frame."
+      ],
+      "answer": 0,
+      "feedback": [
+        "A buffered press stays eligible briefly and is consumed once.",
+        "The grounded timestamp helps after walking off a ledge. Here the press comes before landing."
+      ],
+      "hints": [
+        "Which event must be remembered?",
+        "Expire the request after a short delay."
+      ],
+      "explanation": "A buffered press stays eligible briefly and is consumed once.",
+      "exercise": "Sketch the sequence of press, landing and consumption."
+    },
+    {
+      "id": "ledge",
+      "concept": "Movement timing",
+      "prompt": "The player just left a ledge. Which record supports coyote time?",
+      "options": [
+        "The latest jump request alone.",
+        "The last grounded time."
+      ],
+      "answer": 1,
+      "feedback": [
+        "A request gives the input time but no information about the ledge.",
+        "A short grace period follows the last grounded moment."
+      ],
+      "hints": [
+        "Remember contact.",
+        "Compare now with the last grounded timestamp."
+      ],
+      "explanation": "A short grace period follows the last grounded moment.",
+      "exercise": "Explain how to prevent a second jump during the grace period."
+    },
+    {
+      "id": "aim",
+      "concept": "Interaction",
+      "prompt": "You orbit the camera without moving. Which transform determines the interaction ray?",
+      "options": [
+        "The character transform.",
+        "The main camera transform."
+      ],
+      "answer": 0,
+      "feedback": [
+        "PlayerInteraction uses the character’s forward vector.",
+        "Inspect the script that owns the raycast."
+      ],
+      "hints": [
+        "Look at Physics.Raycast.",
+        "Which object owns transform.forward?"
+      ],
+      "explanation": "PlayerInteraction uses the character’s forward vector.",
+      "exercise": "Predict what happens when the character faces away from the switch."
+    }
+  ]
+}

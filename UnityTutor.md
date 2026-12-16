@@ -450,9 +450,8 @@ Run commands from the project root with the editor connected.
 
 In a disposable Play session choose Tools > Unity Tutor > Record gameplay
 (12 seconds) and focus Game within ten seconds. The recorder samples only
-the Player actions Move, Jump, Sprint, Interact, Next and ToggleFollow.
-It maps movement to discrete keyboard directions. No typing, pointer
-motion, camera orbit or audio is captured. Leaving Game stops the take.
+the Player actions Move, Jump, Sprint, Interact, Next and ToggleFollow, plus mouse Look.
+It maps movement to discrete keyboard directions. No typing, absolute pointer positions or audio are captured. Leaving Game stops the take.
 Pause, Play exit or 64 phases also end capture. The Console prints the
 local Library/UnityTutor/take-ID.json path. Use a fresh Play session with
 the same initial conditions and run `node TutorTools/check.mjs take take-ID`
@@ -467,3 +466,46 @@ routing and a Python-backed setup. AnkleBreaker-Studio/unity-mcp-server
 documents profiling, prefab operations and test jobs. This project retains
 the existing local bridge, editor counters and scoped read-only audits.
 No third-party MCP package, server or source code was added.
+
+## Spaced review and session continuity
+
+Open Tools > Unity Tutor > Open panel > Review. The original Practice deck
+and its score stay separate. Review loads JSON files from TutorialPacks/Practice
+on first use and on Reload review decks. Copy the structure in keepers.json.
+A card needs a stable unique id, concept, prompt, 2–6 options, a zero-based
+answer, one feedback message per option, two hints, an explanation and an
+exercise. Changing a card's content starts a new record and preserves its
+earlier history. The exercise is a suggestion, not an automatically graded task.
+
+Wrong answers show feedback and leave the question open. Hinted or retried
+successes return after ten minutes. First-try recall without hints schedules
+1, 3, 7, 14 and then 30 days. Due reviews come before new cards. The concept
+summary counts cards recalled independently twice in succession. Times are
+stored in UTC and displayed locally. Review history stays in
+UserSettings/TutorReviews-v1.json. The editor-only TutorStudy.Editor assembly
+is independent of gameplay types. To reuse it, copy Assets/Editor/TutorStudy
+and a practice deck into another Unity project and call TutorStudy.Review.Draw()
+from an editor window's OnGUI. Other tutor tools still use Portal Keepers types.
+
+Ordinary queues and manual lesson checklists now have local checkpoints
+under Library/UnityTutor. These survive session loss unless Library is cleared.
+On a cold start the new-object step rebuilds its baseline to avoid treating
+changed instance IDs as proof of creation. Resume by reopening the tutor.
+No Play session or held input is resumed.
+
+## Inspection updates
+
+- Live Watch samples a selected or pinned object about five times per second
+  while playing. Inspect history freezes the last 150 samples in memory.
+  Scrub to read position, fields and controller speed. The graph auto-scales.
+  Scene guides stay live. Changing target or closing the window resets history.
+- Mouse Look actions now accumulate into approximately 200 ms buckets during
+  focused recording. Replay sends one relative delta per phase. The 64-phase
+  cap still applies. This is approximate and excludes gamepad camera movement.
+- smart.mjs analyze uses Roslyn to resolve symbols against local Unity
+  Assembly-CSharp compiler references and defines when available. Check mode,
+  missing, errors and links. Missing reference files or an absent response
+  file cause a syntax-only fallback. Analysis covers Assets/Scripts and
+  excludes other assemblies, generators and external source trees. It is
+  separate from Unity compilation. A direct controller velocity passed to
+  CharacterController.Move is flagged for displacement review.

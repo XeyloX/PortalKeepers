@@ -74,7 +74,7 @@ if(mode==='history'){
   assert(/^take-[a-f0-9]{32}$/.test(arg));
   const recorded=JSON.parse(fs.readFileSync(root+arg+'.json','utf8'));
   assert(recorded.action==='input.sequence' && recorded.target==='Player');
-  const phases=recorded.phases.map(({keys,duration})=>({keys,duration}));
+  const phases=recorded.phases.map(({keys,duration,dx=0,dy=0})=>({keys,duration,dx,dy}));
   const r=await send({action:'input.sequence',approved:true,target:'Player',phases});
   assert.equal(r.status,'OK',r.detail);
   console.log('Finished replay',r.id);

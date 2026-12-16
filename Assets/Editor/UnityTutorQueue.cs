@@ -57,7 +57,7 @@ internal static class UnityTutorQueue
     private const string Key = "UnityTutor.queue.v1";
     private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/UnityTutor"));
     private static readonly string PackStatePath = Path.Combine(Root, "active-pack.json");
-    private static Saved active;
+    private static Saved active, restored;
     private static QueueState state = new QueueState { status = "IDLE" };
     private static GameObject objectTarget;
     private static Object assetTarget;
@@ -76,8 +76,9 @@ internal static class UnityTutorQueue
         try
         {
             var saved = SessionState.GetString(Key, "");
-            if (string.IsNullOrEmpty(saved) && File.Exists(PackStatePath)) saved = File.ReadAllText(PackStatePath);
+            bool cold=string.IsNullOrEmpty(saved) && File.Exists(PackStatePath); if(cold) saved=File.ReadAllText(PackStatePath);
             if (!string.IsNullOrEmpty(saved)) active = JsonUtility.FromJson<Saved>(saved);
+            if(cold) restored=active;
             if (Current == null)
             {
                 active = null;
@@ -205,7 +206,7 @@ internal static class UnityTutorQueue
     {
         if (active == null) SessionState.EraseString(Key);
         else SessionState.SetString(Key, JsonUtility.ToJson(active));
-        if (active != null && !string.IsNullOrEmpty(active.pack))
+        if (active != null)
         {
             Directory.CreateDirectory(Root);
             string temp = PackStatePath + ".tmp";
@@ -290,6 +291,13 @@ internal static class UnityTutorQueue
         if (EditorApplication.isPlayingOrWillChangePlaymode) { if(focused || entered) CleanupVisuals(); entered = false; return; }
         try
         {
+            if(restored!=null){
+                if(active==restored && Current.advance=="newObject"){
+                    active.baseline=ObjectIds(Current.check);
+                    Save();
+                }
+                restored=null;
+            }
             if (active.awaitingReview)
             {
                 var failed = active.steps.Where(s => s.advance == "validate").SelectMany(EvaluateStep)

@@ -19,7 +19,7 @@ function checkpoint(state){
   fs.renameSync(tmp,stateFile);
 }
 function scan(){
-  const files=run('git',['ls-files','-z','--cached','--others','--exclude-standard','--','Assets','Packages','ProjectSettings','TutorTools'])
+  const files=run('git',['ls-files','-z','--cached','--others','--exclude-standard','--','Assets','Packages','ProjectSettings','TutorTools','TutorialPacks'])
     .split('\0').filter(Boolean).sort();
   const hashes={}, owners=new Map(), links=new Map(), hints=[];
   for(const name of files){

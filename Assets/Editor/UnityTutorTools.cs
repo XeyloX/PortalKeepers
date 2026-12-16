@@ -84,6 +84,7 @@ internal static partial class UnityTutorTools
         try
         {
             var savedLesson = SessionState.GetString(LessonKey, "");
+            if(string.IsNullOrEmpty(savedLesson) && File.Exists(LessonFile)) savedLesson=File.ReadAllText(LessonFile);
             if (!string.IsNullOrEmpty(savedLesson))
                 lesson = JsonUtility.FromJson<Command>(savedLesson)?.steps ?? Array.Empty<Step>();
             var savedMonitor = SessionState.GetString(MonitorKey, "");
@@ -455,9 +456,15 @@ internal static partial class UnityTutorTools
         Handles.Label(start, string.IsNullOrEmpty(guide.label) ? guide.target : guide.label, EditorStyles.boldLabel);
     }
 
+    private static string LessonFile => Path.Combine(Root,"lesson-checkpoint.json");
     private static void SaveLesson()
     {
-        SessionState.SetString(LessonKey, JsonUtility.ToJson(new Command { steps = lesson }));
+        var json=JsonUtility.ToJson(new Command { steps=lesson });
+        SessionState.SetString(LessonKey,json);
+        Directory.CreateDirectory(Root);
+        var tmp=LessonFile+".tmp";
+        File.WriteAllText(tmp,json);
+        if(File.Exists(LessonFile)) File.Replace(tmp,LessonFile,null); else File.Move(tmp,LessonFile);
         SceneView.RepaintAll();
     }
 
@@ -1018,7 +1025,8 @@ internal static partial class UnityTutorTools
         }
         private void OnGUI()
         {
-            practiceTab = GUILayout.Toolbar(practiceTab,new[]{"Lesson","Practice"});
+            practiceTab = GUILayout.Toolbar(practiceTab,new[]{"Lesson","Practice","Review"});
+            if(practiceTab==2){ TutorStudy.Review.Draw(); return; }
             if(practiceTab==1){ UnityTutorPractice.Draw(); return; }
             var queue = UnityTutorQueue.PresentationState;
             if (UnityTutorQueue.HasActiveQueue || lesson.Length == 0)

@@ -48,10 +48,57 @@ internal sealed class UnityTutorWatch : EditorWindow
         if (draw) SceneView.RepaintAll();
     }
     private void OnSelectionChange() => Repaint();
+    private sealed class Sample
+    {
+        internal float time,speed;
+        internal Vector3 position;
+        internal string[] values;
+    }
+    private readonly List<Sample> history=new List<Sample>();
+    private GameObject tracked;
+    private bool frozen;
+    private int cursor;
+
+    private void SampleTarget()
+    {
+        if(tracked!=Target){
+            tracked=Target; history.Clear(); frozen=false; cursor=0;
+        }
+        if(!tracked || frozen || !EditorApplication.isPlaying || EditorApplication.isPaused) return;
+        var motor=tracked.GetComponent<CharacterController>();
+        float speed=motor && motor.enabled?motor.velocity.magnitude:0;
+        if(history.Count==150) history.RemoveAt(0);
+        history.Add(new Sample{time=Time.time,speed=speed,position=tracked.transform.position,values=Read(tracked)});
+        cursor=history.Count-1;
+    }
+
+    private Sample Timeline(GameObject target)
+    {
+        if(target!=tracked || history.Count<2) return null;
+        frozen=GUILayout.Toggle(frozen,"Inspect history");
+        if(!frozen) cursor=history.Count-1;
+        else cursor=EditorGUILayout.IntSlider("Sample",cursor,0,history.Count-1);
+        var rect=GUILayoutUtility.GetRect(40,52,GUILayout.ExpandWidth(true));
+        if(Event.current.type==EventType.Repaint){
+            EditorGUI.DrawRect(rect,new Color(.11f,.12f,.14f));
+            float peak=1;
+            foreach(var item in history) peak=Mathf.Max(peak,item.speed);
+            var points=new Vector3[history.Count];
+            for(int i=0;i<history.Count;i++)
+                points[i]=new Vector3(rect.x+rect.width*i/(history.Count-1),rect.yMax-3-(rect.height-6)*history[i].speed/peak,0);
+            using(new Handles.DrawingScope(Color.cyan)) Handles.DrawAAPolyLine(2,points);
+            EditorGUI.DrawRect(new Rect(points[cursor].x,rect.y,1,rect.height),Color.white);
+        }
+        var sample=history[cursor];
+        GUILayout.Label($"Controller speed {sample.speed:F2} m/s   •   {sample.time:F1} s");
+        return frozen?sample:null;
+    }
+
     private void OnInspectorUpdate()
     {
         if (EditorApplication.timeSinceStartup < next) return;
         next = EditorApplication.timeSinceStartup + .2;
+        SampleTarget();
         Repaint();
         if (draw && Target) SceneView.RepaintAll();
     }
@@ -70,11 +117,12 @@ internal sealed class UnityTutorWatch : EditorWindow
         scroll = EditorGUILayout.BeginScrollView(scroll);
         try
         {
-            EditorGUILayout.LabelField("Position",target.transform.position.ToString("F2"));
+            var sample=Timeline(target);
+            EditorGUILayout.LabelField("Position",(sample?.position??target.transform.position).ToString("F2"));
             var motor = target.GetComponent<CharacterController>();
-            if (motor && motor.enabled)
+            if (sample==null && motor && motor.enabled)
                 EditorGUILayout.LabelField("Grounded / velocity", motor.isGrounded+" / "+motor.velocity.ToString("F2"));
-            foreach (var line in Read(target))
+            foreach (var line in sample?.values??Read(target))
             {
                 int split = line.IndexOf('=');
                 EditorGUILayout.LabelField(line.Substring(0,split),line.Substring(split+1));

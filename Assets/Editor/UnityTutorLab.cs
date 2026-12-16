@@ -162,18 +162,26 @@ internal static partial class UnityTutorTools
         if(now-started>=12){StopRecording();return;}
         if(recordFrame==Time.frameCount) return;
         recordFrame=Time.frameCount;
-        try { AddPhase(tape,Controls(recording),now,ref lastChange); }
+        try {
+            var look=recording.actions["Look"];
+            var delta=look.activeControl?.device is Mouse ? look.ReadValue<Vector2>() : Vector2.zero;
+            AddPhase(tape,Controls(recording),now,ref lastChange,delta);
+        }
         catch { StopRecording(); throw; }
         if(tape.Count>=64) StopRecording();
     }
-    private static void AddPhase(List<Phase> list,string[] keys,double now,ref double last)
+    private static void AddPhase(List<Phase> list,string[] keys,double now,ref double last,Vector2 delta=default)
     {
         if(list.Count>0){
             var previous=list[list.Count-1];
-            if(now-last<4.8 && previous.keys.SequenceEqual(keys)) return;
+            bool rotating=delta!=Vector2.zero || previous.dx!=0 || previous.dy!=0;
+            if(now-last<(rotating ? .20 : 4.8) && previous.keys.SequenceEqual(keys)){
+                previous.dx+=delta.x; previous.dy+=delta.y;
+                return;
+            }
             previous.duration=Mathf.Clamp((float)(now-last),.05f,5);
         }
-        list.Add(new Phase{keys=keys,duration=.05f}); last=now;
+        list.Add(new Phase{keys=keys,duration=.05f,dx=delta.x,dy=delta.y}); last=now;
     }
     [MenuItem("Tools/Unity Tutor/Stop recording")]
     private static void StopRecording()
@@ -195,9 +203,9 @@ internal static partial class UnityTutorTools
     {
         var list=new List<Phase>(); double last=0;
         AddPhase(list,new[]{"W"},1,ref last);
-        AddPhase(list,new[]{"W"},1.1,ref last);
+        AddPhase(list,new[]{"W"},1.1,ref last,new Vector2(12,-2));
         AddPhase(list,Array.Empty<string>(),1.5,ref last);
-        if(list.Count!=2 || list[0].duration!=.5f || KeysFor(list[0])[0]!=Key.W)
+        if(list.Count!=2 || list[0].dx!=12 || list[0].dy!=-2 || list[0].duration!=.5f || KeysFor(list[0])[0]!=Key.W)
             throw new Exception("Recording conversion failed");
         string path=Path.Combine(Root,Guid.NewGuid().ToString("N")+".test");
         Reply(c,"OK",UnityTutorPractice.SelfTest(path)+"; action conversion passed");
