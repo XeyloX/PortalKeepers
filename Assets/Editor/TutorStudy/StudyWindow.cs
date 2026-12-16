@@ -43,9 +43,20 @@ namespace TutorStudy
     public sealed class StudyWindow : EditorWindow
     {
         [MenuItem("Tools/Unity Tutor/Spaced Review")]
-        private static void Open() => GetWindow<StudyWindow>("Spaced Review");
+        private static void Open() => GetWindow<StudyWindow>("Tutor Study").lessons=false;
+        [SerializeField] private bool lessons;
+        [MenuItem("Tools/Unity Tutor/Guided Lessons")]
+        private static void Guided()
+        {
+            var window=GetWindow<StudyWindow>("Tutor Study");
+            window.lessons=true;
+        }
         private void OnInspectorUpdate() => Repaint();
-        private void OnGUI() => Review.Draw();
+        private void OnGUI()
+        {
+            lessons=GUILayout.Toolbar(lessons?0:1,new[]{"Lessons","Review"})==0;
+            if(lessons) Lessons.Draw(); else Review.Draw();
+        }
 
         public static Review.Card[] Starter() => new[]{
             new Review.Card{

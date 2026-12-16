@@ -415,7 +415,7 @@ and jump buffering. Each offers two optional hints and an explanation after
 a correct answer. The first-try score excludes answers reached with hints.
 Progress is saved after each action in UserSettings/TutorPractice-v1.json.
 Returning to Lesson leaves the practice checkpoint intact. This practice
-deck does not change lesson completion or DevQuest milestones.
+deck keeps its own local progress.
 
 Live Watch scene guides also show an interaction ray with its first hit,
 a grounded-state disc and an orange walk-jump estimate. The estimate assumes
@@ -510,12 +510,12 @@ No Play session or held input is resumed.
   separate from Unity compilation. A direct controller velocity passed to
   CharacterController.Move is flagged for displacement review.
 
-## Tutor Study 1.0.0
+## Tutor Study 1.0.0 (historical release)
 
 In a different Unity 6000.3 project open Package Manager, choose Install
 package from tarball and select TutorTools/Releases/com.xeylox.tutor-study-1.0.0.tgz.
 Keep the archive at a stable location. Portal Keepers already builds these
-sources directly. Do not install a second copy there. Rebuild a local archive
+sources directly. Do not install a second copy there. Build the current release archive
 with node TutorTools/package.mjs using Node and tar. The new file goes under
 Library/UnityTutor. Releases use a versioned archive and a matching package
 manifest. Never include UserSettings or Library evidence in the package.
@@ -552,3 +552,41 @@ changed paths, a troubleshooting hint and a rerun command. Matching number
 and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
+
+## Sharing Tutor Study 1.1.0
+
+Share only TutorTools/Releases/com.tutorstudy.editor-1.1.0.tgz. This is an
+independent Unity 6000.3 editor package with a neutral package identifier.
+Use Package Manager > Install package from tarball in a different project.
+Remove the 1.0.0 package first if installed. Do not install alongside the
+source copy in Portal Keepers. The package build selects editor sources and
+metadata explicitly and excludes project content, recorded takes, reviews,
+account data, custom decks and local history. It needs no server or login.
+The project-specific bridge and developer scripts stay in this repository.
+
+Tools > Unity Tutor > Guided Lessons includes two practice lessons. The
+second unlocks after the first. The panel checks current conditions before
+allowing Next or Finish. Lessons use the active scene, support unique names
+or full paths and can accept alternative components. Each pack version has
+its own position and hint state in UserSettings/TutorLessons-v1.json.
+Author new packs under TutorialPacks/Lessons using the included README.
+Live Watch explains common navigation states of the selected agent.
+
+Local checks this session starts disabled. Enabling it permits a local
+client to submit status, catalog, navigation or individual lesson checks
+through Library/TutorStudy/request.json. The file must be at most 8192
+bytes with a fresh 32-digit hexadecimal ID. Use the example below with a
+new ID. The response file uses the same ID and a .json extension. Requests
+cannot advance progress, write scene data, inject input or execute code.
+
+    {"id":"00000000000000000000000000000001","action":"check","lesson":"first-object","index":0}
+
+### Portal Keepers only
+
+The walk-jump visualization checks each estimated segment with a capsule
+sweep and marks a possible obstruction. This approximation does not model
+future movement of other objects, controller sliding or changes in input.
+The command node TutorTools/smart.mjs coach gives review questions and
+verified gameplay evidence from the last matching source fingerprint.
+Add --hints for suggested approaches. Successful automated checks show
+game behavior only. They do not score a learner's understanding.

@@ -150,12 +150,32 @@ function tests(){
 }
 async function main(){
   if(mode==='test') return tests();
-  if(mode==='analyze'){
+  if(mode==='analyze'||mode==='coach'){
     const output=path.join(cache,'review');
     run('dotnet',['build','TutorTools/Review/Review.csproj','--artifacts-path',output,'--nologo','-v:q'],90000);
     const dll=path.join(output,'bin','Review','debug','Review.dll');
     if(arg==='--test') return console.log(run('dotnet',[dll,'--test']).trim());
-    return console.log(run('dotnet',[dll]).trim());
+    const report=run('dotnet',[dll]).trim();
+    if(mode==='analyze') return console.log(report);
+    const analysis=JSON.parse(report);
+    const hints=analysis.notes.map(({file,line,question,hint})=>({file,line,question,...(arg==='--hints'?{hint}:{})}));
+    const verified=fs.existsSync(stateFile)?JSON.parse(fs.readFileSync(stateFile,'utf8')).verified:null;
+    const current=!!verified && verified.fingerprint===hash(JSON.stringify(scan().hashes));
+    const evidence=[];
+    if(current) for(const [scenario,summary] of Object.entries(verified.results)){
+      const id=summary.split(' ')[1];
+      if(!/^job-[a-f0-9-]{36}$/.test(id)) continue;
+      const file=path.join(cache,id+'.json');
+      if(!fs.existsSync(file)) continue;
+      const result=JSON.parse(fs.readFileSync(file,'utf8'));
+      if(result.id!==id || !['OK','PASS'].includes(result.status) || !result.checks?.length ||
+          result.checks.some(c=>!c.passed)) continue;
+      evidence.push({scenario,id,checks:result.checks.length});
+    }
+    console.log(JSON.stringify({mode:analysis.mode,hints,current,verifiedGameplay:evidence,
+      next:!current?'Recheck changed sources.':hints.length?'Review the first question before revealing hints.':
+        'Explain one verified behavior and predict a case that could break it.'},null,2));
+    return;
   }
   assert(['plan','review','run','full','status'].includes(mode),'Use plan, review, status, test, run or full');
   const state=fs.existsSync(stateFile)?JSON.parse(fs.readFileSync(stateFile,'utf8')):{};

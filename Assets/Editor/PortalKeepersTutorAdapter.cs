@@ -40,9 +40,32 @@ internal static class PortalKeepersTutorAdapter
                         float time=(-2*up/gravity)*i/(points.Length-1);
                         points[i]=p+t.transform.forward*(speed*time)+Vector3.up*(up*time+.5f*gravity*time*time);
                     }
+                    var scale=t.transform.lossyScale;
+                    float radius=motor.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z));
+                    var offset=t.transform.TransformVector(motor.center);
+                    var axis=t.transform.up*Mathf.Max(0,motor.height*Mathf.Abs(scale.y)*.5f-radius);
+                    string obstruction=null;
+                    for(int i=1;i<points.Length && radius>0;i++){
+                        var from=points[i-1]+offset;
+                        var segment=points[i]-points[i-1];
+                        float distance=segment.magnitude;
+                        if(distance<.0001f) continue;
+                        Collider closest=null;
+                        foreach(var hit in Physics.CapsuleCastAll(from+axis,from-axis,radius,segment/distance,distance,~0,QueryTriggerInteraction.Ignore)){
+                            if(hit.transform.IsChildOf(t.transform) || hit.distance>distance ||
+                                Physics.GetIgnoreLayerCollision(t.layer,hit.collider.gameObject.layer) ||
+                                Physics.GetIgnoreCollision(motor,hit.collider)) continue;
+                            distance=hit.distance; closest=hit.collider;
+                        }
+                        if(!closest) continue;
+                        obstruction=closest.name;
+                        points[i]=points[i-1]+segment.normalized*distance;
+                        System.Array.Resize(ref points,i+1);
+                        break;
+                    }
                     using(new Handles.DrawingScope(new Color(1,.55f,.1f))){
                         Handles.DrawAAPolyLine(2,points);
-                        Handles.Label(points[12],"Walk jump estimate");
+                        Handles.Label(points[points.Length/2],"Walk jump estimate"); if(obstruction!=null) Handles.Label(points[points.Length-1],"Possible contact with "+obstruction);
                     }
                 }
             }

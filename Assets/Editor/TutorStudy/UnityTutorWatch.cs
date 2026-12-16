@@ -120,6 +120,8 @@ public sealed class UnityTutorWatch : EditorWindow
         scroll = EditorGUILayout.BeginScrollView(scroll);
         try
         {
+            var agent=target.GetComponent<NavMeshAgent>();
+            if(agent) EditorGUILayout.HelpBox(TutorStudy.LocalBridge.Navigation(agent),MessageType.Info);
             var sample=Timeline(target);
             if(target==tracked) foreach(var message in contacts.Messages) GUILayout.Label(message,EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.LabelField("Position",(sample?.position??target.transform.position).ToString("F2"));
