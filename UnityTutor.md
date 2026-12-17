@@ -553,7 +553,40 @@ and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
 
-## Sharing Tutor Study 1.2.0
+## Sharing Tutor Study 1.3.0
+
+Share only TutorTools/Releases/com.tutorstudy.editor-1.3.0.tgz. Install from
+tarball in a different Unity project. Use the existing source in Portal
+Keepers. The 1.2 setup instructions below also apply to this release.
+
+Under Tools > Unity Tutor, Script Connections shows Inspector dependencies
+and offers questions for unassigned fields and simple GetComponent calls.
+Check proposed findings against runtime initialization. Aliases, conditional
+compilation, dynamically added components and hidden fields can affect the
+result. Lesson Builder captures checks from example objects in Edit mode.
+It writes a new validated JSON file only when saved. Custom lessons are
+separate from the package.
+
+Runtime Lab can sample a second object, draw paths in Scene view and mark
+changes in sampled 3D overlaps. Select Analyze to summarize a single trace.
+GC samples can lag by one frame, and timings include editor and tutor work.
+Use the Profiler to investigate the cause. Gameplay Takes compares each
+replay with the reference using elapsed time and relative world positions.
+A match does not assert identical contacts, game logic or starting state.
+
+### Portal Keepers movement regression
+
+Run node TutorTools/check.mjs reproduce --disposable in clean Edit mode in
+SampleScene. An optional final argument sets minimum horizontal travel in
+metres (default 0.5). Runs virtual W, repeats the trace, checks device state
+and records movement and frame observations under Library/UnityTutor.
+A failed expectation runs once more in a new Play session. REPRODUCED
+means at least one check failed both times. INTERMITTENT means the second
+attempt passed. DIFFERENT_FAILURE means different checks failed. All three
+return a failure exit code. Interrupted operations are not automatically
+retried. Never run this on a scene with real save or network side effects.
+
+## Sharing Tutor Study 1.2.0 (historical release)
 
 Send just TutorTools/Releases/com.tutorstudy.editor-1.2.0.tgz. Keep the file
 in a stable location outside Assets. Choose Package Manager > Install

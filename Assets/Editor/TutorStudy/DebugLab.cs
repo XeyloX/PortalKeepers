@@ -69,7 +69,7 @@ namespace TutorStudy
 
         // Heuristics, deliberately scoped to selected source. Ignore comments and
         // string/character literals so teaching examples don't trigger suggestions.
-        private static string Code(string src)
+        internal static string Code(string src)
         {
             var chars=src.ToCharArray();
             int i=0;

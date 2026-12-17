@@ -85,6 +85,80 @@ if(mode==='diagnostic-test'){ selftest(); }else if(mode==='history'){
   const r=await send({action:'input.sequence',approved:true,target:'Player',phases});
   assert.equal(r.status,'OK',r.detail);
   console.log('Finished replay',r.id);
+}else if(mode==='reproduce'){
+  assert.equal(arg,'--disposable','Requires clean disposable SampleScene sessions');
+  const minimum=Number(process.argv[4]??.5);
+  assert(Number.isFinite(minimum) && minimum>=0 && minimum<=100,'Invalid minimum travel');
+  const lock=root+'smart.lock';
+  fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
+  const evidence={minimum,attempts:[],status:'INTERRUPTED'};
+  const filename='movement-'+randomUUID()+'.json';
+  async function ok(action,options={}){
+    const r=await send({action,...options});
+    assert.equal(r.status,'OK',r.detail);
+    return r;
+  }
+  async function attempt(){
+    const target='Player';
+    const state=await ok('snapshot',{target});
+    assert(state.sample.scene==='SampleScene' && !state.playing && !state.dirty && !state.paused);
+    const start=await send({action:'play',kind:'start'});
+    assert.equal(start.status,'REQUESTED',start.detail);
+    const result={start:start.id,runs:[]};
+    evidence.attempts.push(result);
+    try {
+      await waitMode(true);
+      await sleep(1300);
+      const initial=await ok('take.status',{target});
+      await ok('trace.start',{target,label:'Companion',kind:'contacts'});
+      for(const action of ['take.probe','take.repeat']){
+        const before=(await ok('snapshot',{target})).sample.position;
+        const request=await send({action,target,approved:true});
+        assert.equal(request.status,'REQUESTED',request.detail);
+        let cmp;
+        const deadline=Date.now()+15000;
+        do {
+          await sleep(200);
+          cmp=await ok('take.compare');
+          if(cmp.detail.startsWith('Finished')) break;
+          if(/Cancelled|failed|Stopped|Idle/.test(cmp.detail)) throw Error(cmp.detail);
+        }while(Date.now()<deadline);
+        assert(cmp.detail.startsWith('Finished') && cmp.findings?.length,'Incomplete motion report');
+        assert.deepEqual((await ok('take.status',{target})).findings,initial.findings,'Device state changed');
+        const after=(await ok('snapshot',{target})).sample.position;
+        const metres=Math.hypot(after.x-before.x,after.z-before.z);
+        result.runs.push({action,id:request.id,metres,detail:cmp.detail,checks:cmp.findings});
+      }
+      await ok('trace.stop');
+      result.frames=(await ok('trace.report')).findings;
+      result.failures=result.runs.filter(r=>r.metres<minimum).map(r=>r.action+' travel below minimum');
+      const checks=result.runs[1].checks;
+      assert(!checks[0].startsWith('INCOMPLETE'),checks[0]);
+      if(!checks[0].startsWith('PASS')) result.failures.push(...checks.filter(row=>row.startsWith('Fail')).map(row=>row.trim().split(/\s+/)[1]));
+      if(result.runs[0].checks[0].startsWith('FAIL')) result.failures.push('probe movement');
+      console.log(result.runs.map(r=>r.metres.toFixed(3)+' m').join(' / '),checks[0],result.failures);
+      return result.failures;
+    }finally{
+      const stop=await send({action:'play',kind:'stop'});
+      assert(['REQUESTED','OK'].includes(stop.status),stop.detail);
+      assert(!(await waitMode(false)).dirty);
+    }
+  }
+  try{
+    const first=await attempt();
+    if(!first.length) evidence.status='PASS';
+    else{
+      const second=await attempt();
+      evidence.status=first.some(f=>second.includes(f))?'REPRODUCED':second.length?'DIFFERENT_FAILURE':'INTERMITTENT';
+      process.exitCode=1;
+    }
+  }catch(e){evidence.error=e.message;throw e;}
+  finally{
+    try{
+      fs.writeFileSync(root+filename,JSON.stringify(evidence,null,2),{flag:'wx'});
+      console.log(evidence.status,filename);
+    }finally{fs.unlinkSync(lock);}
+  }
 }else if(mode==='suite'){
   assert.equal(arg,'--disposable','Use --disposable for fresh Play sessions in SampleScene');
   const scenarios=['switching','plate','progression'];

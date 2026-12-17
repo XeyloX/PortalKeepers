@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.2.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.3.0',
   description:'Local lessons, review, debugging exercises, frame history and gameplay checks.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -24,13 +24,13 @@ function add(name,data){
 add('package.json',JSON.stringify(metadata,null,2));
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.2.0
+add('README.md',`# Tutor Study 1.3.0
 
 Install the .tgz with Package Manager in Unity 6000.3. Keep the file at
-a stable location. To upgrade from 1.1.0, choose the new tarball and keep
+a stable location. To upgrade from 1.1 or 1.2, choose the new tarball and keep
 UserSettings. Remove any differently named older package or source copy
 before installing. No account, service, companion app or login required.
 
@@ -51,13 +51,31 @@ UserSettings holds lesson and review progress. Share only the original
 archive. Local checks this session is optional and disabled by default.
 It reads request.json in Library/TutorStudy and writes an ID-named result.
 Use a unique 32-character hexadecimal id and action status, catalog,
-project, selected, frames, navigation or check. The check action takes a lesson id and zero-based
+project, selected, frames, timing, navigation or check. The check action takes a lesson id and zero-based
 index. No remote requests, scene edits or automatic submissions are made.
+
+## Script Connections and Lesson Builder
+
+Inspect a selection or the active scene for serialized behaviour links,
+unassigned references and simple GetComponent lookups. Locate the object
+and reveal an exercise. Review optional fields, aliases, runtime setup and
+same-named types yourself. The checks are suggestions, not compiler results.
+
+Build a lesson in Edit mode. Choose a short lowercase ID and a title.
+Select each example object, choose a check and enter an instruction.
+For component checks drag the component from the Inspector. Capture its
+current state, arrange the steps and save a new lesson. Existing files are
+never overwritten. Custom packs stay in TutorialPacks/Lessons.
 
 ## Runtime Lab
 
 Refresh the project overview for packages, scenes and missing scripts.
 In Play mode select an object, choose Trace selection, then pause or step.
+Optionally assign a second scene object and enable overlap sampling before
+starting. Draw paths in the Scene view and analyze a snapshot at a 60 FPS
+budget. Overlap changes sample geometry every 100 ms and can miss brief
+contacts. GC readings are the latest available profiler values and may lag
+a frame. Timing and allocation figures include editor and tracing work.
 Turn off Follow latest frame to inspect the last 600 samples. The slider
 browses history without rewinding the game. Grounding uses CharacterController.
 Use Capture Game view with UI while the game is running and visible. Check
@@ -69,7 +87,12 @@ This optional menu needs Input System 1.7 or newer, dynamic updates and one
 active PlayerInput with a paired keyboard and mouse. Select it in Play mode
 in a practice scene. Gameplay can trigger normal save logic. Test forward
 movement uses a virtual W bound to Move for 0.4 seconds. Replay virtual
-movement test uses that test's samples and reports peak displacement.
+movement test compares elapsed time, peak travel and relative positions
+against the original run. The first deviation over the chosen tolerance
+links the failure to a suggested exercise. Personal takes use the same
+checks. Start from the same position, facing and scene state. No rewind
+or automatic scene reset occurs. A matching path alone cannot prove the
+gameplay is correct.
 
 Record arms for five seconds. Focus Game to begin. Leave Game to finish.
 Only keys bound to Move, Look, Jump, Sprint, Crouch and Interact and bound

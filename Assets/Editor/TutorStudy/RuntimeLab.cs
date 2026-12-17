@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.SceneManagement;
@@ -73,12 +74,19 @@ namespace TutorStudy
             public Vector3 position,velocity;
             public bool active,grounded;
             public float yaw;
-            public string change;
+            public string change,contact;
+            public long allocated;
+            public Vector3 peer;
+            public bool hasPeer;
         }
         private const int Capacity=600;
         private static readonly Frame[] buffer=new Frame[Capacity];
         private static int cursor;
-        private static GameObject target;
+        private static GameObject target,peer;
+        private static readonly ContactHistory contacts=new ContactHistory();
+        private static float nextContact;
+        private static ProfilerRecorder gc;
+        private static bool watchContacts;
         private static CharacterController motor;
         private static Rigidbody body;
         private static Camera camera;
@@ -102,7 +110,7 @@ namespace TutorStudy
                 loop.subSystemList=loop.subSystemList.Where(s=>s.type!=typeof(Marker)).Select(WithoutMarker).ToArray();
             return loop;
         }
-        public static void Start(GameObject selected)
+        public static void Start(GameObject selected,GameObject second=null,bool overlaps=false)
         {
             if(!EditorApplication.isPlaying || !selected || !selected.scene.IsValid()) throw new InvalidOperationException("Select a scene object in Play mode.");
             Stop();
@@ -112,10 +120,13 @@ namespace TutorStudy
             var stage=loop.subSystemList[i];
             stage.subSystemList=stage.subSystemList.Concat(new[]{new PlayerLoopSystem{type=typeof(Marker),updateDelegate=Sample}}).ToArray();
             loop.subSystemList[i]=stage;
+            peer=second; contacts.Reset(); nextContact=0; watchContacts=overlaps;
             target=selected; motor=target.GetComponent<CharacterController>(); body=target.GetComponent<Rigidbody>();
             camera=Camera.main; Label=target.name; Count=cursor=0;
             PlayerLoop.SetPlayerLoop(loop);
             Running=true;
+            try{gc=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"GC Allocated In Frame");}
+            catch(InvalidOperationException){gc=default;}
         }
         private static void Sample()
         {
@@ -130,6 +141,15 @@ namespace TutorStudy
                 Count>0 && Time.deltaTime>0?(frame.position-last.position)/Time.deltaTime:Vector3.zero;
             frame.change=Count==0?"Start":last.active!=frame.active?(frame.active?"Enabled":"Disabled"):
                 last.grounded!=frame.grounded?(frame.grounded?"Landed":"Left ground"):"";
+            frame.allocated=gc.Valid && gc.Count>0?gc.LastValue:-1;
+            frame.hasPeer=peer!=null;
+            if(peer) frame.peer=peer.transform.position;
+            if(watchContacts && Time.unscaledTime>=nextContact){
+                nextContact=Time.unscaledTime+.1f;
+                contacts.Poll(target);
+                frame.contact=contacts.Changes;
+            }
+
             buffer[cursor]=frame;
             cursor=(cursor+1)%Capacity;
             Count=Math.Min(Count+1,Capacity);
@@ -138,8 +158,9 @@ namespace TutorStudy
         {
             if(!Running) return;
             Running=false;
+            if(gc.Valid) gc.Dispose(); gc=default;
             PlayerLoop.SetPlayerLoop(WithoutMarker(PlayerLoop.GetCurrentPlayerLoop()));
-            target=null; motor=null; body=null; camera=null;
+            target=null; peer=null; contacts.Reset(); motor=null; body=null; camera=null;
         }
         public static string[] Recent()
         {
@@ -158,12 +179,15 @@ namespace TutorStudy
         private string[] summary;
         private int index;
         private string status;
-        private bool follow=true;
+        private bool follow=true,overlaps,draw;
+        private GameObject peer;
+        private string[] report;
+        private void ScenePath(SceneView view){if(draw && FrameTrace.Count>1) TraceInsights.DrawPath(follow?FrameTrace.Count-1:Mathf.Clamp(index,0,FrameTrace.Count-1));}
         [MenuItem("Tools/Unity Tutor/Runtime Lab")]
         private static void Open()=>GetWindow<RuntimeLab>("Runtime Lab");
-        private void OnEnable()=>summary=Discovery.Report();
-        private void OnDisable()=>FrameTrace.Stop();
-        private void OnInspectorUpdate()=>Repaint();
+        private void OnEnable(){summary=Discovery.Report();SceneView.duringSceneGui+=ScenePath;}
+        private void OnDisable(){SceneView.duringSceneGui-=ScenePath;FrameTrace.Stop();SceneView.RepaintAll();}
+        private void OnInspectorUpdate(){Repaint();if(draw && FrameTrace.Running) SceneView.RepaintAll();}
         private void OnGUI()
         {
             scroll=EditorGUILayout.BeginScrollView(scroll);
@@ -172,10 +196,18 @@ namespace TutorStudy
                 foreach(var row in summary??Array.Empty<string>()) GUILayout.Label(row,EditorStyles.wordWrappedMiniLabel);
                 GUILayout.Space(10);
                 GUILayout.Label("Frame history",EditorStyles.boldLabel);
+                using(new EditorGUI.DisabledScope(FrameTrace.Running)){
+                    peer=(GameObject)EditorGUILayout.ObjectField("Compare object",peer,typeof(GameObject),true);
+                    overlaps=GUILayout.Toggle(overlaps,"Sample 3D overlaps at 10 Hz");
+                }
+                EditorGUI.BeginChangeCheck();
+                draw=GUILayout.Toggle(draw,"Draw paths in Scene view");
+                if(EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
+                if(draw) GUILayout.Label("Cyan grounded · amber other · magenta second object · yellow overlap change",EditorStyles.wordWrappedMiniLabel);
                 using(new EditorGUI.DisabledScope(!EditorApplication.isPlaying)){
                     using(new EditorGUILayout.HorizontalScope()){
                         if(GUILayout.Button(FrameTrace.Running?"Stop trace":"Trace selection")){
-                            try {if(FrameTrace.Running) FrameTrace.Stop();else {FrameTrace.Start(Selection.activeGameObject); follow=true;status=null;}}
+                            try {if(FrameTrace.Running) FrameTrace.Stop();else {FrameTrace.Start(Selection.activeGameObject,peer,overlaps);report=null; follow=true;status=null;}}
                             catch(Exception e){status=e.Message;}
                         }
                         if(GUILayout.Button(EditorApplication.isPaused?"Resume":"Pause")) EditorApplication.isPaused=!EditorApplication.isPaused;
@@ -196,7 +228,15 @@ namespace TutorStudy
                 if(follow) index=end;
                 using(new EditorGUI.DisabledScope(follow))
                     index=EditorGUILayout.IntSlider(Mathf.Clamp(index,0,end),0,end);
+                if(draw && GUI.changed) SceneView.RepaintAll();
                 var f=FrameTrace.Get(index);
+                if(f.hasPeer) GUILayout.Label($"Separation  {Vector3.Distance(f.peer,f.position):F2} m");
+                GUILayout.Label(f.allocated<0?"GC sample unavailable":$"Latest GC allocation  {f.allocated/1024f:F1} KiB");
+                if(GUILayout.Button("Analyze current frames at 60 FPS")) report=TraceInsights.Report();
+                if(report!=null){
+                    foreach(var line in report) GUILayout.Label(line,EditorStyles.wordWrappedLabel);
+                    GUILayout.Label("Snapshot includes editor work. Overlaps are samples, not callbacks.",EditorStyles.wordWrappedMiniLabel);
+                }
                 GUILayout.Label($"{FrameTrace.Label}   #{f.number}   {f.ms:F2} ms   {f.change}",EditorStyles.wordWrappedLabel);
                 GUILayout.Label("Position  "+f.position.ToString("F3"));
                 GUILayout.Label("Velocity  "+f.velocity.ToString("F3"));
@@ -205,6 +245,7 @@ namespace TutorStudy
                 GUILayout.Label("Recent transitions",EditorStyles.boldLabel);
                 for(int i=index,n=0;i>=0 && n<8;i--){
                     var item=FrameTrace.Get(i);
+                    if(!string.IsNullOrEmpty(item.contact)){GUILayout.Label($"#{item.number}  {item.contact}",EditorStyles.wordWrappedLabel);n++;}
                     if(!string.IsNullOrEmpty(item.change)){GUILayout.Label($"#{item.number}  {item.change}");n++;}
                 }
             }finally{EditorGUILayout.EndScrollView();}

@@ -39,11 +39,12 @@ namespace TutorStudy
             var r=new Response{id=q.id,status="OK",unity=Application.unityVersion,playing=EditorApplication.isPlaying,dirty=scene.isDirty};
             switch(q.action){
                 case "status":
-                    r.items=new[]{"physics","review","lessons","watch","project","selected","frames"};
+                    r.items=new[]{"physics","review","lessons","watch","project","selected","frames","timing"};
                     r.detail=scene.isLoaded?"Scene loaded":"Waiting for scene";
                     break;
                 case "project": r.items=Discovery.Report(); break;
                 case "selected": r.items=Discovery.Selected(); break;
+                case "timing": r.items=TraceInsights.Report(); break;
                 case "frames": r.items=FrameTrace.Recent(); break;
                 case "catalog":r.items=Lessons.Catalog();break;
                 case "check":

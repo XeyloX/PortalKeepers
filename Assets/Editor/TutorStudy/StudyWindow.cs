@@ -11,14 +11,17 @@ namespace TutorStudy
         private Dictionary<int,string> previous=new Dictionary<int,string>();
         private readonly Queue<string> messages=new Queue<string>();
         public IEnumerable<string> Messages => messages;
-        public void Reset(){ previous.Clear(); messages.Clear(); }
+        public string Changes {get;private set;}
+        public void Reset(){ previous.Clear(); messages.Clear(); Changes=null; }
         private void Log(string text)
         {
+            Changes=string.IsNullOrEmpty(Changes)?text:Changes+", "+text;
             if(messages.Count>=6) messages.Dequeue();
             messages.Enqueue(Time.time.ToString("F1")+"s  "+text);
         }
         public void Poll(GameObject target)
         {
+            Changes=null;
             var current=new Dictionary<int,string>();
             if(target && target.activeInHierarchy)
             foreach(var self in target.GetComponents<Collider>())

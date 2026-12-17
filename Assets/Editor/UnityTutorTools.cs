@@ -208,7 +208,20 @@ internal static partial class UnityTutorTools
                     "background="+Application.runInBackground,"autoDisabled="+user.neverAutoSwitchControlSchemes,
                     "paired="+string.Join(",",user.devices.Select(d=>d.deviceId))};
                 Reply(c,take); break;
-            case "trace.start": TutorStudy.FrameTrace.Start(Resolve(c.target)); Reply(c,"OK"); break;
+            case "wiring.inspect":
+                var wire=TutorStudy.Wiring.Inspect(string.IsNullOrEmpty(c.target)?null:Resolve(c.target));
+                var links=State(c,"OK",wire.Length+" observations, "+wire.Count(n=>n.Concern)+" questions");
+                links.findings=wire.Select(n=>n.detail).ToArray();Reply(c,links);break;
+            case "take.compare":
+                var comparison=State(c,"OK",TutorStudy.GameplayTakes.Status);
+                comparison.findings=TutorStudy.GameplayTakes.Findings; Reply(c,comparison);break;
+            case "trace.report":
+                var analysis=State(c,"OK",TutorStudy.FrameTrace.Count.ToString());
+                analysis.findings=TutorStudy.TraceInsights.Report().Concat(Enumerable.Range(0,TutorStudy.FrameTrace.Count)
+                    .Select(TutorStudy.FrameTrace.Get).Where(f=>f.hasPeer || !string.IsNullOrEmpty(f.contact))
+                    .Select(f=>$"#{f.number} peer={f.hasPeer} {f.contact}").Take(4)).ToArray();
+                Reply(c,analysis);break;
+            case "trace.start": TutorStudy.FrameTrace.Start(Resolve(c.target),string.IsNullOrEmpty(c.label)?null:Resolve(c.label),c.kind=="contacts"); Reply(c,"OK"); break;
             case "trace.stop": TutorStudy.FrameTrace.Stop(); Reply(c,"OK"); break;
             case "trace.status":
                 var trace=State(c,"OK",TutorStudy.FrameTrace.Count.ToString());

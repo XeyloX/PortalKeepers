@@ -41,6 +41,10 @@ namespace TutorStudy
         private static int index;
         private static Vector3 startPosition;
         private static float farthest;
+        private static MotionRun motion,demoBaseline,takeBaseline;
+        private static string mode;
+        public static string[] Findings {get;private set;}=Array.Empty<string>();
+        public static float Tolerance=.15f;
         public static bool Busy {get;private set;}
         public static string Status {get;private set;}="Idle";
         public static int Count=>take.Count;
@@ -76,20 +80,21 @@ namespace TutorStudy
                 if(keys.Length==0 && sourceMouse==null) throw new InvalidOperationException("No supported gameplay bindings.");
 
             }else if(operation=="replay"){
-                if(Count<2 || recordedMap!=current.id || recordedScheme!=p.currentControlScheme)
+                if(takeBaseline==null || Count<2 || recordedMap!=current.id || recordedScheme!=p.currentControlScheme)
                     throw new InvalidOperationException("Record a take with this map and scheme first.");
                 sequence=take.ToArray();
             }else if(operation=="repeat"){
-                if(DemoCount<2 || demoMap!=current.id || demoScheme!=p.currentControlScheme)
+                if(demoBaseline==null || DemoCount<2 || demoMap!=current.id || demoScheme!=p.currentControlScheme)
                     throw new InvalidOperationException("Run the movement test with this map first.");
                 sequence=demonstration.ToArray();
             }else if(operation=="probe"){
                 if(!keys.Any(k=>k.keyCode==Key.W && current.FindAction("Move")?.controls.Contains(k)==true))
                     throw new InvalidOperationException("The movement probe needs W bound to Move.");
-                demonstration.Clear(); demoMap=current.id; demoScheme=p.currentControlScheme;
+                demoBaseline=null; demonstration.Clear(); demoMap=current.id; demoScheme=p.currentControlScheme;
                 sequence=new[]{new Sample{held=new[]{Key.W}},new Sample{time=.4f,held=Array.Empty<Key>()},
                     new Sample{time=.65f,held=Array.Empty<Key>()}};
             }else throw new ArgumentException("Unknown operation.");
+            mode=operation; motion=new MotionRun(); Findings=Array.Empty<string>();
             player=p; map=current; scheme=p.currentControlScheme; original=devices;
             background=Application.runInBackground; autoDisabled=p.neverAutoSwitchControlSchemes;
             recording=operation=="record"; Busy=true; started=false; index=0; farthest=0;
@@ -142,9 +147,11 @@ namespace TutorStudy
                 double now=Time.realtimeSinceStartupAsDouble;
                 if(!started){
                     started=true; begin=now;
-                    if(recording){take.Clear(); recordedScheme=scheme; recordedMap=map.id;}
+                    startPosition=player.transform.position;
+                    if(recording){takeBaseline=null;take.Clear(); recordedScheme=scheme; recordedMap=map.id;}
                 }
                 float elapsed=(float)(now-begin);
+                motion.Add(elapsed,player.transform.position-startPosition);
                 if(recording){
                     if(elapsed>=10 || Count>=1200){Finish("Recorded");return;}
                     Capture(take,elapsed,keys,sourceMouse);
@@ -182,6 +189,17 @@ namespace TutorStudy
                     finally{if(virtualMouse?.added==true) InputSystem.RemoveDevice(virtualMouse);}
                 }
             }
+            if(message=="Finished" && mode=="probe"){
+                demoBaseline=motion;
+                Findings=new[]{motion.Peak<.05f?"FAIL · W produced less than 0.05 m. Inspect the active motor and collisions.":"Reference captured. Replay to compare relative movement."};
+            }else if(message=="Recorded" && Count>=2){
+                takeBaseline=motion;
+                Findings=new[]{"Reference captured. Replay from the same spawn and facing."};
+            }else if(message=="Finished" && (mode=="repeat" || mode=="replay")){
+                var baseline=mode=="repeat"?demoBaseline:takeBaseline;
+                Findings=baseline.Check(motion,Tolerance,mode=="repeat");
+            }
+            motion=null;
             player=null; original=null; virtualKeys=null; virtualMouse=null;
             keys=null; sourceMouse=null; map=null; sequence=null;
         }
@@ -204,6 +222,7 @@ namespace TutorStudy
             GUILayout.Label("Select one active PlayerInput in Play mode.",EditorStyles.wordWrappedLabel);
             EditorGUILayout.HelpBox("Use a practice scene. Gameplay can run normal save logic. Recording samples only keys bound to Move, Jump, Sprint, Crouch, Interact and Look, plus bound mouse delta, while Game has focus. Takes stay in memory.",MessageType.Info);
             using(new EditorGUI.DisabledScope(GameplayTakes.Busy || !EditorApplication.isPlaying)){
+                GameplayTakes.Tolerance=EditorGUILayout.Slider("Path tolerance (m)",GameplayTakes.Tolerance,.01f,1);
                 if(GUILayout.Button("Record up to 10 seconds")) Run("record");
                 using(new EditorGUI.DisabledScope(GameplayTakes.Count<2))
                     if(GUILayout.Button("Replay last take")) Run("replay");
@@ -213,6 +232,7 @@ namespace TutorStudy
             }
             if(GameplayTakes.Busy && GUILayout.Button("Stop")) GameplayTakes.Cancel();
             GUILayout.Label(GameplayTakes.Status,EditorStyles.wordWrappedLabel);
+            foreach(var row in GameplayTakes.Findings) GUILayout.Label(row,EditorStyles.wordWrappedLabel);
             if(warning!=null) EditorGUILayout.HelpBox(warning,MessageType.Warning);
         }
     }
