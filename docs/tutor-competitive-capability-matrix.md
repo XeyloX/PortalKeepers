@@ -28,3 +28,22 @@ Update this matrix only with reproducible evidence and exact commit/test/evidenc
 
 ## Stage B foundation evidence (unreleased)
 - Inspect scopes `inspect.capabilities/input/camera/settings/performance/editor/assets/subsystems/collaboration/all` return versioned `tutor-inspection-1` reports with bounded structured evidence; EditMode 103/103 passed on the foundation checkpoint. Full Stage B I/E/S/U matrix coverage remains pending.
+
+
+## Requirement status reconciliation (142 IDs)
+Derived from the master checklist requirement table after adding UX01-UX10:
+- Verified complete: 20
+- Implemented, awaiting acceptance: 0
+- Partially implemented: 4
+- Not started: 118
+- Blocked by external acceptance: 0
+- Total: 142
+
+Only requirements with reproducible verification evidence are marked verified complete. Stage B inspection work remains partial; I01-I04 are partially implemented.
+
+
+## Status reconciliation (2026-12-26)
+
+- Total tracked requirement IDs: 142 (20 B/M verified complete; 9 partially implemented; 113 not started; 0 awaiting acceptance; 0 external-blocked).
+- Stage B checkpoints 3c2abc9 and 6e2c164 add read-only focus/cursor and runtime InputAction inspection evidence; full Stage B acceptance remains pending.
+- UX01-UX10 added to master checklist; primary menu/learning interface consolidation deferred to Stage C as authorized.
