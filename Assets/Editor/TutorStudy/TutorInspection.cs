@@ -126,6 +126,17 @@ namespace TutorStudy
             AddEvidence(evidence, "input", "Cursor", "lock and visibility observed", Cursor.lockState + "/" + Cursor.visible, "any", "", "observed", "Cursor state affects gameplay look input.", "UnityEngine.Cursor");
             items.Add("cursor.lockState=" + Cursor.lockState);
             items.Add("cursor.visible=" + Cursor.visible);
+            bool editorFocused = EditorWindow.focusedWindow != null;
+            bool gameViewFocused = editorFocused && EditorWindow.focusedWindow.GetType().Name == "GameView";
+            items.Add("application.focused=" + Application.isFocused);
+            items.Add("application.isPlaying=" + EditorApplication.isPlaying);
+            items.Add("editor.focusedWindow=" + (editorFocused ? EditorWindow.focusedWindow.GetType().Name : "none"));
+            items.Add("gameViewFocused=" + gameViewFocused);
+            AddEvidence(evidence, "input.focus", "Editor", "focus and cursor state observed",
+                "applicationFocused=" + Application.isFocused + "; gameViewFocused=" + gameViewFocused + "; cursorLock=" + Cursor.lockState + "; cursorVisible=" + Cursor.visible,
+                "reported", "", "observed",
+                "Focus and cursor state are observed without changing cursor lock or visibility; delivered input is not proof of gameplay consumption.",
+                "TutorInspection.InputProbe");
             Type inputSystem = Type("UnityEngine.InputSystem.InputSystem");
             if(inputSystem == null)
             {

@@ -84,4 +84,22 @@ public sealed class TutorV16Regression
             if(File.Exists(file)) File.Delete(file);
         }
     }
+
+    [Test]
+    public void InspectionReportsFocusCursorAndApplicationContextWithEvidence()
+    {
+        var response = LocalBridge.Inspect(new LocalBridge.Request { action = "inspect.input" });
+        Assert.IsNotNull(response.inspection);
+        Assert.IsTrue(response.items.Any(x => x.StartsWith("application.focused=")));
+        Assert.IsTrue(response.items.Any(x => x.StartsWith("application.isPlaying=")));
+        Assert.IsTrue(response.items.Any(x => x.StartsWith("editor.focusedWindow=")));
+        Assert.IsTrue(response.items.Any(x => x.StartsWith("gameViewFocused=")));
+        Assert.IsTrue(response.items.Any(x => x.StartsWith("cursor.visible=")));
+        var evidence = response.inspection.evidence.FirstOrDefault(e => e.category == "input.focus");
+        Assert.IsNotNull(evidence);
+        Assert.AreEqual("observed", evidence.status);
+        Assert.IsFalse(string.IsNullOrEmpty(evidence.actual));
+        Assert.IsFalse(string.IsNullOrEmpty(evidence.source));
+        Assert.IsFalse(string.IsNullOrEmpty(evidence.timestampUtc));
+    }
 }
