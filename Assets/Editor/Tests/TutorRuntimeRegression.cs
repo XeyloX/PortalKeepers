@@ -181,6 +181,29 @@ public sealed class TutorRuntimeRegression
         Assert.IsFalse(LocalBridge.CanResume("act-"+Guid.NewGuid().ToString("N")+".tmp",now.AddSeconds(-1),now));
         Assert.IsFalse(LocalBridge.CanResume("claim-"+Guid.NewGuid().ToString("N")+".tmp",now.AddSeconds(-1),now));
     }
+    [Test] public void BridgeStatusAndCurrentLessonExposeDiscoveryData(){
+        var status=LocalBridge.Inspect(new LocalBridge.Request{action="status"});
+        Assert.AreEqual("OK",status.status);
+        Assert.AreEqual(LocalBridge.Version,status.tutorVersion);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(status.tutorVersion));
+        StringAssert.Contains("Tutor Study "+LocalBridge.Version,status.detail);
+        Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath,"..")),status.projectPath);
+        Assert.IsNotNull(status.capabilities);
+        CollectionAssert.Contains(status.capabilities,"runtime.assert");
+        CollectionAssert.Contains(status.capabilities,"bridge.reads");
+        CollectionAssert.Contains(status.capabilities,"bridge.actions");
+        CollectionAssert.Contains(status.capabilities,"lesson.current");
+        CollectionAssert.Contains(status.capabilities,VirtualInput.Available?"input.sequence":"input.unsupported");
+        var current=LocalBridge.Inspect(new LocalBridge.Request{action="lesson.current"});
+        Assert.AreEqual("OK",current.status);
+        Assert.IsNotNull(current.items);
+        Assert.IsTrue(current.items.Any(x=>x.StartsWith("id=")));
+        Assert.IsTrue(current.items.Any(x=>x.StartsWith("index=")));
+        Assert.IsTrue(current.items.Any(x=>x.StartsWith("total=")));
+        StringAssert.StartsWith("Lesson ",current.detail);
+        Assert.IsTrue(LocalBridge.IsReadOnly("lesson.current"));
+        Assert.IsFalse(LocalBridge.IsMutating("lesson.current"));
+    }
     [Test] public void LocalBridgeOptInsAreSeparate(){
         bool reads=LocalBridge.ReadsEnabled,actions=LocalBridge.ActionsEnabled;
         try{

@@ -239,6 +239,47 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(problem!=null) throw new InvalidDataException(problem);
             return packs.Select(p=>p.id+" "+book.For(p).index+"/"+p.steps.Length).ToArray();
         }
+        public sealed class CurrentLesson
+        {
+            public string[] items;
+            public string detail;
+        }
+        public static CurrentLesson Current()
+        {
+            Catalog();
+            if(packs==null || packs.Length==0) throw new InvalidDataException("No lessons available");
+            Pack pack=null;
+            if(!string.IsNullOrEmpty(book.selected)) pack=packs.FirstOrDefault(p=>p.id==book.selected);
+            if(pack==null) pack=packs.FirstOrDefault(p=>book.For(p).index<p.steps.Length)??packs[0];
+            var progress=book.For(pack);
+            int total=pack.steps.Length;
+            int index=Mathf.Clamp(progress.index,0,total);
+            bool complete=index>=total;
+            var previous=packs.FirstOrDefault(p=>p.id==pack.requires);
+            bool previousPending=previous!=null && book.For(previous).index<previous.steps.Length;
+            var items=new List<string>{
+                "id="+pack.id,
+                "title="+pack.title,
+                "selected="+(book.selected==pack.id?"true":"false"),
+                "index="+index,
+                "total="+total,
+                "complete="+(complete?"true":"false"),
+                "prerequisite="+(string.IsNullOrEmpty(pack.requires)?"none":pack.requires+(previousPending?" (incomplete)":" (complete)"))
+            };
+            if(!complete){
+                var step=pack.steps[index];
+                items.Add("step="+step.text);
+                items.Add("kind="+step.kind);
+                if(!string.IsNullOrWhiteSpace(step.target)) items.Add("target="+step.target);
+                items.Add("verify=action check with lesson="+pack.id+" index="+index);
+                items.Add("hintAvailable="+(!string.IsNullOrWhiteSpace(step.hint)?"true":"false"));
+                items.Add("hintRevealed="+(progress.hint?"true":"false"));
+                if(progress.hint && !string.IsNullOrWhiteSpace(step.hint)) items.Add("hint="+step.hint);
+            }
+            string detail="Lesson "+pack.id+" ("+pack.title+"): "+(complete?"complete":"step "+(index+1)+" of "+total);
+            if(previousPending) detail+="; prerequisite "+previous.id+" is incomplete";
+            return new CurrentLesson{items=items.ToArray(),detail=detail};
+        }
         public static Check Inspect(string id,int index)
         {
             Catalog();

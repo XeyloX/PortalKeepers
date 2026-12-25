@@ -22,9 +22,9 @@ namespace TutorStudy
         }
         [Serializable] public class Response
         {
-            public string id, status, detail, unity;
+            public string id, status, detail, unity, tutorVersion, projectPath;
             public bool playing, dirty, busy, supported, readsEnabled, actionsEnabled;
-            public string[] items;
+            public string[] items, capabilities;
             public RuntimeChecks.Check[] checks;
         }
         private const string Menu = "Tools/Unity Tutor/Local checks this session";
@@ -33,8 +33,8 @@ namespace TutorStudy
         private const string ActionKey = "TutorStudy.LocalActions.1";
         private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
-            "status", "project", "selected", "timing", "frames", "catalog", "check", "navigation",
-            "runtime.assert", "input.status"
+            "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
+            "check", "navigation", "runtime.assert", "input.status"
         };
         private static readonly HashSet<string> MutatingActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.cancel"
@@ -49,6 +49,17 @@ namespace TutorStudy
         }
         public static bool ReadsEnabled => SessionState.GetBool(Key, false);
         public static bool ActionsEnabled => SessionState.GetBool(ActionKey, false);
+        public static string Version
+        {
+            get
+            {
+                var info = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(LocalBridge).Assembly);
+                if(info != null && info.name == "com.tutorstudy.editor" && !string.IsNullOrEmpty(info.version))
+                    return info.version;
+                return "source";
+            }
+        }
+        public static string ProjectPath => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         public static bool IsReadOnly(string action) => !string.IsNullOrEmpty(action) && ReadOnlyActions.Contains(action);
         public static bool IsMutating(string action) => !string.IsNullOrEmpty(action) && MutatingActions.Contains(action);
 
@@ -96,12 +107,31 @@ namespace TutorStudy
             {
                 case "status":
                     r.items = new[] {"physics", "review", "lessons", "watch", "project", "selected", "frames", "timing", "runtime", "input"};
+                    var capabilities = new List<string> {
+                        "lessons", "review", "lesson-builder", "script-connections", "runtime-lab",
+                        "runtime.assert", "catalog", "lesson.current", "bridge.reads", "bridge.actions"
+                    };
+                    if(VirtualInput.Available)
+                    {
+                        capabilities.Add("input.sequence");
+                        capabilities.Add("input.status");
+                        capabilities.Add("input.cancel");
+                    }
+                    else capabilities.Add("input.unsupported");
+                    r.capabilities = capabilities.ToArray();
+                    r.detail = "Scene loaded; Tutor Study " + Version +
+                        (VirtualInput.Available ? "; Input System support available" : "; Input System support unavailable");
                     break;
                 case "project": r.items = Discovery.Report(); break;
                 case "selected": r.items = Discovery.Selected(); break;
                 case "timing": r.items = TraceInsights.Report(); break;
                 case "frames": r.items = FrameTrace.Recent(); break;
                 case "catalog": r.items = Lessons.Catalog(); break;
+                case "lesson.current":
+                    var current = Lessons.Current();
+                    r.items = current.items;
+                    r.detail = current.detail;
+                    break;
                 case "check":
                     var result = Lessons.Inspect(q.lesson, q.index);
                     r.status = result.passed ? "OK" : "PENDING";
@@ -143,6 +173,7 @@ namespace TutorStudy
             var scene = SceneManager.GetActiveScene();
             return new Response {
                 id = q?.id, status = status, detail = detail, unity = Application.unityVersion,
+                tutorVersion = Version, projectPath = ProjectPath,
                 playing = EditorApplication.isPlaying, dirty = scene.isDirty,
                 busy = VirtualInput.Busy, supported = VirtualInput.Available,
                 readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled

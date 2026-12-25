@@ -401,7 +401,10 @@ with a .json extension and includes readsEnabled, actionsEnabled, busy and
 supported flags.
 
 Read-only actions are status, project, selected, timing, frames, catalog,
-check, navigation, runtime.assert and input.status. runtime.assert requires
+lesson.current, check, navigation, runtime.assert and input.status.
+lesson.current reports the selected or next incomplete lesson, progress and the
+current step without writing progress. Every response includes tutorVersion
+and projectPath; status also lists capabilities. runtime.assert requires
 Play mode and 1–100 non-manual checks. Portable kinds are movement, grounded,
 navigation, waiting, exists, object, selected, active, component,
 componentAbsent, componentEnabled, enabled, trigger, position, rotation, scale,
@@ -628,32 +631,72 @@ and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
 
-## Sharing Tutor Study 1.5.0
+## Sharing Tutor Study 1.5.1
 
-Tutor Study 1.5.0 is a standalone, globally reusable Unity 6000.3 editor
-package with the neutral identifier `com.tutorstudy.editor`. It does not
-depend on Portal Keepers gameplay types, a service, an account, a login or a
-companion application. Share only `TutorTools/Releases/com.tutorstudy.editor-1.5.0.tgz`.
+Tutor Study 1.5.1 is a standalone, globally reusable Unity 6000.3 editor
+package with the neutral identifier `com.tutorstudy.editor`. It is a patch of
+1.5.0 that adds package discovery fields, current-lesson recovery, clearer
+ChatGPT-through-CoS handoff and teaching guidance, and reproducible standalone
+verification fixtures. It does not depend on Portal Keepers gameplay types, a
+service, an account, a login or a companion application. Share only
+`TutorTools/Releases/com.tutorstudy.editor-1.5.1.tgz`.
 
 ### Install, upgrade and verify the archive
 
 1. Keep the original archive at a stable location outside `Assets`.
 2. In another Unity 6000.3 project open Window > Package Manager, choose the
-   add menu and Install package from tarball, then select the 1.5.0 archive.
+   add menu and Install package from tarball, then select the 1.5.1 archive.
 3. Use Tools > Unity Tutor to open the standalone tools. Lesson progress,
    review history and practice records are stored in that project's
    `UserSettings`; local bridge evidence stays in its `Library`.
-4. To upgrade from 1.4.0 or earlier with identifier
-   `com.tutorstudy.editor`, install the 1.5.0 tarball. Existing `UserSettings`
+4. To upgrade from 1.5.0 or earlier with identifier
+   `com.tutorstudy.editor`, install the 1.5.1 tarball. Existing `UserSettings`
    progress files are kept. Keep exactly one installation. Remove a
    differently named older package or a second source copy before installing.
    Do not extract the package over an existing source copy.
-5. Rebuild with `node TutorTools/package.mjs`. The output is written under
+5. From the repository root, run
+   `node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.1.tgz --unity "<Unity Editor executable>"`.
+   It creates disposable projects and runs the repository fixtures under
+   `TutorTools/Verification` with and without Input System in Play Mode plus
+   Play exit and assembly reload lifecycle checks. Evidence is written under
+   `Library/UnityTutor/Verification`; temporary projects are removed after a
+   successful run unless `--keep` is used. See
+   `TutorTools/Verification/README.md`. Never add results or verification
+   projects to the release archive.
+6. Rebuild with `node TutorTools/package.mjs`. The output is written under
    `Library/UnityTutor`. The builder selects an explicit file list, normalizes
    to LF, writes canonical USTAR headers without owner, host, absolute paths or
    timestamps and verifies its gzip payload. Compare its SHA-256 with the
    distributed archive before sharing. The archive excludes `UserSettings`,
-   `Library`, captures, recorded takes, project assets and tests.
+   `Library`, captures, recorded takes, project assets, repository fixtures and
+   tests.
+
+### Discover the package and recover saved progress
+
+A new assistant should first confirm the active project root by checking that
+`Assets` and `ProjectSettings` exist. It can check whether the extension is
+installed by reading `Packages/manifest.json` and `Packages/packages-lock.json`
+for `com.tutorstudy.editor`; the installed version is also in the package cache
+folder's `package.json`. Do not assume drive paths or another developer's
+folder, and do not extract archives into `Assets` or delete `Library` or
+`UserSettings`.
+
+With Local checks enabled, `status` returns `tutorVersion`, `projectPath`,
+`capabilities[]`, `supported`, `readsEnabled`, `actionsEnabled`, `status` and
+`detail`. `capabilities` includes available features and indicates
+`input.unsupported` or the optional input actions. `project` reports optional
+dependency versions and scene facts. The read-only `lesson.current` action
+recovers the selected or next incomplete lesson, progress index and total,
+prerequisite state, current instruction, check kind, target and the verify
+action to use. It reports `hintAvailable` and `hintRevealed`, and includes the
+hint text only after the learner already revealed it in Unity; it never saves
+progress. Use `check` to validate the current step and explain its detail.
+
+Safe assistant install/upgrade flow: explain the verified archive and ask the
+developer to select it in Unity Package Manager; verify `tutorVersion` with
+`status` afterward. Never silently edit the project manifest, delete progress,
+or write into `Library/TutorStudy` unless the developer enabled the relevant
+session option.
 
 ### Portable runtime assertions
 
@@ -723,12 +766,15 @@ Local actions this session are separate editor-session options and default
 off. Requests are `Library/TutorStudy/request.json`, at most 8192 bytes, not a
 reparse point, with a fresh 32-character hexadecimal `id`. Responses are
 atomic `<id>.json` files in the same folder and include `id`, `status`,
-`detail`, `unity`, `playing`, `dirty`, `busy`, `supported`, `readsEnabled`,
-`actionsEnabled`, plus `items` or `checks` where relevant.
+`detail`, `unity`, `tutorVersion`, `projectPath`, `playing`, `dirty`, `busy`,
+`supported`, `readsEnabled`, `actionsEnabled`, plus `items` or `checks` where
+relevant; `status` also includes `capabilities`.
 
 Read-only actions are `status`, `project`, `selected`, `timing`, `frames`,
-`catalog`, `check`, `navigation`, `runtime.assert` and `input.status`.
-`check` takes `lesson` and zero-based `index`. Mutating actions are only
+`catalog`, `lesson.current`, `check`, `navigation`, `runtime.assert` and
+`input.status`. `check` takes `lesson` and zero-based `index`.
+`lesson.current` reports the selected or next incomplete lesson, progress and
+the current step without writing progress. Mutating actions are only
 `input.sequence` and its alias `input.start`, plus `input.cancel`. Enabling
 read checks never permits mutating actions. Turning local actions off cancels
 a running virtual input operation.
@@ -773,6 +819,33 @@ If a mutating request is interrupted or leaves RUNNING without a final
 response, inspect current state and request again explicitly with a fresh ID
 and fresh approval. Do not automatically resend it.
 
+### Tutor teaching guidance
+
+The extension supplies saved lesson state and behavioral checks; these rules
+belong in the assistant's tutor instructions and handoff prompt.
+
+- Ask whether the learner wants teaching mode or implementation mode. Default
+  to teaching mode for learning and practice requests.
+- In teaching mode give one meaningful next step at a time and let the learner
+  write their own code and scene changes. Do not paste a complete solution or
+  edit gameplay scripts and scene assets for them.
+- Use progressive hints: ask for a prediction, offer the smallest clue, then
+  reveal more only after an attempt. Respect `hintAvailable` and
+  `hintRevealed` from `lesson.current` and the Unity Hint button.
+- Verify actual behavior instead of compilation alone. Use `check` for the
+  current lesson step and `runtime.assert` for Play mode behavior. Do not ask
+  for redundant manual retesting when an automated check is available.
+- Explain a failed check as the unmet observable condition, why it matters and
+  one next action. Report a pass only after reading its evidence.
+- Adapt to saved progress and the project's existing architecture. Use
+  `lesson.current`, `catalog` and `project`, inspect real scripts and
+  components, and never assume names or structure from another project.
+- Recover lesson context between conversations from saved progress. Do not
+  restart a lesson or repeat completed steps.
+- Switch to implementation mode only after an explicit learner request. State
+  the scope, follow existing project patterns, keep changes minimal and verify
+  the result.
+
 ### ChatGPT through CoS or a local bridge client
 
 A ChatGPT session routed through CoS (Code on Steroids), or any local
@@ -782,15 +855,25 @@ required. CoS must be working in that developer's Unity project root (or be
 given its `Library/TutorStudy` location), and both sides operate on the same
 local files.
 
-1. The developer opens the project in Unity and enables Local checks for
+1. Confirm the workspace is the active project root by checking `Assets` and
+   `ProjectSettings`. Check `Packages/manifest.json` and
+   `Packages/packages-lock.json` for `com.tutorstudy.editor`; the version is
+   also in the package cache folder's `package.json`. If it is missing, explain
+   safe install/upgrade steps and ask the developer to select the verified
+   archive in Package Manager. Do not extract into `Assets`, delete `Library`
+   or `UserSettings`, or edit the manifest without explicit authorization.
+   Verify the archive digest before sharing or installing.
+2. The developer opens the project in Unity and enables Local checks for
    read-only inspection. Local actions stays off until the developer decides
    to authorize virtual input.
-2. ChatGPT sends a read-only `status` request with a fresh ID and inspects the
-   response before using `project`, `selected`, `timing`, `frames`, `catalog`,
-   `check`, `navigation`, `runtime.assert` or `input.status`. It must enter
-   Play mode before `runtime.assert`. It reports status, detail and failed
-   checks instead of assuming success.
-3. For virtual input the developer enters an unpaused Play session with the
+3. ChatGPT sends a read-only `status` request with a fresh ID, reports
+   `tutorVersion`, `projectPath`, `capabilities`, flags, status and detail, then
+   uses `project`, `selected`, `timing`, `frames`, `catalog`, `lesson.current`,
+   `check`, `navigation`, `input.status` and, in Play mode, `runtime.assert`.
+   It starts with `status` and `lesson.current` to recover progress and the
+   current step, and reports status, detail and failed checks instead of
+   assuming success.
+4. For virtual input the developer enters an unpaused Play session with the
    paired PlayerInput. ChatGPT proposes exact phases, target, movement bounds
    and assertions and waits for explicit approval. Only then does it enable
    local actions if needed, send `input.sequence` with `approved: true` and a
@@ -798,25 +881,50 @@ local files.
    On FAIL, ERROR, CANCELLED, missing response or RUNNING after interruption it
    inspects status and reports evidence, asks for fresh approval and never
    automatically resends a mutating request.
-4. The developer can request `input.cancel` to stop a running sequence, disables
+5. The developer can request `input.cancel` to stop a running sequence, disables
    both session toggles when finished and may exit Play mode. Evidence remains
    local and should not be copied into a shared package.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.5.0 in my local Unity project at
-    <PROJECT_ROOT>. Work only inside this project folder. Use the local file
-    bridge at Library/TutorStudy when I have enabled Tools > Unity Tutor >
-    Local checks this session for read-only access or Local actions this
-    session for approved virtual input.
+    You are helping me use Tutor Study 1.5.1 in my local Unity project at
+    <PROJECT_ROOT>. Work only inside this project folder. First confirm this
+    workspace is the active Unity project root by checking that Assets and
+    ProjectSettings exist. Do not assume another developer's path, scene names
+    or project architecture.
 
-    First write a read-only status request with a fresh 32-character lowercase
-    hexadecimal id to Library/TutorStudy/request.json atomically and wait for
-    <id>.json. Report the response id, status, detail and fields. Use only
-    read actions for inspection: status, project, selected, timing, frames,
-    catalog, check, navigation, runtime.assert and input.status. Ask me to
-    enter Play mode before runtime.assert. Do not edit scene files, gameplay
-    scripts or settings as a substitute for a bridge action.
+    Before using the bridge, check whether com.tutorstudy.editor appears in
+    Packages/manifest.json or Packages/packages-lock.json and read its version
+    from the matching package cache package.json. If it is missing, explain
+    safe install or upgrade steps and ask me to select the verified tarball in
+    Unity Package Manager. Do not extract an archive into Assets, delete
+    Library or UserSettings, or edit the package manifest without my explicit
+    authorization. If Library/TutorStudy is unavailable, ask me to enable
+    Tools > Unity Tutor > Local checks this session in Unity.
+
+    Use the local file bridge at Library/TutorStudy when I have enabled Local
+    checks this session for read-only access or Local actions this session for
+    approved virtual input. Write a read-only status request with a fresh
+    32-character lowercase hexadecimal id to Library/TutorStudy/request.json
+    atomically and wait for <id>.json. Report the response id, status, detail,
+    tutorVersion, projectPath, capabilities, supported, readsEnabled and
+    actionsEnabled. Use only read actions for inspection: status, project,
+    selected, timing, frames, catalog, lesson.current, check, navigation,
+    runtime.assert and input.status. Start with status and lesson.current to
+    recover my progress and current step. Ask me to enter Play mode before
+    runtime.assert. Do not edit scene files, gameplay scripts or settings as a
+    substitute for a bridge action.
+
+    Default to teaching mode and ask before switching to implementation mode.
+    In teaching mode give me one meaningful next step at a time, let me write
+    my own code, and use progressive hints instead of a complete solution. Do
+    not paste the answer unless I explicitly switch to implementation mode and
+    confirm the scope. Use check for the current lesson step and runtime.assert
+    for Play mode behavior instead of asking me to repeat manual tests when the
+    bridge can verify the behavior. When a check fails, explain the unmet
+    observable condition and one next action in plain language. Adapt to my
+    saved progress and inspect the project's existing architecture rather than
+    assuming names from another project.
 
     For virtual input first verify the session is in unpaused Play mode, has
     one active PlayerInput paired with keyboard and mouse, and is not busy.

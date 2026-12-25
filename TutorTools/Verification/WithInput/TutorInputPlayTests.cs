@@ -1,0 +1,421 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using TutorStudy;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+
+public class TutorMoveDriver : MonoBehaviour
+{
+    public float Speed = 2f;
+    private PlayerInput input;
+    private InputAction move;
+
+    private void Awake()
+    {
+        input = GetComponent<PlayerInput>();
+    }
+
+    private void Update()
+    {
+        if(input == null || input.actions == null) return;
+        if(move == null) move = input.actions.FindAction("Move", false);
+        if(move != null && move.ReadValue<float>() > .5f)
+            transform.position += Vector3.forward * Speed * Time.deltaTime;
+    }
+}
+
+public class TutorInputPlayTests
+{
+    private static string Root => Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
+    private GameObject playerObject;
+    private PlayerInput player;
+    private InputActionAsset actions;
+    private Keyboard originalKeyboard;
+    private Mouse originalMouse;
+    private bool addedKeyboard, addedMouse;
+    private InputSettings.UpdateMode originalUpdateMode;
+
+    private class RuntimeState
+    {
+        public InputSettings Settings;
+        public HideFlags Flags;
+        public InputSettings.BackgroundBehavior Background;
+        public InputSettings.EditorInputBehaviorInPlayMode EditorBehavior;
+        public InputSettings.UpdateMode UpdateMode;
+        public bool RunInBackground;
+        public bool NeverAutoSwitch;
+        public string Scheme;
+        public InputDevice[] Devices;
+        public int KeyboardCount;
+        public int MouseCount;
+        public int SettingsCount;
+    }
+
+    private static void SetBridge(bool reads, bool actions)
+    {
+        if(LocalBridge.ReadsEnabled != reads) LocalBridge.Toggle();
+        if(LocalBridge.ActionsEnabled != actions) LocalBridge.ToggleActions();
+    }
+    private static string NewId() => Guid.NewGuid().ToString("N");
+
+    [UnitySetUp]
+    public IEnumerator SetUp()
+    {
+        if(VirtualInput.Busy) VirtualInput.Cancel();
+        SetBridge(false, false);
+        yield return null;
+        if(Directory.Exists(Root)) Directory.Delete(Root, true);
+        Directory.CreateDirectory(Root);
+
+        originalUpdateMode = InputSystem.settings.updateMode;
+        InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsInDynamicUpdate;
+
+        actions = ScriptableObject.CreateInstance<InputActionAsset>();
+        var map = actions.AddActionMap("Gameplay");
+        map.AddAction("Move", InputActionType.Button, "<Keyboard>/w", groups: "Keyboard&Mouse");
+        actions.AddControlScheme("Keyboard&Mouse")
+            .WithBindingGroup("Keyboard&Mouse")
+            .WithRequiredDevice<Keyboard>()
+            .WithRequiredDevice<Mouse>();
+
+        originalKeyboard = Keyboard.current;
+        originalMouse = Mouse.current;
+        addedKeyboard = originalKeyboard == null;
+        addedMouse = originalMouse == null;
+        if(originalKeyboard == null) originalKeyboard = InputSystem.AddDevice<Keyboard>();
+        if(originalMouse == null) originalMouse = InputSystem.AddDevice<Mouse>();
+
+        playerObject = new GameObject("Player");
+        playerObject.SetActive(false);
+        player = playerObject.AddComponent<PlayerInput>();
+        playerObject.AddComponent<TutorMoveDriver>();
+        player.actions = actions;
+        player.defaultActionMap = "Gameplay";
+        player.defaultControlScheme = "Keyboard&Mouse";
+        player.neverAutoSwitchControlSchemes = false;
+        playerObject.SetActive(true);
+        player.SwitchCurrentControlScheme("Keyboard&Mouse", originalKeyboard, originalMouse);
+        yield return null;
+        Assert.IsTrue(VirtualInput.Available, "Input System project should load optional support.");
+        Assert.AreEqual(1, PlayerInput.all.Count);
+        Assert.AreEqual(2, player.devices.Count);
+        Assert.AreEqual(1, player.devices.OfType<Keyboard>().Count());
+        Assert.AreEqual(1, player.devices.OfType<Mouse>().Count());
+        Assert.AreEqual("Keyboard&Mouse", player.currentControlScheme);
+        Assert.IsTrue(player.isActiveAndEnabled && player.inputIsActive);
+        Assert.IsTrue(VirtualInput.Status != "Unsupported");
+    }
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        if(VirtualInput.Busy) VirtualInput.Cancel();
+        SetBridge(false, false);
+        yield return null;
+        if(playerObject != null) UnityEngine.Object.Destroy(playerObject);
+        if(actions != null) UnityEngine.Object.Destroy(actions);
+        if(addedKeyboard && originalKeyboard != null && originalKeyboard.added) InputSystem.RemoveDevice(originalKeyboard);
+        if(addedMouse && originalMouse != null && originalMouse.added) InputSystem.RemoveDevice(originalMouse);
+        if(InputSystem.settings != null) InputSystem.settings.updateMode = originalUpdateMode;
+        yield return null;
+    }
+
+    private RuntimeState CaptureState()
+    {
+        var s = InputSystem.settings;
+        return new RuntimeState
+        {
+            Settings = s,
+            Flags = s.hideFlags,
+            Background = s.backgroundBehavior,
+            EditorBehavior = s.editorInputBehaviorInPlayMode,
+            UpdateMode = s.updateMode,
+            RunInBackground = Application.runInBackground,
+            NeverAutoSwitch = player.neverAutoSwitchControlSchemes,
+            Scheme = player.currentControlScheme,
+            Devices = player.devices.ToArray(),
+            KeyboardCount = InputSystem.devices.OfType<Keyboard>().Count(),
+            MouseCount = InputSystem.devices.OfType<Mouse>().Count(),
+            SettingsCount = Resources.FindObjectsOfTypeAll<InputSettings>().Length
+        };
+    }
+
+    private void AssertRestored(RuntimeState before, string context)
+    {
+        Assert.IsFalse(VirtualInput.Busy, context + ": runner must not remain busy");
+        Assert.AreSame(before.Settings, InputSystem.settings, context + ": InputSystem.settings reference was not restored");
+        Assert.AreEqual(before.Flags, InputSystem.settings.hideFlags, context + ": settings hide flags");
+        Assert.AreEqual(before.Background, InputSystem.settings.backgroundBehavior, context + ": background behavior");
+        Assert.AreEqual(before.EditorBehavior, InputSystem.settings.editorInputBehaviorInPlayMode, context + ": editor input behavior");
+        Assert.AreEqual(before.UpdateMode, InputSystem.settings.updateMode, context + ": update mode");
+        Assert.AreEqual(before.RunInBackground, Application.runInBackground, context + ": runInBackground");
+        Assert.AreEqual(before.NeverAutoSwitch, player.neverAutoSwitchControlSchemes, context + ": neverAutoSwitchControlSchemes");
+        Assert.AreEqual(before.Scheme, player.currentControlScheme, context + ": control scheme");
+        CollectionAssert.AreEquivalent(before.Devices, player.devices, context + ": paired devices");
+        Assert.AreEqual(before.KeyboardCount, InputSystem.devices.OfType<Keyboard>().Count(), context + ": virtual keyboard was not removed");
+        Assert.AreEqual(before.MouseCount, InputSystem.devices.OfType<Mouse>().Count(), context + ": virtual mouse was not removed");
+        Assert.AreEqual(before.SettingsCount, Resources.FindObjectsOfTypeAll<InputSettings>().Length, context + ": temporary settings leaked");
+    }
+
+    private static IEnumerator WaitRequest(LocalBridge.Request request,
+        Action<LocalBridge.Response> observed,
+        Func<LocalBridge.Response, bool> accept,
+        Action<LocalBridge.Response> found,
+        float timeout = 20)
+    {
+        Directory.CreateDirectory(Root);
+        string input = Path.Combine(Root, "request.json");
+        string staging = Path.Combine(Root, request.id + ".staging");
+        File.WriteAllText(staging, JsonUtility.ToJson(request));
+        if(File.Exists(input)) File.Delete(input);
+        File.Move(staging, input);
+        float end = Time.realtimeSinceStartup + timeout;
+        string output = Path.Combine(Root, request.id + ".json");
+        while(Time.realtimeSinceStartup < end)
+        {
+            if(File.Exists(output))
+            {
+                LocalBridge.Response response = null;
+                try { response = JsonUtility.FromJson<LocalBridge.Response>(File.ReadAllText(output)); }
+                catch(IOException) { }
+                if(response != null && response.id == request.id)
+                {
+                    observed?.Invoke(response);
+                    if(accept(response))
+                    {
+                        found(response);
+                        yield break;
+                    }
+                }
+            }
+            yield return null;
+        }
+        Assert.Fail("Timed out waiting for response " + request.id + " action " + request.action);
+    }
+
+    private static IEnumerator SendFinal(LocalBridge.Request request, Action<LocalBridge.Response> found)
+    {
+        yield return WaitRequest(request, null, r => r.status != "RUNNING", found);
+    }
+
+    [UnityTest]
+    public IEnumerator ApprovedVirtualSequenceMovesAndRestoresDevicesAndSettings()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        Assert.IsFalse(before.NeverAutoSwitch);
+        var request = new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[]
+            {
+                new InputPhase
+                {
+                    keys = new[] {"W"}, duration = .7f,
+                    assertions = new[]
+                    {
+                        new RuntimeChecks.Step {label = "Player moved", kind = "movement", target = "Player",
+                            distance = .2f, maxDistance = 5f, tolerance = .02f}
+                    }
+                }
+            }
+        };
+        bool sawRunning = false;
+        LocalBridge.Response observedRunning = null;
+        LocalBridge.Response result = null;
+        yield return WaitRequest(request, r => { if(!sawRunning && r.status == "RUNNING") { sawRunning = true; observedRunning = r; } },
+            r => r.status != "RUNNING", r => result = r);
+        Assert.IsTrue(sawRunning, "Start must write RUNNING before final response.");
+        Assert.IsNotNull(observedRunning);
+        Assert.IsTrue(observedRunning.busy, "RUNNING response should report busy.");
+        Assert.AreEqual("OK", result.status, result.detail + " :: " +
+            string.Join(" | ", (result.checks ?? Array.Empty<RuntimeChecks.Check>()).Select(c => c.label + "=" + c.detail)));
+        Assert.IsTrue(result.busy == false);
+        Assert.IsNotNull(result.checks);
+        Assert.AreEqual(1, result.checks.Length, "Unexpected evidence: " + JsonUtility.ToJson(result.checks));
+        Assert.IsTrue(result.checks[0].passed, result.checks[0].detail);
+        StringAssert.StartsWith("Verified - ", result.checks[0].detail);
+        Assert.Greater(playerObject.transform.position.z, .2f, "The W phase must move the driver object.");
+        AssertRestored(before, "normal completion");
+    }
+
+    [UnityTest]
+    public IEnumerator UntilConditionEndsEarlyAndPassesMovementEvidence()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var request = new LocalBridge.Request
+        {
+            id = NewId(), action = "input.start", approved = true,
+            phases = new[]
+            {
+                new InputPhase
+                {
+                    keys = new[] {"W"}, duration = 3f,
+                    until = new[]
+                    {
+                        new RuntimeChecks.Step {label = "early movement", kind = "movement", target = "Player",
+                            distance = .1f, maxDistance = 5f, tolerance = .01f}
+                    }
+                }
+            }
+        };
+        float runningAt = -1;
+        float finishedAt = -1;
+        LocalBridge.Response result = null;
+        yield return WaitRequest(request,
+            r => { if(runningAt < 0 && r.status == "RUNNING") runningAt = Time.realtimeSinceStartup; },
+            r => r.status != "RUNNING",
+            r => { result = r; finishedAt = Time.realtimeSinceStartup; });
+        Assert.AreEqual("OK", result.status, result.detail);
+        Assert.IsNotNull(result.checks);
+        Assert.GreaterOrEqual(result.checks.Length, 1);
+        Assert.IsTrue(result.checks.All(c => c.passed), string.Join(" | ", result.checks.Select(c => c.detail)));
+        Assert.GreaterOrEqual(playerObject.transform.position.z, .09f);
+        Assert.Greater(runningAt, 0);
+        Assert.Less(finishedAt - runningAt, 2f, "until should complete the phase well before the 3 second duration.");
+        AssertRestored(before, "until early completion");
+    }
+
+    [UnityTest]
+    public IEnumerator InputCancelRestoresSettingsAndReportsBothResponses()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var run = new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[] {new InputPhase {keys = new[] {"W"}, duration = 3f}}
+        };
+        bool running = false;
+        yield return WaitRequest(run,
+            r => { if(r.status == "RUNNING") running = true; },
+            r => r.status == "RUNNING",
+            r => { });
+        Assert.IsTrue(running);
+        Assert.IsTrue(VirtualInput.Busy, "Sequence must be busy before cancellation.");
+        var cancel = new LocalBridge.Request {id = NewId(), action = "input.cancel"};
+        LocalBridge.Response cancelResponse = null;
+        yield return SendFinal(cancel, r => cancelResponse = r);
+        Assert.AreEqual("OK", cancelResponse.status, cancelResponse.detail);
+        Assert.AreEqual("Cancelled", cancelResponse.detail);
+        Assert.IsFalse(cancelResponse.busy);
+        string output = Path.Combine(Root, run.id + ".json");
+        LocalBridge.Response final = JsonUtility.FromJson<LocalBridge.Response>(File.ReadAllText(output));
+        Assert.AreEqual("CANCELLED", final.status, final.detail);
+        StringAssert.Contains("Cancelled", final.detail);
+        AssertRestored(before, "input.cancel");
+        var idleCancel = new LocalBridge.Request {id = NewId(), action = "input.cancel"};
+        yield return SendFinal(idleCancel, r => cancelResponse = r);
+        Assert.AreEqual("OK", cancelResponse.status, cancelResponse.detail);
+        Assert.AreEqual("Idle", cancelResponse.detail);
+    }
+
+    [UnityTest]
+    public IEnumerator StatusReportsInstalledVersionAndInputCapabilities()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var request = new LocalBridge.Request {id = NewId(), action = "status"};
+        LocalBridge.Response status = null;
+        yield return SendFinal(request, r => status = r);
+        Assert.AreEqual("OK", status.status, status.detail);
+        Assert.AreEqual("1.5.1", status.tutorVersion);
+        Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), status.projectPath);
+        Assert.IsTrue(status.supported);
+        StringAssert.Contains("Tutor Study 1.5.1", status.detail);
+        Assert.IsNotNull(status.capabilities);
+        CollectionAssert.Contains(status.capabilities, "runtime.assert");
+        CollectionAssert.Contains(status.capabilities, "lesson.current");
+        CollectionAssert.Contains(status.capabilities, "input.sequence");
+        CollectionAssert.Contains(status.capabilities, "input.status");
+        CollectionAssert.Contains(status.capabilities, "input.cancel");
+        AssertRestored(before, "status");
+    }
+
+    [UnityTest]
+    public IEnumerator AcceleratedTimeoutRestoresSettingsAndReportsCancelled()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var run = new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[] {new InputPhase {keys = new[] {"W"}, duration = 3f}}
+        };
+        bool running = false;
+        yield return WaitRequest(run, r => { if(r.status == "RUNNING") running = true; },
+            r => r.status == "RUNNING", r => { });
+        Assert.IsTrue(running && VirtualInput.Busy);
+        var armed = typeof(GameplayTakes).GetField("armed", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.IsNotNull(armed, "GameplayTakes.armed timeout field should exist.");
+        armed.SetValue(null, EditorApplication.timeSinceStartup - 40d);
+        string output = Path.Combine(Root, run.id + ".json");
+        LocalBridge.Response final = null;
+        float end = Time.realtimeSinceStartup + 5f;
+        while(Time.realtimeSinceStartup < end)
+        {
+            final = JsonUtility.FromJson<LocalBridge.Response>(File.ReadAllText(output));
+            if(final.status != "RUNNING") break;
+            yield return null;
+        }
+        Assert.IsNotNull(final);
+        Assert.AreEqual("CANCELLED", final.status, final.detail);
+        StringAssert.Contains("Timed out", final.detail);
+        AssertRestored(before, "accelerated timeout");
+    }
+
+    [UnityTest]
+    public IEnumerator InvalidUnauthorizedAndUnsupportedRequestsReturnErrorsWithoutStateChanges()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var validPhases = new[] {new InputPhase {keys = new[] {"W"}, duration = .1f}};
+        LocalBridge.Response response = null;
+
+        yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "input.sequence",
+            approved = false, phases = validPhases}, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Explicit approval", response.detail);
+        AssertRestored(before, "unapproved start");
+
+        yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "input.start",
+            approved = true, phases = new[] {new InputPhase {keys = new[] {"NotARealKey"}, duration = .1f}}}, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Unknown input key", response.detail);
+        AssertRestored(before, "unknown key");
+
+        yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "input.sequence",
+            approved = true, phases = new[] {new InputPhase {keys = new[] {"W"}, duration = .01f}}}, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("duration", response.detail);
+        AssertRestored(before, "invalid duration");
+
+        yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "play"}, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Unsupported action", response.detail);
+
+        var status = new LocalBridge.Request {id = NewId(), action = "input.status"};
+        yield return SendFinal(status, r => response = r);
+        Assert.AreEqual("OK", response.status, response.detail);
+        Assert.IsTrue(response.supported);
+        Assert.IsFalse(response.busy);
+        Assert.IsTrue(response.actionsEnabled);
+        Assert.IsTrue(response.readsEnabled);
+        AssertRestored(before, "input.status");
+
+        SetBridge(true, false);
+        yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "input.sequence",
+            approved = true, phases = validPhases}, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Local actions this session is disabled", response.detail);
+        AssertRestored(before, "actions-disabled start");
+    }
+}
