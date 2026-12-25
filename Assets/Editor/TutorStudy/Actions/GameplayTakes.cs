@@ -50,8 +50,30 @@ namespace TutorStudy
         public static int Count=>take.Count;
         public static int DemoCount=>demonstration.Count;
 
+        private static Lessons.Check CheckInput(Lessons.Step s)
+        {
+            Lessons.Check Result(bool ok,string detail)=>new Lessons.Check{passed=ok,detail=ok?"Verified":detail};
+                var asset=AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(s.target);
+                var action=asset?asset.FindAction(s.property,false):null;
+                if(action==null) return Result(false,"Missing input action "+s.property);
+                if(s.kind=="inputAction") return Result(action.expectedControlType==s.value && (string.IsNullOrEmpty(s.component) || action.type.ToString()==s.component),"Check action type and expected control type.");
+                if(s.kind=="inputComposite"){
+                    var bindings=action.bindings;
+                    for(int i=0;i<bindings.Count;i++){
+                        if(!bindings[i].isComposite || !string.Equals((bindings[i].path??"").Split('(')[0],s.value,StringComparison.OrdinalIgnoreCase)) continue;
+                        var parts=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        for(int j=i+1;j<bindings.Count && bindings[j].isPartOfComposite;j++){
+                            if(string.IsNullOrEmpty(s.component) || (bindings[j].groups??"").Split(';').Contains(s.component)) parts.Add(bindings[j].name+"="+bindings[j].path);
+                        }
+                        if(s.alternatives!=null && s.alternatives.Length>0 && s.alternatives.All(parts.Contains)) return Result(true,"");
+                    }
+                    return Result(false,"Check that all required bindings belong to one composite.");
+                }
+                return Result(action.bindings.Any(b=>string.Equals(b.path,s.value,StringComparison.OrdinalIgnoreCase) && (string.IsNullOrEmpty(s.component) || b.name==s.component)),"Check the configured binding.");
+        }
         static GameplayTakes()
         {
+            Lessons.OptionalInputCheck=CheckInput;
             AssemblyReloadEvents.beforeAssemblyReload+=Cancel;
             EditorApplication.playModeStateChanged+=s=>{if(s==PlayModeStateChange.ExitingPlayMode) Cancel();};
         }

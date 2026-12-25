@@ -11,7 +11,7 @@ namespace TutorStudy
 {
     public sealed class LessonBuilder : EditorWindow
     {
-        private static readonly string[] kinds={"exists","selected","active","position","component","enabled","trigger","saved"};
+        private static readonly string[] kinds={"exists","selected","active","position","component","enabled","trigger","saved","tag","layer","parent","scale","rotation","prefabInstance","script","mesh"};
         [SerializeField] private string lessonId="",titleText="",instruction="",hint="",requires="";
         [SerializeField] private int kind;
         [SerializeField] private List<Lessons.Step> steps=new List<Lessons.Step>();
@@ -30,6 +30,18 @@ namespace TutorStudy
             if(!target || target.scene!=SceneManager.GetActiveScene()) throw new ArgumentException("Select an object in the active scene.");
             s.target=AnimationUtility.CalculateTransformPath(target.transform,null);
             if(type=="position") s.position=target.transform.position;
+            if(type=="scale") s.position=target.transform.localScale;
+            if(type=="rotation") s.position=target.transform.localEulerAngles;
+            if(type=="tag") s.value=target.tag;
+            if(type=="layer") s.value=LayerMask.LayerToName(target.layer);
+            if(type=="parent") s.value=target.transform.parent?AnimationUtility.CalculateTransformPath(target.transform.parent,null):"";
+            if(type=="prefabInstance") s.value=PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(target);
+            if(type=="mesh") s.value=target.GetComponent<MeshFilter>()?.sharedMesh?.name;
+            if(type=="script"){
+                if(!(field is MonoBehaviour behaviour) || field.gameObject!=target) throw new ArgumentException("Choose a script on the selected object.");
+                s.component=field.GetType().FullName;
+                s.value=AssetDatabase.GetAssetPath(MonoScript.FromMonoBehaviour(behaviour));
+            }
             if(type=="active") s.expected=target.activeInHierarchy;
             if(type=="component" || type=="enabled" || type=="trigger"){
                 if(!field || field.gameObject!=target) throw new ArgumentException("Choose a component on the selected object.");
@@ -78,7 +90,7 @@ namespace TutorStudy
                 requires=EditorGUILayout.TextField("Prerequisite ID",requires);
                 GUILayout.Label("Set up the expected state in a practice scene, select the target and capture one check at a time.",EditorStyles.wordWrappedLabel);
                 kind=EditorGUILayout.Popup("Check",kind,kinds);
-                if(kind>=4 && kind<=6) component=(Component)EditorGUILayout.ObjectField("Component",component,typeof(Component),true);
+                if(new[]{"component","enabled","trigger","script"}.Contains(kinds[kind])) component=(Component)EditorGUILayout.ObjectField("Component",component,typeof(Component),true);
                 GUILayout.Label("Instruction");
                 instruction=EditorGUILayout.TextArea(instruction,GUILayout.MinHeight(42));
                 hint=EditorGUILayout.TextField("Optional hint",hint);

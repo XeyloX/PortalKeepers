@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.3.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.4.0',
   description:'Local lessons, review, debugging exercises, frame history and gameplay checks.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -22,15 +22,17 @@ function add(name,data){
   entries.set('package/'+name,bytes);
 }
 add('package.json',JSON.stringify(metadata,null,2));
+add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd1\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
+add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
 for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.3.0
+add('README.md',`# Tutor Study 1.4.0
 
 Install the .tgz with Package Manager in Unity 6000.3. Keep the file at
-a stable location. To upgrade from 1.1 or 1.2, choose the new tarball and keep
+a stable location. To upgrade from earlier versions, choose the new tarball and keep
 UserSettings. Remove any differently named older package or source copy
 before installing. No account, service, companion app or login required.
 
@@ -42,7 +44,7 @@ two starter questions. Live Watch shows selected objects and recent samples.
 To author lessons put one JSON file per lesson in TutorialPacks/Lessons at
 the project root. Use a unique id and optional requires pointing to another
 lesson id. Supported checks are exists, selected, active, component, enabled,
-trigger, position and saved. Target a unique name or a full hierarchy path.
+trigger, position, saved, tag, layer, parent, componentAbsent, scale, rotation, prefabInstance, script, mesh, property, asset, folder, package, inputSystem, sceneOpen, scriptAsset, inputAction, inputBinding, inputComposite and reviewCheckpoint. Review checkpoints require external tutor review and explicit learner confirmation; they are not automated verification. Target a unique name or a full hierarchy path. Asset checks use project-relative paths. Input checks require the optional Input System integration.
 Example
 
     {"id":"practice","title":"Practice","steps":[{"kind":"component","target":"Marker","component":"BoxCollider","alternatives":["SphereCollider"],"text":"Add a collider to Marker.","hint":"Use Add Component."}]}
