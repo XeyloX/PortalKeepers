@@ -126,3 +126,36 @@ Comparison: Roslyn MCP is materially more accurate than Serena for cross-file re
 ### Final development-only tooling recommendation
 
 Keep Unity MCP connected for live Editor/runtime verification. Use Roslyn-Backed-MCP 5.5.1 as the primary compiler-aware C# MCP in new OpenCode sessions, with stable tier and sanctioned roots, while retaining Serena selectively only for quick declarations/hover. Enable dev-only Microsoft.Unity.Analyzers via the checked-in Directory.Build.targets/.editorconfig/check script. Do not add any of these tools to the distributed Unity Tutor package or require them for end users.
+## Development tooling improvements verified (2026-12-26)
+
+### Roslyn-Backed-MCP 5.5.1
+
+- Installed globally with `dotnet tool install -g Darylmcd.RoslynMcp --version 5.5.1` (MIT; package `Darylmcd.RoslynMcp` 5.5.1; executable `C:\Users\itays\.dotnet\tools\roslynmcp.exe`). .NET 10 SDK/runtime is present.
+- OpenCode config `C:\Users\itays\.config\opencode\opencode.json` now contains direct entry `mcp.roslyn` with `type: local`, command array pointing at `roslynmcp.exe`, `enabled: true`, `codemode: false`, cwd `F:/UnityProjects/Tutor150Work`, `ROSLYNMCP_SANCTIONED_ROOTS=F:/UnityProjects/Tutor150Work`, `ROSLYNMCP_TOOL_TIERS=stable`. Existing `context7`, `serena`, `unity` and legacy `servers` entries were preserved; configuration backup is `opencode.json.pre-roslyn-1798239010072.bak`.
+- OpenCode daemon log shows `mcp connected server=roslyn tools=91` (stable profile) for the configured workspace; the current already-running interactive agent session did not refresh its tool schema (`tools` namespace still lacked `roslyn`), so live use requires a new OpenCode session/restart. Direct stdio JSON-RPC verification succeeded against the same executable and environment.
+
+Verified through direct MCP stdio (workspace `Tutor150Work.sln`, workspace id `290f5b9fed5b4515947f5b35476d29c7`):
+- `workspace_load` completed in 45.3 s (79 projects, 4114 documents), adaptive-load readiness with cacheHit true; no repo writes.
+- `document_symbols` returned hierarchical symbols for `TutorInspection.cs` (3.8 s) and `LocalBridge.cs` (3.1 s), including nested types/members; unlike Serena overview it is not limited to the namespace node.
+- `find_references` on `LocalBridge.CurrentProcessingId` returned the two actual property reads in `TutorAutomation.cs:337` (cols 62 and 116) in 18.9 s; Serena returned zero. Case-insensitive grep had also matched lowercase field assignments/reflection strings, which Roslyn correctly did not treat as property references.
+- `find_references` on `RuntimeChecks.Resolve` returned all 18 references in 4.4 s: 2 in tests, 4 in `GameplayTakes.cs`, 1 in `LocalBridge.cs`, 8 internal to `RuntimeChecks.cs`, 2 in `RuntimeMeasurements.cs`, and 1 in `UnityTutorAutomation.cs`.
+- `go_to_definition` on a `LocalBridge.CurrentProcessingId` use returned the property at `LocalBridge.cs:66` (6.4 s).
+- `symbol_info` / `symbol_signature_help` returned accurate signatures: `RuntimeMeasurements.Session.Finish(Clock)` (3.2 s), `TutorInspection.Run(string, string)` (3.5 s), and `Report TutorInspection.Run(string action, string targetFilter = null)` (3.1 s), including parameter and return types.
+- `project_diagnostics` summary and `compile_check` exposed 11 compiler errors and 44 warnings. All 11 errors are in the installed `Library/PackageCache/com.unity.inputsystem@2436e68c60c4` package sources/tests (e.g. `InputSystemTestHooks.cs`, `InputTestStateManager.cs`); no Tutor source errors were listed. Workspace summary: 11 errors, 44 warnings, 53 info, 108 total.
+- `rename_preview` for `CurrentProcessingId -> CurrentProcessingIdPreview` returned a preview token and cross-file edits in `LocalBridge.cs` and `TutorAutomation.cs` (4.0 s); `workspace_changes` was empty before and after, confirming the preview was non-destructive. No `rename_apply` call was made.
+- Isolated fixture under OS temp (`roslyn-audit-fixture-20261226`, removed after test) reported CS0246 for `Missing.Namespace`, `MissingType`, and `OtherMissingType` in `Bad.cs`. The fixture project was un-restored, so framework-reference noise (40 errors including CS0518) prevented a clean cross-file `Good.Value` proof; treat that sub-check as inconclusive, not passed.
+
+Comparison: Roslyn MCP is materially more accurate than Serena for cross-file references and symbols and provides compiler-grade diagnostics, signatures, definitions and safe rename preview. Cost: large workspace load (~45 s), broad diagnostics (~32 s), and full tier list must be constrained with `ROSLYNMCP_TOOL_TIERS=stable` and sanctioned roots. Recommended as the primary semantic C# tool for future sessions; retain Serena only selectively for lightweight declaration/hover until a new session proves Roslyn stable; native OpenCode still has no active C# language server.
+
+### Microsoft.Unity.Analyzers 1.28.0 (development only)
+
+- MIT analyzer package restored into `%USERPROFILE%\.nuget\packages\microsoft.unity.analyzers\1.28.0` using dev-only `TutorTools/DevAnalyzers/DevAnalyzers.csproj`; no project/package runtime dependency.
+- Root `Directory.Build.targets` conditionally adds the analyzer DLL only to `TutorStudy.Editor.csproj`, `TutorStudy.Input.Editor.csproj`, and `UnityTutor.EditModeTests.csproj` when `EnableUnityTutorDevAnalyzers` is not false; Unity-generated csproj files are untouched.
+- Root `.editorconfig` scopes rules to `Assets/Editor/**/*.cs`: all UNT0001-UNT0046 disabled except selected correctness/type-safety rules UNT0003, 0004, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0016, 0020, 0023, 0025, 0029, 0030, 0033, 0039, 0040, 0043 at warning.
+- `node TutorTools/check-analyzers.mjs` runs deterministic `--no-incremental` builds for the three dev projects, parses UNT diagnostics, and compares against `TutorTools/analyzers-baseline.json` (supports `--update-baseline`). Passing run: `18 UNT diagnostics across 3 dev projects; 0 new entries, 0 resolved entries`/`OK analyzers`. Baseline currently contains only existing `UNT0008` null-propagation warnings: `LessonBuilder.cs` count 12, `Lessons.cs` count 6.
+- Temporary representative fixture outside the repo triggered 7 distinct Unity-specific rules: UNT0006 (bad `Update` signature), UNT0008 (null propagation on Unity object), UNT0010 (new Component), UNT0011 (new ScriptableObject), UNT0012 (coroutine misuse), UNT0020 (`MenuItem` non-static), and UNT0030 (`Destroy(transform)`); fixture deleted after test.
+- Limitations: baseline warnings are informational and intentionally recorded rather than refactored; the representative fixture also had a direct `new Transform()` compile error, but analyzer diagnostics were still emitted. No Unity-generated csproj was modified and no end-user dependency was added.
+
+### Final development-only tooling recommendation
+
+Keep Unity MCP connected for live Editor/runtime verification. Use Roslyn-Backed-MCP 5.5.1 as the primary compiler-aware C# MCP in new OpenCode sessions, with stable tier and sanctioned roots, while retaining Serena selectively only for quick declarations/hover. Enable dev-only Microsoft.Unity.Analyzers via the checked-in Directory.Build.targets/.editorconfig/check script. Do not add any of these tools to the distributed Unity Tutor package or require them for end users.
