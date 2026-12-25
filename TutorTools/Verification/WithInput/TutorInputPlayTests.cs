@@ -563,6 +563,33 @@ public class TutorInputPlayTests
         }
     }
 
+    [UnityTest]
+    public IEnumerator InspectionReportsPlayerInputActionsValuesAndControls()
+    {
+        var response = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.input"});
+        Assert.IsNotNull(response.inspection);
+        Assert.AreEqual("OK", response.status, response.detail);
+        string text = string.Join("\n", response.inspection.items);
+        StringAssert.Contains("playerInput.count=1", text);
+        StringAssert.Contains("active=true", text);
+        StringAssert.Contains("scheme=Keyboard&Mouse", text);
+        StringAssert.Contains("defaultMap=Gameplay", text);
+        StringAssert.Contains("pairedDevices=2", text);
+        StringAssert.Contains("playerInput.actionCount=1", text);
+        StringAssert.Contains("Gameplay.Move", text);
+        StringAssert.Contains("type=Button", text);
+        StringAssert.Contains("enabled=true", text);
+        StringAssert.Contains("controls=", text);
+        StringAssert.Contains("value=", text);
+        var actionEvidence = response.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "PlayerInputActions");
+        Assert.IsNotNull(actionEvidence, "Expected structured PlayerInputActions evidence. Items:\n" + text);
+        Assert.AreEqual("observed", actionEvidence.status, actionEvidence.detail);
+        Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.actual));
+        Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.source));
+        Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.timestampUtc));
+        yield return null;
+    }
+
     private IEnumerator SendFinalRaw(LocalBridge.Request request, Action<LocalBridge.Response> found)
     {
         Directory.CreateDirectory(Root);

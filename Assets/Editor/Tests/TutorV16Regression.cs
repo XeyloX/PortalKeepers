@@ -102,4 +102,59 @@ public sealed class TutorV16Regression
         Assert.IsFalse(string.IsNullOrEmpty(evidence.source));
         Assert.IsFalse(string.IsNullOrEmpty(evidence.timestampUtc));
     }
+        [Test]
+        public void CursorAndFocusAssertionsReportStructuredOutcomes()
+        {
+            var previousLock = Cursor.lockState;
+            var previousVisible = Cursor.visible;
+            try
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+                bool lockedNow = Cursor.lockState == CursorLockMode.Locked;
+                string lockedExpected = lockedNow ? "true" : "false";
+                var lockedPass = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cursorLock", label = "locked", target = "InputState", expected = lockedExpected});
+                Assert.IsTrue(lockedPass.passed, lockedPass.detail);
+                Assert.AreEqual(lockedExpected, lockedPass.expected);
+                Assert.AreEqual(lockedExpected, lockedPass.actual);
+                Assert.AreEqual("bool", lockedPass.unit);
+                Assert.AreEqual("InputState", lockedPass.target);
+                Assert.AreEqual("measured", lockedPass.explanationBasis);
+                StringAssert.StartsWith("Verified - ", lockedPass.detail);
+                var lockedFail = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cursorLock", target = "InputState", expected = lockedNow ? "false" : "true"});
+                Assert.IsFalse(lockedFail.passed);
+                Assert.AreEqual("inferred", lockedFail.explanationBasis);
+                Assert.IsFalse(string.IsNullOrEmpty(lockedFail.likelyCause));
+                string visibleExpected = Cursor.visible ? "true" : "false";
+                var visiblePass = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cursorVisible", target = "InputState", expected = visibleExpected});
+                Assert.IsTrue(visiblePass.passed, visiblePass.detail);
+                Assert.AreEqual(visibleExpected, visiblePass.actual);
+                var visibleFail = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cursorVisible", target = "InputState", expected = Cursor.visible ? "false" : "true"});
+                Assert.IsFalse(visibleFail.passed);
+                Assert.AreEqual("inferred", visibleFail.explanationBasis);
+                Assert.IsFalse(string.IsNullOrEmpty(visibleFail.likelyCause));
+                StringAssert.Contains("Cursor.visible=", visibleFail.detail);
+                var invalid = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cursorLock", target = "InputState", expected = "maybe"});
+                Assert.IsFalse(invalid.passed);
+                StringAssert.Contains("true or false", invalid.detail);
+                var appExpected = Application.isFocused ? "true" : "false";
+                var app = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "applicationFocus", target = "Application", expected = appExpected});
+                Assert.IsTrue(app.passed, app.detail);
+                Assert.AreEqual("bool", app.unit);
+                var window = UnityEditor.EditorWindow.focusedWindow;
+                var gameExpected = window != null && window.GetType().Name == "GameView" ? "true" : "false";
+                var game = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "gameViewFocus", target = "Application", expected = gameExpected});
+                Assert.IsTrue(game.passed, game.detail);
+                Assert.IsTrue(RuntimeChecks.Supports("cursorLock"));
+                Assert.IsTrue(RuntimeChecks.Supports("cursorVisible"));
+                Assert.IsTrue(RuntimeChecks.Supports("applicationFocus"));
+                Assert.IsTrue(RuntimeChecks.Supports("gameViewFocus"));
+            }
+            finally
+            {
+                Cursor.lockState = previousLock;
+                Cursor.visible = previousVisible;
+            }
+        }
+
 }

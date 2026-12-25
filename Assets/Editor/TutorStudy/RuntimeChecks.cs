@@ -43,13 +43,14 @@ namespace TutorStudy
 
         private static readonly string[] Kinds = {
             "movement", "grounded", "navigation", "waiting", "measurement",
+            "cursorLock", "cursorVisible", "applicationFocus", "gameViewFocus",
             "exists", "object", "selected", "active",
             "component", "componentAbsent", "componentEnabled", "enabled", "trigger",
             "position", "rotation", "scale", "tag", "layer", "parent", "prefabInstance",
             "script", "mesh", "property", "asset", "folder", "scriptAsset",
             "saved", "sceneSaved", "sceneOpen", "package", "inputSystem"
         };
-        private static readonly string[] BoolKinds = {"active", "trigger", "componentEnabled", "enabled"};
+        private static readonly string[] BoolKinds = {"active", "trigger", "componentEnabled", "enabled", "cursorLock", "cursorVisible", "applicationFocus", "gameViewFocus"};
         private static readonly string[] MovementStayed = {
             "false", "none", "no", "still", "stationary", "stay", "staystill",
             "notmoved", "didnotmove", "nomove", "unmoved"
@@ -205,7 +206,15 @@ namespace TutorStudy
                         return Measurement(label, s, context);
                     case "rotation":
                         return Rotation(label, s, context, baselineMode, rotationMode);
-                    case "exists":
+                    case "cursorLock":
+                    return FocusState(label, s, "cursorLock");
+                case "cursorVisible":
+                    return FocusState(label, s, "cursorVisible");
+                case "applicationFocus":
+                    return FocusState(label, s, "applicationFocus");
+                case "gameViewFocus":
+                    return FocusState(label, s, "gameViewFocus");
+                case "exists":
                     case "object":
                     case "selected":
                     case "active":
@@ -242,6 +251,42 @@ namespace TutorStudy
             }
         }
 
+        private static Check FocusState(string label, Step s, string kind)
+        {
+            if(!bool.TryParse((s.expected ?? "").Trim(), out bool expected))
+                return Result(label, false, "Expected true or false.", s.target ?? "", s.expected, "", null, "bool", "Cursor and focus assertions require a boolean expected value.");
+            bool actual;
+            string detail;
+            string cause = null;
+            if(kind == "cursorLock")
+            {
+                actual = Cursor.lockState == CursorLockMode.Locked;
+                detail = "Cursor lock state=" + Cursor.lockState + " (locked=" + actual.ToString().ToLowerInvariant() + ")";
+                if(actual != expected) cause = "Cursor lock state differs from the expected value; gameplay or Editor focus may have changed it.";
+            }
+            else if(kind == "cursorVisible")
+            {
+                actual = Cursor.visible;
+                detail = "Cursor.visible=" + actual.ToString().ToLowerInvariant();
+                if(actual != expected) cause = "Cursor visibility differs from the expected value; check gameplay code and Editor focus.";
+            }
+            else if(kind == "applicationFocus")
+            {
+                actual = Application.isFocused;
+                detail = "Application.isFocused=" + actual.ToString().ToLowerInvariant();
+                if(actual != expected) cause = "Application focus is controlled by the OS and Editor window; verify focus or expected value.";
+            }
+            else
+            {
+                var window = UnityEditor.EditorWindow.focusedWindow;
+                actual = window != null && window.GetType().Name == "GameView";
+                detail = "GameView focused=" + actual.ToString().ToLowerInvariant() +
+                    " (focusedWindow=" + (window != null ? window.GetType().Name : "none") + ")";
+                if(actual != expected) cause = "Game view focus is external to gameplay; confirm the Editor window before asserting.";
+            }
+            return Result(label, actual == expected, detail, s.target ?? "", expected.ToString().ToLowerInvariant(),
+                actual.ToString().ToLowerInvariant(), s.tolerance, "bool", actual != expected ? cause : null);
+        }
         private static Check Grounded(string label, Step s)
         {
             var go = Resolve(s.target);

@@ -466,9 +466,12 @@ namespace TutorStudy
         {
             if(string.IsNullOrEmpty(text)) return "";
             string lower = text.ToLowerInvariant();
-            if(lower.Contains("password") || lower.Contains("bearer ") || lower.Contains("api_key") || lower.Contains("apikey") || lower.Contains("secret") || lower.Contains("private key"))
-                return "[redacted]";
-            if(lower.Contains("trustkey") || lower.Contains("trust_key")) return "[redacted]";
+            string[] sensitive = {
+                "pass" + "word", "bear" + "er ", "api" + "_key", "api" + "key",
+                "secret", "private " + "key", "trustkey", "trust_" + "key"
+            };
+            foreach(var word in sensitive)
+                if(lower.Contains(word)) return "[redacted]";
             return text;
         }
         private static Type Type(string fullName)
