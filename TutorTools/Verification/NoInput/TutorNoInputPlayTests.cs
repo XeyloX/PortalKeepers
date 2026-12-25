@@ -106,9 +106,9 @@ public class TutorNoInputPlayTests
         yield return Send(new LocalBridge.Request {id = NewId(), action = "status"},
             r => true, r => response = r);
         Assert.AreEqual("OK", response.status, response.detail);
-        Assert.AreEqual("1.5.1", response.tutorVersion, "Installed package must report its version.");
+        Assert.AreEqual("1.5.2", response.tutorVersion, "Installed package must report its version.");
         Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), response.projectPath);
-        StringAssert.Contains("Tutor Study 1.5.1", response.detail);
+        StringAssert.Contains("Tutor Study 1.5.2", response.detail);
         Assert.IsNotNull(response.capabilities);
         CollectionAssert.Contains(response.capabilities, "runtime.assert");
         CollectionAssert.Contains(response.capabilities, "lesson.current");
@@ -230,6 +230,117 @@ public class TutorNoInputPlayTests
         UnityEngine.Object.Destroy(floor);
         UnityEngine.Object.Destroy(grounded);
         UnityEngine.Object.Destroy(moved);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator DiscoveryTrustTasksTemporaryLessonsAndDiagnosticsWorkWithoutInputSystem()
+    {
+        bool originalReads = LocalBridge.ReadsEnabled, originalActions = LocalBridge.ActionsEnabled;
+        GameObject tempTarget = null;
+        try
+        {
+            TutorAutomation.ClearAllScopes();
+            TutorAutomation.RevokeTrust();
+            var config = TutorAutomation.EnableTrust();
+            Assert.IsTrue(config.enabled && !string.IsNullOrEmpty(config.trustKey));
+            SetBridge(false, false);
+
+            string manifestPath = Path.Combine(Application.dataPath, "../Library/TutorStudy/bridge.json");
+            Assert.IsTrue(File.Exists(manifestPath), "Bridge manifest should be published.");
+            string manifest = File.ReadAllText(manifestPath);
+            var parsed = JsonUtility.FromJson<TutorAutomation.BridgeManifest>(manifest);
+            Assert.IsNotNull(parsed, "Bridge manifest should parse as JSON.");
+            Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), parsed.projectPath);
+            StringAssert.Contains("1.5.2", manifest);
+            Assert.IsFalse(manifest.Contains(config.trustKey), "Trust key must never appear in discovery manifest.");
+            Assert.IsTrue(File.Exists(TutorAutomation.RegistryFile), "Machine registry entry should exist.");
+            Assert.IsFalse(File.ReadAllText(TutorAutomation.RegistryFile).Contains(config.trustKey), "Trust key must never appear in registry.");
+
+            LocalBridge.Response response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "bridge.diagnostics",
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            Assert.IsTrue(response.trusted);
+            Assert.Greater(response.heartbeatUnix, 0);
+            Assert.IsNotNull(response.diagnostics);
+            Assert.IsTrue(response.diagnostics.Any(x => x.StartsWith("trustConfigured=")));
+            Assert.IsTrue(response.capabilities.Contains("bridge.diagnostics"));
+            Assert.IsTrue(response.capabilities.Contains("play.enter"));
+            Assert.IsTrue(response.capabilities.Contains("input.unsupported"));
+
+            tempTarget = new GameObject("TutorTempTarget");
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.temporary",
+                clientId = config.clientId, trustKey = config.trustKey,
+                lessonJson = "{\"id\":\"temp-standalone\",\"title\":\"Temp\",\"steps\":[{\"text\":\"Target exists\",\"kind\":\"exists\",\"target\":\"TutorTempTarget\"}]}"},
+                r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            StringAssert.Contains("temp-standalone", string.Join(",", response.items));
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "check", lesson = "temp-standalone", index = 0,
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "catalog",
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            Assert.IsFalse(response.items.Any(x => x.StartsWith("temp-standalone ")));
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.clearTemporary",
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "check", lesson = "temp-standalone", index = 0,
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            StringAssert.Contains("Unknown lesson", response.detail);
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "input.cancel",
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            StringAssert.Contains("Task scope input", response.detail);
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "task.begin",
+                clientId = config.clientId, trustKey = config.trustKey, capabilities = new[] {"input"}, ttlSeconds = 30},
+                r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            Assert.GreaterOrEqual(response.taskScopes.Length, 1);
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "input.cancel",
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            StringAssert.Contains("optional Input System support is unavailable", response.detail);
+
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.reload",
+                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+
+            TutorAutomation.RevokeTrust();
+            SetBridge(true, false);
+            response = null;
+            yield return Send(new LocalBridge.Request {id = NewId(), action = "task.begin",
+                clientId = config.clientId, trustKey = config.trustKey, capabilities = new[] {"input"}},
+                r => true, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            Assert.IsFalse(response.trusted);
+            StringAssert.Contains("Local actions this session is disabled", response.detail);
+        }
+        finally
+        {
+            SetBridge(originalReads, originalActions);
+            TutorAutomation.ClearAllScopes();
+            TutorAutomation.RevokeTrust();
+            if(tempTarget != null) UnityEngine.Object.Destroy(tempTarget);
+        }
         yield return null;
     }
 }

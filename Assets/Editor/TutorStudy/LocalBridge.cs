@@ -14,30 +14,47 @@ namespace TutorStudy
     {
         [Serializable] public class Request
         {
-            public string id, action, lesson, target;
-            public int index;
-            public bool approved;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson;
+            public int index, ttlSeconds;
+            public bool approved, force, exit;
+            public string[] capabilities;
             public InputPhase[] phases;
             public RuntimeChecks.Step[] steps;
+            public RuntimeMeasurements.Config[] measurements;
         }
         [Serializable] public class Response
         {
-            public string id, status, detail, unity, tutorVersion, projectPath;
-            public bool playing, dirty, busy, supported, readsEnabled, actionsEnabled;
-            public string[] items, capabilities;
+            public string id, status, detail, unity, tutorVersion, projectPath, state, lastContactUtc;
+            public bool playing, dirty, busy, supported, readsEnabled, actionsEnabled, trusted;
+            public long heartbeatUnix;
+            public float lastResponseMs;
+            public string[] items, capabilities, diagnostics, pendingRequests;
             public RuntimeChecks.Check[] checks;
+            public CleanupReport cleanup;
+            public RuntimeMeasurements.Result[] measurements;
+            public TutorAutomation.ScopeView[] taskScopes;
         }
         private const string Menu = "Tools/Unity Tutor/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Local actions this session";
         private const string Key = "TutorStudy.LocalChecks.1";
         private const string ActionKey = "TutorStudy.LocalActions.1";
-        private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
+        public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
-            "check", "navigation", "runtime.assert", "input.status"
+            "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics"
         };
-        private static readonly HashSet<string> MutatingActions = new HashSet<string>(StringComparer.Ordinal) {
+        private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
+            "task.begin", "task.end", "window.open", "window.focus",
+            "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary"
+        };
+        private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
+            "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run"
+        };
+        private static readonly HashSet<string> InputActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.cancel"
+        };
+        private static readonly HashSet<string> PlayActions = new HashSet<string>(StringComparer.Ordinal) {
+            "play.enter", "play.exit", "verify.run"
         };
         private static double next;
         private static string activeInputId;
@@ -45,10 +62,13 @@ namespace TutorStudy
         static LocalBridge()
         {
             VirtualInput.Finished += OnInputFinished;
+            EditorApplication.update -= Poll;
+            EditorApplication.update += Poll;
             SyncSubscription();
         }
         public static bool ReadsEnabled => SessionState.GetBool(Key, false);
         public static bool ActionsEnabled => SessionState.GetBool(ActionKey, false);
+        public static string ActiveInputIdValue => activeInputId ?? "";
         public static string Version
         {
             get
@@ -61,16 +81,35 @@ namespace TutorStudy
         }
         public static string ProjectPath => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         public static bool IsReadOnly(string action) => !string.IsNullOrEmpty(action) && ReadOnlyActions.Contains(action);
-        public static bool IsMutating(string action) => !string.IsNullOrEmpty(action) && MutatingActions.Contains(action);
+        public static bool IsRoutine(string action) => !string.IsNullOrEmpty(action) && RoutineActions.Contains(action);
+        public static bool IsGated(string action) => !string.IsNullOrEmpty(action) && GatedActions.Contains(action);
+        public static bool IsMutating(string action) =>
+            !string.IsNullOrEmpty(action) && (GatedActions.Contains(action) || RoutineActions.Contains(action));
+        public static bool IsKnownAction(string action) =>
+            IsReadOnly(action) || IsRoutine(action) || IsGated(action);
+        public static string[] CapabilityList()
+        {
+            var capabilities = new List<string> {
+                "lessons", "review", "lesson-builder", "script-connections", "runtime-lab",
+                "runtime.assert", "catalog", "lesson.current", "bridge.reads", "bridge.actions",
+                "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
+                "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
+                "play.enter", "play.exit", "verify.run"
+            };
+            if(VirtualInput.Available)
+            {
+                capabilities.Add("input.sequence");
+                capabilities.Add("input.status");
+                capabilities.Add("input.cancel");
+            }
+            else capabilities.Add("input.unsupported");
+            return capabilities.ToArray();
+        }
 
         private static void SyncSubscription()
         {
-            EditorApplication.update -= Poll;
-            if(ReadsEnabled || ActionsEnabled)
-            {
+            if(ReadsEnabled || ActionsEnabled || TutorAutomation.TrustConfigured)
                 Directory.CreateDirectory(Root);
-                EditorApplication.update += Poll;
-            }
         }
         [MenuItem(Menu)]
         public static void Toggle()
@@ -106,19 +145,8 @@ namespace TutorStudy
             switch(q.action)
             {
                 case "status":
-                    r.items = new[] {"physics", "review", "lessons", "watch", "project", "selected", "frames", "timing", "runtime", "input"};
-                    var capabilities = new List<string> {
-                        "lessons", "review", "lesson-builder", "script-connections", "runtime-lab",
-                        "runtime.assert", "catalog", "lesson.current", "bridge.reads", "bridge.actions"
-                    };
-                    if(VirtualInput.Available)
-                    {
-                        capabilities.Add("input.sequence");
-                        capabilities.Add("input.status");
-                        capabilities.Add("input.cancel");
-                    }
-                    else capabilities.Add("input.unsupported");
-                    r.capabilities = capabilities.ToArray();
+                    r.items = new[] {"physics", "review", "lessons", "watch", "project", "selected", "frames", "timing", "runtime", "input", "bridge"};
+                    r.capabilities = CapabilityList();
                     r.detail = "Scene loaded; Tutor Study " + Version +
                         (VirtualInput.Available ? "; Input System support available" : "; Input System support unavailable");
                     break;
@@ -164,19 +192,33 @@ namespace TutorStudy
                         r.detail = VirtualInput.Status;
                     }
                     break;
+                case "bridge.diagnostics":
+                    r.items = TutorAutomation.Diagnostics();
+                    r.detail = "Bridge diagnostics available; state=" + TutorAutomation.EditorState();
+                    break;
                 default: throw new ArgumentException("Unsupported read-only action");
             }
             return r;
         }
         private static Response State(Request q, string status, string detail)
         {
-            var scene = SceneManager.GetActiveScene();
             return new Response {
                 id = q?.id, status = status, detail = detail, unity = Application.unityVersion,
                 tutorVersion = Version, projectPath = ProjectPath,
-                playing = EditorApplication.isPlaying, dirty = scene.isDirty,
+                state = TutorAutomation.EditorState(),
+                lastContactUtc = TutorAutomation.LastContactUtc,
+                heartbeatUnix = TutorAutomation.HeartbeatUnix,
+                lastResponseMs = TutorAutomation.LastResponseMs,
+                playing = EditorApplication.isPlaying, dirty = TutorAutomation.AnySceneDirty(),
                 busy = VirtualInput.Busy, supported = VirtualInput.Available,
-                readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled
+                readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled,
+                trusted = TutorAutomation.IsTrustedRequest(q),
+                diagnostics = TutorAutomation.Diagnostics(),
+                pendingRequests = TutorAutomation.PendingRequests(),
+                taskScopes = TutorAutomation.ScopeViews(),
+                capabilities = CapabilityList(),
+                cleanup = VirtualInput.Cleanup,
+                measurements = VirtualInput.Measurements
             };
         }
         private static Response Error(Request q, Exception e) => State(q, "ERROR", e.Message);
@@ -196,9 +238,6 @@ namespace TutorStudy
             return $"Complete path. Remaining distance {a.remainingDistance:F2} m";
         }
 
-        // An interrupted read is read-only. Resume at most one recent, well-formed
-        // read claim per poll, only while local checks are enabled. Act/claim files
-        // are never replayed: mutating actions must always be requested again.
         public static bool CanResume(string name, DateTime written, DateTime now)
         {
             return name.Length == 41 &&
@@ -222,21 +261,24 @@ namespace TutorStudy
         {
             if(EditorApplication.timeSinceStartup < next || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
             next = EditorApplication.timeSinceStartup + .4;
-            if(!ReadsEnabled && !ActionsEnabled) return;
+            if(!ReadsEnabled && !ActionsEnabled && !TutorAutomation.TrustConfigured) return;
             string processing = null;
+            DateTime started = DateTime.UtcNow;
+            bool handled = false;
             try
             {
                 CleanupAbandoned();
                 var input = Path.Combine(Root, "request.json");
                 if(File.Exists(input))
                 {
+                    Directory.CreateDirectory(Root);
                     var claim = Path.Combine(Root, "claim-" + Guid.NewGuid().ToString("N") + ".tmp");
                     File.Move(input, claim);
                     processing = claim;
                 }
                 else
                 {
-                    if(!ReadsEnabled || !Directory.Exists(Root)) return;
+                    if((!ReadsEnabled && !TutorAutomation.TrustConfigured) || !Directory.Exists(Root)) return;
                     processing = Directory.EnumerateFiles(Root, "read-*.tmp")
                         .FirstOrDefault(p => CanResume(Path.GetFileName(p), File.GetLastWriteTimeUtc(p), DateTime.UtcNow));
                     if(processing == null) return;
@@ -246,24 +288,15 @@ namespace TutorStudy
                 var request = JsonUtility.FromJson<Request>(File.ReadAllText(processing));
                 if(request == null || string.IsNullOrEmpty(request.id) ||
                    !Guid.TryParseExact(request.id, "N", out _)) return;
-                bool read = IsReadOnly(request.action), mutate = IsMutating(request.action);
-                if(!read && !mutate)
+                handled = true;
+                TutorAutomation.TouchContact();
+                bool read = IsReadOnly(request.action);
+                bool routine = IsRoutine(request.action);
+                bool gated = IsGated(request.action);
+                if(!read && !routine && !gated)
                 {
                     WriteResponse(request.id, Error(request,
                         new ArgumentException("Unsupported action: " + request.action)), false);
-                    return;
-                }
-                bool inputStatus = request.action == "input.status";
-                if(read && !ReadsEnabled && !(inputStatus && ActionsEnabled))
-                {
-                    WriteResponse(request.id, Error(request,
-                        new InvalidOperationException("Local checks this session is disabled.")), false);
-                    return;
-                }
-                if(mutate && !ActionsEnabled)
-                {
-                    WriteResponse(request.id, Error(request,
-                        new InvalidOperationException("Local actions this session is disabled.")), false);
                     return;
                 }
                 bool resumed = Path.GetFileName(processing).StartsWith("read-", StringComparison.Ordinal);
@@ -273,10 +306,55 @@ namespace TutorStudy
                         new InvalidOperationException("A read claim cannot run a mutating action.")), false);
                     return;
                 }
+                bool trusted = TutorAutomation.IsTrustedRequest(request);
+                if(read)
+                {
+                    if(!trusted)
+                    {
+                        bool inputStatus = request.action == "input.status";
+                        bool allowed = inputStatus ? (ReadsEnabled || ActionsEnabled) : ReadsEnabled;
+                        if(!allowed)
+                        {
+                            WriteResponse(request.id, Error(request,
+                                new InvalidOperationException("Local checks this session is disabled.")), false);
+                            return;
+                        }
+                    }
+                }
+                else if(trusted)
+                {
+                    if(gated)
+                    {
+                        string capability = InputActions.Contains(request.action) ? "input" : "playmode";
+                        if(!TutorAutomation.HasScope(request.clientId, capability))
+                        {
+                            WriteResponse(request.id, Error(request,
+                                new InvalidOperationException("Task scope " + capability + " is not authorized. Send task.begin first.")), false);
+                            return;
+                        }
+                    }
+                }
+                else
+                {
+                    if(!ActionsEnabled)
+                    {
+                        WriteResponse(request.id, Error(request,
+                            new InvalidOperationException("Local actions this session is disabled.")), false);
+                        return;
+                    }
+                    bool needsApproval = routine || request.action == "input.sequence" || request.action == "input.start" ||
+                        PlayActions.Contains(request.action);
+                    if(needsApproval && !request.approved)
+                    {
+                        string message = InputActions.Contains(request.action) ?
+                            "Explicit approval required for virtual input." : "Explicit approval is required for this action.";
+                        WriteResponse(request.id, Error(request, new InvalidOperationException(message)), false);
+                        return;
+                    }
+                }
                 if(Path.GetFileName(processing).StartsWith("claim-", StringComparison.Ordinal))
                 {
-                    var classified = Path.Combine(Root, (read ? "read-" : "act-") +
-                        Guid.NewGuid().ToString("N") + ".tmp");
+                    var classified = Path.Combine(Root, (read ? "read-" : "act-") + request.id + ".tmp");
                     File.Move(processing, classified);
                     processing = classified;
                 }
@@ -290,9 +368,10 @@ namespace TutorStudy
                 }
                 else ExecuteAction(request);
             }
-            catch(Exception e) {Debug.LogWarning("Tutor local request failed: " + e.GetType().Name);}
+            catch(Exception e) {UnityEngine.Debug.LogWarning("Tutor local request failed: " + e.GetType().Name);}
             finally
             {
+                if(handled) TutorAutomation.RecordResponse((float)(DateTime.UtcNow - started).TotalMilliseconds);
                 try
                 {
                     if(processing != null && File.Exists(processing)) File.Delete(processing);
@@ -305,21 +384,19 @@ namespace TutorStudy
         {
             try
             {
-                if(!ActionsEnabled)
-                    throw new InvalidOperationException("Local actions this session is disabled.");
                 switch(q.action)
                 {
                     case "input.sequence":
                     case "input.start":
                         if(!VirtualInput.Available)
                             throw new InvalidOperationException("Unsupported: optional Input System support is unavailable.");
-                        if(!q.approved)
+                        if(!TutorAutomation.IsTrustedWithCapability(q, "input") && !q.approved)
                             throw new InvalidOperationException("Explicit approval required for virtual input.");
                         if(VirtualInput.Busy)
                             throw new InvalidOperationException("Input sequence busy");
-                        VirtualInput.Validate(q.phases);
+                        VirtualInput.Validate(q.phases, q.measurements);
                         var target = RuntimeChecks.Resolve(string.IsNullOrWhiteSpace(q.target) ? "Player" : q.target);
-                        VirtualInput.Start(target, q.phases, true);
+                        VirtualInput.Start(target, q.phases, true, q.measurements);
                         activeInputId = q.id;
                         WriteResponse(q.id, State(q, "RUNNING", VirtualInput.Status), false);
                         break;
@@ -331,6 +408,73 @@ namespace TutorStudy
                         if(wasBusy && VirtualInput.Busy)
                             throw new InvalidOperationException("Input operation is busy and is not a cancellable sequence.");
                         WriteResponse(q.id, State(q, "OK", wasBusy ? "Cancelled" : "Idle"), false);
+                        break;
+                    case "task.begin":
+                        if(!TutorAutomation.IsTrustedRequest(q))
+                            throw new InvalidOperationException("Trusted local assistant credentials are required for task.begin.");
+                        var scopes = TutorAutomation.AddScopes(q.clientId, q.capabilities, q.ttlSeconds, q.id);
+                        var beginResponse = State(q, "OK", "Task scopes updated");
+                        beginResponse.taskScopes = scopes;
+                        WriteResponse(q.id, beginResponse, false);
+                        break;
+                    case "task.end":
+                        if(!TutorAutomation.IsTrustedRequest(q))
+                            throw new InvalidOperationException("Trusted local assistant credentials are required for task.end.");
+                        TutorAutomation.ClearClientScopes(q.clientId);
+                        WriteResponse(q.id, State(q, "OK", "Task scopes cleared"), false);
+                        break;
+                    case "window.open":
+                        string view = string.IsNullOrWhiteSpace(q.target) ? "lessons" : q.target.Trim().ToLowerInvariant();
+                        if(view != "lessons" && view != "review")
+                            throw new ArgumentException("target must be lessons or review");
+                        StudyWindow.ShowView(view == "lessons");
+                        var openResponse = State(q, "OK", "Opened Tutor Study window (" + view + ")");
+                        openResponse.items = new[] {"window=Tutor Study", "view=" + view};
+                        WriteResponse(q.id, openResponse, false);
+                        break;
+                    case "window.focus":
+                        StudyWindow.FocusWindow();
+                        var focusResponse = State(q, "OK", "Focused Tutor Study window");
+                        focusResponse.items = new[] {"window=Tutor Study"};
+                        WriteResponse(q.id, focusResponse, false);
+                        break;
+                    case "lesson.select":
+                        if(string.IsNullOrWhiteSpace(q.lesson)) throw new ArgumentException("lesson is required");
+                        string selectedId = Lessons.Select(q.lesson);
+                        var selectResponse = State(q, "OK", "Selected lesson " + selectedId);
+                        selectResponse.items = new[] {"lesson=" + selectedId};
+                        WriteResponse(q.id, selectResponse, false);
+                        break;
+                    case "lesson.reload":
+                        Lessons.Reload();
+                        var catalog = Lessons.Catalog();
+                        var reloadResponse = State(q, "OK", "Reloaded " + catalog.Length + " lessons");
+                        reloadResponse.items = catalog;
+                        WriteResponse(q.id, reloadResponse, false);
+                        break;
+                    case "lesson.temporary":
+                        if(string.IsNullOrWhiteSpace(q.lessonJson)) throw new ArgumentException("lessonJson is required");
+                        if(q.lessonJson.Length > 65536) throw new ArgumentException("Temporary lesson JSON is too large.");
+                        Lessons.Pack pack;
+                        try { pack = JsonUtility.FromJson<Lessons.Pack>(q.lessonJson); }
+                        catch(Exception e) { throw new ArgumentException("Invalid temporary lesson JSON: " + e.Message); }
+                        string tempId = Lessons.SetTemporary(pack);
+                        var tempResponse = State(q, "OK", "Temporary lesson active: " + tempId);
+                        tempResponse.items = new[] {"temporary=" + tempId, "steps=" + pack.steps.Length};
+                        WriteResponse(q.id, tempResponse, false);
+                        break;
+                    case "lesson.clearTemporary":
+                        Lessons.ClearTemporary();
+                        WriteResponse(q.id, State(q, "OK", "Temporary lesson cleared"), false);
+                        break;
+                    case "play.enter":
+                    case "play.exit":
+                    case "verify.run":
+                        if(TutorAutomation.AutomationActive)
+                            throw new InvalidOperationException("Automation busy with request " + TutorAutomation.ActiveAutomationId + ".");
+                        if(q.action == "verify.run") RuntimeChecks.Validate(q.steps);
+                        TutorAutomation.BeginAutomation(q, q.action);
+                        WriteResponse(q.id, State(q, "RUNNING", "Automation queued: " + q.action), false);
                         break;
                     default: throw new ArgumentException("Unsupported action: " + q.action);
                 }
@@ -350,8 +494,19 @@ namespace TutorStudy
             }
             catch(Exception e) {Debug.LogWarning("Tutor local input result failed: " + e.GetType().Name);}
         }
+        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null)
+        {
+            try
+            {
+                var r = State(new Request {id = id}, status, detail);
+                if(checks != null) r.checks = checks;
+                WriteResponse(id, r, true);
+            }
+            catch(Exception e) {Debug.LogWarning("Tutor local automation result failed: " + e.GetType().Name);}
+        }
         private static void WriteResponse(string id, Response response, bool overwrite)
         {
+            Directory.CreateDirectory(Root);
             string output = Path.Combine(Root, id + ".json");
             if(File.Exists(output) && !overwrite) return;
             string temp = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".reply");

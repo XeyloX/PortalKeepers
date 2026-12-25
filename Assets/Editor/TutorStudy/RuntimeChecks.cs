@@ -18,11 +18,25 @@ namespace TutorStudy
             public Vector3 vector;
             public float tolerance = .01f, distance, maxDistance;
             public bool manual;
+            public string baseline, mode, relativeTo;
+            public Vector3 direction;
+            public float directionTolerance = 5f;
         }
         [Serializable] public class Check
         {
             public string label, detail;
             public bool passed;
+            public string target, expected, actual, unit;
+            public float tolerance;
+            public string explanation, explanationBasis, likelyCause;
+        }
+
+        public class Context
+        {
+            public Func<GameObject, Vector3?> Position;
+            public Func<GameObject, Quaternion?> Rotation;
+            public Func<GameObject, Vector3?> SequencePosition;
+            public Func<GameObject, Quaternion?> SequenceRotation;
         }
 
         private static readonly string[] Kinds = {
@@ -34,13 +48,13 @@ namespace TutorStudy
             "saved", "sceneSaved", "sceneOpen", "package", "inputSystem"
         };
         private static readonly string[] BoolKinds = {"active", "trigger", "componentEnabled", "enabled"};
-        private static readonly string[] ComponentKinds = {
-            "component", "componentAbsent", "componentEnabled", "enabled", "trigger", "script", "property"
-        };
         private static readonly string[] MovementStayed = {
             "false", "none", "no", "still", "stationary", "stay", "staystill",
             "notmoved", "didnotmove", "nomove", "unmoved"
         };
+        private static readonly string[] RotationModes = {"local", "world", "delta", "facing", "relative"};
+        private static readonly string[] RotationChanged = {"moved", "changed", "rotated", "rotate", "any"};
+        private static readonly string[] RotationStayed = {"still", "none", "stationary", "notrotated", "norotation", "unchanged"};
 
         public static bool Supports(string kind) =>
             !string.IsNullOrWhiteSpace(kind) &&
@@ -62,9 +76,23 @@ namespace TutorStudy
                     throw new ArgumentException("Invalid runtime maximum distance");
                 if(!Finite(s.vector.x) || !Finite(s.vector.y) || !Finite(s.vector.z))
                     throw new ArgumentException("Invalid runtime vector");
+                if(!Finite(s.direction.x) || !Finite(s.direction.y) || !Finite(s.direction.z))
+                    throw new ArgumentException("Invalid runtime direction");
+                if(!Finite(s.directionTolerance) || s.directionTolerance < 0 || s.directionTolerance > 180)
+                    throw new ArgumentException("Invalid runtime direction tolerance");
                 if(s.alternatives != null &&
                    (s.alternatives.Length > 32 || s.alternatives.Any(string.IsNullOrWhiteSpace)))
                     throw new ArgumentException("Invalid runtime alternatives");
+                string normalizedKind = (s.kind ?? "").Trim();
+                if(string.Equals(normalizedKind, "rotation", StringComparison.OrdinalIgnoreCase))
+                {
+                    string mode = string.IsNullOrWhiteSpace(s.mode) ? "local" : s.mode.Trim().ToLowerInvariant();
+                    if(!RotationModes.Contains(mode, StringComparer.Ordinal))
+                        throw new ArgumentException("Invalid runtime rotation mode");
+                }
+                string baseline = string.IsNullOrWhiteSpace(s.baseline) ? "phase" : s.baseline.Trim().ToLowerInvariant();
+                if(baseline != "phase" && baseline != "sequence")
+                    throw new ArgumentException("Invalid runtime baseline");
             }
         }
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -72,36 +100,55 @@ namespace TutorStudy
         public static Check[] Evaluate(Step[] steps)
         {
             Validate(steps);
-            return steps.Select(s => Evaluate(s, null)).ToArray();
+            return steps.Select(s => Evaluate(s, (Context)null)).ToArray();
         }
         public static Check[] Evaluate(Step[] steps, Func<GameObject, Vector3?> baseline)
         {
             Validate(steps);
             return steps.Select(s => Evaluate(s, baseline)).ToArray();
         }
-        public static Check Evaluate(Step s) => Evaluate(s, null);
-
-        public static Check Evaluate(Step s, Func<GameObject, Vector3?> baseline)
+        public static Check[] Evaluate(Step[] steps, Context context)
         {
-            if(s == null) return new Check {label = "Invalid check", detail = "Missing runtime assertion"};
+            Validate(steps);
+            return steps.Select(s => Evaluate(s, context)).ToArray();
+        }
+        public static Check Evaluate(Step s) => Evaluate(s, (Context)null);
+        public static Check Evaluate(Step s, Func<GameObject, Vector3?> baseline) =>
+            Evaluate(s, new Context {Position = baseline, SequencePosition = baseline});
+        public static Check Evaluate(Step s, Context context)
+        {
+            if(s == null) return new Check {
+                label = "Invalid check", detail = "Missing runtime assertion",
+                explanation = "Missing runtime assertion", explanationBasis = "measured"
+            };
             string written = (s.kind ?? "").Trim();
             string kind = Kinds.FirstOrDefault(k =>
                 string.Equals(k, written, StringComparison.OrdinalIgnoreCase));
             string label = string.IsNullOrWhiteSpace(s.label) ? (s.kind + " " + s.target).Trim() : s.label;
             try
             {
-                if(s.manual) return Result(label, false, "Manual checks are not automated runtime assertions.");
+                if(s.manual) return Result(label, false, "Manual checks are not automated runtime assertions.", s.target);
                 if(!Finite(s.tolerance) || s.tolerance < 0 || s.tolerance > 10000)
-                    return Result(label, false, "Invalid tolerance.");
+                    return Result(label, false, "Invalid tolerance.", s.target);
                 if(!Finite(s.distance) || s.distance < 0 || s.distance > 10000)
-                    return Result(label, false, "Invalid distance.");
+                    return Result(label, false, "Invalid distance.", s.target);
                 if(!Finite(s.maxDistance) || s.maxDistance < 0 || s.maxDistance > 10000)
-                    return Result(label, false, "Invalid maximum distance.");
+                    return Result(label, false, "Invalid maximum distance.", s.target);
                 if(!Finite(s.vector.x) || !Finite(s.vector.y) || !Finite(s.vector.z))
-                    return Result(label, false, "Invalid vector.");
+                    return Result(label, false, "Invalid vector.", s.target);
+                if(!Finite(s.direction.x) || !Finite(s.direction.y) || !Finite(s.direction.z))
+                    return Result(label, false, "Invalid direction.", s.target);
+                if(!Finite(s.directionTolerance) || s.directionTolerance < 0 || s.directionTolerance > 180)
+                    return Result(label, false, "Invalid direction tolerance.", s.target);
                 if(s.alternatives != null &&
                    (s.alternatives.Length > 32 || s.alternatives.Any(string.IsNullOrWhiteSpace)))
-                    return Result(label, false, "Invalid alternatives.");
+                    return Result(label, false, "Invalid alternatives.", s.target);
+                string baselineMode = string.IsNullOrWhiteSpace(s.baseline) ? "phase" : s.baseline.Trim().ToLowerInvariant();
+                if(baselineMode != "phase" && baselineMode != "sequence")
+                    return Result(label, false, "Invalid runtime baseline.", s.target);
+                string rotationMode = string.IsNullOrWhiteSpace(s.mode) ? "local" : s.mode.Trim().ToLowerInvariant();
+                if(kind == "rotation" && !RotationModes.Contains(rotationMode, StringComparer.Ordinal))
+                    return Result(label, false, "Invalid runtime rotation mode.", s.target);
                 switch(kind)
                 {
                     case "grounded":
@@ -111,7 +158,9 @@ namespace TutorStudy
                     case "waiting":
                         return Waiting(label, s);
                     case "movement":
-                        return Movement(label, s, baseline);
+                        return Movement(label, s, context, baselineMode);
+                    case "rotation":
+                        return Rotation(label, s, context, baselineMode, rotationMode);
                     case "exists":
                     case "object":
                     case "selected":
@@ -122,7 +171,6 @@ namespace TutorStudy
                     case "enabled":
                     case "trigger":
                     case "position":
-                    case "rotation":
                     case "scale":
                     case "tag":
                     case "layer":
@@ -141,12 +189,12 @@ namespace TutorStudy
                     case "inputSystem":
                         return Generic(label, s, kind);
                     default:
-                        return Result(label, false, "Unsupported runtime assertion kind: " + s.kind);
+                        return Result(label, false, "Unsupported runtime assertion kind: " + s.kind, s.target);
                 }
             }
             catch(Exception e)
             {
-                return Result(label, false, e.Message);
+                return Result(label, false, e.Message, s.target);
             }
         }
 
@@ -154,49 +202,76 @@ namespace TutorStudy
         {
             var go = Resolve(s.target);
             var cc = go.GetComponent<CharacterController>();
-            if(!cc) return Result(label, false, "Missing CharacterController on " + s.target);
+            if(!cc) return Result(label, false, "Missing CharacterController on " + s.target, s.target,
+                s.expected, "missing", null, "bool",
+                "The target has no CharacterController for grounded checks.");
             if(!bool.TryParse(s.expected, out bool expectedGround))
-                return Result(label, false, "Expected true or false.");
+                return Result(label, false, "Expected true or false.", s.target, s.expected, cc.isGrounded.ToString(), null, "bool");
             if(!go.activeInHierarchy || !cc.enabled)
-                return Result(label, false, s.target + " CharacterController is inactive.");
+                return Result(label, false, s.target + " CharacterController is inactive.", s.target,
+                    expectedGround.ToString(), "inactive", null, "bool",
+                    "The CharacterController is disabled or its GameObject is inactive.");
             bool grounded = cc.isGrounded;
-            return Result(label, grounded == expectedGround, $"{s.target} grounded={grounded}");
+            return Result(label, grounded == expectedGround, $"{s.target} grounded={grounded}", s.target,
+                expectedGround.ToString().ToLowerInvariant(), grounded.ToString().ToLowerInvariant(), s.tolerance, "bool",
+                !(grounded == expectedGround) ? "The CharacterController's measured grounding state differs from expected." : null);
         }
 
         private static Check Waiting(string label, Step s)
         {
             var go = Resolve(s.target);
             var agent = go.GetComponent<NavMeshAgent>();
-            if(!agent) return Result(label, false, "Missing NavMeshAgent on " + s.target);
+            if(!agent) return Result(label, false, "Missing NavMeshAgent on " + s.target, s.target,
+                s.expected, "missing", null, "bool",
+                "The target has no NavMeshAgent for waiting checks.");
             if(!bool.TryParse(s.expected, out bool expectedStop))
-                return Result(label, false, "Expected true or false.");
+                return Result(label, false, "Expected true or false.", s.target, s.expected, agent.isStopped.ToString(), null, "bool");
             bool valid = agent.isActiveAndEnabled && agent.isOnNavMesh;
             string detail = valid
                 ? $"{s.target} onNavMesh={agent.isOnNavMesh} stopped={agent.isStopped}"
                 : $"{s.target} active={agent.isActiveAndEnabled} onNavMesh={agent.isOnNavMesh}";
-            return Result(label, valid && agent.isStopped == expectedStop, detail);
+            bool passed = valid && agent.isStopped == expectedStop;
+            string cause = null;
+            if(!passed)
+                cause = !valid
+                    ? "The NavMeshAgent is disabled or is not positioned on the NavMesh."
+                    : "The NavMeshAgent's measured stopped state differs from expected.";
+            return Result(label, passed, detail, s.target,
+                expectedStop.ToString().ToLowerInvariant(),
+                valid ? agent.isStopped.ToString().ToLowerInvariant() : "unavailable",
+                s.tolerance, "bool", cause);
         }
 
         private static Check Navigation(string label, Step s)
         {
             var go = Resolve(s.target);
             var agent = go.GetComponent<NavMeshAgent>();
-            if(!agent) return Result(label, false, "Missing NavMeshAgent on " + s.target);
+            if(!agent) return Result(label, false, "Missing NavMeshAgent on " + s.target, s.target,
+                s.expected, "missing", null, "",
+                "The target has no NavMeshAgent for navigation checks.");
             bool valid = agent.isActiveAndEnabled && agent.isOnNavMesh;
             string detail = valid
                 ? $"{s.target} onNavMesh={agent.isOnNavMesh} pending={agent.pathPending} hasPath={agent.hasPath} status={agent.pathStatus} stopped={agent.isStopped} remaining={agent.remainingDistance:F2}"
                 : $"{s.target} active={agent.isActiveAndEnabled} onNavMesh={agent.isOnNavMesh}";
+            string actual = valid
+                ? $"onNavMesh={agent.isOnNavMesh} pending={agent.pathPending} hasPath={agent.hasPath} status={agent.pathStatus} stopped={agent.isStopped} remaining={agent.remainingDistance:F2}"
+                : $"active={agent.isActiveAndEnabled} onNavMesh={agent.isOnNavMesh}";
+            string cause = null;
             if(bool.TryParse(s.expected, out bool expected))
             {
                 bool usable = valid && !agent.pathPending &&
                     (!agent.hasPath || agent.pathStatus == NavMeshPathStatus.PathComplete);
-                return Result(label, expected ? usable : !valid, detail);
+                bool passed = expected ? usable : !valid;
+                if(!passed) cause = "The NavMeshAgent's path usability does not match the expected boolean.";
+                return Result(label, passed, detail, s.target, expected.ToString().ToLowerInvariant(), actual,
+                    s.tolerance, "path", cause);
             }
             if(string.IsNullOrWhiteSpace(s.expected) && s.distance <= 0)
             {
                 bool usable = valid && !agent.pathPending &&
                     (!agent.hasPath || agent.pathStatus == NavMeshPathStatus.PathComplete);
-                return Result(label, usable, detail);
+                return Result(label, usable, detail, s.target, "usable", actual, s.tolerance, "path",
+                    usable ? null : "The NavMeshAgent does not have a complete usable path.");
             }
             string state = (s.expected ?? "").Trim().ToLowerInvariant()
                 .Replace("_", "").Replace(" ", "").Replace("-", "");
@@ -249,25 +324,32 @@ namespace TutorStudy
                         break;
                     default:
                         return Result(label, false,
-                            "Expected true, false or a navigation state such as onNavMesh, moving, stopped, complete, partial or reached.");
+                            "Expected true, false or a navigation state such as onNavMesh, moving, stopped, complete, partial or reached.",
+                            s.target, s.expected, actual, s.tolerance, "path");
                 }
-                return Result(label, ok, detail);
+                return Result(label, ok, detail, s.target, state, actual, s.tolerance, "path",
+                    ok ? null : "The NavMeshAgent's measured path state does not match the expected state.");
             }
             if(limit < 0 || !Finite(limit))
-                return Result(label, false, "Invalid navigation distance.");
+                return Result(label, false, "Invalid navigation distance.", s.target, s.expected, actual, s.tolerance, "m");
             bool within = valid && agent.hasPath && !agent.pathPending &&
                 !float.IsInfinity(agent.remainingDistance) &&
                 agent.remainingDistance <= limit + s.tolerance;
-            return Result(label, within, detail + " maximum=" + limit.ToString("F2", CultureInfo.InvariantCulture));
+            string remaining = valid && !float.IsInfinity(agent.remainingDistance)
+                ? agent.remainingDistance.ToString("F2", CultureInfo.InvariantCulture) : "unavailable";
+            return Result(label, within, detail + " maximum=" + limit.ToString("F2", CultureInfo.InvariantCulture),
+                s.target, "<= " + limit.ToString("F2", CultureInfo.InvariantCulture) + " m", remaining + " m",
+                s.tolerance, "m",
+                within ? null : "The agent's measured remaining path distance exceeds the allowed distance.");
         }
         private static bool TryDistance(string state, out float distance) =>
             float.TryParse(state, NumberStyles.Float, CultureInfo.InvariantCulture, out distance);
 
-        private static Check Movement(string label, Step s, Func<GameObject, Vector3?> baseline)
+        private static Check Movement(string label, Step s, Context context, string baselineMode)
         {
             var go = Resolve(s.target);
             if(!go.activeInHierarchy)
-                return Result(label, false, s.target + " is inactive.");
+                return Result(label, false, s.target + " is inactive.", s.target);
             string expected = (s.expected ?? "").Trim();
             string normalized = expected.ToLowerInvariant()
                 .Replace("_", "").Replace("-", "").Replace(" ", "");
@@ -279,53 +361,272 @@ namespace TutorStudy
                    !float.TryParse(expected, NumberStyles.Float, CultureInfo.InvariantCulture, out minimum))
                     minimum = .1f;
                 if(!Finite(minimum) || minimum <= 0 || minimum > 10000)
-                    return Result(label, false, "Expected a positive movement distance.");
+                    return Result(label, false, "Expected a positive movement distance.", s.target);
                 if(s.maxDistance > 0 && s.maxDistance < minimum)
-                    return Result(label, false, "Maximum movement is below the minimum movement distance.");
+                    return Result(label, false, "Maximum movement is below the minimum movement distance.", s.target);
             }
             else if(s.distance > 0)
-                return Result(label, false, "A stayed check cannot also require a positive movement distance.");
+                return Result(label, false, "A stayed check cannot also require a positive movement distance.", s.target);
             Vector3 start;
             if(s.vector != Vector3.zero) start = s.vector;
             else
             {
-                Vector3? captured = baseline != null ? baseline(go) : null;
+                Vector3? captured = BaselinePosition(go, context, baselineMode);
                 if(!captured.HasValue)
-                    return Result(label, false, "Movement requires a sequence baseline or explicit start vector.");
+                    return Result(label, false,
+                        "Movement requires a phase/sequence baseline or explicit start vector.", s.target);
                 start = captured.Value;
             }
+            Vector3 delta = go.transform.position - start;
             float moved = Vector3.Distance(go.transform.position, start);
+            bool hasDirection = s.direction.sqrMagnitude > 0.0000001f;
+            float directionAngle = 0f;
+            bool directionPass = true;
+            if(hasDirection)
+            {
+                if(moved <= .0001f)
+                {
+                    directionPass = false;
+                    directionAngle = 180f;
+                }
+                else
+                {
+                    directionAngle = Vector3.Angle(delta, s.direction);
+                    directionPass = directionAngle <= s.directionTolerance;
+                }
+            }
+            string directionText = hasDirection
+                ? $"; direction error {directionAngle:F2} deg (tolerance {s.directionTolerance:F2} deg)"
+                : "";
             if(stayed)
             {
                 float allowed = s.maxDistance > 0 ? s.maxDistance : s.tolerance;
-                return Result(label, moved <= allowed,
-                    $"{s.target} moved {moved:F3} m, expected at most {allowed:F3} m");
+                bool passed = moved <= allowed;
+                string cause = passed ? null : "The object moved farther than the allowed stationary tolerance.";
+                return Result(label, passed,
+                    $"{s.target} moved {moved:F3} m, expected at most {allowed:F3} m" + directionText,
+                    s.target, "<= " + allowed.ToString("F3", CultureInfo.InvariantCulture) + " m",
+                    moved.ToString("F3", CultureInfo.InvariantCulture) + " m", s.tolerance, "m", cause);
             }
             float slack = Mathf.Clamp(s.tolerance, 0, minimum);
             string detail = $"{s.target} moved {moved:F3} m, expected at least {minimum:F3} m";
             bool ok = moved > .0001f && moved + slack >= minimum;
+            string likely = null;
+            if(!ok)
+                likely = moved <= .0001f
+                    ? "The object did not move from its starting position."
+                    : "The object's measured displacement was below the minimum movement distance.";
             if(s.maxDistance > 0)
             {
-                ok &= moved <= s.maxDistance + slack;
+                bool withinMaximum = moved <= s.maxDistance + slack;
+                if(!withinMaximum && likely == null)
+                    likely = "The object's measured displacement exceeded the allowed maximum distance.";
+                ok &= withinMaximum;
                 detail += $" and at most {s.maxDistance:F3} m";
             }
-            return Result(label, ok, detail);
+            if(hasDirection)
+            {
+                detail += directionText;
+                if(!directionPass && likely == null)
+                    likely = "The object's measured movement direction differed from the expected direction.";
+                ok &= directionPass;
+            }
+            string expectedText = ">= " + minimum.ToString("F3", CultureInfo.InvariantCulture) + " m";
+            if(s.maxDistance > 0) expectedText += " and <= " + s.maxDistance.ToString("F3", CultureInfo.InvariantCulture) + " m";
+            if(hasDirection)
+                expectedText += "; direction " + s.direction.x.ToString("F3", CultureInfo.InvariantCulture) + "," +
+                    s.direction.y.ToString("F3", CultureInfo.InvariantCulture) + "," +
+                    s.direction.z.ToString("F3", CultureInfo.InvariantCulture) + " +/- " +
+                    s.directionTolerance.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+            string actualText = moved.ToString("F3", CultureInfo.InvariantCulture) + " m";
+            if(hasDirection) actualText += "; direction error " + directionAngle.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+            return Result(label, ok, detail, s.target, expectedText, actualText, s.tolerance, "m", likely);
         }
+
+        private static Vector3? BaselinePosition(GameObject go, Context context, string baselineMode)
+        {
+            if(baselineMode == "sequence")
+                return context?.SequencePosition != null ? context.SequencePosition(go) : null;
+            if(context?.Position != null)
+            {
+                Vector3? phase = context.Position(go);
+                if(phase.HasValue) return phase;
+            }
+            return context?.SequencePosition != null ? context.SequencePosition(go) : null;
+        }
+
+        private static Quaternion? BaselineRotation(GameObject go, Context context, string baselineMode)
+        {
+            if(baselineMode == "sequence")
+                return context?.SequenceRotation != null ? context.SequenceRotation(go) : null;
+            if(context?.Rotation != null)
+            {
+                Quaternion? phase = context.Rotation(go);
+                if(phase.HasValue) return phase;
+            }
+            return context?.SequenceRotation != null ? context.SequenceRotation(go) : null;
+        }
+
+        private static Check Rotation(string label, Step s, Context context, string baselineMode, string mode)
+        {
+            var go = Resolve(s.target);
+            if(!go.activeInHierarchy)
+                return Result(label, false, s.target + " is inactive.", s.target);
+            float tolerance = s.tolerance;
+            string expectedText, actualText;
+            bool passed;
+            string detail;
+            string likely = null;
+            if(mode == "local" || mode == "world")
+            {
+                Quaternion target = Quaternion.Euler(s.vector);
+                Quaternion current = mode == "world" ? go.transform.rotation : go.transform.localRotation;
+                float error = Quaternion.Angle(current, target);
+                passed = error <= tolerance;
+                expectedText = mode + " Euler " + VectorText(s.vector);
+                actualText = mode + " Euler " + VectorText(mode == "world" ? go.transform.eulerAngles : go.transform.localEulerAngles) +
+                    " (error " + error.ToString("F2", CultureInfo.InvariantCulture) + " deg)";
+                detail = $"{s.target} {mode} rotation error {error:F2} deg (expected {expectedText}, tolerance {tolerance:F2} deg)";
+                if(!passed) likely = "The object's measured " + mode + " rotation differs from the expected orientation.";
+            }
+            else if(mode == "delta")
+            {
+                Quaternion? start = BaselineRotation(go, context, baselineMode);
+                if(!start.HasValue)
+                    return Result(label, false,
+                        "Rotation delta requires a phase/sequence rotation baseline.", s.target);
+                float angle = Quaternion.Angle(start.Value, go.transform.rotation);
+                string expected = (s.expected ?? "").Trim();
+                string normalized = expected.ToLowerInvariant().Replace("_", "").Replace("-", "").Replace(" ", "");
+                actualText = angle.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+                if(RotationChanged.Contains(normalized, StringComparer.Ordinal) || string.IsNullOrEmpty(normalized))
+                {
+                    float minimum = Mathf.Max(tolerance, .0001f);
+                    passed = angle > minimum;
+                    expectedText = "rotated more than " + minimum.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+                    if(!passed) likely = "The object did not rotate measurably from its phase/sequence baseline.";
+                }
+                else if(RotationStayed.Contains(normalized, StringComparer.Ordinal))
+                {
+                    passed = angle <= tolerance;
+                    expectedText = "<= " + tolerance.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+                    if(!passed) likely = "The object rotated farther than the allowed stationary tolerance.";
+                }
+                else if(float.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out float desired))
+                {
+                    passed = Mathf.Abs(angle - desired) <= tolerance;
+                    expectedText = desired.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+                    if(!passed) likely = "The object's measured angular displacement differs from the expected rotation.";
+                }
+                else
+                {
+                    return Result(label, false,
+                        "Expected numeric rotation degrees, changed/moved/rotated, or still/none.", s.target,
+                        s.expected, actualText, tolerance, "degrees");
+                }
+                detail = $"{s.target} rotated {angle:F2} deg from {baselineMode} baseline, expected {expectedText} (tolerance {tolerance:F2} deg)";
+            }
+            else if(mode == "facing")
+            {
+                Vector3 direction;
+                if(!string.IsNullOrWhiteSpace(s.relativeTo))
+                {
+                    var target = Resolve(s.relativeTo);
+                    direction = target.transform.position - go.transform.position;
+                    if(direction.sqrMagnitude <= .0000001f)
+                        return Result(label, false, "Facing target is at the same position.", s.target,
+                            s.relativeTo, "same position", tolerance, "degrees");
+                    expectedText = "face " + s.relativeTo + " (" + VectorText(direction) + ")";
+                }
+                else if(s.vector.sqrMagnitude > 0.0000001f)
+                {
+                    direction = s.vector;
+                    expectedText = "direction " + VectorText(s.vector);
+                }
+                else if(!string.IsNullOrWhiteSpace(s.expected))
+                {
+                    GameObject target = null;
+                    try { target = Resolve(s.expected); } catch { }
+                    if(target != null)
+                    {
+                        direction = target.transform.position - go.transform.position;
+                        expectedText = "face " + s.expected + " (" + VectorText(direction) + ")";
+                    }
+                    else if(TryParseVector(s.expected, out var parsed) && parsed.sqrMagnitude > .0000001f)
+                    {
+                        direction = parsed;
+                        expectedText = "direction " + VectorText(parsed);
+                    }
+                    else
+                        return Result(label, false,
+                            "Facing requires a nonzero direction vector, a target in relativeTo, or an existing target/vector in expected.",
+                            s.target, s.expected, VectorText(go.transform.forward), tolerance, "degrees");
+                    if(direction.sqrMagnitude <= .0000001f)
+                        return Result(label, false, "Facing target is at the same position.", s.target,
+                            s.expected, "same position", tolerance, "degrees");
+                }
+                else
+                    return Result(label, false,
+                        "Facing requires a nonzero direction vector or a target object.", s.target);
+                Vector3 forward = go.transform.forward;
+                float error = Vector3.Angle(forward, direction);
+                passed = error <= tolerance;
+                actualText = "forward " + VectorText(forward) + " (error " + error.ToString("F2", CultureInfo.InvariantCulture) + " deg)";
+                detail = $"{s.target} facing error {error:F2} deg, expected {expectedText} (tolerance {tolerance:F2} deg)";
+                if(!passed) likely = "The object's forward direction differs from the expected facing direction.";
+            }
+            else // relative
+            {
+                if(string.IsNullOrWhiteSpace(s.relativeTo))
+                    return Result(label, false, "Relative rotation requires relativeTo naming another scene object.", s.target);
+                var reference = Resolve(s.relativeTo);
+                Quaternion relative = Quaternion.Inverse(reference.transform.rotation) * go.transform.rotation;
+                Quaternion desired = Quaternion.Euler(s.vector);
+                float error = Quaternion.Angle(relative, desired);
+                passed = error <= tolerance;
+                expectedText = "relative Euler " + VectorText(s.vector) + " to " + s.relativeTo;
+                actualText = "relative Euler " + VectorText(relative.eulerAngles) + " (error " +
+                    error.ToString("F2", CultureInfo.InvariantCulture) + " deg)";
+                detail = $"{s.target} relative to {s.relativeTo} rotation error {error:F2} deg (tolerance {tolerance:F2} deg)";
+                if(!passed) likely = "The object's measured orientation relative to " + s.relativeTo + " differs from expected.";
+            }
+            return Result(label, passed, detail, s.target, expectedText, actualText, tolerance, "degrees", likely);
+        }
+
+        private static bool TryParseVector(string text, out Vector3 vector)
+        {
+            vector = Vector3.zero;
+            if(string.IsNullOrWhiteSpace(text)) return false;
+            string[] parts = text.Trim().Trim('(', ')').Split(',');
+            if(parts.Length != 3) return false;
+            if(!float.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float x) ||
+               !float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ||
+               !float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float z))
+                return false;
+            if(!Finite(x) || !Finite(y) || !Finite(z)) return false;
+            vector = new Vector3(x, y, z);
+            return true;
+        }
+
+        private static string VectorText(Vector3 v) =>
+            v.x.ToString("F2", CultureInfo.InvariantCulture) + "," +
+            v.y.ToString("F2", CultureInfo.InvariantCulture) + "," +
+            v.z.ToString("F2", CultureInfo.InvariantCulture);
 
         private static Check Generic(string label, Step s, string kind)
         {
             if((kind == "component" || kind == "componentAbsent" || kind == "componentEnabled" ||
                 kind == "enabled" || kind == "trigger" || kind == "script" || kind == "property") &&
                string.IsNullOrWhiteSpace(s.component))
-                return Result(label, false, "Component is required for " + kind + ".");
+                return Result(label, false, "Component is required for " + kind + ".", s.target, s.expected);
             if(kind == "property" && string.IsNullOrWhiteSpace(s.property))
-                return Result(label, false, "Property is required for property checks.");
+                return Result(label, false, "Property is required for property checks.", s.target, s.expected);
             if(kind == "property" && s.expected == null)
-                return Result(label, false, "Expected value is required for property checks.");
+                return Result(label, false, "Expected value is required for property checks.", s.target);
             bool expected = false;
             if(BoolKinds.Contains(kind, StringComparer.Ordinal) &&
                !bool.TryParse(s.expected, out expected))
-                return Result(label, false, "Expected true or false.");
+                return Result(label, false, "Expected true or false.", s.target, s.expected);
             string mapped = kind == "object" ? "exists" :
                 kind == "componentEnabled" ? "enabled" :
                 kind == "sceneSaved" ? "saved" : kind;
@@ -341,17 +642,38 @@ namespace TutorStudy
                 alternatives = s.alternatives
             };
             var result = Lessons.Evaluate(lesson);
+            string expectedText = s.expected;
+            if(string.IsNullOrWhiteSpace(expectedText) && s.vector != Vector3.zero) expectedText = VectorText(s.vector);
+            if(kind == "position" || kind == "scale") expectedText = VectorText(s.vector);
             if(result.passed)
             {
                 string subject = string.IsNullOrWhiteSpace(s.target) ? s.kind : s.kind + " " + s.target;
                 if(!string.IsNullOrWhiteSpace(s.property)) subject += " " + s.property;
-                return Result(label, true, subject + " verified");
+                return Result(label, true, subject + " verified", s.target, expectedText, "matched", s.tolerance,
+                    kind == "position" || kind == "scale" ? "m" : "");
             }
-            return Result(label, false, result.detail);
+            string cause = "The project runtime evaluator reported that the " + kind + " condition is not satisfied for " + s.target + ".";
+            return Result(label, false, result.detail, s.target, expectedText, result.detail, s.tolerance, "", cause);
         }
 
-        private static Check Result(string label, bool passed, string detail) =>
-            new Check {label = label, passed = passed, detail = passed ? "Verified - " + detail : detail};
+        private static Check Result(string label, bool passed, string detail,
+            string target = null, string expected = null, string actual = null,
+            float? tolerance = null, string unit = null, string likelyCause = null)
+        {
+            bool inferred = !passed && !string.IsNullOrWhiteSpace(likelyCause);
+            return new Check {
+                label = label, passed = passed,
+                detail = passed ? "Verified - " + detail : detail,
+                target = target ?? "",
+                expected = expected ?? "",
+                actual = actual ?? "",
+                tolerance = tolerance ?? 0f,
+                unit = unit ?? "",
+                explanation = inferred ? likelyCause : detail,
+                explanationBasis = inferred ? "inferred" : "measured",
+                likelyCause = likelyCause ?? ""
+            };
+        }
 
         public static GameObject Resolve(string target)
         {
@@ -382,7 +704,13 @@ namespace TutorStudy
         public class Step : RuntimeChecks.Step {}
         public class Check : RuntimeChecks.Check {}
         private static Check Convert(RuntimeChecks.Check c) =>
-            new Check {label = c.label, passed = c.passed, detail = c.detail};
+            new Check {
+                label = c.label, passed = c.passed, detail = c.detail,
+                target = c.target, expected = c.expected, actual = c.actual,
+                tolerance = c.tolerance, unit = c.unit,
+                explanation = c.explanation, explanationBasis = c.explanationBasis,
+                likelyCause = c.likelyCause
+            };
         public static void Validate(Step[] steps) => RuntimeChecks.Validate(steps);
         public static Check Evaluate(Step s) => Convert(RuntimeChecks.Evaluate(s));
         public static Check[] Evaluate(Step[] steps) =>

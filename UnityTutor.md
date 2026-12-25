@@ -631,31 +631,31 @@ and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
 
-## Sharing Tutor Study 1.5.1
+## Sharing Tutor Study 1.5.2
 
-Tutor Study 1.5.1 is a standalone, globally reusable Unity 6000.3 editor
+Tutor Study 1.5.2 is a standalone, globally reusable Unity 6000.3 editor
 package with the neutral identifier `com.tutorstudy.editor`. It is a patch of
 1.5.0 that adds package discovery fields, current-lesson recovery, clearer
 ChatGPT-through-CoS handoff and teaching guidance, and reproducible standalone
 verification fixtures. It does not depend on Portal Keepers gameplay types, a
 service, an account, a login or a companion application. Share only
-`TutorTools/Releases/com.tutorstudy.editor-1.5.1.tgz`.
+`TutorTools/Releases/com.tutorstudy.editor-1.5.2.tgz`.
 
 ### Install, upgrade and verify the archive
 
 1. Keep the original archive at a stable location outside `Assets`.
 2. In another Unity 6000.3 project open Window > Package Manager, choose the
-   add menu and Install package from tarball, then select the 1.5.1 archive.
+   add menu and Install package from tarball, then select the 1.5.2 archive.
 3. Use Tools > Unity Tutor to open the standalone tools. Lesson progress,
    review history and practice records are stored in that project's
    `UserSettings`; local bridge evidence stays in its `Library`.
 4. To upgrade from 1.5.0 or earlier with identifier
-   `com.tutorstudy.editor`, install the 1.5.1 tarball. Existing `UserSettings`
+   `com.tutorstudy.editor`, install the 1.5.2 tarball. Existing `UserSettings`
    progress files are kept. Keep exactly one installation. Remove a
    differently named older package or a second source copy before installing.
    Do not extract the package over an existing source copy.
 5. From the repository root, run
-   `node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.1.tgz --unity "<Unity Editor executable>"`.
+   `node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.2.tgz --unity "<Unity Editor executable>"`.
    It creates disposable projects and runs the repository fixtures under
    `TutorTools/Verification` with and without Input System in Play Mode plus
    Play exit and assembly reload lifecycle checks. Evidence is written under
@@ -887,7 +887,7 @@ local files.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.5.1 in my local Unity project at
+    You are helping me use Tutor Study 1.5.2 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm this
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -959,6 +959,125 @@ SHA-256. Never share `UserSettings`, `Library`, bridge request/response files,
 captures or an open editor session. To collaborate, review read-only responses
 or have the developer who owns the editor run the approved command and share
 the resulting evidence.
+
+## Tutor Study 1.5.2 autonomous gameplay verification
+
+Tutor Study 1.5.2 adds optional persistent local trust, discovery, task-scoped
+authorization, autonomous Play Mode verification, bridge diagnostics, remote
+lesson-window controls, mouse buttons and scrolling, per-phase baselines,
+rotation assertions, continuous measurements, structured check evidence,
+cleanup reports and temporary in-memory lessons. It remains file-based with
+no network endpoint, server, MCP server or account.
+
+### Trust, discovery and task authorization
+
+Enable Tools > Unity Tutor > Enable trusted local assistant once per project.
+This writes UserSettings/TutorStudy/trust.json locally. Never commit, package
+or share it. Revoke with Tools > Unity Tutor > Revoke trusted local assistant
+and task scopes, which immediately deletes trust and clears task scopes. The
+local credential is never placed in discovery files, responses, diagnostics,
+logs or archive files.
+
+The Editor writes Library/TutorStudy/bridge.json and a per-project heartbeat
+registry under UnityTutor/editors in the local application data folder. Use
+the manifest or bridge.diagnostics to discover the active project path,
+Editor PID/id, heartbeat, version, state, capabilities, optional dependencies,
+authorization state, pending requests and recovery guidance. Explicitly select
+the project path when multiple Editors or worktrees are open. Catch up on
+stale registry entries by requiring a fresh heartbeat and matching project
+path. Never send a request without confirming the intended project.
+
+Trusted local clients can call read-only actions and routine lesson-window
+actions without menu toggles or repeated approval. Routine actions are
+task.begin, task.end, window.open, window.focus, lesson.select, lesson.reload,
+lesson.temporary and lesson.clearTemporary. Play and input actions require
+task-scoped authorization: send task.begin with capabilities playmode and/or
+input and ttlSeconds 1-3600 (default 300), then task.end. play.enter,
+play.exit and verify.run need playmode; input.sequence, input.start and
+input.cancel need input. Expired or revoked scopes fail closed. Unknown
+clients and missing/forged credentials fall back to legacy session toggles
+and explicit approval, never automatic trust. No action grants unrestricted
+editor mutation, arbitrary code execution, file editing or network access.
+
+### Autonomous Play Mode and diagnostics
+
+play.enter and verify.run detect compiling, importing, paused, transition and
+playing states, wait for real Play readiness, evaluate runtime assertions, and
+exit only Play Mode that Tutor started. They never save or discard scenes and
+report dirty state. Learner-started Play Mode is preserved unless play.exit
+sets force true. Compile failures, pauses, scene issues, timeouts and
+interruptions return precise blockers and recovery guidance. Pending work is
+persisted in Editor SessionState across domain reloads; a RUNNING response is
+overwritten only by its own terminal result, and duplicate requests cannot
+overwrite it.
+
+bridge.diagnostics returns state, version, project path, heartbeat, last
+contact, last response time, pending request identifiers, trust/task scope
+state, Input System and Scene Fusion status, active automation stage, last
+timeout cause and recovery guidance. Responses also include state,
+heartbeatUnix, lastContactUtc, lastResponseMs, pendingRequests, diagnostics,
+trusted, taskScopes, cleanup and measurements where relevant.
+
+### Remote lesson window and temporary lessons
+
+Trusted routine actions window.open (lessons or review), window.focus,
+lesson.select, lesson.reload, lesson.current and lesson.temporary control the
+existing Tutor Study window. They never advance learner progress; selecting
+a lesson saves only selection. lesson.temporary accepts one validated pack in
+lessonJson, stores it in memory only, makes its steps inspectable through
+check/lesson APIs and does not alter lesson files or UserSettings progress.
+lesson.clearTemporary removes it. Invalid, duplicate or oversized definitions
+return ERROR.
+
+### Virtual mouse, baselines, rotation and measurements
+
+Input phases accept buttons (up to three unique names from left, right and
+middle), scroll (finite, magnitude at most 10000) and combined dx/dy movement.
+An empty buttons array releases held buttons; held buttons persist across
+phases until changed. Movement and rotation checks default to a per-phase
+baseline captured before each phase input; set baseline to sequence for the
+initial sequence baseline. Movement accepts direction and directionTolerance
+in degrees. Rotation supports local (default), world, delta, facing and
+relative modes with relativeTo, configurable angular tolerance and correct
+quaternion wrapping.
+
+Requests may include measurements with 1-16 entries. Built-in kinds are
+displacement, speed, velocity, peakHeight, jumpHeight, grounding,
+groundedTransitions, landingTime and rotation. Sampling is bounded and results
+are aggregates. Optional project adapters register with
+RuntimeMeasurements.RegisterAdapter. Check evidence includes target, expected,
+actual, unit, tolerance, explanation and explanationBasis measured/inferred,
+plus likelyCause when inferred. Cleanup evidence lists devices, controlScheme,
+virtualDevices, heldInput, inputSettings, inputSettingsHideFlags,
+backgroundBehavior and autoSwitch with restored/status/detail and overall
+full/partial/failed; cleanup failures produce ERROR.
+
+### Scene Fusion findings and limits
+
+The installed Scene Fusion 2.0.5 package was inspected read-only. Its
+SceneFusion singleton exposes Service.IsConnected and SessionInfo, and it
+handles temporary disconnect/reconnect around Play Mode. Tutor Study uses an
+optional reflection-only probe (with RegisterSceneFusionProbe override) and
+never modifies Scene Fusion internals, disconnects a session or creates
+edit-mode temporary scene objects that could replicate into a shared session.
+When a connected Scene Fusion session is reported, autonomous play.enter and
+verify.run are blocked with an explicit limitation and safe alternative:
+finish collaboration or use read-only checks in an existing Play session.
+Live Scene Fusion collaboration was not available for automated verification;
+do not claim it verified. External acceptance checklist:
+
+1. In a disposable two-Editor shared scene, confirm connected detection and
+   that play.enter/verify.run return a clear blocked error without disconnecting
+   or changing remote objects.
+2. Confirm Tutor creates no edit-mode scene objects during collaboration and
+   that all temporary runtime objects exist only in Tutor-started Play Mode.
+3. Confirm target identity, remote property changes and reconnect behavior in a
+   learner-started Play session; check that verify.run leaves it running.
+4. With a live two-developer CoS/ChatGPT session, verify one-time trust,
+   bridge.diagnostics discovery, task.begin/end, autonomous verify.run, cleanup
+   evidence and immediate revocation without asking the learner to toggle menus.
+5. Record exact package versions, limitations and any blocked scenario; never
+   present simulated collaboration as live verification.
 
 ## Sharing Tutor Study 1.3.0
 

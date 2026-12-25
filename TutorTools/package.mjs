@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.5.1',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.5.2',
   description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,10 +26,10 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.5.1
+add('README.md',`# Tutor Study 1.5.2
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +39,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.5.1.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.5.2.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.5.1 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.5.2 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +319,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.5.1 in my local Unity project at
+    You are helping me use Tutor Study 1.5.2 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -437,6 +437,180 @@ read from the last ten minutes can resume when local checks are enabled.
 Mutating requests need local actions enabled and explicit approval; interrupted
 mutating claims are never replayed. Input, captures and changes to play state
 are unavailable over the local read toggle alone.
+
+## Trusted local automation, discovery and autonomous matching (1.5.2)
+
+Unity Tutor 1.5.2 adds optional persistent local authorization and autonomous
+Play Mode operations for an assistant running in the same developer workspace.
+It still uses only local files. No server, port, network endpoint, account or
+external service is opened or required.
+
+### One-time local trust
+
+Use Tools > Unity Tutor > Enable trusted local assistant once per project.
+This creates UserSettings/TutorStudy/trust.json with a client id and a random
+local credential. Keep that file private: never commit, share or package it.
+The menu Tools > Unity Tutor > Revoke trusted local assistant and task scopes
+deletes the trust file and clears all task scopes immediately.
+
+Each request from a trusted workspace includes clientId and trustKey. Trusted
+read-only requests and routine lesson-window actions run without session
+toggles or repeated approval. Routine actions are task.begin, task.end,
+window.open, window.focus, lesson.select, lesson.reload, lesson.temporary and
+lesson.clearTemporary. Unknown clients, missing credentials or a revoked key
+never receive trust: they can only use the explicit session toggles and legacy
+approval rules. The trust key is never written to discovery files, responses,
+diagnostics, logs or this package.
+
+### Task-scoped authorization
+
+Trusted gated actions require an active task scope. Send task.begin with
+capabilities containing playmode and/or input and ttlSeconds from 1 to 3600
+(default 300), then send task.end when finished. play.enter, play.exit and
+verify.run require playmode. input.sequence, input.start and input.cancel
+require input. Revoking trust or expiring a scope blocks subsequent gated
+requests. No action provides unrestricted general editor mutation, scene file
+editing, arbitrary code execution or external network access.
+
+### Discovery and multi-project safety
+
+The active Editor writes a heartbeat manifest at
+Library/TutorStudy/bridge.json and a per-project registry file under the
+local application data folder in UnityTutor/editors. The manifest includes
+schema, package version, project path, Editor PID and id, current state,
+heartbeat, request directory and response pattern, capabilities, optional
+dependency status (Input System and Scene Fusion), session toggle state,
+trusted-configured state and task scope count. It never contains the trust
+key. Use bridge.diagnostics or the manifest to find the active project and
+bridge without hardcoded paths. Validate projectPath and a fresh heartbeat
+before sending a request. For multiple projects or Editors, select the
+matching project path explicitly. One request is pending at a time and each
+request needs a fresh 32-character lowercase hexadecimal id.
+
+### Autonomous Play Mode and verification
+
+Trusted task-scoped or explicitly approved legacy requests support play.enter,
+verify.run and play.exit. The Editor checks compiling, importing, transition,
+paused and playing state before acting. play.enter enters Play Mode only from
+a clean idle Edit state and reports dirty scenes without saving or discarding
+them. verify.run waits for real Play readiness, evaluates 1 to 100 runtime
+assertions, returns individual and overall results, and exits Play Mode only
+when Tutor started that Play session. Existing learner-started Play sessions
+are left running unless play.exit includes force true. A 30 second timeout,
+compile failure, paused Play or interruption returns a precise blocker and
+diagnostics. Pending automation is persisted in editor session state across
+domain reloads and its RUNNING response is overwritten with the final result.
+Never resend a pending request; read status or bridge.diagnostics first.
+
+### Bridge health and diagnostics
+
+bridge.diagnostics is a read-only action returning state, version, project path,
+heartbeat, last contact, last response time, pending request identifiers,
+session toggles, trust configuration, active task scopes, optional dependency
+status, active automation stage, last timeout cause and a recovery hint. Every
+response also includes state, heartbeatUnix, lastContactUtc, lastResponseMs,
+pendingRequests, diagnostics, trusted, taskScopes, cleanup and measurements
+where relevant. An existing terminal response is never overwritten by a
+duplicate request.
+
+### Remote lesson window and temporary lessons
+
+Trusted routine actions control the existing learner window without advancing
+progress: window.open (target lessons or review), window.focus, lesson.select
+(lesson id), lesson.reload and lesson.current. lesson.select saves only the
+selected lesson id. lesson.temporary accepts one validated lesson definition in
+lessonJson, keeps it in memory only, never writes lesson files or progress,
+and makes its steps available to check and inspect. lesson.clearTemporary
+removes it. Invalid or duplicate temporary lesson definitions return ERROR.
+
+## Gameplay verification extensions (1.5.2)
+
+### Virtual mouse buttons and scrolling
+
+Each input phase also accepts buttons (up to three unique names chosen from
+left, right and middle) and a finite scroll value up to 10000 in magnitude.
+An empty buttons array releases held buttons. Delta movement, scroll and
+buttons can be combined in one phase, with held buttons persisting until a
+later phase changes them. Invalid names, duplicates and non-finite values
+return ERROR. Existing key and mouse delta behavior is preserved.
+
+### Per-phase baselines, rotation and direction
+
+Movement and rotation assertions use a phase baseline captured before each
+phase input by default, or the sequence baseline when baseline is set to
+sequence. An explicit nonzero movement vector still overrides the baseline.
+Movement checks can add direction (a vector) and directionTolerance in degrees
+to verify heading as well as distance and stayed behavior.
+
+Rotation checks support tolerance in degrees and modes local (default), world,
+delta (angular displacement from phase or sequence baseline), facing (forward
+direction toward a target object or vector) and relative (against another
+object using relativeTo with optional vector displacement). Quaternion angle
+comparisons handle wrapping correctly. Invalid modes, vectors or tolerances
+return ERROR.
+
+### Continuous runtime measurements
+
+A virtual input request may include measurements with 1 to 16 entries. Each
+entry has kind, target, optional component and optional adapter. Built-in
+kinds are displacement, speed, velocity, peakHeight, jumpHeight, grounding,
+groundedTransitions, landingTime and rotation. Measurements aggregate bounded
+samples only: no unbounded sample list is exposed. Optional project adapters
+can be registered through RuntimeMeasurements.RegisterAdapter and validated by
+name. Requests exceeding bounds or using unknown kinds return ERROR. Results
+appear in the response measurements array with kind, target, unit, validity,
+detail, error and aggregate values. Built-in measurements use portable
+transforms, CharacterController when present, collider raycast and Rigidbody
+without requiring project-specific component names.
+
+### Structured assertion evidence and cleanup report
+
+Every runtime check contains label, passed, detail, target, expected, actual,
+unit and tolerance, plus explanation, explanationBasis and likelyCause when
+available. explanationBasis is measured when it comes from observed values and
+inferred when a likely cause is suggested from a failed measured condition;
+the two are never blended silently. Multiple assertions return individual
+checks and one overall OK, FAIL or ERROR status.
+
+Sequence cleanup evidence is returned in cleanup with overall full, partial or
+failed and per-item entries for devices, controlScheme, virtualDevices,
+heldInput, inputSettings, inputSettingsHideFlags, backgroundBehavior and
+autoSwitch. Each item records name, status, restored and detail. A cleanup
+failure changes the final status to ERROR. input.status also exposes the
+latest cleanup and measurements.
+
+## Scene Fusion collaboration compatibility (1.5.2)
+
+An optional reflection-only probe detects the installed Scene Fusion package
+when present without modifying its internals, disconnecting a session or
+changing safeguards. When a Scene Fusion collaboration session reports
+connected, autonomous play.enter and verify.run are blocked with an explicit
+limitation and a safe alternative: finish collaboration or use read-only
+checks in an existing Play session. Tutor does not create edit-mode temporary
+scene objects that could replicate into a shared session. Compatibility with
+a live collaboration session is not claimed from unit tests alone; verify it
+with a disposable shared project, one developer controlling Tutor and a second
+observer before relying on it in a team session. Report the connected state,
+any remote object conflicts and whether Play Mode auto-exit behaved as expected.
+
+## External acceptance checklist for live integration
+
+Use a disposable Unity project and two local workspaces for this check. Enter
+Play manually once after ticking local checks: confirm an unknown client
+without credentials is rejected, then enable trusted local assistant and
+verify status reports trusted configured without exposing a credential.
+Complete task.begin for playmode and input with a short ttl, run verify.run and
+confirm Play Mode enters, readiness is reported, assertions pass, Tutor-owned
+Play exits and pending diagnostics clear. Repeat with an existing learner Play
+session and confirm verify.run leaves it running while play.exit without force
+is rejected and with force true succeeds. Check lesson.select, lesson.reload,
+window.focus and temporary lesson isolation. In a supported Scene Fusion
+collaboration session confirm the probe reports connected, play.enter and
+verify.run are blocked, no scene object is created or replicated, and the
+session stays connected; then repeat after leaving collaboration manually.
+Report any external network, platform, live CoS or live Scene Fusion limit
+that was not exercised instead of claiming it passed.
+
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

@@ -94,9 +94,12 @@ function writeProject(dir,fixture,withInput){
   for(const name of ['TutorPlayTests.asmdef',fixture])
     fs.copyFileSync(path.join(root,'TutorTools/Verification',withInput?'WithInput':'NoInput',name),
       path.join(dir,'Assets','TutorPlayTests',name));
-  if(withInput)
+  if(withInput){
     fs.copyFileSync(path.join(root,'TutorTools/Verification/WithInput/Editor/TutorLifecycleVerify.cs'),
       path.join(dir,'Assets','Editor','TutorLifecycleVerify.cs'));
+    fs.copyFileSync(path.join(root,'TutorTools/Verification/WithInput/Editor/TutorAutonomyVerify.cs'),
+      path.join(dir,'Assets','Editor','TutorAutonomyVerify.cs'));
+  }
 }
 function runUnity(project,unityArgs,logFile,timeout=300000,allowFailure=false){
   const full=['-batchmode','-nographics','-projectPath',project,...unityArgs,'-logFile',logFile];
@@ -140,6 +143,19 @@ function runLifecycle(project,label,method){
   results.push(summary);
   if(!detail.startsWith('OK')) fail(`lifecycle ${label} failed.\n${tail(logFile,40)}`);
 }
+function runAutonomy(project){
+  const resultFile=path.join(project,'Library','TutorAutonomy.txt');
+  fs.rmSync(resultFile,{force:true});
+  const logFile=path.join(evidenceDir,'autonomy.log');
+  const {seconds}=runUnity(project,['-executeMethod','TutorAutonomyVerify.Begin'],logFile,240000);
+  assert(fs.existsSync(resultFile),`Missing autonomy result ${resultFile}\n${tail(logFile,40)}`);
+  const detail=fs.readFileSync(resultFile,'utf8').trim();
+  fs.copyFileSync(resultFile,path.join(evidenceDir,'autonomy.txt'));
+  const summary=`autonomy: ${detail} (${seconds}s)`;
+  console.log(summary);
+  results.push(summary);
+  if(!detail.startsWith('OK')) fail(`autonomy verification failed.\n${tail(logFile,40)}`);
+}
 
 try{
   const noInput=path.join(workRoot,'no-input');
@@ -150,6 +166,7 @@ try{
   runPlayMode(withInput,'input-playmode');
   runLifecycle(withInput,'PlayExit','BeginPlayExit');
   runLifecycle(withInput,'Reload','BeginReload');
+  runAutonomy(withInput);
   const summary=`OK Tutor Study ${packageVersion} archive ${archiveHash}\n`+results.join('\n')+'\n';
   fs.writeFileSync(path.join(evidenceDir,'summary.txt'),summary);
   console.log('Standalone verification passed.');

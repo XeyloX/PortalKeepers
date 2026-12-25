@@ -4,7 +4,7 @@
 relying on earlier temporary folders:
 
 ```sh
-node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.1.tgz --unity "<Unity Editor executable>"
+node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.2.tgz --unity "<Unity Editor executable>"
 ```
 
 The runner reads the Unity version from `ProjectSettings/ProjectVersion.txt`
@@ -36,3 +36,12 @@ tarball.
 
 No fixture contains project-specific gameplay code. The same fixtures work
 against any project that installs the release archive.
+
+
+## v1.5.2 verification coverage
+
+The repository verifier installs the deterministic com.tutorstudy.editor-1.5.2 archive into disposable Unity 6000.3 projects and checks:
+- no-input Play Mode: portable assertions, authorization gates, task scopes, trust enable/revoke, bridge discovery/registry, diagnostics, temporary lessons, unsupported Input System behavior.
+- Input System 1.20.1 Play Mode: approved sequences, cancellation, timeout, virtual mouse buttons/scroll, per-phase movement and rotation baselines, continuous measurements, structured evidence, cleanup reports, trusted task-scoped verify.run in an existing Play session, and restoration.
+- Lifecycle: Tutor-started Play entry, verification and automatic exit via TutorAutonomyVerify.Begin; Play Mode exit and assembly-reload cleanup via TutorLifecycleVerify.
+Run node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.2.tgz after building the archive. Evidence is written under Library/UnityTutor/Verification. Live Scene Fusion collaboration and a live two-developer CoS/ChatGPT session remain external acceptance checks documented in UnityTutor.md.

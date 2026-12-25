@@ -327,10 +327,10 @@ public class TutorInputPlayTests
         LocalBridge.Response status = null;
         yield return SendFinal(request, r => status = r);
         Assert.AreEqual("OK", status.status, status.detail);
-        Assert.AreEqual("1.5.1", status.tutorVersion);
+        Assert.AreEqual("1.5.2", status.tutorVersion);
         Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), status.projectPath);
         Assert.IsTrue(status.supported);
-        StringAssert.Contains("Tutor Study 1.5.1", status.detail);
+        StringAssert.Contains("Tutor Study 1.5.2", status.detail);
         Assert.IsNotNull(status.capabilities);
         CollectionAssert.Contains(status.capabilities, "runtime.assert");
         CollectionAssert.Contains(status.capabilities, "lesson.current");
@@ -417,5 +417,232 @@ public class TutorInputPlayTests
         Assert.AreEqual("ERROR", response.status, response.detail);
         StringAssert.Contains("Local actions this session is disabled", response.detail);
         AssertRestored(before, "actions-disabled start");
+    }
+
+    [UnityTest]
+    public IEnumerator MouseButtonsPerPhaseBaselinesRotationMeasurementsAndCleanupEvidenceWork()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var moveDriver = playerObject.GetComponent<TutorMoveDriver>();
+        bool driverWasEnabled = moveDriver.enabled;
+        moveDriver.enabled = false;
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floor.name = "TutorGameplayFloor";
+        floor.transform.position = new Vector3(0, -.5f, 0);
+        floor.transform.localScale = new Vector3(40, 1, 40);
+        playerObject.transform.position = new Vector3(0, 1.05f, 0);
+        playerObject.transform.rotation = Quaternion.identity;
+        var cc = playerObject.AddComponent<CharacterController>();
+        cc.height = 2f;
+        cc.radius = .5f;
+        var probe = playerObject.AddComponent<TutorGameplayProbe>();
+        Physics.SyncTransforms();
+        cc.Move(Vector3.down * .2f);
+        Assert.IsTrue(cc.isGrounded, "CharacterController should settle on the floor before the sequence.");
+        yield return null;
+        var request = new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            measurements = new[]
+            {
+                new RuntimeMeasurements.Config {kind = "displacement", target = "Player"},
+                new RuntimeMeasurements.Config {kind = "peakHeight", target = "Player"},
+                new RuntimeMeasurements.Config {kind = "speed", target = "Player"},
+                new RuntimeMeasurements.Config {kind = "velocity", target = "Player"},
+                new RuntimeMeasurements.Config {kind = "grounding", target = "Player"},
+                new RuntimeMeasurements.Config {kind = "landingTime", target = "Player"},
+                new RuntimeMeasurements.Config {kind = "rotation", target = "Player"}
+            },
+            phases = new[]
+            {
+                new InputPhase
+                {
+                    keys = new[] {"W"}, duration = .5f,
+                    assertions = new[]
+                    {
+                        new RuntimeChecks.Step {label = "phase1 forward", kind = "movement", target = "Player",
+                            distance = .15f, maxDistance = 5f, tolerance = .05f, direction = Vector3.forward, directionTolerance = 10f}
+                    }
+                },
+                new InputPhase
+                {
+                    keys = new[] {"D", "Q"}, buttons = new[] {"left", "right", "middle"}, scroll = 2f, dx = 3f, dy = 1f,
+                    duration = .5f,
+                    assertions = new[]
+                    {
+                        new RuntimeChecks.Step {label = "phase2 right", kind = "movement", target = "Player",
+                            distance = .15f, maxDistance = 5f, tolerance = .05f, direction = Vector3.right, directionTolerance = 10f},
+                        new RuntimeChecks.Step {label = "phase2 rotated", kind = "rotation", target = "Player",
+                            mode = "delta", expected = "changed", tolerance = 1f}
+                    }
+                },
+                new InputPhase
+                {
+                    keys = new[] {"Space"}, duration = 1.5f,
+                    assertions = new[]
+                    {
+                        new RuntimeChecks.Step {label = "landed", kind = "grounded", target = "Player", expected = "true"},
+                        new RuntimeChecks.Step {label = "phase3 stayed", kind = "movement", target = "Player",
+                            expected = "still", tolerance = .25f}
+                    }
+                }
+            }
+        };
+        LocalBridge.Response result = null;
+        yield return SendFinal(request, r => result = r);
+        Assert.AreEqual("OK", result.status, result.detail + " :: " +
+            string.Join(" | ", (result.checks ?? Array.Empty<RuntimeChecks.Check>()).Select(c => c.label + ":" + c.detail)));
+        Assert.IsNotNull(result.checks);
+        Assert.IsTrue(result.checks.All(c => c.passed), string.Join(" | ", result.checks.Where(c => !c.passed).Select(c => c.detail)));
+        Assert.IsTrue(probe.sawLeft && probe.sawRight && probe.sawMiddle, "Mouse button states were not observed.");
+        Assert.Greater(probe.scroll, 0f, "Mouse scroll was not observed.");
+        Assert.IsNotNull(result.cleanup);
+        Assert.AreEqual("full", result.cleanup.overall, JsonUtility.ToJson(result.cleanup));
+        Assert.IsTrue(result.cleanup.items.All(i => i.restored), JsonUtility.ToJson(result.cleanup));
+        foreach(var name in new[] {"devices", "controlScheme", "virtualDevices", "heldInput", "inputSettings",
+            "inputSettingsHideFlags", "backgroundBehavior", "autoSwitch"})
+            Assert.IsTrue(result.cleanup.items.Any(i => i.name == name && i.restored), "Missing cleanup evidence " + name);
+        Assert.IsNotNull(result.measurements);
+        Assert.AreEqual(7, result.measurements.Length, JsonUtility.ToJson(result.measurements));
+        Assert.IsTrue(result.measurements.All(m => m.valid && string.IsNullOrEmpty(m.error)), JsonUtility.ToJson(result.measurements));
+        var peak = result.measurements.First(m => m.kind == "peakHeight");
+        var landing = result.measurements.First(m => m.kind == "landingTime");
+        var grounding = result.measurements.First(m => m.kind == "grounding");
+        var displacement = result.measurements.First(m => m.kind == "displacement");
+        var rotation = result.measurements.First(m => m.kind == "rotation");
+        Assert.Greater(peak.maximum, .15f, JsonUtility.ToJson(peak));
+        Assert.Greater(landing.landingTime, 0f, JsonUtility.ToJson(landing));
+        Assert.GreaterOrEqual(grounding.transitions, 2, JsonUtility.ToJson(grounding));
+        Assert.Greater(displacement.maximum, .15f, JsonUtility.ToJson(displacement));
+        Assert.Greater(rotation.maximum, 1f, JsonUtility.ToJson(rotation));
+        AssertRestored(before, "mouse/gameplay sequence");
+
+        UnityEngine.Object.Destroy(probe);
+        UnityEngine.Object.Destroy(cc);
+        UnityEngine.Object.Destroy(floor);
+        moveDriver.enabled = driverWasEnabled;
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator VerifyRunInExistingPlaySessionEvaluatesAndPreservesPlay()
+    {
+        SetBridge(false, false);
+        TutorAutomation.ClearAllScopes();
+        TutorAutomation.RevokeTrust();
+        try
+        {
+            var config = TutorAutomation.EnableTrust();
+            LocalBridge.Response started = null;
+            var begin = new LocalBridge.Request
+            {
+                id = NewId(), action = "task.begin", clientId = config.clientId, trustKey = config.trustKey,
+                capabilities = new[] {"playmode"}, ttlSeconds = 30
+            };
+            yield return SendFinalRaw(begin, r => started = r);
+            Assert.AreEqual("OK", started.status, started.detail);
+            LocalBridge.Response result = null;
+            var verify = new LocalBridge.Request
+            {
+                id = NewId(), action = "verify.run", clientId = config.clientId, trustKey = config.trustKey,
+                steps = new[] {new RuntimeChecks.Step {label = "Player exists", kind = "exists", target = "Player"}}
+            };
+            yield return SendFinalRaw(verify, r => result = r);
+            Assert.AreEqual("OK", result.status, result.detail);
+            Assert.IsNotNull(result.checks);
+            Assert.AreEqual(1, result.checks.Length);
+            Assert.IsTrue(result.checks[0].passed, result.checks[0].detail);
+            Assert.IsTrue(EditorApplication.isPlaying, "Existing learner Play session must remain running.");
+        }
+        finally
+        {
+            TutorAutomation.ClearAllScopes();
+            TutorAutomation.RevokeTrust();
+            SetBridge(false, false);
+        }
+    }
+
+    private IEnumerator SendFinalRaw(LocalBridge.Request request, Action<LocalBridge.Response> found)
+    {
+        Directory.CreateDirectory(Root);
+        string input = Path.Combine(Root, "request.json");
+        string staging = Path.Combine(Root, request.id + ".staging");
+        File.WriteAllText(staging, JsonUtility.ToJson(request));
+        if(File.Exists(input)) File.Delete(input);
+        File.Move(staging, input);
+        string output = Path.Combine(Root, request.id + ".json");
+        float end = Time.realtimeSinceStartup + 20f;
+        while(Time.realtimeSinceStartup < end)
+        {
+            if(File.Exists(output))
+            {
+                LocalBridge.Response response = null;
+                try { response = JsonUtility.FromJson<LocalBridge.Response>(File.ReadAllText(output)); }
+                catch(IOException) { }
+                if(response != null && response.id == request.id && response.status != "RUNNING")
+                {
+                    found(response);
+                    yield break;
+                }
+            }
+            yield return null;
+        }
+        Assert.Fail("Timed out waiting for response " + request.id + " action " + request.action);
+    }
+}
+
+public class TutorGameplayProbe : MonoBehaviour
+{
+    public bool sawLeft, sawRight, sawMiddle;
+    public float scroll;
+    public int groundedTransitions;
+    public float peakHeight;
+    public float landingTime;
+    public float startY;
+    private bool wasGrounded, jumped;
+    private float vy;
+    private CharacterController cc;
+
+    private void Awake()
+    {
+        cc = GetComponent<CharacterController>();
+        startY = transform.position.y;
+        if(cc != null) wasGrounded = cc.isGrounded;
+    }
+
+    private void Update()
+    {
+        var k = Keyboard.current;
+        var m = Mouse.current;
+        if(m != null)
+        {
+            sawLeft |= m.leftButton.isPressed;
+            sawRight |= m.rightButton.isPressed;
+            sawMiddle |= m.middleButton.isPressed;
+            scroll += Mathf.Abs(m.scroll.ReadValue().y);
+        }
+        if(k == null || cc == null) return;
+        bool grounded = cc.isGrounded || Physics.Raycast(transform.position + Vector3.up * .1f, Vector3.down,
+            out _, 1.2f, ~0, QueryTriggerInteraction.Ignore);
+        if(k.spaceKey.isPressed && grounded && !jumped)
+        {
+            jumped = true;
+            vy = 5f;
+        }
+        Vector3 horizontal = Vector3.zero;
+        if(k.wKey.isPressed) horizontal += Vector3.forward;
+        if(k.dKey.isPressed) horizontal += Vector3.right;
+        if(k.qKey.isPressed) transform.Rotate(0, 180f * Time.deltaTime, 0);
+        vy -= 9.81f * Time.deltaTime;
+        if(vy < 0f && grounded) vy = -2f;
+        cc.Move(horizontal * 2f * Time.deltaTime + Vector3.up * vy * Time.deltaTime);
+        if(grounded && !wasGrounded)
+        {
+            groundedTransitions++;
+            if(jumped && landingTime <= 0f) landingTime = Time.time;
+        }
+        wasGrounded = grounded;
+        peakHeight = Mathf.Max(peakHeight, transform.position.y - startY);
     }
 }

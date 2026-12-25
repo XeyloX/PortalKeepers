@@ -46,13 +46,27 @@ namespace TutorStudy
     public sealed class StudyWindow : EditorWindow
     {
         [MenuItem("Tools/Unity Tutor/Spaced Review")]
-        private static void Open() => GetWindow<StudyWindow>("Tutor Study").lessons=false;
+        private static void Open() => ShowView(false);
         [SerializeField] private bool lessons;
         [MenuItem("Tools/Unity Tutor/Guided Lessons")]
-        private static void Guided()
+        private static void Guided() => ShowView(true);
+        public static StudyWindow ShowView(bool lessonsView)
         {
             var window=GetWindow<StudyWindow>("Tutor Study");
-            window.lessons=true;
+            window.lessons=lessonsView;
+            window.Show();
+            window.Focus();
+            window.Repaint();
+            return window;
+        }
+        public static StudyWindow ShowLessons() => ShowView(true);
+        public static StudyWindow FocusWindow()
+        {
+            var window=GetWindow<StudyWindow>("Tutor Study");
+            window.Show();
+            window.Focus();
+            window.Repaint();
+            return window;
         }
         private void OnInspectorUpdate() => Repaint();
         private void OnGUI()

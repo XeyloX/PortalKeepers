@@ -45,9 +45,14 @@ namespace TutorStudy
         private static string mode;
         private static InputPhase[] inputPhases;
         private static Key[][] inputKeys;
-        private static Dictionary<GameObject, Vector3> baseline;
+        private static Dictionary<GameObject, Vector3> baseline, phaseBaseline;
+        private static Dictionary<GameObject, Quaternion> rotationBaseline, phaseBaselineRotation;
         private static List<RuntimeChecks.Check> sequenceEvidence;
         private static double sequenceNextPhase, sequenceNextUntil;
+        private static RuntimeMeasurements.Session measurementSession;
+        private static RuntimeMeasurements.Config[] measurementConfigs;
+        private static RuntimeMeasurements.Result[] measurementResults;
+        private static CleanupReport cleanupReport;
         private static InputSettings originalSettings, temporarySettings;
         private static HideFlags originalSettingsFlags;
         private const double SequenceTimeout = 32;
@@ -102,8 +107,9 @@ namespace TutorStudy
         static GameplayTakes()
         {
             Lessons.OptionalInputCheck = CheckInput;
-            VirtualInput.Register((target, phases, approved) => StartSequence(target, phases, approved),
-                () => Busy, () => Status, () => sequenceEvidence?.ToArray() ?? NoChecks, () => CancelSequence(), IsKey);
+            VirtualInput.Register((target, phases, approved, configs) => StartSequence(target, phases, approved, configs),
+                () => Busy, () => Status, () => sequenceEvidence?.ToArray() ?? NoChecks, () => CancelSequence(), IsKey,
+                () => cleanupReport, () => measurementResults);
             AssemblyReloadEvents.beforeAssemblyReload += Cancel;
             EditorApplication.playModeStateChanged += s => {if(s == PlayModeStateChange.ExitingPlayMode) Cancel();};
         }
@@ -291,12 +297,14 @@ namespace TutorStudy
             return true;
         }
 
-        private static bool StartSequence(GameObject target, InputPhase[] phases, bool approved)
+        private static bool StartSequence(GameObject target, InputPhase[] phases, bool approved,
+            RuntimeMeasurements.Config[] configs)
         {
             if(!approved) throw new InvalidOperationException("Explicit approval required for virtual input.");
             if(Busy) throw new InvalidOperationException("Another input operation is already active.");
             if(!EditorApplication.isPlaying || EditorApplication.isPaused || !target || !target.scene.isLoaded)
                 throw new InvalidOperationException("Choose a live player in unpaused Play mode.");
+            if(configs != null && configs.Length > 0) RuntimeMeasurements.Validate(configs);
             var settings = InputSystem.settings;
             if(!settings || settings.updateMode != InputSettings.UpdateMode.ProcessEventsInDynamicUpdate)
                 throw new InvalidOperationException("Requires dynamic input updates.");
@@ -324,16 +332,25 @@ namespace TutorStudy
                 }
             }
             var starts = new Dictionary<GameObject, Vector3>();
+            var rotations = new Dictionary<GameObject, Quaternion>();
             foreach(var phase in phases)
             foreach(var list in new[] {phase.assertions, phase.until})
             {
                 if(list == null) continue;
                 foreach(var step in list)
                 {
-                    if(step == null || !string.Equals(step.kind?.Trim(), "movement",
-                       StringComparison.OrdinalIgnoreCase)) continue;
-                    var go = RuntimeChecks.Resolve(step.target);
-                    if(!starts.ContainsKey(go)) starts[go] = go.transform.position;
+                    if(step == null) continue;
+                    var stepKind = (step.kind ?? "").Trim();
+                    if(string.Equals(stepKind, "movement", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var go = RuntimeChecks.Resolve(step.target);
+                        if(!starts.ContainsKey(go)) starts[go] = go.transform.position;
+                    }
+                    else if(string.Equals(stepKind, "rotation", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var go = RuntimeChecks.Resolve(step.target);
+                        if(!rotations.ContainsKey(go)) rotations[go] = go.transform.rotation;
+                    }
                 }
             }
             mode = "sequence";
@@ -355,7 +372,14 @@ namespace TutorStudy
             inputPhases = phases;
             inputKeys = parsed;
             baseline = starts;
+            rotationBaseline = rotations;
+            phaseBaseline = null;
+            phaseBaselineRotation = null;
             sequenceEvidence = new List<RuntimeChecks.Check>();
+            cleanupReport = null;
+            measurementResults = null;
+            measurementConfigs = configs != null && configs.Length > 0 ? configs : null;
+            measurementSession = null;
             phaseIndex = -1;
             frame = -1;
             sequenceNextPhase = 0;
@@ -386,6 +410,11 @@ namespace TutorStudy
                 virtualKeys = InputSystem.AddDevice<Keyboard>();
                 virtualMouse = InputSystem.AddDevice<Mouse>();
                 p.SwitchCurrentControlScheme(scheme, virtualKeys, virtualMouse);
+                if(measurementConfigs != null)
+                {
+                    measurementSession = new RuntimeMeasurements.Session();
+                    measurementSession.Start(measurementConfigs, target, Time.time);
+                }
                 InputSystem.onBeforeUpdate += SequenceTick;
                 EditorApplication.update += Guard;
                 return true;
@@ -396,17 +425,83 @@ namespace TutorStudy
                 throw;
             }
         }
+        private static Dictionary<GameObject, Vector3> CapturePhasePositions(InputPhase phase)
+        {
+            var map = new Dictionary<GameObject, Vector3>();
+            foreach(var list in new[] {phase.assertions, phase.until})
+            {
+                if(list == null) continue;
+                foreach(var step in list)
+                {
+                    if(step == null || !string.Equals((step.kind ?? "").Trim(), "movement",
+                       StringComparison.OrdinalIgnoreCase)) continue;
+                    var go = RuntimeChecks.Resolve(step.target);
+                    if(!map.ContainsKey(go)) map[go] = go.transform.position;
+                }
+            }
+            return map;
+        }
+        private static Dictionary<GameObject, Quaternion> CapturePhaseRotations(InputPhase phase)
+        {
+            var map = new Dictionary<GameObject, Quaternion>();
+            foreach(var list in new[] {phase.assertions, phase.until})
+            {
+                if(list == null) continue;
+                foreach(var step in list)
+                {
+                    if(step == null || !string.Equals((step.kind ?? "").Trim(), "rotation",
+                       StringComparison.OrdinalIgnoreCase)) continue;
+                    var go = RuntimeChecks.Resolve(step.target);
+                    if(!map.ContainsKey(go)) map[go] = go.transform.rotation;
+                }
+            }
+            return map;
+        }
         private static RuntimeChecks.Check[] EvaluateSequence(RuntimeChecks.Step[] steps) =>
-            RuntimeChecks.Evaluate(steps,
-                go => baseline != null && baseline.TryGetValue(go, out var position) ? position : (Vector3?)null);
+            RuntimeChecks.Evaluate(steps, new RuntimeChecks.Context
+            {
+                Position = go => phaseBaseline != null && phaseBaseline.TryGetValue(go, out var position)
+                    ? position : (Vector3?)null,
+                Rotation = go => phaseBaselineRotation != null && phaseBaselineRotation.TryGetValue(go, out var rotation)
+                    ? rotation : (Quaternion?)null,
+                SequencePosition = go => baseline != null && baseline.TryGetValue(go, out var sequencePosition)
+                    ? sequencePosition : (Vector3?)null,
+                SequenceRotation = go => rotationBaseline != null && rotationBaseline.TryGetValue(go, out var sequenceRotation)
+                    ? sequenceRotation : (Quaternion?)null
+            });
+        private static MouseState MouseStateFor(InputPhase phase)
+        {
+            var state = new MouseState
+            {
+                delta = new Vector2(phase.dx, phase.dy),
+                scroll = new Vector2(0, phase.scroll)
+            };
+            if(phase.buttons != null)
+                foreach(var raw in phase.buttons)
+                {
+                    var name = (raw ?? "").Trim().ToLowerInvariant();
+                    MouseButton button;
+                    switch(name)
+                    {
+                        case "left": button = MouseButton.Left; break;
+                        case "right": button = MouseButton.Right; break;
+                        case "middle": button = MouseButton.Middle; break;
+                        default: throw new ArgumentException("Unknown mouse button " + raw);
+                    }
+                    state = state.WithButton(button, true);
+                }
+            return state;
+        }
         private static void ApplySequencePhase()
         {
             var phase = inputPhases[phaseIndex];
+            phaseBaseline = CapturePhasePositions(phase);
+            phaseBaselineRotation = CapturePhaseRotations(phase);
             frame = Time.frameCount;
             sequenceNextPhase = EditorApplication.timeSinceStartup + phase.duration;
             sequenceNextUntil = 0;
             InputSystem.QueueStateEvent(virtualKeys, new KeyboardState(inputKeys[phaseIndex]));
-            InputSystem.QueueDeltaStateEvent(virtualMouse.delta, new Vector2(phase.dx, phase.dy));
+            InputSystem.QueueStateEvent(virtualMouse, MouseStateFor(phase));
             Status = "Running virtual input phase " + (phaseIndex + 1) + "/" + inputPhases.Length;
         }
         private static void SequenceTick()
@@ -416,6 +511,8 @@ namespace TutorStudy
             {
                 Guard();
                 if(!Busy || mode != "sequence") return;
+                if(measurementSession != null && measurementSession.Active)
+                    measurementSession.Sample(Time.time);
                 if(EditorApplication.timeSinceStartup - armed > SequenceTimeout)
                 {
                     FinishSequence("CANCELLED", "Timed out");
@@ -463,43 +560,133 @@ namespace TutorStudy
             InputSystem.onBeforeUpdate -= SequenceTick;
             EditorApplication.update -= Guard;
             var checks = sequenceEvidence != null ? sequenceEvidence.ToArray() : NoChecks;
-            void Cleanup(Action action)
+            if(measurementSession != null)
             {
-                try {action();}
+                try {measurementResults = measurementSession.Finish();}
                 catch(Exception e)
                 {
+                    measurementResults = new[] {new RuntimeMeasurements.Result {
+                        valid = false, error = e.GetType().Name + ": " + e.Message,
+                        detail = "Measurement finish failed: " + e.Message}};
                     status = "ERROR";
-                    detail += " cleanup: " + e.GetType().Name;
+                    detail += "; measurement: " + e.GetType().Name;
+                }
+                measurementSession = null;
+            }
+            var cleanupItems = new List<CleanupItem>();
+            void AddItem(string name, bool restored, string note)
+            {
+                cleanupItems.Add(new CleanupItem {
+                    name = name, restored = restored, status = restored ? "restored" : "failed",
+                    detail = note ?? ""
+                });
+                if(!restored)
+                {
+                    status = "ERROR";
+                    if(!string.IsNullOrEmpty(detail)) detail += "; ";
+                    detail += "cleanup: " + name;
                 }
             }
-            Cleanup(() => {
-                if(original == null) return;
-                if(!original.All(d => d != null && d.added))
-                {
-                    detail += "; original input devices unavailable";
-                    return;
-                }
-                if(player && player.isActiveAndEnabled) player.SwitchCurrentControlScheme(scheme, original);
-                else detail += "; player unavailable to restore control scheme";
-            });
-            Cleanup(() => {if(virtualKeys != null && virtualKeys.added) InputSystem.RemoveDevice(virtualKeys);});
-            Cleanup(() => {if(virtualMouse != null && virtualMouse.added) InputSystem.RemoveDevice(virtualMouse);});
-            Cleanup(() =>
+            void Attempt(string name, Action action, Func<bool> verify, Func<string> success, Func<string> failure)
             {
-                try {if(temporarySettings != null) InputSystem.settings = originalSettings;}
+                try
+                {
+                    action?.Invoke();
+                    bool ok = verify != null && verify();
+                    string note;
+                    if(ok) note = success != null ? success() : "Restored.";
+                    else
+                    {
+                        try {note = failure != null ? failure() : "Restoration failed.";}
+                        catch(Exception e) {note = "Restoration failed: " + e.GetType().Name;}
+                    }
+                    AddItem(name, ok, note);
+                }
+                catch(Exception e)
+                {
+                    AddItem(name, false, e.GetType().Name + ": " + e.Message);
+                }
+            }
+            var cleanupPlayer = player;
+            var cleanupOriginal = original;
+            var cleanupScheme = scheme;
+            var cleanupBackground = background;
+            var cleanupAutoDisabled = autoDisabled;
+            var cleanupOriginalSettings = originalSettings;
+            var cleanupFlags = originalSettingsFlags;
+            var cleanupTemp = temporarySettings;
+            var cleanupKeys = virtualKeys;
+            var cleanupMouse = virtualMouse;
+            Attempt("devices", null,
+                () => cleanupOriginal != null && cleanupOriginal.Length > 0 && cleanupOriginal.All(d => d != null && d.added),
+                () => "Original paired devices are present.",
+                () => "Original input devices are unavailable.");
+            Attempt("controlScheme", () =>
+            {
+                if(cleanupOriginal == null || !cleanupOriginal.All(d => d != null && d.added)) return;
+                if(cleanupPlayer && cleanupPlayer.isActiveAndEnabled)
+                    cleanupPlayer.SwitchCurrentControlScheme(cleanupScheme, cleanupOriginal);
+            },
+                () => cleanupPlayer != null && cleanupOriginal != null &&
+                    cleanupOriginal.All(d => d != null && d.added) &&
+                    string.Equals(cleanupPlayer.currentControlScheme, cleanupScheme, StringComparison.Ordinal) &&
+                    cleanupPlayer.devices.ToArray().SequenceEqual(cleanupOriginal),
+                () => "Original control scheme and paired devices restored.",
+                () => cleanupPlayer == null ? "Player unavailable to restore control scheme." :
+                    "Original devices unavailable or control scheme not restored.");
+            Attempt("virtualDevices", () =>
+            {
+                if(cleanupKeys != null && cleanupKeys.added)
+                {
+                    InputSystem.QueueStateEvent(cleanupKeys, new KeyboardState());
+                    InputSystem.RemoveDevice(cleanupKeys);
+                }
+                if(cleanupMouse != null && cleanupMouse.added)
+                {
+                    InputSystem.QueueStateEvent(cleanupMouse, new MouseState());
+                    InputSystem.RemoveDevice(cleanupMouse);
+                }
+            },
+                () => (cleanupKeys == null || !cleanupKeys.added) && (cleanupMouse == null || !cleanupMouse.added),
+                () => "Virtual keyboard and mouse removed.",
+                () => "Virtual input devices still present.");
+            Attempt("heldInput", null,
+                () => (cleanupKeys == null || !cleanupKeys.added) && (cleanupMouse == null || !cleanupMouse.added),
+                () => "Held virtual keys and buttons released; no temporary input devices remain.",
+                () => "Held virtual input state or temporary devices remained.");
+            Attempt("inputSettings", () =>
+            {
+                try {if(cleanupTemp != null) InputSystem.settings = cleanupOriginalSettings;}
                 finally
                 {
-                    if(originalSettings != null) originalSettings.hideFlags = originalSettingsFlags;
-                    if(temporarySettings != null)
+                    if(cleanupOriginalSettings != null) cleanupOriginalSettings.hideFlags = cleanupFlags;
+                    if(cleanupTemp != null)
                     {
-                        var temporary = temporarySettings;
-                        temporarySettings = null;
-                        UnityEngine.Object.DestroyImmediate(temporary);
+                        UnityEngine.Object.DestroyImmediate(cleanupTemp);
+                        cleanupTemp = null;
                     }
                 }
-            });
-            Cleanup(() => {Application.runInBackground = background;});
-            Cleanup(() => {if(player) player.neverAutoSwitchControlSchemes = autoDisabled;});
+            },
+                () => cleanupOriginalSettings != null && ReferenceEquals(InputSystem.settings, cleanupOriginalSettings),
+                () => "Original Input System settings restored.",
+                () => "Input System settings reference was not restored.");
+            Attempt("inputSettingsHideFlags", null,
+                () => cleanupOriginalSettings != null && cleanupOriginalSettings.hideFlags == cleanupFlags && cleanupTemp == null,
+                () => "Original Input System hide flags restored and temporary settings destroyed.",
+                () => "Input System hide flags not restored or temporary settings remained.");
+            Attempt("backgroundBehavior", () => {Application.runInBackground = cleanupBackground;},
+                () => Application.runInBackground == cleanupBackground,
+                () => "Original background behavior restored.",
+                () => "Background behavior not restored.");
+            Attempt("autoSwitch", () => {if(cleanupPlayer) cleanupPlayer.neverAutoSwitchControlSchemes = cleanupAutoDisabled;},
+                () => cleanupPlayer != null && cleanupPlayer.neverAutoSwitchControlSchemes == cleanupAutoDisabled,
+                () => "Original PlayerInput auto-switch setting restored.",
+                () => cleanupPlayer == null ? "Player unavailable to restore auto-switch setting." : "Auto-switch setting not restored.");
+            cleanupReport = new CleanupReport {
+                overall = cleanupItems.All(i => i.restored) ? "full" :
+                    cleanupItems.Any(i => i.restored) ? "partial" : "failed",
+                items = cleanupItems.ToArray()
+            };
             Status = status + (string.IsNullOrEmpty(detail) ? "" : " - " + detail) + " - " +
                 checks.Count(c => c.passed) + "/" + checks.Length + " checks";
             Findings = checks.Where(c => !c.passed).Select(c => c.label + ": " + c.detail).ToArray();
@@ -517,8 +704,13 @@ namespace TutorStudy
             inputPhases = null;
             inputKeys = null;
             baseline = null;
+            rotationBaseline = null;
+            phaseBaseline = null;
+            phaseBaselineRotation = null;
             phaseIndex = -1;
             mode = null;
+            measurementSession = null;
+            measurementConfigs = null;
             VirtualInput.NotifyFinished(status, detail, checks);
         }
 

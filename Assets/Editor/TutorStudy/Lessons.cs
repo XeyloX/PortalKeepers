@@ -76,6 +76,7 @@ namespace TutorStudy
         private static readonly string[] LegacyKinds={"exists","selected","active","component","enabled","trigger","position","saved"};
         private static readonly string[] Kinds=LegacyKinds.Concat(new[]{"tag","layer","parent","componentAbsent","scale","rotation","prefabInstance","script","mesh","property","asset","folder","package","inputSystem","sceneOpen","scriptAsset","inputAction","inputBinding","inputComposite","reviewCheckpoint"}).ToArray();
         private static Pack[] packs;
+        private static Pack temporary;
         private static Book book;
         private static string problem;
         private static Vector2 scroll;
@@ -220,6 +221,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         }
         public static void Reload()
         {
+            temporary=null;
             try{
                 var folder=Path.Combine(Root,"TutorialPacks","Lessons");
                 var custom=Directory.Exists(folder)?Directory.GetFiles(folder,"*.json").OrderBy(x=>x).Select(f=>JsonUtility.FromJson<Pack>(File.ReadAllText(f))).ToArray():Array.Empty<Pack>();
@@ -238,6 +240,24 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(packs==null && problem==null) Reload();
             if(problem!=null) throw new InvalidDataException(problem);
             return packs.Select(p=>p.id+" "+book.For(p).index+"/"+p.steps.Length).ToArray();
+        }
+        public static bool TemporaryActive => temporary!=null;
+        public static string SetTemporary(Pack pack)
+        {
+            Catalog();
+            if(pack==null || string.IsNullOrWhiteSpace(pack.id)) throw new ArgumentException("Temporary lesson is required.");
+            Validate(packs.Concat(new[]{pack}).ToArray());
+            temporary=pack;
+            return pack.id;
+        }
+        public static void ClearTemporary(){temporary=null;}
+        public static string Select(string id)
+        {
+            Catalog();
+            var pack=packs.FirstOrDefault(p=>p.id==id) ?? throw new ArgumentException("Unknown lesson");
+            book.selected=pack.id;
+            Save();
+            return pack.id;
         }
         public sealed class CurrentLesson
         {
@@ -283,7 +303,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         public static Check Inspect(string id,int index)
         {
             Catalog();
-            var pack=packs.FirstOrDefault(x=>x.id==id)??throw new ArgumentException("Unknown lesson");
+            var pack=(temporary!=null && temporary.id==id?temporary:null) ??
+                packs.FirstOrDefault(x=>x.id==id) ?? throw new ArgumentException("Unknown lesson");
             if(index<0 || index>=pack.steps.Length) throw new ArgumentException("Invalid step");
             return Evaluate(pack.steps[index]);
         }
