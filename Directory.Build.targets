@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Development-only Microsoft.Unity.Analyzers integration.
+    Unity-generated csproj files are never edited. Disable with
+    /p:EnableUnityTutorDevAnalyzers=false.
+  -->
+  <PropertyGroup>
+    <EnableUnityTutorDevAnalyzers Condition="'$(EnableUnityTutorDevAnalyzers)' == ''">true</EnableUnityTutorDevAnalyzers>
+    <TutorUnityAnalyzersDll Condition="'$(TutorUnityAnalyzersDll)' == '' and '$(NuGetPackageRoot)' != ''">$(NuGetPackageRoot)microsoft.unity.analyzers/1.28.0/analyzers/dotnet/cs/Microsoft.Unity.Analyzers.dll</TutorUnityAnalyzersDll>
+    <TutorUnityAnalyzersDll Condition="'$(TutorUnityAnalyzersDll)' == '' and '$(UserProfile)' != ''">$(UserProfile)/.nuget/packages/microsoft.unity.analyzers/1.28.0/analyzers/dotnet/cs/Microsoft.Unity.Analyzers.dll</TutorUnityAnalyzersDll>
+    <TutorUnityAnalyzersDll Condition="'$(TutorUnityAnalyzersDll)' == '' and '$(HOME)' != ''">$(HOME)/.nuget/packages/microsoft.unity.analyzers/1.28.0/analyzers/dotnet/cs/Microsoft.Unity.Analyzers.dll</TutorUnityAnalyzersDll>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnableUnityTutorDevAnalyzers)' == 'true' and Exists('$(TutorUnityAnalyzersDll)') and ('$(MSBuildProjectName)' == 'TutorStudy.Editor' or '$(MSBuildProjectName)' == 'TutorStudy.Input.Editor' or '$(MSBuildProjectName)' == 'UnityTutor.EditModeTests')">
+    <Analyzer Include="$(TutorUnityAnalyzersDll)" />
+  </ItemGroup>
+</Project>

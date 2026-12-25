@@ -1,0 +1,52 @@
+root = true
+
+# Development-only Microsoft.Unity.Analyzers severities.
+# The analyzer is supplied by Directory.Build.targets for local builds only and
+# is not a dependency of the distributed package or of Unity's own compiler.
+[Assets/Editor/**/*.cs]
+dotnet_diagnostic.UNT0001.severity = none
+dotnet_diagnostic.UNT0002.severity = none
+dotnet_diagnostic.UNT0003.severity = warning
+dotnet_diagnostic.UNT0004.severity = warning
+dotnet_diagnostic.UNT0005.severity = none
+dotnet_diagnostic.UNT0006.severity = warning
+dotnet_diagnostic.UNT0007.severity = warning
+dotnet_diagnostic.UNT0008.severity = warning
+dotnet_diagnostic.UNT0009.severity = warning
+dotnet_diagnostic.UNT0010.severity = warning
+dotnet_diagnostic.UNT0011.severity = warning
+dotnet_diagnostic.UNT0012.severity = warning
+dotnet_diagnostic.UNT0013.severity = warning
+dotnet_diagnostic.UNT0014.severity = warning
+dotnet_diagnostic.UNT0015.severity = warning
+dotnet_diagnostic.UNT0016.severity = warning
+dotnet_diagnostic.UNT0017.severity = none
+dotnet_diagnostic.UNT0018.severity = none
+dotnet_diagnostic.UNT0019.severity = none
+dotnet_diagnostic.UNT0020.severity = warning
+dotnet_diagnostic.UNT0021.severity = none
+dotnet_diagnostic.UNT0022.severity = none
+dotnet_diagnostic.UNT0023.severity = warning
+dotnet_diagnostic.UNT0024.severity = none
+dotnet_diagnostic.UNT0025.severity = warning
+dotnet_diagnostic.UNT0026.severity = none
+dotnet_diagnostic.UNT0027.severity = none
+dotnet_diagnostic.UNT0028.severity = none
+dotnet_diagnostic.UNT0029.severity = warning
+dotnet_diagnostic.UNT0030.severity = warning
+dotnet_diagnostic.UNT0031.severity = none
+dotnet_diagnostic.UNT0032.severity = none
+dotnet_diagnostic.UNT0033.severity = warning
+dotnet_diagnostic.UNT0034.severity = none
+dotnet_diagnostic.UNT0035.severity = none
+dotnet_diagnostic.UNT0036.severity = none
+dotnet_diagnostic.UNT0037.severity = none
+dotnet_diagnostic.UNT0038.severity = none
+dotnet_diagnostic.UNT0039.severity = warning
+dotnet_diagnostic.UNT0040.severity = warning
+dotnet_diagnostic.UNT0041.severity = none
+dotnet_diagnostic.UNT0042.severity = none
+dotnet_diagnostic.UNT0043.severity = warning
+dotnet_diagnostic.UNT0044.severity = none
+dotnet_diagnostic.UNT0045.severity = none
+dotnet_diagnostic.UNT0046.severity = none

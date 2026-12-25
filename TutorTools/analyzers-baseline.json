@@ -1,0 +1,22 @@
+{
+  "schema": "tutor-analyzers-baseline-1",
+  "analyzer": "Microsoft.Unity.Analyzers@1.28.0",
+  "note": "Dev-only baseline. Counts allow existing diagnostics and flag only newly introduced UNT warnings.",
+  "total": 18,
+  "items": [
+    {
+      "file": "Assets/Editor/TutorStudy/LessonBuilder.cs",
+      "id": "UNT0008",
+      "message": "Unity objects should not use null propagation. (https://github.com/microsoft/Microsoft.Unity.Analyzers/blob/main/doc/UNT0008.md)",
+      "severity": "warning",
+      "count": 12
+    },
+    {
+      "file": "Assets/Editor/TutorStudy/Lessons.cs",
+      "id": "UNT0008",
+      "message": "Unity objects should not use null propagation. (https://github.com/microsoft/Microsoft.Unity.Analyzers/blob/main/doc/UNT0008.md)",
+      "severity": "warning",
+      "count": 6
+    }
+  ]
+}
