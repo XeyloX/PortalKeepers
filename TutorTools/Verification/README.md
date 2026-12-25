@@ -49,3 +49,11 @@ Run node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tuto
 ## v1.5.4 coverage
 
 Stage A adds measurement validation/aggregation tests (time domains, duplicate timestamps, per-phase baselines, operators and invalid measurement failures), protocol compatibility/hash/idempotency/conflict tests, durable abandoned-request responses, auth-dependent cancellation and heartbeat/diagnostics checks. Use a clean installation in UnityTutorSandbox (Unity 6000.3.28f1, Unity MCP connected) for independent API/MCP comparison and disposable fixtures; keep Tutor150Work as the source repository, never add project dependencies to the package, and note that the sandbox is the preferred current version rather than the whole compatibility matrix.
+
+## Development analyzer gate
+
+Before running source-based verification after C# changes, run the development-only analyzer check from the repository root:
+
+    node TutorTools/check-analyzers.mjs
+
+This requires the tracked Microsoft.Unity.Analyzers restore project (TutorTools/DevAnalyzers) to be restored once into the developer NuGet cache. It rebuilds the three source-controlled development projects deterministically with analyzers enabled, compares Unity-specific UNT diagnostics with TutorTools/analyzers-baseline.json, and fails only on new diagnostics. It is not part of the distributed Unity package and does not add end-user dependencies. Pass --update-baseline only for an intentional, reviewed baseline change.
