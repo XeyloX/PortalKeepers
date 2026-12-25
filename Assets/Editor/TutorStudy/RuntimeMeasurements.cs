@@ -1,33 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace TutorStudy
 {
-    // Bounded aggregate measurements. No unbounded sample buffers and no project types.
+    // Bounded runtime measurement sampling. Samples are aggregated only; no
+    // unbounded sample list is retained or exported.
     public static class RuntimeMeasurements
     {
-        [Serializable] public class Config
-        {
-            public string kind, target, adapter, component;
-        }
-        [Serializable] public class Result
-        {
-            public string kind, target, unit, detail, error;
-            public bool valid;
-            public float minimum, maximum, average, first, last, landingTime;
-            public int transitions;
-            public Vector3 vector;
-        }
-        public interface IAdapter
-        {
-            void Start(GameObject target, Config config);
-            void Sample(float time, float deltaTime);
-            void Finish();
-            Result Result {get;}
-        }
-
         public const int MaxConfigs = 16;
         private static readonly string[] Builtin = {
             "displacement", "speed", "velocity", "peakHeight", "jumpHeight",
@@ -36,20 +18,87 @@ namespace TutorStudy
         private static readonly Dictionary<string, Func<GameObject, Config, IAdapter>> Custom =
             new Dictionary<string, Func<GameObject, Config, IAdapter>>(StringComparer.OrdinalIgnoreCase);
 
-        // Optional project adapter extension point. It is never needed for built-ins.
+        [Serializable] public class Config
+        {
+            public string kind, target, adapter, component;
+            public string timeDomain = "scaled";
+            public string timeOrigin = "jump";
+            public string dimension = "total";
+            public int phase;
+            public Vector3 up = Vector3.up;
+        }
+        [Serializable] public class Result
+        {
+            public string kind, target, unit, detail, error;
+            public bool valid;
+            public float minimum, maximum, average, first, last;
+            public float landingTime, airTime, takeoffTime;
+            public int transitions;
+            public Vector3 vector;
+            public string phase, timeDomain, timeOrigin, dimension, status, reason, landingStatus;
+            public int sampleCount, frameCount;
+            public float requestedDuration, actualDuration, simulatedDuration, realDuration;
+            public float minimumInterval, maximumInterval, averageInterval, firstTimestamp, lastTimestamp;
+            public bool wasAirborne, landed, neverAirborne;
+            public float cumulativeRotation, netRotation;
+            public float speedHorizontalMaximum, speedVerticalMaximum, speedTotalMaximum;
+            public Vector3 peakVelocity;
+        }
+        [Serializable] public struct Clock
+        {
+            public float scaled, unscaled, fixedTime, real;
+            public int frame;
+            public static Clock All(float t, int frame = 0) => new Clock {scaled = t, unscaled = t, fixedTime = t, real = t, frame = frame};
+        }
+        public interface IAdapter
+        {
+            void Start(GameObject target, Config config);
+            void Sample(float time, float deltaTime);
+            void Finish();
+            Result Result {get;}
+        }
+        public interface ITimedAdapter : IAdapter
+        {
+            void Start(GameObject target, Config config, float startTime);
+            void Finish(float endTime);
+        }
+
         public static void RegisterAdapter(string name, Func<GameObject, Config, IAdapter> factory)
         {
-            if(string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Adapter name is required.");
+            if(string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Adapter name is required");
             if(factory == null) throw new ArgumentNullException(nameof(factory));
             Custom[name.Trim()] = factory;
         }
         public static bool UnregisterAdapter(string name) =>
             !string.IsNullOrWhiteSpace(name) && Custom.Remove(name.Trim());
-
         public static bool IsBuiltin(string kind) =>
-            !string.IsNullOrWhiteSpace(kind) &&
-            Array.Exists(Builtin, x => string.Equals(x, kind.Trim(), StringComparison.OrdinalIgnoreCase));
-
+            !string.IsNullOrWhiteSpace(kind) && Builtin.Any(b => string.Equals(b, kind.Trim(), StringComparison.OrdinalIgnoreCase));
+        public static bool HasAdapter(string name) =>
+            !string.IsNullOrWhiteSpace(name) && (Custom.ContainsKey(name.Trim()) || IsBuiltin(name));
+        private static string NormalizeDomain(string domain)
+        {
+            string d = (domain ?? "").Trim().ToLowerInvariant();
+            if(d == "" || d == "scaled" || d == "simulation") return "scaled";
+            if(d == "unscaled" || d == "realtime" || d == "real") return "real";
+            if(d == "fixed" || d == "fixedtime") return "fixed";
+            throw new ArgumentException("Unknown measurement timeDomain: " + domain);
+        }
+        private static string NormalizeOrigin(string origin)
+        {
+            string o = (origin ?? "").Trim().ToLowerInvariant();
+            if(o == "" || o == "jump") return "jump";
+            if(o == "sequence") return "sequence";
+            if(o == "phase") return "phase";
+            throw new ArgumentException("Unknown measurement timeOrigin: " + origin);
+        }
+        private static string NormalizeDimension(string dimension)
+        {
+            string d = (dimension ?? "").Trim().ToLowerInvariant();
+            if(d == "" || d == "total" || d == "magnitude") return "total";
+            if(d == "horizontal") return "horizontal";
+            if(d == "vertical") return "vertical";
+            throw new ArgumentException("Unknown measurement dimension: " + dimension);
+        }
         public static void Validate(Config[] configs)
         {
             if(configs == null) return;
@@ -57,344 +106,643 @@ namespace TutorStudy
                 throw new ArgumentException("Expected 1-16 runtime measurements");
             foreach(var c in configs)
             {
-                if(c == null || string.IsNullOrWhiteSpace(c.kind))
-                    throw new ArgumentException("Runtime measurement kind is required.");
-                string adapter = string.IsNullOrWhiteSpace(c.adapter) ? c.kind.Trim() : c.adapter.Trim();
-                if(!IsBuiltin(adapter) && !Custom.ContainsKey(adapter))
-                    throw new ArgumentException("Unknown runtime measurement kind or adapter: " + adapter);
-                if(c.target != null && c.target.Length > 256)
-                    throw new ArgumentException("Invalid measurement target");
+                if(c == null) throw new ArgumentException("Measurement config is required");
+                string adapter = (c.adapter ?? "").Trim();
+                string kind = (c.kind ?? "").Trim();
+                if(adapter.Length > 0)
+                {
+                    if(!Custom.ContainsKey(adapter))
+                        throw new ArgumentException("Unknown measurement adapter: " + adapter);
+                }
+                else if(kind.Length == 0 || (!IsBuiltin(kind) && !Custom.ContainsKey(kind)))
+                    throw new ArgumentException("Unknown measurement kind: " + c.kind);
+                NormalizeDomain(c.timeDomain);
+                NormalizeOrigin(c.timeOrigin);
+                NormalizeDimension(c.dimension);
+                if(c.phase < 0 || c.phase > 100) throw new ArgumentException("Measurement phase must be between 0 and 100");
+                if(!Finite(c.up.x) || !Finite(c.up.y) || !Finite(c.up.z))
+                    throw new ArgumentException("Measurement up vector must be finite");
             }
         }
-
-        public sealed class Session
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        private static Vector3 Up(Config c) => c != null && c.up.sqrMagnitude > 1e-12f ? c.up.normalized : Vector3.up;
+        private static bool IsGrounded(GameObject target, string component)
         {
-            private readonly List<IAdapter> adapters = new List<IAdapter>();
-            private float lastTime;
-            private bool started;
-            public bool Active {get;private set;}
-            public Result[] Results {get;private set;} = Array.Empty<Result>();
-
-            public void Start(Config[] configs, GameObject defaultTarget, float now)
+            if(target == null) return false;
+            if(!string.IsNullOrWhiteSpace(component))
             {
-                adapters.Clear();
-                Results = Array.Empty<Result>();
-                Active = false;
-                if(configs == null || configs.Length == 0) return;
-                Validate(configs);
-                foreach(var config in configs)
-                {
-                    GameObject go = string.IsNullOrWhiteSpace(config.target) ? defaultTarget : RuntimeChecks.Resolve(config.target);
-                    if(!go) throw new ArgumentException("Measurement target is missing: " + config.target);
-                    string adapter = string.IsNullOrWhiteSpace(config.adapter) ? config.kind.Trim() : config.adapter.Trim();
-                    IAdapter instance;
-                    if(Custom.TryGetValue(adapter, out var factory))
-                        instance = factory(go, config) ?? throw new InvalidOperationException("Measurement adapter returned null: " + adapter);
-                    else instance = CreateBuiltin(adapter);
-                    instance.Start(go, config);
-                    adapters.Add(instance);
-                }
-                lastTime = now;
-                started = true;
-                Active = adapters.Count > 0;
+                var ccNamed = target.GetComponents<Component>().FirstOrDefault(x => x != null &&
+                    (string.Equals(x.GetType().Name, component, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(x.GetType().FullName, component, StringComparison.OrdinalIgnoreCase)));
+                if(ccNamed is CharacterController ccNamedController) return ccNamedController.isGrounded;
+                if(ccNamed is Collider cNamed) return cNamed.enabled && GroundedByRay(target, cNamed);
             }
-
-            public void Sample(float now)
-            {
-                if(!Active || !started) return;
-                float dt = Mathf.Max(0, now - lastTime);
-                lastTime = now;
-                foreach(var a in adapters)
-                {
-                    try {a.Sample(now, dt);}
-                    catch(Exception e) {Debug.LogWarning("Tutor measurement sample failed: " + e.GetType().Name);}
-                }
-            }
-
-            public Result[] Finish()
-            {
-                if(!Active)
-                {
-                    Active = false;
-                    return Results;
-                }
-                Active = false;
-                var list = new List<Result>();
-                foreach(var a in adapters)
-                {
-                    try
-                    {
-                        a.Finish();
-                        var r = a.Result ?? new Result {valid = false, error = "Adapter returned no result"};
-                        list.Add(r);
-                    }
-                    catch(Exception e)
-                    {
-                        list.Add(new Result {valid = false, error = e.GetType().Name + ": " + e.Message, detail = "Measurement failed: " + e.Message});
-                    }
-                }
-                Results = list.ToArray();
-                adapters.Clear();
-                return Results;
-            }
-
-            private static IAdapter CreateBuiltin(string kind)
-            {
-                switch(kind.ToLowerInvariant())
-                {
-                    case "displacement": return new DisplacementAdapter();
-                    case "speed": return new SpeedAdapter();
-                    case "velocity": return new VelocityAdapter();
-                    case "peakheight":
-                    case "jumpheight": return new HeightAdapter(kind.ToLowerInvariant() == "jumpheight");
-                    case "grounding":
-                    case "groundedtransitions":
-                    case "landingtime": return new GroundingAdapter(kind.ToLowerInvariant() == "landingtime");
-                    case "rotation": return new RotationAdapter();
-                    default: throw new ArgumentException("Unknown runtime measurement kind: " + kind);
-                }
-            }
+            var cc = target.GetComponent<CharacterController>();
+            if(cc != null) return cc.enabled && cc.isGrounded;
+            var collider = target.GetComponent<Collider>();
+            if(collider != null) return collider.enabled && GroundedByRay(target, collider);
+            var body = target.GetComponent<Rigidbody>();
+            if(body != null) return body.linearVelocity.y <= .05f && GroundedByRay(target, null);
+            return false;
         }
-
-        public static bool IsGrounded(GameObject go)
+        private static bool GroundedByRay(GameObject target, Collider collider)
         {
-            if(!go || !go.activeInHierarchy) return false;
-            var cc = go.GetComponent<CharacterController>();
-            if(cc) return cc.enabled && cc.isGrounded;
-            var collider = go.GetComponentInChildren<Collider>();
-            if(collider && collider.enabled)
+            float distance = .15f;
+            Vector3 origin = target.transform.position;
+            if(collider != null)
             {
                 var bounds = collider.bounds;
-                float distance = bounds.extents.y + .08f;
-                var hits = Physics.RaycastAll(bounds.center, Vector3.down, distance, ~0, QueryTriggerInteraction.Ignore);
-                foreach(var hit in hits)
-                {
-                    if(!hit.collider || hit.collider.gameObject == go ||
-                       hit.collider.transform.IsChildOf(go.transform)) continue;
-                    return true;
-                }
+                origin = bounds.center;
+                distance = bounds.extents.y + .12f;
             }
-            var body = go.GetComponent<Rigidbody>();
-            return body && !body.isKinematic && body.linearVelocity.y <= .05f &&
-                Physics.Raycast(go.transform.position, Vector3.down, .12f, ~0, QueryTriggerInteraction.Ignore);
+            return Physics.Raycast(origin, Vector3.down, distance, ~0, QueryTriggerInteraction.Ignore);
         }
-
-        private static Result Base(Config c, string unit) =>
-            new Result {kind = c.kind, target = c.target ?? "", unit = unit, valid = true};
-
-        private sealed class DisplacementAdapter : IAdapter
+        private static IAdapter Create(Config c, GameObject target)
         {
-            private GameObject target;
-            private Config config;
+            string adapter = (c.adapter ?? "").Trim();
+            string kind = (c.kind ?? "").Trim();
+            if(adapter.Length > 0 && Custom.TryGetValue(adapter, out var factory)) return factory(target, c);
+            if(kind.Length > 0 && Custom.TryGetValue(kind, out factory)) return factory(target, c);
+            switch(kind.ToLowerInvariant())
+            {
+                case "displacement": return new DisplacementAdapter();
+                case "speed": return new SpeedAdapter();
+                case "velocity": return new VelocityAdapter();
+                case "peakheight":
+                case "jumpheight": return new HeightAdapter();
+                case "grounding":
+                case "groundedtransitions": return new GroundingAdapter();
+                case "landingtime": return new LandingTimeAdapter();
+                case "rotation": return new RotationAdapter();
+                default: throw new ArgumentException("Unknown measurement kind: " + kind);
+            }
+        }
+        private abstract class TimedAdapter : ITimedAdapter
+        {
+            protected GameObject target;
+            protected Config config;
+            protected float startTime, elapsed;
+            protected Result result = new Result();
+            public Result Result => result;
+            public void Start(GameObject target, Config config) => Start(target, config, 0f);
+            public void Finish() => Finish(0f);
+            public abstract void Start(GameObject target, Config config, float startTime);
+            public abstract void Sample(float time, float deltaTime);
+            public abstract void Finish(float endTime);
+            protected void Begin(GameObject target, Config config, float startTime)
+            {
+                this.target = target; this.config = config; this.startTime = startTime;
+                result = new Result {kind = config.kind, target = target != null ? target.name : config.target,
+                    unit = "", valid = target != null, detail = target != null ? "" : "Target was not found"};
+                if(target == null) {result.valid = false; result.error = "Target was not found"; result.reason = result.error;}
+            }
+        }
+        private sealed class DisplacementAdapter : TimedAdapter
+        {
             private Vector3 start;
-            private float peak;
-            public Result Result {get;private set;}
-            public void Start(GameObject target, Config config)
+            private float max;
+            public override void Start(GameObject go, Config c, float t)
             {
-                this.target = target; this.config = config;
-                start = target.transform.position;
-                peak = 0;
-                Result = null;
+                Begin(go, c, t);
+                if(go == null) return;
+                start = go.transform.position; result.unit = "m"; result.kind = c.kind;
             }
-            public void Sample(float time, float dt)
+            public override void Sample(float time, float dt)
             {
-                if(!target) return;
-                peak = Mathf.Max(peak, Vector3.Distance(start, target.transform.position));
+                if(target == null) return;
+                Vector3 delta = target.transform.position - start;
+                float distance = delta.magnitude;
+                max = Mathf.Max(max, distance);
+                result.vector = delta;
+                result.minimum = Mathf.Min(result.minimum, distance);
+                result.maximum = max; result.first = 0f; result.last = distance;
+                result.average = time > startTime ? distance / (time - startTime) : result.average;
+                result.detail = "Max displacement " + max.ToString("F3", CultureInfo.InvariantCulture) + " m";
+                elapsed = time - startTime;
             }
-            public void Finish()
+            public override void Finish(float endTime) { result.last = target != null ? (target.transform.position - start).magnitude : result.last;
+                result.vector = target != null ? target.transform.position - start : result.vector; }
+        }
+        private class SpeedAdapter : TimedAdapter
+        {
+            protected Vector3 lastPosition;
+            protected float elapsedSamples, sumSpeed, maxSpeed, maxHorizontal, maxVertical, maxTotal;
+            protected int samples;
+            protected Vector3 lastVelocity, peakVelocity;
+            protected bool initialized;
+            public override void Start(GameObject go, Config c, float t)
             {
-                float last = target ? Vector3.Distance(start, target.transform.position) : peak;
-                Result = Base(config, "m");
-                Result.minimum = 0;
-                Result.maximum = peak;
-                Result.last = last;
-                Result.vector = target ? target.transform.position - start : Vector3.zero;
-                Result.detail = "displacement peak " + peak.ToString("F3") + " m, final " + last.ToString("F3") + " m";
+                Begin(go, c, t);
+                if(go == null) return;
+                lastPosition = go.transform.position; result.unit = "m/s"; result.kind = c.kind;
+                result.minimum = 0f;
+            }
+            public override void Sample(float time, float dt)
+            {
+                if(target == null || dt <= 1e-6f) return;
+                Vector3 position = target.transform.position;
+                Vector3 velocity = (position - lastPosition) / dt;
+                lastPosition = position;
+                Vector3 up = Up(config);
+                float vertical = Mathf.Abs(Vector3.Dot(velocity, up));
+                float total = velocity.magnitude;
+                float horizontal = (velocity - Vector3.Project(velocity, up)).magnitude;
+                samples++;
+                sumSpeed += total; elapsedSamples += dt;
+                if(total > maxTotal) {maxTotal = total; peakVelocity = velocity;}
+                if(horizontal > maxHorizontal) maxHorizontal = horizontal;
+                if(vertical > maxVertical) maxVertical = vertical;
+                lastVelocity = velocity;
+                result.speedHorizontalMaximum = maxHorizontal;
+                result.speedVerticalMaximum = maxVertical;
+                result.speedTotalMaximum = maxTotal;
+                result.peakVelocity = peakVelocity;
+                result.vector = lastVelocity;
+                string dimension = NormalizeDimension(config.dimension);
+                float selected = dimension == "horizontal" ? maxHorizontal : dimension == "vertical" ? maxVertical : maxTotal;
+                result.dimension = dimension;
+                result.maximum = selected;
+                result.minimum = Mathf.Min(result.minimum, selected);
+                result.average = samples > 0 ? sumSpeed / samples : 0f;
+                result.first = result.average;
+                result.last = dimension == "horizontal" ? (lastVelocity - Vector3.Project(lastVelocity, up)).magnitude :
+                    dimension == "vertical" ? Mathf.Abs(Vector3.Dot(lastVelocity, up)) : lastVelocity.magnitude;
+                result.detail = dimension + " peak speed " + selected.ToString("F3", CultureInfo.InvariantCulture) + " m/s";
+                elapsed = time - startTime;
+            }
+            public override void Finish(float endTime)
+            {
+                result.speedHorizontalMaximum = maxHorizontal;
+                result.speedVerticalMaximum = maxVertical;
+                result.speedTotalMaximum = maxTotal;
+                result.peakVelocity = peakVelocity;
+                result.vector = lastVelocity;
+                result.maximum = NormalizeDimension(config?.dimension) == "horizontal" ? maxHorizontal :
+                    NormalizeDimension(config?.dimension) == "vertical" ? maxVertical : maxTotal;
             }
         }
-        private sealed class SpeedAdapter : IAdapter
+        private sealed class VelocityAdapter : SpeedAdapter
         {
-            private GameObject target;
-            private Config config;
-            private Vector3 lastPos;
-            private float total, elapsed, peak, lastSpeed;
-            public Result Result {get;private set;}
-            public void Start(GameObject target, Config config)
+            public override void Start(GameObject go, Config c, float t)
             {
-                this.target = target; this.config = config;
-                lastPos = target.transform.position; total = elapsed = peak = lastSpeed = 0;
-                Result = null;
+                base.Start(go, c, t);
+                if(result != null) {result.unit = "m/s"; result.kind = c.kind;}
             }
-            public void Sample(float time, float dt)
+            public override void Sample(float time, float dt)
             {
-                if(!target) return;
-                var pos = target.transform.position;
-                float distance = Vector3.Distance(pos, lastPos);
-                lastPos = pos;
-                total += distance;
-                elapsed += Mathf.Max(0, dt);
-                lastSpeed = dt > .00001f ? distance / dt : 0;
-                peak = Mathf.Max(peak, lastSpeed);
-            }
-            public void Finish()
-            {
-                Result = Base(config, "m/s");
-                Result.minimum = 0;
-                Result.maximum = peak;
-                Result.average = elapsed > .00001f ? total / elapsed : 0;
-                Result.last = lastSpeed;
-                Result.detail = "speed peak " + peak.ToString("F2") + " m/s, average " + Result.average.ToString("F2") + " m/s";
+                base.Sample(time, dt);
+                result.detail = NormalizeDimension(config.dimension) + " peak velocity " +
+                    result.maximum.ToString("F3", CultureInfo.InvariantCulture) + " m/s";
             }
         }
-        private sealed class VelocityAdapter : IAdapter
+        private abstract class GroundAwareAdapter : TimedAdapter
         {
-            private GameObject target;
-            private Config config;
-            private Vector3 lastPos, lastVelocity;
-            private float peak, lastSpeed;
-            public Result Result {get;private set;}
-            public void Start(GameObject target, Config config)
+            protected bool lastGrounded, haveGrounded, wasAirborne, landed;
+            protected float takeoffAbs, landingAbs;
+            protected int transitionCount;
+            protected void SampleGround(float time)
             {
-                this.target = target; this.config = config;
-                lastPos = target.transform.position; peak = lastSpeed = 0; lastVelocity = Vector3.zero;
-                Result = null;
-            }
-            public void Sample(float time, float dt)
-            {
-                if(!target) return;
-                var pos = target.transform.position;
-                if(dt > .00001f) lastVelocity = (pos - lastPos) / dt;
-                lastPos = pos;
-                lastSpeed = lastVelocity.magnitude;
-                peak = Mathf.Max(peak, lastSpeed);
-            }
-            public void Finish()
-            {
-                Result = Base(config, "m/s");
-                Result.minimum = 0;
-                Result.maximum = peak;
-                Result.last = lastSpeed;
-                Result.vector = lastVelocity;
-                Result.detail = "velocity magnitude peak " + peak.ToString("F2") + " m/s, final " + lastSpeed.ToString("F2") + " m/s";
-            }
-        }
-        private sealed class HeightAdapter : IAdapter
-        {
-            private GameObject target;
-            private Config config;
-            private float startY, peak, landing;
-            private bool airborne, landed;
-            private readonly bool jump;
-            public HeightAdapter(bool jump) {this.jump = jump;}
-            public Result Result {get;private set;}
-            public void Start(GameObject target, Config config)
-            {
-                this.target = target; this.config = config;
-                startY = target.transform.position.y; peak = 0; landing = 0;
-                airborne = !RuntimeMeasurements.IsGrounded(target); landed = false;
-                Result = null;
-            }
-            public void Sample(float time, float dt)
-            {
-                if(!target) return;
-                float height = target.transform.position.y - startY;
-                peak = Mathf.Max(peak, height);
-                bool grounded = RuntimeMeasurements.IsGrounded(target);
-                if(!airborne && !grounded) airborne = true;
-                if(airborne && grounded && peak > .001f && !landed)
+                bool grounded = IsGrounded(target, config.component);
+                if(!haveGrounded)
                 {
-                    landed = true;
-                    landing = time;
+                    haveGrounded = true; lastGrounded = grounded;
+                    result.wasAirborne = !grounded; result.landed = grounded;
+                    result.neverAirborne = grounded;
+                    if(!grounded) {wasAirborne = true; takeoffAbs = time;}
                 }
-            }
-            public void Finish()
-            {
-                Result = Base(config, "m");
-                Result.minimum = 0;
-                Result.maximum = peak;
-                Result.last = peak;
-                Result.landingTime = landing;
-                Result.detail = (jump ? "jump peak height " : "peak height ") + peak.ToString("F3") + " m" +
-                    (landed ? ", landed at " + landing.ToString("F2") + " s" : "");
-            }
-        }
-        private sealed class GroundingAdapter : IAdapter
-        {
-            private GameObject target;
-            private Config config;
-            private readonly bool landingOnly;
-            private bool grounded, sawAirborne, landed;
-            private float landing;
-            private int transitions;
-            public GroundingAdapter(bool landingOnly) {this.landingOnly = landingOnly;}
-            public Result Result {get;private set;}
-            public void Start(GameObject target, Config config)
-            {
-                this.target = target; this.config = config;
-                grounded = RuntimeMeasurements.IsGrounded(target);
-                sawAirborne = !grounded; landed = false; landing = 0; transitions = 0;
-                Result = null;
-            }
-            public void Sample(float time, float dt)
-            {
-                if(!target) return;
-                bool now = RuntimeMeasurements.IsGrounded(target);
-                if(now != grounded)
+                else if(grounded != lastGrounded)
                 {
-                    transitions++;
-                    if(!now) sawAirborne = true;
-                    else if(sawAirborne && !landed)
+                    transitionCount++;
+                    if(!grounded)
                     {
-                        landed = true;
-                        landing = time;
+                        if(!wasAirborne) takeoffAbs = time;
+                        wasAirborne = true;
                     }
-                    grounded = now;
+                    else if(wasAirborne && !landed)
+                    {
+                        landed = true; landingAbs = time;
+                    }
+                    lastGrounded = grounded;
+                }
+                result.transitions = transitionCount;
+                result.wasAirborne = wasAirborne;
+                result.landed = landed;
+                result.neverAirborne = !wasAirborne;
+                if(landed && wasAirborne)
+                {
+                    result.airTime = Mathf.Max(0, landingAbs - takeoffAbs);
+                    string origin = NormalizeOrigin(config.timeOrigin);
+                    result.timeOrigin = origin;
+                    float originTime = origin == "sequence" || origin == "phase" ? startTime : takeoffAbs;
+                    result.takeoffTime = origin == "jump" ? 0f : Mathf.Max(0, takeoffAbs - originTime);
+                    result.landingTime = origin == "jump" ? result.airTime : Mathf.Max(0, landingAbs - originTime);
+                    result.maximum = result.landingTime;
+                    result.last = result.airTime;
+                    result.landingStatus = "landed";
+                }
+                else if(!wasAirborne)
+                {
+                    result.landingStatus = "neverAirborne";
+                    result.maximum = 0f; result.last = 0f; result.landingTime = 0f;
+                }
+                else if(!landed)
+                {
+                    result.landingStatus = "notLanded";
+                    result.landingTime = 0f;
                 }
             }
-            public void Finish()
+            protected void FinishGround(bool landingRequired)
             {
-                Result = Base(config, landingOnly ? "s" : "transitions");
-                Result.minimum = 0;
-                Result.maximum = transitions;
-                Result.last = grounded ? 1 : 0;
-                Result.transitions = transitions;
-                Result.landingTime = landing;
-                Result.detail = landingOnly
-                    ? "landing time " + landing.ToString("F2") + " s"
-                    : "grounding transitions " + transitions + ", landed at " + landing.ToString("F2") + " s";
+                result.transitions = transitionCount;
+                if(landingRequired && !landed)
+                {
+                    result.valid = false;
+                    result.status = wasAirborne ? "notLanded" : "neverAirborne";
+                    result.reason = wasAirborne ? "Landing was not observed before measurement ended." : "No takeoff was observed.";
+                    result.error = result.reason;
+                    result.detail = result.reason;
+                }
+                else if(landed)
+                {
+                    result.valid = true; result.status = "landed";
+                }
+                else
+                {
+                    result.valid = true; result.status = "neverAirborne";
+                }
             }
         }
-        private sealed class RotationAdapter : IAdapter
+        private sealed class HeightAdapter : GroundAwareAdapter
         {
-            private GameObject target;
-            private Config config;
-            private Quaternion start, last;
-            private float total, peak;
-            public Result Result {get;private set;}
-            public void Start(GameObject target, Config config)
+            private Vector3 startPosition;
+            private float maxHeight;
+            public override void Start(GameObject go, Config c, float t)
             {
-                this.target = target; this.config = config;
-                start = last = target.transform.rotation; total = peak = 0;
-                Result = null;
+                Begin(go, c, t);
+                if(go == null) return;
+                startPosition = go.transform.position; result.unit = "m"; result.kind = c.kind;
+                lastGrounded = IsGrounded(go, c.component); haveGrounded = true;
+                result.neverAirborne = lastGrounded; result.landed = lastGrounded;
+                if(!lastGrounded) {wasAirborne = true; takeoffAbs = t;}
             }
-            public void Sample(float time, float dt)
+            public override void Sample(float time, float dt)
             {
-                if(!target) return;
-                var now = target.transform.rotation;
-                float step = Quaternion.Angle(last, now);
-                total += step;
-                peak = Mathf.Max(peak, step);
-                last = now;
+                if(target == null) return;
+                Vector3 up = Up(config);
+                float height = Vector3.Dot(target.transform.position - startPosition, up);
+                maxHeight = Mathf.Max(maxHeight, height);
+                result.minimum = Mathf.Min(result.minimum, height);
+                result.maximum = maxHeight; result.first = 0f; result.last = height;
+                result.average = (time > startTime) ? maxHeight / (time - startTime) : result.average;
+                result.detail = "Peak height " + maxHeight.ToString("F3", CultureInfo.InvariantCulture) + " m";
+                elapsed = time - startTime;
+                SampleGround(time);
             }
-            public void Finish()
+            public override void Finish(float endTime)
             {
-                float final = target ? Quaternion.Angle(start, target.transform.rotation) : 0;
-                Result = Base(config, "deg");
-                Result.minimum = 0;
-                Result.maximum = total;
-                Result.average = peak;
-                Result.last = final;
-                Result.detail = "rotation total " + total.ToString("F1") + " deg, final delta " + final.ToString("F1") + " deg";
+                result.maximum = maxHeight;
+                FinishGround(false);
+                if(!result.valid) result.valid = true; // height remains a valid measurement even without a landing
+            }
+        }
+        private sealed class GroundingAdapter : GroundAwareAdapter
+        {
+            private int sampleCount;
+            public override void Start(GameObject go, Config c, float t)
+            {
+                Begin(go, c, t);
+                if(go == null) return;
+                result.unit = "transitions"; result.kind = c.kind;
+                lastGrounded = IsGrounded(go, c.component); haveGrounded = true;
+                result.neverAirborne = lastGrounded; result.landed = lastGrounded;
+                if(!lastGrounded) {wasAirborne = true; takeoffAbs = t;}
+            }
+            public override void Sample(float time, float dt) { if(target == null) return; sampleCount++; SampleGround(time); result.detail = transitionCount + " grounding transition(s)"; elapsed = time - startTime; }
+            public override void Finish(float endTime) { result.transitions = transitionCount; result.maximum = transitionCount; result.last = lastGrounded ? 1f : 0f; result.first = lastGrounded ? 1f : 0f; FinishGround(false); }
+        }
+        private sealed class LandingTimeAdapter : GroundAwareAdapter
+        {
+            public override void Start(GameObject go, Config c, float t)
+            {
+                Begin(go, c, t);
+                if(go == null) return;
+                result.unit = "s"; result.kind = c.kind;
+                lastGrounded = IsGrounded(go, c.component); haveGrounded = true;
+                result.neverAirborne = lastGrounded; result.landed = lastGrounded;
+                if(!lastGrounded) {wasAirborne = true; takeoffAbs = t;}
+            }
+            public override void Sample(float time, float dt)
+            {
+                if(target == null) return;
+                SampleGround(time);
+                result.detail = landed ? "Air time " + result.airTime.ToString("F3", CultureInfo.InvariantCulture) + " s" :
+                    (wasAirborne ? "Not yet landed" : "No takeoff observed");
+                elapsed = time - startTime;
+            }
+            public override void Finish(float endTime)
+            {
+                if(!landed) { result.valid = false; FinishGround(true); return; }
+                FinishGround(true);
+                result.valid = true;
+            }
+        }
+        private sealed class RotationAdapter : TimedAdapter
+        {
+            private Quaternion startRotation, lastRotation;
+            private float cumulative, maxNet, angularSpeedMaximum;
+            private bool initialized;
+            public override void Start(GameObject go, Config c, float t)
+            {
+                Begin(go, c, t);
+                if(go == null) return;
+                startRotation = lastRotation = go.transform.rotation;
+                result.unit = "degrees"; result.kind = c.kind;
+            }
+            public override void Sample(float time, float dt)
+            {
+                if(target == null) return;
+                Quaternion current = target.transform.rotation;
+                float stepAngle = Quaternion.Angle(lastRotation, current);
+                cumulative += stepAngle;
+                float net = Quaternion.Angle(startRotation, current);
+                maxNet = Mathf.Max(maxNet, net);
+                if(dt > 1e-6f) angularSpeedMaximum = Mathf.Max(angularSpeedMaximum, stepAngle / dt);
+                lastRotation = current;
+                result.cumulativeRotation = cumulative;
+                result.netRotation = net;
+                result.maximum = cumulative;
+                result.last = net;
+                result.average = angularSpeedMaximum;
+                result.minimum = 0f;
+                result.first = 0f;
+                result.detail = "Cumulative " + cumulative.ToString("F2", CultureInfo.InvariantCulture) +
+                    " deg; net " + net.ToString("F2", CultureInfo.InvariantCulture) + " deg";
+                elapsed = time - startTime;
+            }
+            public override void Finish(float endTime)
+            {
+                result.cumulativeRotation = cumulative;
+                result.netRotation = target != null ? Quaternion.Angle(startRotation, target.transform.rotation) : result.netRotation;
+                result.maximum = cumulative;
+                result.last = result.netRotation;
+            }
+        }
+
+        private sealed class Entry
+        {
+            public Config config;
+            public IAdapter adapter;
+            public bool started, finished;
+            public float startTime, lastTime, minInterval, maxInterval, intervalSum, firstSampleTime, lastSampleTime;
+            public int sampleCount, startFrame, lastFrame;
+            public Clock startClock, lastClock;
+            public float requestedDuration;
+            public string phaseLabel;
+            public Result lastResult;
+        }
+        public sealed class Session
+        {
+            private readonly List<Entry> entries = new List<Entry>();
+            private bool started, finished;
+            private float requestedDuration;
+            private Clock startClock, lastClock;
+            private Result[] finalResults = Array.Empty<Result>();
+            public bool Active => started && !finished;
+            public Result[] Results
+            {
+                get
+                {
+                    if(finished) return finalResults ?? Array.Empty<Result>();
+                    if(!started) return Array.Empty<Result>();
+                    return entries.Select(CurrentResult).ToArray();
+                }
+            }
+            private GameObject defaultTarget;
+        public void Start(Config[] configs, GameObject defaultTarget, float now) =>
+                Start(configs, defaultTarget, Clock.All(now), 0f);
+            public void Start(Config[] configs, GameObject defaultTarget, Clock clock, float requested = 0f)
+            {
+                Validate(configs);
+                entries.Clear(); finalResults = Array.Empty<Result>();
+                started = true; finished = false;
+                requestedDuration = requested;
+                startClock = lastClock = clock;
+                foreach(var config in configs)
+                {
+                    GameObject target = null;
+                    string targetName = config.target;
+                    if(string.IsNullOrWhiteSpace(targetName) && defaultTarget != null)
+                    {
+                        target = defaultTarget; targetName = defaultTarget.name;
+                    }
+                    else
+                    {
+                        try { target = RuntimeChecks.Resolve(targetName); }
+                        catch { target = null; }
+                    }
+                    IAdapter adapter = null;
+                    string adapterError = null;
+                    try { adapter = Create(config, target); }
+                    catch(Exception e) { adapterError = e.Message; }
+                    var entry = new Entry {config = config, adapter = adapter, phaseLabel = config.phase > 0 ? "phase " + config.phase : "sequence",
+                        requestedDuration = config.phase > 0 ? 0f : requested};
+                    if(adapter == null)
+                    {
+                        entry.finished = true;
+                        entry.lastResult = new Result {kind = config.kind, target = targetName, valid = false,
+                            error = adapterError ?? "Unknown measurement kind", reason = adapterError ?? "Unknown measurement kind",
+                            status = "invalid", timeDomain = config.timeDomain, timeOrigin = config.timeOrigin,
+                            dimension = config.dimension, phase = entry.phaseLabel};
+                    }
+                    entries.Add(entry);
+                    if(config.phase <= 0 && adapter != null) StartEntry(entry, target, clock);
+                }
+            }
+            private void StartEntry(Entry e, GameObject target, Clock clock)
+            {
+                if(e.started || e.finished) return;
+                e.startClock = e.lastClock = clock;
+                e.startFrame = e.lastFrame = clock.frame;
+                e.startTime = e.lastTime = e.firstSampleTime = e.lastSampleTime = Select(clock, e.config.timeDomain);
+                e.minInterval = float.MaxValue; e.maxInterval = 0f; e.intervalSum = 0f;
+                e.sampleCount = 0;
+                try
+                {
+                    if(e.adapter is ITimedAdapter timed) timed.Start(target, e.config, e.startTime);
+                    else e.adapter.Start(target, e.config);
+                    e.started = true;
+                    e.lastResult = e.adapter.Result;
+                }
+                catch(Exception ex)
+                {
+                    e.started = true; e.finished = true;
+                    e.lastResult = new Result {kind = e.config.kind, target = target != null ? target.name : e.config.target,
+                        valid = false, error = ex.Message, reason = ex.Message, status = "invalid"};
+                }
+            }
+            public void BeginPhase(int phaseNumber, string label, Clock clock, float phaseDuration = 0f)
+            {
+                if(!started || finished) return;
+                lastClock = clock;
+                foreach(var e in entries)
+                {
+                    if(e.config.phase == phaseNumber && !e.started && !e.finished)
+                    {
+                        e.phaseLabel = string.IsNullOrWhiteSpace(label) ? "phase " + phaseNumber : label.Trim();
+                        e.requestedDuration = Mathf.Max(0f, phaseDuration);
+                    GameObject target = null;
+                    try { target = RuntimeChecks.Resolve(e.config.target); } catch { }
+                    if(target == null && string.IsNullOrWhiteSpace(e.config.target)) target = defaultTarget;
+                    StartEntry(e, target, clock);
+                    }
+                }
+            }
+            public void EndPhase(int phaseNumber, Clock clock)
+            {
+                if(!started || finished) return;
+                lastClock = clock;
+                foreach(var e in entries)
+                {
+                    if(e.config.phase != phaseNumber || !e.started || e.finished) continue;
+                    SampleEntry(e, null, clock);
+                    try
+                    {
+                        if(e.adapter is ITimedAdapter timed) timed.Finish(Select(clock, e.config.timeDomain));
+                        else e.adapter.Finish();
+                    }
+                    catch(Exception ex) { e.lastResult = Invalid(e, ex.Message); }
+                    e.finished = true;
+                    var result = Decorate(e);
+                    e.lastResult = result;
+                }
+            }
+            public void Sample(float now) => Sample(Clock.All(now));
+            public void Sample(Clock clock)
+            {
+                if(!started || finished) return;
+                lastClock = clock;
+                foreach(var e in entries)
+                {
+                    if(!e.started || e.finished) continue;
+                    SampleEntry(e, null, clock);
+                }
+            }
+            private void SampleEntry(Entry e, object unused, Clock clock)
+            {
+                float now = Select(clock, e.config.timeDomain);
+                if(now <= e.lastTime + 1e-6f) return;
+                float dt = now - e.lastTime;
+                try { e.adapter.Sample(now, dt); }
+                catch(Exception ex) { e.lastResult = Invalid(e, ex.Message); return; }
+                e.sampleCount++;
+                if(e.sampleCount == 1) e.firstSampleTime = now;
+                e.lastSampleTime = now;
+                e.lastTime = now;
+                e.lastFrame = clock.frame;
+                e.lastClock = clock;
+                e.minInterval = Mathf.Min(e.minInterval, dt);
+                e.maxInterval = Mathf.Max(e.maxInterval, dt);
+                e.intervalSum += dt;
+                e.lastResult = e.adapter.Result;
+            }
+            public void Finish() => Finish(lastClock);
+            public void Finish(Clock clock)
+            {
+                if(!started || finished) return;
+                lastClock = clock;
+                foreach(var e in entries)
+                {
+                    if(e.finished) continue;
+                    if(!e.started)
+                    {
+                        e.finished = true;
+                        e.lastResult = new Result {kind = e.config.kind, target = e.config.target, valid = false,
+                            status = "invalid", reason = "Phase " + e.config.phase + " was not active during the measurement.",
+                            error = "Phase " + e.config.phase + " was not active during the measurement.",
+                            detail = "Phase was not active", timeDomain = e.config.timeDomain,
+                            timeOrigin = e.config.timeOrigin, dimension = e.config.dimension, phase = e.phaseLabel};
+                        continue;
+                    }
+                    SampleEntry(e, null, clock);
+                    try
+                    {
+                        if(e.adapter is ITimedAdapter timed) timed.Finish(Select(clock, e.config.timeDomain));
+                        else e.adapter.Finish();
+                    }
+                    catch(Exception ex) { e.lastResult = Invalid(e, ex.Message); }
+                    e.finished = true;
+                    e.lastResult = Decorate(e);
+                }
+                finished = true;
+                finalResults = entries.Select(x => x.lastResult ?? Decorate(x)).ToArray();
+            }
+            private Result CurrentResult(Entry e)
+            {
+                if(e.finished && e.lastResult != null) return e.lastResult;
+                if(!e.started) return new Result {kind = e.config.kind, target = e.config.target, valid = false,
+                    status = "inconclusive", reason = "Phase " + e.config.phase + " is not active yet.",
+                    phase = e.phaseLabel, timeDomain = e.config.timeDomain, timeOrigin = e.config.timeOrigin,
+                    dimension = e.config.dimension};
+                if(e.lastResult == null) e.lastResult = e.adapter.Result;
+                var r = Decorate(e);
+                if(r.landingTime == 0f && r.landingStatus == "notLanded")
+                {
+                    r.valid = false; r.reason = "Landing has not been observed yet."; r.status = "notLanded";
+                }
+                return r;
+            }
+            private Result Invalid(Entry e, string message) => new Result {
+                kind = e.config.kind, target = e.config.target, valid = false, error = message, reason = message,
+                status = "invalid", detail = message, timeDomain = e.config.timeDomain,
+                timeOrigin = e.config.timeOrigin, dimension = e.config.dimension, phase = e.phaseLabel};
+            private Result Decorate(Entry e)
+            {
+                var source = e.lastResult ?? (e.adapter != null ? e.adapter.Result : null) ?? new Result();
+                var r = JsonUtility.FromJson<Result>(JsonUtility.ToJson(source)) ?? new Result();
+                r.kind = e.config.kind;
+                if(string.IsNullOrWhiteSpace(r.target)) r.target = e.config.target;
+                r.phase = e.phaseLabel;
+                r.timeDomain = NormalizeDomain(e.config.timeDomain);
+                r.timeOrigin = NormalizeOrigin(e.config.timeOrigin);
+                r.dimension = NormalizeDimension(e.config.dimension);
+                r.sampleCount = e.sampleCount;
+                r.frameCount = Mathf.Max(0, e.lastFrame - e.startFrame);
+                r.requestedDuration = e.requestedDuration;
+                r.actualDuration = Mathf.Max(0f, Select(e.lastClock, e.config.timeDomain) - Select(e.startClock, e.config.timeDomain));
+                r.simulatedDuration = Mathf.Max(0f, e.lastClock.scaled - e.startClock.scaled);
+                r.realDuration = Mathf.Max(0f, e.lastClock.real - e.startClock.real);
+                r.firstTimestamp = Mathf.Max(0f, e.firstSampleTime - e.startTime);
+                r.lastTimestamp = Mathf.Max(0f, e.lastSampleTime - e.startTime);
+                r.minimumInterval = e.sampleCount > 0 && e.minInterval < float.MaxValue ? e.minInterval : 0f;
+                r.maximumInterval = e.maxInterval;
+                r.averageInterval = e.sampleCount > 0 ? (e.lastSampleTime - e.startTime) / e.sampleCount : 0f;
+                if(r.valid && e.sampleCount == 0)
+                {
+                    r.valid = false;
+                    r.status = "invalid";
+                    r.reason = "No samples were collected.";
+                    if(string.IsNullOrEmpty(r.error)) r.error = r.reason;
+                }
+                else if(r.valid)
+                {
+                    if(string.IsNullOrEmpty(r.status) || r.status == "invalid") r.status = "valid";
+                }
+                else
+                {
+                    if(string.IsNullOrEmpty(r.status) || r.status == "valid") r.status = "invalid";
+                    if(string.IsNullOrEmpty(r.reason)) r.reason = r.error;
+                    if(string.IsNullOrEmpty(r.error)) r.error = r.reason;
+                }
+                return r;
+            }
+            private static float Select(Clock clock, string domain)
+            {
+                switch(NormalizeDomain(domain))
+                {
+                    case "real": return clock.real;
+                    case "fixed": return clock.fixedTime;
+                    default: return clock.scaled;
+                }
             }
         }
     }

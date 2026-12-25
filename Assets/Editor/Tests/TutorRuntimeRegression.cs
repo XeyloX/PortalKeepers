@@ -567,8 +567,15 @@ public sealed class TutorRuntimeRegression
             Assert.IsFalse(File.Exists(actPath), "Abandoned mutating act claim was not deleted.");
             Assert.IsFalse(File.Exists(claimPath), "Abandoned claim was not deleted.");
             Assert.IsFalse(File.Exists(readPath), "Resumed read claim was not consumed.");
-            Assert.IsNull(ReadBridgeResponse(root, actId));
-            Assert.IsNull(ReadBridgeResponse(root, claimId));
+            var actResponse = ReadBridgeResponse(root, actId);
+            Assert.IsNotNull(actResponse);
+            Assert.AreEqual("ERROR", actResponse.status);
+            Assert.AreEqual("INTERRUPTED_NOT_REPLAYED", actResponse.errorCode);
+            StringAssert.Contains("not replayed", actResponse.detail);
+            var claimResponse = ReadBridgeResponse(root, claimId);
+            Assert.IsNotNull(claimResponse);
+            Assert.AreEqual("ERROR", claimResponse.status);
+            Assert.AreEqual("INTERRUPTED_NOT_REPLAYED", claimResponse.errorCode);
             var response = ReadBridgeResponse(root, readId);
             Assert.IsNotNull(response);
             Assert.AreEqual("ERROR", response.status);

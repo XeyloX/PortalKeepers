@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.5.2',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.5.3',
   description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -29,7 +29,7 @@ add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
 for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.5.2
+add('README.md',`# Tutor Study 1.5.3
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +39,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.5.2.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.5.3.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.5.2 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.5.3 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +319,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.5.2 in my local Unity project at
+    You are helping me use Tutor Study 1.5.3 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -438,9 +438,9 @@ Mutating requests need local actions enabled and explicit approval; interrupted
 mutating claims are never replayed. Input, captures and changes to play state
 are unavailable over the local read toggle alone.
 
-## Trusted local automation, discovery and autonomous matching (1.5.2)
+## Trusted local automation, discovery and autonomous matching (1.5.3)
 
-Unity Tutor 1.5.2 adds optional persistent local authorization and autonomous
+Unity Tutor 1.5.3 adds optional persistent local authorization and autonomous
 Play Mode operations for an assistant running in the same developer workspace.
 It still uses only local files. No server, port, network endpoint, account or
 external service is opened or required.
@@ -523,7 +523,7 @@ lessonJson, keeps it in memory only, never writes lesson files or progress,
 and makes its steps available to check and inspect. lesson.clearTemporary
 removes it. Invalid or duplicate temporary lesson definitions return ERROR.
 
-## Gameplay verification extensions (1.5.2)
+## Gameplay verification extensions (1.5.3)
 
 ### Virtual mouse buttons and scrolling
 
@@ -579,7 +579,7 @@ autoSwitch. Each item records name, status, restored and detail. A cleanup
 failure changes the final status to ERROR. input.status also exposes the
 latest cleanup and measurements.
 
-## Scene Fusion collaboration compatibility (1.5.2)
+## Scene Fusion collaboration compatibility (1.5.3)
 
 An optional reflection-only probe detects the installed Scene Fusion package
 when present without modifying its internals, disconnecting a session or
@@ -611,6 +611,41 @@ session stays connected; then repeat after leaving collaboration manually.
 Report any external network, platform, live CoS or live Scene Fusion limit
 that was not exercised instead of claiming it passed.
 
+
+## Reliability and measurement correctness (1.5.3)
+
+Version 1.5.3 adds a versioned bridge protocol and safer recovery. Requests and
+responses carry protocolVersion tutor-study-bridge-2 and focused errorCode and
+retryable fields. Incompatible protocol versions fail with PROTOCOL_INCOMPATIBLE
+and never modify an existing terminal response.
+
+Requests include a request integrity hash that excludes trust credentials.
+Repeating the same id with the same payload is idempotent and keeps the
+existing terminal response. Reusing an id with a different payload returns an
+ID_CONFLICT sidecar file and never overwrites the terminal response. Interrupted
+or abandoned claim/act processing files are cleaned durably and return a
+terminal ERROR with INTERRUPTED_NOT_REPLAYED when possible; read claims can
+still resume only within the existing recent read window. Authentication
+failures stop dependent automation or virtual input owned by that client while
+legacy session authorization remains available for explicit requests.
+
+The local helper supports bounded discovery retries with backoff, explicit
+state classification (healthy, incompatible, stale, closed, reloading, blocked,
+busy), exclusive request publication, progress guidance for timeout versus
+cancellation, and recover by request id without resending the request. The
+Editor heartbeat refreshes every half second and maintenance runs on each
+heartbeat even when session menu toggles are off.
+
+Runtime measurements now report requested versus actual simulated and real
+durations, sample and frame counts, interval statistics, time domain and
+validity reasons. Built-in displacement, speed, velocity, peak height, landing
+and rotation measurements expose cumulative versus net rotation, horizontal,
+vertical and total speed dimensions with configurable up, explicit landing
+origin and status, and per-phase aggregation with phase labels. Numerical
+runtime assertions can assert measurement values using comparison operators,
+tolerance slack and units; an invalid or missing measurement always fails and
+never passes silently. Aggregate samples stay bounded and invalid inputs return
+ERROR.
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

@@ -34,6 +34,7 @@ namespace TutorStudy
         }
         [Serializable] public class BridgeManifest
         {
+            public string protocolVersion = "tutor-study-bridge-2";
             public string schema = "tutor-study-bridge-1";
             public string packageName, version, projectPath, projectName, unityVersion, editorPid, editorId, registryFile;
             public string state, requestDirectory, requestFile, responsePattern, trustConfigured, trustedClientId;
@@ -97,6 +98,7 @@ namespace TutorStudy
         public static bool AutomationActive => driver != null && driver.active;
         public static string ActiveAutomationId => driver != null && driver.active ? driver.id : "";
         public static string ActiveAutomationAction => driver != null && driver.active ? driver.action : "";
+        public static string ActiveAutomationClientId => driver != null && driver.active ? driver.clientId : "";
         public static bool OwnedPlay => SessionState.GetBool(OwnedKey, false);
 
         public static string TrustPathOverride;
@@ -160,6 +162,7 @@ namespace TutorStudy
         }
         public static void RevokeTrust()
         {
+            try { LocalBridge.StopDependentOperations("Trust revoked."); } catch { }
             ClearAllScopes();
             try { if(File.Exists(TrustPath)) File.Delete(TrustPath); } catch { }
             PublishDiscovery();
@@ -340,6 +343,7 @@ namespace TutorStudy
         {
             var list = new List<string> {
                 "state=" + EditorState(),
+                "protocol=" + LocalBridge.ProtocolVersion,
                 "tutorVersion=" + Version,
                 "projectPath=" + ProjectPath,
                 "heartbeatUnix=" + heartbeatUnix,
@@ -372,6 +376,12 @@ namespace TutorStudy
             return "Ready";
         }
 
+        public static void CancelActive(string detail, string clientId = null)
+        {
+            if(driver == null || !driver.active) return;
+            if(!string.IsNullOrEmpty(clientId) && !string.Equals(driver.clientId, clientId, StringComparison.Ordinal)) return;
+            Fail(string.IsNullOrWhiteSpace(detail) ? "Operation cancelled." : detail);
+        }
         public static void RegisterSceneFusionProbe(Func<string> probe)
         {
             sceneFusionProbe = probe;
@@ -445,6 +455,7 @@ namespace TutorStudy
         {
             var scopes = ScopeViews();
             var manifest = new BridgeManifest {
+                protocolVersion = LocalBridge.ProtocolVersion,
                 packageName = "com.tutorstudy.editor",
                 version = Version,
                 projectPath = ProjectPath,
@@ -503,8 +514,9 @@ namespace TutorStudy
         {
             if(EditorApplication.timeSinceStartup >= nextHeartbeat)
             {
-                nextHeartbeat = EditorApplication.timeSinceStartup + 2d;
+                nextHeartbeat = EditorApplication.timeSinceStartup + .5d;
                 PublishDiscovery();
+                try { LocalBridge.Maintenance(); } catch { }
             }
             if(driver == null || !driver.active) return;
             try { TickDriver(); }

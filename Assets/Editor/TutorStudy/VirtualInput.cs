@@ -19,6 +19,7 @@ namespace TutorStudy
         public string[] keys;
         public float duration, dx, dy, scroll;
         public string[] buttons;
+        public string label;
         public RuntimeChecks.Step[] assertions, until;
     }
 
@@ -77,6 +78,8 @@ namespace TutorStudy
                 if(p == null || float.IsNaN(p.duration) || float.IsInfinity(p.duration) ||
                    p.duration < .05f || p.duration > 5f)
                     throw new ArgumentException("Input phase duration must be 0.05-5 seconds");
+                if(!string.IsNullOrEmpty(p.label) && p.label.Length > 80)
+                    throw new ArgumentException("Input phase label must be at most 80 characters");
                 total += p.duration;
                 if(float.IsNaN(p.dx) || float.IsInfinity(p.dx) ||
                    float.IsNaN(p.dy) || float.IsInfinity(p.dy) ||

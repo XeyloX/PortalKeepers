@@ -413,7 +413,7 @@ namespace TutorStudy
                 if(measurementConfigs != null)
                 {
                     measurementSession = new RuntimeMeasurements.Session();
-                    measurementSession.Start(measurementConfigs, target, Time.time);
+                    float requested = 0f; foreach(var item in inputPhases) requested += item.duration; measurementSession.Start(measurementConfigs, target, CurrentClock(), requested);
                 }
                 InputSystem.onBeforeUpdate += SequenceTick;
                 EditorApplication.update += Guard;
@@ -457,9 +457,13 @@ namespace TutorStudy
             }
             return map;
         }
+        private static RuntimeMeasurements.Clock CurrentClock() => new RuntimeMeasurements.Clock {
+            scaled = Time.time, unscaled = Time.unscaledTime, fixedTime = Time.fixedTime,
+            real = Time.realtimeSinceStartup, frame = Time.frameCount
+        };
         private static RuntimeChecks.Check[] EvaluateSequence(RuntimeChecks.Step[] steps) =>
-            RuntimeChecks.Evaluate(steps, new RuntimeChecks.Context
-            {
+            RuntimeChecks.Evaluate(steps, new RuntimeChecks.Context {
+                Measurements = measurementSession != null ? measurementSession.Results : Array.Empty<RuntimeMeasurements.Result>(),
                 Position = go => phaseBaseline != null && phaseBaseline.TryGetValue(go, out var position)
                     ? position : (Vector3?)null,
                 Rotation = go => phaseBaselineRotation != null && phaseBaselineRotation.TryGetValue(go, out var rotation)
@@ -495,14 +499,17 @@ namespace TutorStudy
         private static void ApplySequencePhase()
         {
             var phase = inputPhases[phaseIndex];
+            var clock = CurrentClock();
+            string phaseLabel = string.IsNullOrWhiteSpace(phase.label) ? "phase " + (phaseIndex + 1) : phase.label.Trim();
             phaseBaseline = CapturePhasePositions(phase);
             phaseBaselineRotation = CapturePhaseRotations(phase);
+            if(measurementSession != null) measurementSession.BeginPhase(phaseIndex + 1, phaseLabel, clock, phase.duration);
             frame = Time.frameCount;
             sequenceNextPhase = EditorApplication.timeSinceStartup + phase.duration;
             sequenceNextUntil = 0;
             InputSystem.QueueStateEvent(virtualKeys, new KeyboardState(inputKeys[phaseIndex]));
             InputSystem.QueueStateEvent(virtualMouse, MouseStateFor(phase));
-            Status = "Running virtual input phase " + (phaseIndex + 1) + "/" + inputPhases.Length;
+            Status = "Running virtual input phase " + (phaseIndex + 1) + "/" + inputPhases.Length + " " + phaseLabel;
         }
         private static void SequenceTick()
         {
@@ -512,7 +519,7 @@ namespace TutorStudy
                 Guard();
                 if(!Busy || mode != "sequence") return;
                 if(measurementSession != null && measurementSession.Active)
-                    measurementSession.Sample(Time.time);
+                    measurementSession.Sample(CurrentClock());
                 if(EditorApplication.timeSinceStartup - armed > SequenceTimeout)
                 {
                     FinishSequence("CANCELLED", "Timed out");
@@ -535,15 +542,16 @@ namespace TutorStudy
                     if(!until.All(x => x.passed))
                     {
                         if(now < sequenceNextPhase) return;
-                        sequenceEvidence.AddRange(until);
-                        FinishSequence("FAIL", "Condition timed out");
+                    if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
+                    sequenceEvidence.AddRange(until);
+                    FinishSequence("FAIL", "Condition timed out");
                         return;
                     }
                     sequenceEvidence.AddRange(until);
                 }
                 else if(now < sequenceNextPhase) return;
-                if(phase.assertions != null && phase.assertions.Length > 0)
-                    sequenceEvidence.AddRange(EvaluateSequence(phase.assertions));
+                if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
+                if(phase.assertions != null && phase.assertions.Length > 0) sequenceEvidence.AddRange(EvaluateSequence(phase.assertions));
                 if(++phaseIndex >= inputPhases.Length)
                 {
                     FinishSequence(sequenceEvidence.All(x => x.passed) ? "OK" : "FAIL", "Sequence complete");
@@ -562,7 +570,11 @@ namespace TutorStudy
             var checks = sequenceEvidence != null ? sequenceEvidence.ToArray() : NoChecks;
             if(measurementSession != null)
             {
-                try {measurementResults = measurementSession.Finish();}
+                try
+                {
+                    measurementSession.Finish(CurrentClock());
+                    measurementResults = measurementSession.Results;
+                }
                 catch(Exception e)
                 {
                     measurementResults = new[] {new RuntimeMeasurements.Result {

@@ -21,6 +21,7 @@ namespace TutorStudy
             public string baseline, mode, relativeTo;
             public Vector3 direction;
             public float directionTolerance = 5f;
+            public string measurement, metric, comparison;
         }
         [Serializable] public class Check
         {
@@ -37,10 +38,11 @@ namespace TutorStudy
             public Func<GameObject, Quaternion?> Rotation;
             public Func<GameObject, Vector3?> SequencePosition;
             public Func<GameObject, Quaternion?> SequenceRotation;
+            public RuntimeMeasurements.Result[] Measurements;
         }
 
         private static readonly string[] Kinds = {
-            "movement", "grounded", "navigation", "waiting",
+            "movement", "grounded", "navigation", "waiting", "measurement",
             "exists", "object", "selected", "active",
             "component", "componentAbsent", "componentEnabled", "enabled", "trigger",
             "position", "rotation", "scale", "tag", "layer", "parent", "prefabInstance",
@@ -93,7 +95,42 @@ namespace TutorStudy
                 string baseline = string.IsNullOrWhiteSpace(s.baseline) ? "phase" : s.baseline.Trim().ToLowerInvariant();
                 if(baseline != "phase" && baseline != "sequence")
                     throw new ArgumentException("Invalid runtime baseline");
+                if(string.Equals(normalizedKind, "measurement", StringComparison.OrdinalIgnoreCase))
+                    ValidateMeasurementStep(s);
             }
+        }
+        private static readonly string[] ComparisonOperators = {"gt", ">", "ge", "gte", ">=", "lt", "<", "le", "lte", "<=", "eq", "==", "ne", "!=", "between"};
+        private static string NormalizeComparison(string value)
+        {
+            string c = string.IsNullOrWhiteSpace(value) ? "ge" : value.Trim().ToLowerInvariant();
+            if(c == ">") c = "gt";
+            if(c == ">=") c = "ge";
+            if(c == "<") c = "lt";
+            if(c == "<=") c = "le";
+            if(c == "==") c = "eq";
+            if(c == "!=") c = "ne";
+            if(c == "gte") c = "ge";
+            if(c == "lte") c = "le";
+            if(!ComparisonOperators.Contains(c)) throw new ArgumentException("Invalid runtime measurement comparison: " + value);
+            return c;
+        }
+        private static float ParseNumber(string text, string error)
+        {
+            if(string.IsNullOrWhiteSpace(text)) throw new ArgumentException(error);
+            if(!float.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float value) ||
+               !Finite(value)) throw new ArgumentException(error);
+            return value;
+        }
+        private static void ValidateMeasurementStep(Step s)
+        {
+            if(string.IsNullOrWhiteSpace(s.measurement)) throw new ArgumentException("Measurement kind is required");
+            string op = NormalizeComparison(s.comparison);
+            if(op == "between")
+            {
+                float upper = ParseNumber(s.expected, "Invalid runtime measurement expected value");
+                if(s.distance > upper) throw new ArgumentException("Invalid runtime measurement range");
+            }
+            else ParseNumber(s.expected, "Invalid runtime measurement expected value");
         }
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
@@ -146,6 +183,11 @@ namespace TutorStudy
                 string baselineMode = string.IsNullOrWhiteSpace(s.baseline) ? "phase" : s.baseline.Trim().ToLowerInvariant();
                 if(baselineMode != "phase" && baselineMode != "sequence")
                     return Result(label, false, "Invalid runtime baseline.", s.target);
+                if(kind == "measurement")
+                {
+                    try { ValidateMeasurementStep(s); }
+                    catch(ArgumentException e) { return Result(label, false, e.Message, s.target); }
+                }
                 string rotationMode = string.IsNullOrWhiteSpace(s.mode) ? "local" : s.mode.Trim().ToLowerInvariant();
                 if(kind == "rotation" && !RotationModes.Contains(rotationMode, StringComparer.Ordinal))
                     return Result(label, false, "Invalid runtime rotation mode.", s.target);
@@ -159,6 +201,8 @@ namespace TutorStudy
                         return Waiting(label, s);
                     case "movement":
                         return Movement(label, s, context, baselineMode);
+                    case "measurement":
+                        return Measurement(label, s, context);
                     case "rotation":
                         return Rotation(label, s, context, baselineMode, rotationMode);
                     case "exists":
@@ -613,6 +657,106 @@ namespace TutorStudy
             v.y.ToString("F2", CultureInfo.InvariantCulture) + "," +
             v.z.ToString("F2", CultureInfo.InvariantCulture);
 
+        private static Check Measurement(string label, Step s, Context context)
+        {
+            string kind = (s.measurement ?? "").Trim();
+            string op = NormalizeComparison(s.comparison);
+            float upper = ParseNumber(s.expected, "Invalid runtime measurement expected value");
+            string expectedText = op == "between" ? (s.distance.ToString("0.###", CultureInfo.InvariantCulture) + ".." +
+                upper.ToString("0.###", CultureInfo.InvariantCulture)) : op + " " + upper.ToString("0.###", CultureInfo.InvariantCulture);
+            var results = context?.Measurements;
+            if(results == null || results.Length == 0)
+                return Result(label, false, "No runtime measurements are available for " + kind + ".", s.target,
+                    expectedText, "", s.tolerance, "", "Add the required measurement configuration to the sequence.");
+            var result = results.FirstOrDefault(r => r != null &&
+                string.Equals(r.kind, kind, StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrWhiteSpace(s.target) || string.Equals(r.target, s.target, StringComparison.OrdinalIgnoreCase)));
+            if(result == null)
+                return Result(label, false, "No runtime measurement matched " + kind + " for " + (s.target ?? "any target") + ".",
+                    s.target, expectedText, "", s.tolerance, "", "Check the measurement kind and target.");
+            string metric = string.IsNullOrWhiteSpace(s.metric) ? DefaultMetric(kind) : s.metric.Trim();
+            if(!TryMetric(result, metric, out float actual, out string unit))
+                return Result(label, false, "Unsupported measurement metric " + metric + " for " + kind + ".", s.target,
+                    expectedText, "", s.tolerance, result.unit ?? "", "Use a supported metric name for " + kind + ".");
+            string actualText = actual.ToString("F4", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(unit) ? "" : " " + unit);
+            if(!result.valid)
+            {
+                string reason = string.IsNullOrWhiteSpace(result.reason) ? (result.error ?? "measurement was not valid") : result.reason;
+                return Result(label, false, "Measurement " + kind + " was " + (result.status ?? "invalid") + ": " + reason + ".",
+                    s.target, expectedText, actualText, s.tolerance, unit, null);
+            }
+            float slack = Mathf.Max(0f, s.tolerance);
+            bool passed;
+            switch(op)
+            {
+                case "gt": passed = actual + slack > upper; break;
+                case "ge": passed = actual + slack >= upper; break;
+                case "lt": passed = actual - slack < upper; break;
+                case "le": passed = actual - slack <= upper; break;
+                case "eq": passed = Mathf.Abs(actual - upper) <= slack; break;
+                case "ne": passed = Mathf.Abs(actual - upper) > slack; break;
+                default: passed = actual >= s.distance - slack && actual <= upper + slack; break;
+            }
+            string detail = "Measured " + kind + "." + metric + " = " + actualText + ", expected " + expectedText +
+                (string.IsNullOrEmpty(unit) ? "" : " " + unit) + " (tolerance " + slack.ToString("0.###", CultureInfo.InvariantCulture) + ").";
+            if(passed) return Result(label, true, detail, s.target, expectedText, actualText, s.tolerance, unit);
+            return Result(label, false, detail, s.target, expectedText, actualText, s.tolerance, unit,
+                null);
+        }
+        private static string DefaultMetric(string kind)
+        {
+            switch((kind ?? "").Trim().ToLowerInvariant())
+            {
+                case "landingtime": return "landingTime";
+                case "grounding":
+                case "groundedtransitions": return "transitions";
+                case "speed":
+                case "velocity":
+                case "peakheight":
+                case "jumpheight": return "maximum";
+                case "rotation": return "netRotation";
+                default: return "last";
+            }
+        }
+        private static bool TryMetric(RuntimeMeasurements.Result r, string metric, out float value, out string unit)
+        {
+            unit = string.IsNullOrEmpty(r.unit) ? "" : r.unit;
+            switch((metric ?? "").Trim().ToLowerInvariant())
+            {
+                case "minimum": value = r.minimum; return true;
+                case "maximum":
+                case "peak": value = r.maximum; return true;
+                case "average":
+                case "avg": value = r.average; return true;
+                case "first": value = r.first; return true;
+                case "last":
+                case "final": value = r.last; return true;
+                case "landingtime":
+                case "airtime": unit = "s"; value = metric.Equals("airtime", StringComparison.OrdinalIgnoreCase) ? r.airTime : r.landingTime; return true;
+                case "takeofftime": unit = "s"; value = r.takeoffTime; return true;
+                case "transitions":
+                case "transitioncount": unit = "transitions"; value = r.transitions; return true;
+                case "samplecount": unit = "samples"; value = r.sampleCount; return true;
+                case "framecount": unit = "frames"; value = r.frameCount; return true;
+                case "cumulativerotation":
+                case "cumulative": value = r.cumulativeRotation; return true;
+                case "netrotation":
+                case "net": value = r.netRotation; return true;
+                case "speedhorizontalmaximum":
+                case "horizontal": unit = "m/s"; value = r.speedHorizontalMaximum; return true;
+                case "speedverticalmaximum":
+                case "vertical": unit = "m/s"; value = r.speedVerticalMaximum; return true;
+                case "speedtotalmaximum":
+                case "total": unit = "m/s"; value = r.speedTotalMaximum; return true;
+                case "actualduration": unit = "s"; value = r.actualDuration; return true;
+                case "simulatedduration": unit = "s"; value = r.simulatedDuration; return true;
+                case "realduration": unit = "s"; value = r.realDuration; return true;
+                case "minimuminterval": unit = "s"; value = r.minimumInterval; return true;
+                case "maximuminterval": unit = "s"; value = r.maximumInterval; return true;
+                case "averageinterval": unit = "s"; value = r.averageInterval; return true;
+                default: value = 0f; return false;
+            }
+        }
         private static Check Generic(string label, Step s, string kind)
         {
             if((kind == "component" || kind == "componentAbsent" || kind == "componentEnabled" ||

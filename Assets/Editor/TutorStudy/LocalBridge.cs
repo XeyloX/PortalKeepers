@@ -12,9 +12,10 @@ namespace TutorStudy
     [InitializeOnLoad]
     public static class LocalBridge
     {
+        public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion;
             public int index, ttlSeconds;
             public bool approved, force, exit;
             public string[] capabilities;
@@ -24,8 +25,8 @@ namespace TutorStudy
         }
         [Serializable] public class Response
         {
-            public string id, status, detail, unity, tutorVersion, projectPath, state, lastContactUtc;
-            public bool playing, dirty, busy, supported, readsEnabled, actionsEnabled, trusted;
+            public string id, status, detail, unity, tutorVersion, projectPath, protocolVersion, requestHash, errorCode, state, lastContactUtc;
+            public bool playing, dirty, busy, supported, readsEnabled, actionsEnabled, trusted, retryable;
             public long heartbeatUnix;
             public float lastResponseMs;
             public string[] items, capabilities, diagnostics, pendingRequests;
@@ -58,6 +59,8 @@ namespace TutorStudy
         };
         private static double next;
         private static string activeInputId;
+        private static string activeInputClientId = "";
+        private const string HashPrefix = "TutorStudy.RequestHash.";
 
         static LocalBridge()
         {
@@ -209,6 +212,8 @@ namespace TutorStudy
                 lastContactUtc = TutorAutomation.LastContactUtc,
                 heartbeatUnix = TutorAutomation.HeartbeatUnix,
                 lastResponseMs = TutorAutomation.LastResponseMs,
+                protocolVersion = ProtocolVersion,
+                requestHash = q?.id != null ? RememberedHash(q.id) : "",
                 playing = EditorApplication.isPlaying, dirty = TutorAutomation.AnySceneDirty(),
                 busy = VirtualInput.Busy, supported = VirtualInput.Available,
                 readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled,
@@ -221,7 +226,13 @@ namespace TutorStudy
                 measurements = VirtualInput.Measurements
             };
         }
-        private static Response Error(Request q, Exception e) => State(q, "ERROR", e.Message);
+        private static Response Error(Request q, Exception e, string errorCode = null, bool retryable = false)
+        {
+            var r = State(q, "ERROR", e.Message);
+            r.errorCode = errorCode;
+            r.retryable = retryable;
+            return r;
+        }
         public static string Navigation(NavMeshAgent a)
         {
             if(!a) return "Select an object with a NavMeshAgent.";
@@ -238,6 +249,28 @@ namespace TutorStudy
             return $"Complete path. Remaining distance {a.remainingDistance:F2} m";
         }
 
+        private static string Sha256(string text)
+        {
+            using(var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text ?? ""));
+                var sb = new System.Text.StringBuilder(hash.Length * 2);
+                foreach(byte b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+        public static string RequestHash(Request request)
+        {
+            if(request == null) return "";
+            var clone = JsonUtility.FromJson<Request>(JsonUtility.ToJson(request));
+            if(clone != null) clone.trustKey = null;
+            return Sha256(JsonUtility.ToJson(clone));
+        }
+        private static void RememberHash(string id, string hash)
+        {
+            if(!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(hash)) SessionState.SetString(HashPrefix + id, hash);
+        }
+        private static string RememberedHash(string id) => string.IsNullOrEmpty(id) ? "" : SessionState.GetString(HashPrefix + id, "");
         public static bool CanResume(string name, DateTime written, DateTime now)
         {
             return name.Length == 41 &&
@@ -246,16 +279,65 @@ namespace TutorStudy
                 Guid.TryParseExact(name.Substring(5, 32), "N", out _) &&
                 written <= now && now - written <= TimeSpan.FromMinutes(10);
         }
+        public static void Maintenance()
+        {
+            if(!Directory.Exists(Root)) return;
+            CleanupAbandoned();
+            CleanupStaleTemps();
+        }
         private static void CleanupAbandoned()
         {
             if(!Directory.Exists(Root)) return;
             foreach(var pattern in new[] {"claim-*.tmp", "act-*.tmp"})
             foreach(var path in Directory.EnumerateFiles(Root, pattern))
             {
-                try {File.Delete(path);}
-                catch(IOException) {}
-                catch(UnauthorizedAccessException) {}
+                try
+                {
+                    string name = Path.GetFileName(path);
+                    string text = File.ReadAllText(path);
+                    Request request = null;
+                    try { request = JsonUtility.FromJson<Request>(text); } catch { }
+                    if(request != null && !string.IsNullOrEmpty(request.id) && Guid.TryParseExact(request.id, "N", out _))
+                    {
+                        string output = Path.Combine(Root, request.id + ".json");
+                        if(!File.Exists(output))
+                        {
+                            RememberHash(request.id, RequestHash(request));
+                            var response = State(request, "ERROR", name.StartsWith("act-", StringComparison.Ordinal) ?
+                                "Interrupted before execution; request was not replayed. Submit a new request with a fresh id and explicit approval." :
+                                "Interrupted claim was abandoned and not executed. Submit a new request.");
+                            response.errorCode = "INTERRUPTED_NOT_REPLAYED";
+                            response.retryable = true;
+                            WriteResponseFile(output, response);
+                        }
+                    }
+                }
+                catch { }
+                finally { try { File.Delete(path); } catch { } }
             }
+        }
+        private static void CleanupStaleTemps()
+        {
+            DateTime cutoff = DateTime.UtcNow.AddMinutes(-10);
+            foreach(var pattern in new[] {"*.reply", "*.request.tmp"})
+            foreach(var path in Directory.EnumerateFiles(Root, pattern))
+            {
+                try { if(File.GetLastWriteTimeUtc(path) < cutoff) File.Delete(path); } catch { }
+            }
+        }
+        private static void StopDependentOnAuthFailure(Request request)
+        {
+            if(request == null || string.IsNullOrEmpty(request.clientId)) return;
+            bool matchesInput = activeInputClientId.Length > 0 && activeInputClientId == request.clientId;
+            bool matchesAutomation = TutorAutomation.ActiveAutomationClientId.Length > 0 && TutorAutomation.ActiveAutomationClientId == request.clientId;
+            if(!matchesInput && !matchesAutomation) return;
+            if(matchesInput && VirtualInput.Busy) VirtualInput.Cancel();
+            if(matchesAutomation) TutorAutomation.CancelActive("Authorization failed for this client; dependent operation cancelled.", request.clientId);
+        }
+        public static void StopDependentOperations(string detail)
+        {
+            if(VirtualInput.Busy) VirtualInput.Cancel();
+            if(TutorAutomation.AutomationActive) TutorAutomation.CancelActive(detail);
         }
         private static void Poll()
         {
@@ -267,7 +349,7 @@ namespace TutorStudy
             bool handled = false;
             try
             {
-                CleanupAbandoned();
+                Maintenance();
                 var input = Path.Combine(Root, "request.json");
                 if(File.Exists(input))
                 {
@@ -290,6 +372,13 @@ namespace TutorStudy
                    !Guid.TryParseExact(request.id, "N", out _)) return;
                 handled = true;
                 TutorAutomation.TouchContact();
+                if(!string.IsNullOrEmpty(request.protocolVersion) && request.protocolVersion != ProtocolVersion)
+                {
+                    WriteResponse(request.id, Error(request, new InvalidOperationException("Incompatible bridge protocol: " + request.protocolVersion), "PROTOCOL_INCOMPATIBLE", false), false);
+                    return;
+                }
+                string requestHash = RequestHash(request);
+                RememberHash(request.id, requestHash);
                 bool read = IsReadOnly(request.action);
                 bool routine = IsRoutine(request.action);
                 bool gated = IsGated(request.action);
@@ -315,8 +404,9 @@ namespace TutorStudy
                         bool allowed = inputStatus ? (ReadsEnabled || ActionsEnabled) : ReadsEnabled;
                         if(!allowed)
                         {
+                            StopDependentOnAuthFailure(request);
                             WriteResponse(request.id, Error(request,
-                                new InvalidOperationException("Local checks this session is disabled.")), false);
+                                new InvalidOperationException("Local checks this session is disabled."), "UNAUTHORIZED", false), false);
                             return;
                         }
                     }
@@ -328,8 +418,9 @@ namespace TutorStudy
                         string capability = InputActions.Contains(request.action) ? "input" : "playmode";
                         if(!TutorAutomation.HasScope(request.clientId, capability))
                         {
+                            StopDependentOnAuthFailure(request);
                             WriteResponse(request.id, Error(request,
-                                new InvalidOperationException("Task scope " + capability + " is not authorized. Send task.begin first.")), false);
+                                new InvalidOperationException("Task scope " + capability + " is not authorized. Send task.begin first."), "SCOPE_REQUIRED", false), false);
                             return;
                         }
                     }
@@ -338,8 +429,9 @@ namespace TutorStudy
                 {
                     if(!ActionsEnabled)
                     {
+                        StopDependentOnAuthFailure(request);
                         WriteResponse(request.id, Error(request,
-                            new InvalidOperationException("Local actions this session is disabled.")), false);
+                            new InvalidOperationException("Local actions this session is disabled."), "UNAUTHORIZED", false), false);
                         return;
                     }
                     bool needsApproval = routine || request.action == "input.sequence" || request.action == "input.start" ||
@@ -348,7 +440,8 @@ namespace TutorStudy
                     {
                         string message = InputActions.Contains(request.action) ?
                             "Explicit approval required for virtual input." : "Explicit approval is required for this action.";
-                        WriteResponse(request.id, Error(request, new InvalidOperationException(message)), false);
+                        StopDependentOnAuthFailure(request);
+                        WriteResponse(request.id, Error(request, new InvalidOperationException(message), "APPROVAL_REQUIRED", false), false);
                         return;
                     }
                 }
@@ -358,7 +451,19 @@ namespace TutorStudy
                     File.Move(processing, classified);
                     processing = classified;
                 }
-                if(File.Exists(Path.Combine(Root, request.id + ".json"))) return;
+                string outputPath = Path.Combine(Root, request.id + ".json");
+                if(File.Exists(outputPath))
+                {
+                    Response existing = null;
+                    try { existing = JsonUtility.FromJson<Response>(File.ReadAllText(outputPath)); } catch { }
+                    if(existing != null && !string.IsNullOrEmpty(existing.requestHash) && existing.requestHash != requestHash)
+                    {
+                        var conflict = Error(request, new InvalidOperationException("Request id was already used with different content. Use a fresh id."), "ID_CONFLICT", false);
+                        conflict.requestHash = requestHash;
+                        WriteResponseFile(Path.Combine(Root, request.id + ".conflict.json"), conflict);
+                    }
+                    return;
+                }
                 if(read)
                 {
                     Response response;
@@ -398,6 +503,7 @@ namespace TutorStudy
                         var target = RuntimeChecks.Resolve(string.IsNullOrWhiteSpace(q.target) ? "Player" : q.target);
                         VirtualInput.Start(target, q.phases, true, q.measurements);
                         activeInputId = q.id;
+                        activeInputClientId = q.clientId ?? "";
                         WriteResponse(q.id, State(q, "RUNNING", VirtualInput.Status), false);
                         break;
                     case "input.cancel":
@@ -486,6 +592,7 @@ namespace TutorStudy
             if(string.IsNullOrEmpty(activeInputId)) return;
             var id = activeInputId;
             activeInputId = null;
+            activeInputClientId = "";
             try
             {
                 var r = State(new Request {id = id}, result, detail);
@@ -509,6 +616,11 @@ namespace TutorStudy
             Directory.CreateDirectory(Root);
             string output = Path.Combine(Root, id + ".json");
             if(File.Exists(output) && !overwrite) return;
+            WriteResponseFile(output, response);
+        }
+        private static void WriteResponseFile(string output, Response response)
+        {
+            Directory.CreateDirectory(Root);
             string temp = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".reply");
             try
             {
