@@ -231,7 +231,7 @@ if(mode==='diagnostic-test'){ selftest(); }else if(mode==='history'){
 }else if(mode==='replay'){
   assert(valid(arg));
   const cmd=JSON.parse(fs.readFileSync(root+arg+'.request','utf8'));
-  assert(cmd.action==='input.sequence' && cmd.id===arg);
+  assert(cmd.action==='input.sequence' && cmd.id===arg && cmd.approved===true);
   const r=await send(cmd);
   console.log(r.status,r.detail,r.checks);
   assert.equal(r.status,'OK');

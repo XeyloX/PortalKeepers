@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
+using RuntimeChecks = TutorStudy.RuntimeChecks;
 
 internal static partial class UnityTutorTools
 {
@@ -48,7 +49,7 @@ internal static partial class UnityTutorTools
                 break;
             case "runtime.assert":
                 if (!r.playing) throw new InvalidOperationException("Play mode required");
-                r.checks = Assertions(c.steps);
+                r.checks = Assertions(c.steps, null);
                 if (r.checks.Any(x=>!x.passed)) r.status="FAIL";
                 break;
             case "audit.scene":
@@ -118,7 +119,15 @@ internal static partial class UnityTutorTools
         Reply(c,r);
     }
 
-    private static Check[] Assertions(Step[] steps)
+    private static RuntimeChecks.Step RuntimeStep(Step s) => new RuntimeChecks.Step {
+        label=s.label, kind=s.kind, target=s.target, component=s.component, property=s.property,
+        expected=s.expected, vector=s.vector, tolerance=s.tolerance, distance=s.distance, manual=s.manual
+    };
+    private static RuntimeChecks.Step[] RuntimeSteps(Step[] steps) =>
+        steps == null ? null : steps.Select(s => s == null ? null : RuntimeStep(s)).ToArray();
+    private static Check RuntimeCheck(RuntimeChecks.Check c) =>
+        new Check {label=c.label, passed=c.passed, detail=c.detail};
+    private static Check[] Assertions(Step[] steps, Func<GameObject,Vector3?> baseline = null)
     {
         if(steps==null || steps.Length<1 || steps.Length>100 || steps.Any(s=>s==null || s.kind=="manual"))
             throw new ArgumentException("Expected 1-100 non-manual checks");
@@ -135,15 +144,16 @@ internal static partial class UnityTutorTools
                     float angle=Quaternion.Angle(startView,target.transform.rotation);
                     return new Check{label=s.label,passed=job!=null && target.GetComponent<Camera>()==Camera.main && angle>s.tolerance,detail="angle="+angle};
                 }
+                if(!target.GetComponent<Collider>() || !target.GetComponent<Renderer>() || !target.GetComponent<UnityEngine.AI.NavMeshObstacle>())
+                    return new Check{label=s.label,passed=false,detail="doorOpen requires Collider, Renderer and NavMeshObstacle"};
                 bool closed=!bool.Parse(s.expected);
                 return new Check{label=s.label,passed=target.GetComponent<Collider>().enabled==closed &&
                     target.GetComponent<Renderer>().enabled==closed && target.GetComponent<UnityEngine.AI.NavMeshObstacle>().enabled==closed,
                     detail="collider enabled="+target.GetComponent<Collider>().enabled};
             }
-            if(s.kind!="waiting" && s.kind!="grounded") return Evaluate(new[]{s})[0];
-            var o=Resolve(s.target);
-            bool value=s.kind=="waiting"?Waiting(o):o.GetComponent<CharacterController>().isGrounded;
-            return new Check{label=s.label,passed=value==bool.Parse(s.expected),detail=s.target+" "+s.kind+"="+value};
+            if(RuntimeChecks.Supports(s.kind))
+                return RuntimeCheck(RuntimeChecks.Evaluate(RuntimeStep(s), baseline));
+            return Evaluate(new[]{s})[0];
         }).ToArray();
     }
 
@@ -159,16 +169,33 @@ internal static partial class UnityTutorTools
     private static int phaseIndex, frame;
     private static bool background;
     private static List<Check> evidence;
+    private static Dictionary<GameObject,Vector3> sequenceStarts;
+    private static Func<GameObject,Vector3?> SequenceBaseline =>
+        go => sequenceStarts != null && sequenceStarts.TryGetValue(go, out var position) ? position : (Vector3?)null;
 
     private static void StartSequence(Command c)
     {
-        if(job!=null || UnityTutorInputProbe.Busy || UnityTutorProgressionProbe.Busy ||
+        if(job!=null || TutorStudy.GameplayTakes.Busy || UnityTutorInputProbe.Busy || UnityTutorProgressionProbe.Busy ||
             !c.approved || !EditorApplication.isPlaying || EditorApplication.isPaused)
             throw new InvalidOperationException("Requires approved idle disposable Play session");
         if(c.phases==null || c.phases.Length<1 || c.phases.Length>64 ||
             c.phases.Any(p=>p==null || !(p.duration>=.05f && p.duration<=5)) ||
             c.phases.Sum(p=>p.duration)>25) throw new ArgumentException("Invalid sequence duration");
-        foreach(var p in c.phases) KeysFor(p);
+        foreach(var p in c.phases) {
+            KeysFor(p);
+            if(p.assertions!=null && p.assertions.Length>0) RuntimeChecks.Validate(RuntimeSteps(p.assertions));
+            if(p.until!=null && p.until.Length>0) RuntimeChecks.Validate(RuntimeSteps(p.until));
+        }
+        var starts=new Dictionary<GameObject,Vector3>();
+        foreach(var p in c.phases)
+        foreach(var list in new[]{p.assertions,p.until}) {
+            if(list==null) continue;
+            foreach(var step in list) {
+                if(step==null || step.kind!="movement") continue;
+                var go=RuntimeChecks.Resolve(step.target);
+                if(!starts.ContainsKey(go)) starts[go]=go.transform.position;
+            }
+        }
         owner=Resolve(c.target).GetComponent<PlayerInput>();
         if(!owner || !owner.isActiveAndEnabled || owner.devices.Count==0 || string.IsNullOrEmpty(owner.currentControlScheme))
             throw new InvalidOperationException("Expected paired PlayerInput");
@@ -176,6 +203,7 @@ internal static partial class UnityTutorTools
         scheme=owner.currentControlScheme;
         background=Application.runInBackground;
         startView=Camera.main?Camera.main.transform.rotation:Quaternion.identity;
+        sequenceStarts=starts;
         job=c;
         phaseIndex=0;
         evidence=new List<Check>();
@@ -220,13 +248,13 @@ internal static partial class UnityTutorTools
             if(p.until?.Length>0){
                 if(now<nextCheck) return;
                 nextCheck=now+.08;
-                var result=Assertions(p.until);
+                var result=Assertions(p.until,SequenceBaseline);
                 bool ready=result.All(x=>x.passed);
                 if(!ready && now<nextPhase) return;
                 evidence.AddRange(result);
                 if(!ready){ EndSequence("FAIL","Condition timed out"); return; }
             } else if(now<nextPhase) return;
-            if(p.assertions?.Length>0) evidence.AddRange(Assertions(p.assertions));
+            if(p.assertions?.Length>0) evidence.AddRange(Assertions(p.assertions,SequenceBaseline));
             if(++phaseIndex==job.phases.Length)
                 EndSequence(evidence.All(x=>x.passed)?"OK":"FAIL","Sequence complete");
             else ApplyPhase();
@@ -251,6 +279,7 @@ internal static partial class UnityTutorTools
         Cleanup(()=>{ if(keyboard!=null && keyboard.added) InputSystem.RemoveDevice(keyboard); });
         Cleanup(()=>{ if(mouse!=null && mouse.added) InputSystem.RemoveDevice(mouse); });
         keyboard=null; mouse=null; owner=null; original=null;
+        sequenceStarts=null;
         Application.runInBackground=background;
         var r=State(c,status,detail);
         r.checks=evidence.ToArray();

@@ -345,7 +345,7 @@ node TutorTools/check.mjs replay job-UUID
 | audit.scene | Loaded scene objects including inactive children, missing scripts and broken visible MonoBehaviour references. Reports up to 100 findings. Unassigned fields with zero instance ID are excluded. |
 | api.inspect | component type name, optional property member name. Reports loaded Component types and public member counts. Check counts before relying on a method. |
 | capture.background | kind game or scene. Renders the main or Scene camera into a temporary texture, width 960. Excludes editor chrome and screen-space overlay UI. PNG stays in Library. |
-| runtime.assert | Play only, steps array of 1–100 non-manual checks. Any failed check returns FAIL. |
+| runtime.assert | Play mode read action. steps array of 1–100 non-manual checks. Portable kinds are movement, grounded, navigation, waiting, exists, object, selected, active, component, componentAbsent, componentEnabled, enabled, trigger, position, rotation, scale, tag, layer, parent, prefabInstance, script, mesh, property, asset, folder, scriptAsset, saved, sceneSaved, sceneOpen, package and inputSystem. Project checks remain available on this project. Any failed check returns FAIL; unknown kinds return a failed check with a clear detail and invalid bounds return ERROR. |
 
 ### Virtual input
 
@@ -355,15 +355,90 @@ mouse delta. An empty keys array releases previous keys. duration is 0.05–5
 seconds, up to 64 phases and 25 seconds total. An optional until array ends
 the phase early when all conditions pass, failing on timeout. assertions
 are sampled at phase end. Results include individual evidence. The runner
-restores the paired devices and background setting and removes its virtual
-devices on completion, error or cancellation.
+clones InputSystem.settings rather than editing the persistent asset. It
+restores paired devices and the control scheme when available, removes its
+virtual keyboard and mouse, restores original settings and hide flags,
+destroys the temporary clone and restores background and auto-switch settings
+on completion, failure, timeout, cancellation, Play exit or assembly reload.
+Cleanup problems are reported in the result.
 
-In addition to the existing checks, waiting reads a live enabled on-mesh
-agent's stopped state, grounded reads CharacterController, doorOpen checks
-collider, renderer and NavMeshObstacle together. Each takes expected as a
-boolean string. billboard checks visible TMP alignment within tolerance in
-degrees. orbit checks Main Camera rotation beyond tolerance since sequence
-start. See switching.json and plate.json for executable examples.
+Portable generic kinds also cover exists/object, selected, active,
+component, componentAbsent, componentEnabled/enabled, trigger, position,
+rotation, scale, tag, layer, parent, prefabInstance, script, mesh, property,
+asset, folder, scriptAsset, saved/sceneSaved, sceneOpen, package and
+inputSystem. Boolean kinds take expected true or false; component checks take
+component and optional alternatives. property reads a serialized field using
+component, property and expected. Asset and script checks use Assets/ paths.
+Invalid bounds return ERROR and unsupported kinds return a failed check. Each
+response check contains label, passed and detail; passes start with Verified - .
+
+In addition to the portable checks, movement compares the current position
+with the sequence start baseline or an explicit nonzero vector. distance sets
+the minimum movement; otherwise a positive expected number is used and
+defaults to 0.1 metres. Tolerance is finite slack at the minimum, and a positive
+maxDistance adds an upper bound. Stayed values false, none, no, still,
+stationary, stay, staystill, notmoved, didnotmove, nomove or unmoved require
+displacement within maxDistance when positive or tolerance otherwise. grounded
+requires an active enabled CharacterController. navigation accepts a
+NavMeshAgent expected boolean, states such as onNavMesh, moving, stopped,
+complete or partial, a numeric remaining distance or distance as the maximum
+remaining distance. waiting reads a live enabled on-mesh agent's stopped state.
+Each boolean takes
+expected as a boolean string. billboard checks visible TMP alignment within
+tolerance in degrees. orbit checks Main Camera rotation beyond tolerance since
+sequence start. Unsupported kinds return a failed check. doorOpen checks
+collider, renderer and NavMeshObstacle together. See switching.json and
+plate.json for executable examples.
+
+### Local Tutor Study bridge
+
+Tools > Unity Tutor > Local checks this session enables only read-only actions
+in Library/TutorStudy/request.json. Tools > Unity Tutor > Local actions this
+session is a separate session toggle for mutating actions. Both default off.
+The request file is at most 8192 bytes with a fresh 32-character hexadecimal
+ID and no reparse points. The response is written atomically to the same ID
+with a .json extension and includes readsEnabled, actionsEnabled, busy and
+supported flags.
+
+Read-only actions are status, project, selected, timing, frames, catalog,
+check, navigation, runtime.assert and input.status. runtime.assert requires
+Play mode and 1–100 non-manual checks. Portable kinds are movement, grounded,
+navigation, waiting, exists, object, selected, active, component,
+componentAbsent, componentEnabled, enabled, trigger, position, rotation, scale,
+tag, layer, parent, prefabInstance, script, mesh, property, asset, folder,
+scriptAsset, saved, sceneSaved, sceneOpen, package and inputSystem. Kinds are
+matched without regard to case.
+Inputs outside the limits, non-finite values, manual checks and invalid
+requests return ERROR. Failed checks return FAIL with individual evidence.
+input.status reports supported, busy, the latest status and checks. It returns
+UNSUPPORTED when the optional Input System integration is unavailable. It is
+available when either local checks or local actions are enabled.
+
+Mutating actions are only input.sequence (alias input.start) and input.cancel.
+They are rejected while local actions are disabled. Starting requires approved
+true, target naming one PlayerInput or default Player, and 1–64 phases. Each
+phase has keys, duration 0.05–5 seconds, optional dx/dy mouse delta, optional
+assertions sampled at phase end and optional until polled every 80 ms. Up to
+25 seconds total. Key names use the Input System Key enum other than None, at
+most 64 per phase. Mouse deltas must be finite and at most 10000 in magnitude.
+The runner uses one active PlayerInput with exactly one paired keyboard and
+mouse and dynamic input updates, adds virtual devices, switches to them and
+queues key edges and mouse deltas. It clones InputSystem.settings and restores
+original devices, scheme, settings, hide flags, background and auto-switch
+state and removes virtual devices on completion, failure, timeout, cancel,
+Play exit or assembly reload. Cleanup issues are reported. Without Input
+System, input.status reports UNSUPPORTED and start/cancel return ERROR.
+Starting a sequence answers RUNNING and writes the final OK, FAIL, ERROR or
+CANCELLED response to the same ID. input.status does not start input. A busy
+or unapproved start returns ERROR. Cancelling an idle runner returns OK Idle.
+
+Files are claimed by renaming request.json to claim-<guid>.tmp and classifying
+to read-<guid>.tmp or act-<guid>.tmp. Only a recent read claim (at most ten
+minutes) can resume, one per poll and only while local checks are enabled. A
+read claim can never execute a mutating action. Abandoned claim and act files
+are deleted and never resumed or replayed. Mutating requests must be submitted
+again explicitly with a fresh ID. Local bridge actions are separate from the
+project-specific Library/UnityTutor bridge.
 
 
 ## Smart checks and Live Watch
@@ -552,6 +627,230 @@ changed paths, a troubleshooting hint and a rerun command. Matching number
 and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
+
+## Sharing Tutor Study 1.5.0
+
+Tutor Study 1.5.0 is a standalone, globally reusable Unity 6000.3 editor
+package with the neutral identifier `com.tutorstudy.editor`. It does not
+depend on Portal Keepers gameplay types, a service, an account, a login or a
+companion application. Share only `TutorTools/Releases/com.tutorstudy.editor-1.5.0.tgz`.
+
+### Install, upgrade and verify the archive
+
+1. Keep the original archive at a stable location outside `Assets`.
+2. In another Unity 6000.3 project open Window > Package Manager, choose the
+   add menu and Install package from tarball, then select the 1.5.0 archive.
+3. Use Tools > Unity Tutor to open the standalone tools. Lesson progress,
+   review history and practice records are stored in that project's
+   `UserSettings`; local bridge evidence stays in its `Library`.
+4. To upgrade from 1.4.0 or earlier with identifier
+   `com.tutorstudy.editor`, install the 1.5.0 tarball. Existing `UserSettings`
+   progress files are kept. Keep exactly one installation. Remove a
+   differently named older package or a second source copy before installing.
+   Do not extract the package over an existing source copy.
+5. Rebuild with `node TutorTools/package.mjs`. The output is written under
+   `Library/UnityTutor`. The builder selects an explicit file list, normalizes
+   to LF, writes canonical USTAR headers without owner, host, absolute paths or
+   timestamps and verifies its gzip payload. Compare its SHA-256 with the
+   distributed archive before sharing. The archive excludes `UserSettings`,
+   `Library`, captures, recorded takes, project assets and tests.
+
+### Portable runtime assertions
+
+`runtime.assert` is a read-only local bridge action and requires Play mode.
+It accepts 1–100 non-manual checks in `steps`. Kinds are case-insensitive,
+labels are optional and targets use a unique scene name or a full hierarchy
+path. `tolerance` defaults to 0.01; tolerance, `distance` and `maxDistance` must
+be finite and in 0–10000. All `vector` values must be finite. `alternatives`
+accepts up to 32 non-empty component type names. Non-finite or out-of-range
+bounds and manual checks return ERROR. A missing required component, property
+or expected value and an unknown kind return a failed check with a clear
+detail. A response is OK only when every check passed, otherwise FAIL.
+Each evidence item has `label`, `passed` and `detail`; passing details begin
+with `Verified - `.
+
+The portable movement, physics and navigation kinds are:
+
+- `movement` compares displacement from the sequence start baseline or an
+  explicit nonzero start `vector`. Direct `runtime.assert` calls need the
+  vector because no sequence baseline exists. `distance` sets the minimum
+  movement; otherwise a positive numeric `expected` is used and the default
+  minimum is 0.1 metres. Tolerance is slack bounded by the minimum. A positive
+  `maxDistance` caps movement at that value plus slack. Stayed values
+  `false`, `none`, `no`, `still`, `stationary`, `stay`, `staystill`, `notmoved`,
+  `didnotmove`, `nomove` or `unmoved` require displacement within
+  `maxDistance` when positive or otherwise within tolerance; a stayed check
+  cannot also require a positive distance. Missing baselines and invalid
+  bounds fail or error rather than silently passing.
+- `grounded` needs an active enabled CharacterController and compares
+  `isGrounded` with boolean `expected`.
+- `waiting` needs an active enabled on-mesh NavMeshAgent and compares
+  `isStopped` with boolean `expected`.
+- `navigation` needs an active enabled on-mesh NavMeshAgent. Boolean
+  `expected` asks whether a usable path is ready; a number, numeric `distance`
+  or state checks remaining distance or path state. States include
+  `onNavMesh`, `moving`, `active`, `stopped`, `waiting`, `idle`, `hasPath`,
+  `complete`, `path`, `partial`, `invalid`, `reached`, `arrived` and
+  `atdestination`. Tolerance applies to distance states.
+
+The generic portable kinds are `exists`/`object`, `selected`, `active`,
+`component`, `componentAbsent`, `componentEnabled`/`enabled`, `trigger`,
+`position`, `rotation`, `scale`, `tag`, `layer`, `parent`,
+`prefabInstance`, `script`, `mesh`, `property`, `asset`, `folder`,
+`scriptAsset`, `saved`/`sceneSaved`, `sceneOpen`, `package` and
+`inputSystem`. Component kinds take `component` and optional `alternatives`;
+boolean kinds take `expected` true or false. `position` checks world position,
+`rotation` checks local Euler rotation and `scale` checks local scale against
+`vector` within tolerance. `tag`, `layer`, `parent`, `prefabInstance`,
+`script` and `mesh` use `expected`; empty parent means a root object.
+`property` takes component, serialized field name and expected value, handling
+booleans, integers, floats, strings, vectors, enums and object references.
+`asset`, `folder` and `scriptAsset` require `Assets/` paths and no dot path
+segments. `saved` checks the active scene has a path and is not dirty;
+`sceneOpen` checks a path in Edit mode. `package` checks an installed package
+name and optional version prefix. `inputSystem` checks the compile symbol.
+Project-specific lesson checks can extend the same action in a project build.
+
+### Virtual input, bridge commands and lifecycle
+
+The optional Input System integration compiles separately and is active with
+Input System 1.7 or newer. Without it, the package and portable assertions
+still work: `input.status` returns UNSUPPORTED with `supported` false and
+input start/cancel return ERROR.
+
+Tools > Unity Tutor > Local checks this session and Tools > Unity Tutor >
+Local actions this session are separate editor-session options and default
+off. Requests are `Library/TutorStudy/request.json`, at most 8192 bytes, not a
+reparse point, with a fresh 32-character hexadecimal `id`. Responses are
+atomic `<id>.json` files in the same folder and include `id`, `status`,
+`detail`, `unity`, `playing`, `dirty`, `busy`, `supported`, `readsEnabled`,
+`actionsEnabled`, plus `items` or `checks` where relevant.
+
+Read-only actions are `status`, `project`, `selected`, `timing`, `frames`,
+`catalog`, `check`, `navigation`, `runtime.assert` and `input.status`.
+`check` takes `lesson` and zero-based `index`. Mutating actions are only
+`input.sequence` and its alias `input.start`, plus `input.cancel`. Enabling
+read checks never permits mutating actions. Turning local actions off cancels
+a running virtual input operation.
+
+A virtual start requires local actions enabled, `approved: true`, 1–64
+`phases`, an unpaused Play session, dynamic Input System updates, one active
+enabled PlayerInput and exactly one paired keyboard and one mouse. The target
+may name a scene object or default to `Player`. Each phase has `duration` from
+0.05 to 5 seconds, optional `keys` up to 64 valid Input System Key enum names
+other than None, optional finite `dx` and `dy` mouse delta at most 10000 in
+magnitude, optional `assertions` sampled at phase end and optional `until`
+polled about every 80 ms after the next frame. Empty `keys` releases held
+keys. Total duration may not exceed 25 seconds. `until` ends the phase early
+when every check passes and records a condition-timeout FAIL at phase end;
+`assertions` and `until` each permit 1–100 non-manual runtime checks. Movement
+baselines are captured for every movement check target before phase one.
+Unsupported keys, invalid phases, out-of-range values, missing approval, a
+busy runner or invalid targets return ERROR. Starting writes RUNNING and
+the final OK, FAIL, CANCELLED or ERROR result overwrites the same ID.
+`input.status` reports supported, busy, latest status and latest evidence and
+does not start input. `input.cancel` cancels a running sequence: its response
+is OK/Cancelled while the sequence ID receives CANCELLED; cancelling while
+idle returns OK/Idle; a busy non-cancellable operation returns ERROR.
+
+Before work starts the runner clones `InputSystem.settings` instead of
+editing the persistent settings asset. On completion, failed assertions,
+condition timeout, error, `input.cancel`, disabling local actions, Play mode
+exit or assembly reload it unregisters callbacks, restores the original
+control scheme and paired devices when available, removes its virtual
+keyboard and mouse, restores original Input System settings and hide flags,
+destroys the temporary clone, and restores `Application.runInBackground` and
+the PlayerInput `neverAutoSwitchControlSchemes` value. Cleanup exceptions are
+reported as cleanup detail and error status. If original devices or the player
+are unavailable, the response says so. Held keys and interrupted sequences are
+never resumed.
+
+The bridge claims `request.json` by rename and classifies it into read or act
+temp files. Only a valid read claim no older than ten minutes may resume, one
+per poll and only while local checks are enabled. A read claim can never
+execute a mutating action. Claim and act files are deleted and never replayed.
+If a mutating request is interrupted or leaves RUNNING without a final
+response, inspect current state and request again explicitly with a fresh ID
+and fresh approval. Do not automatically resend it.
+
+### ChatGPT through CoS or a local bridge client
+
+A ChatGPT session routed through CoS (Code on Steroids), or any local
+assistant workspace with access to the project folder, can use this file
+bridge. No port, server, network endpoint, account link or special plugin is
+required. CoS must be working in that developer's Unity project root (or be
+given its `Library/TutorStudy` location), and both sides operate on the same
+local files.
+
+1. The developer opens the project in Unity and enables Local checks for
+   read-only inspection. Local actions stays off until the developer decides
+   to authorize virtual input.
+2. ChatGPT sends a read-only `status` request with a fresh ID and inspects the
+   response before using `project`, `selected`, `timing`, `frames`, `catalog`,
+   `check`, `navigation`, `runtime.assert` or `input.status`. It must enter
+   Play mode before `runtime.assert`. It reports status, detail and failed
+   checks instead of assuming success.
+3. For virtual input the developer enters an unpaused Play session with the
+   paired PlayerInput. ChatGPT proposes exact phases, target, movement bounds
+   and assertions and waits for explicit approval. Only then does it enable
+   local actions if needed, send `input.sequence` with `approved: true` and a
+   new ID, read RUNNING and wait for the final response to overwrite that ID.
+   On FAIL, ERROR, CANCELLED, missing response or RUNNING after interruption it
+   inspects status and reports evidence, asks for fresh approval and never
+   automatically resends a mutating request.
+4. The developer can request `input.cancel` to stop a running sequence, disables
+   both session toggles when finished and may exit Play mode. Evidence remains
+   local and should not be copied into a shared package.
+
+### Reusable ChatGPT handoff prompt
+
+    You are helping me use Tutor Study 1.5.0 in my local Unity project at
+    <PROJECT_ROOT>. Work only inside this project folder. Use the local file
+    bridge at Library/TutorStudy when I have enabled Tools > Unity Tutor >
+    Local checks this session for read-only access or Local actions this
+    session for approved virtual input.
+
+    First write a read-only status request with a fresh 32-character lowercase
+    hexadecimal id to Library/TutorStudy/request.json atomically and wait for
+    <id>.json. Report the response id, status, detail and fields. Use only
+    read actions for inspection: status, project, selected, timing, frames,
+    catalog, check, navigation, runtime.assert and input.status. Ask me to
+    enter Play mode before runtime.assert. Do not edit scene files, gameplay
+    scripts or settings as a substitute for a bridge action.
+
+    For virtual input first verify the session is in unpaused Play mode, has
+    one active PlayerInput paired with keyboard and mouse, and is not busy.
+    Show me the proposed phases, target, assertions and movement bounds. Do
+    not send input.sequence or input.start until I explicitly approve that
+    exact plan. After approval use a new id and approved true, read RUNNING
+    and wait for the final response overwriting the same id. One request may
+    be pending at a time. If a response is missing, still RUNNING after an
+    interruption, CANCELLED or ERROR, or has failed checks, inspect status and
+    report evidence. Never automatically resend a mutating request or reuse an
+    id. Ask for fresh approval instead. Use input.cancel only when I ask to
+    stop. Finish by reporting every response and check, cancel any running
+    sequence and remind me to disable both session options. Never copy
+    Library or UserSettings files into a shared archive.
+
+### Multiple developers and independent connections
+
+Install the same verified tarball independently in each developer's Unity
+6000.3 project and connect each developer's own ChatGPT or CoS workspace to
+that developer's own project folder. Each project has its own
+`Library/TutorStudy`, its own session toggles and its own `UserSettings`
+progress. There is no shared server, cloud state, account or centralized
+connection to configure, so separate projects and editors can run in parallel
+without interfering.
+
+Each developer must enable their own Local checks or Local actions option and
+explicitly approve their own virtual input in their own editor; another person
+or assistant cannot enable those switches remotely. Only one assistant should
+write a project's `request.json` at a time, and every request needs a globally
+fresh 32-character hexadecimal ID. Share only the release archive and its
+SHA-256. Never share `UserSettings`, `Library`, bridge request/response files,
+captures or an open editor session. To collaborate, review read-only responses
+or have the developer who owns the editor run the approved command and share
+the resulting evidence.
 
 ## Sharing Tutor Study 1.3.0
 

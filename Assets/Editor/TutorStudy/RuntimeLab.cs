@@ -178,11 +178,34 @@ namespace TutorStudy
         private Vector2 scroll;
         private string[] summary;
         private int index;
-        private string status;
+        private string status,inputMessage;
         private bool follow=true,overlaps,draw;
         private GameObject peer;
         private string[] report;
         private void ScenePath(SceneView view){if(draw && FrameTrace.Count>1) TraceInsights.DrawPath(follow?FrameTrace.Count-1:Mathf.Clamp(index,0,FrameTrace.Count-1));}
+        private static string PathOf(Transform t)
+        {
+            string path=t.name;
+            for(var p=t.parent;p!=null;p=p.parent) path=p.name+"/"+path;
+            return path;
+        }
+        private void CheckSelected(bool active)
+        {
+            var target=Selection.activeGameObject;
+            if(!target || !target.scene.IsValid()){inputMessage="Select a loaded scene object.";return;}
+            var check=RuntimeChecks.Evaluate(new RuntimeChecks.Step{label="Selected active",
+                kind="active",target=PathOf(target.transform),expected=active?"true":"false"});
+            inputMessage=(check.passed?"PASS · ":"FAIL · ")+check.detail;
+        }
+        private void RunTap()
+        {
+            var target=Selection.activeGameObject;
+            if(!target || !target.scene.IsValid()){inputMessage="Select the PlayerInput object in Play mode.";return;}
+            try{
+                VirtualInput.Start(target,new[]{new InputPhase{keys=new[]{"W"},duration=.25f}},true);
+                inputMessage=null;
+            }catch(Exception e){inputMessage=e.Message;}
+        }
         [MenuItem("Tools/Unity Tutor/Runtime Lab")]
         private static void Open()=>GetWindow<RuntimeLab>("Runtime Lab");
         private void OnEnable(){summary=Discovery.Report();SceneView.duringSceneGui+=ScenePath;}
@@ -220,6 +243,29 @@ namespace TutorStudy
                 }
                 if(!string.IsNullOrEmpty(status)) EditorGUILayout.HelpBox(status,MessageType.Info);
                 if(!string.IsNullOrEmpty(GameCapture.Message)) GUILayout.Label(GameCapture.Message,EditorStyles.wordWrappedMiniLabel);
+                GUILayout.Space(10);
+                GUILayout.Label("Portable runtime checks and virtual input",EditorStyles.boldLabel);
+                GUILayout.Label("Assertions: movement, grounded, navigation, waiting and portable object/component checks."+
+                    " Input System: "+(VirtualInput.Available?(VirtualInput.Busy?"busy":"available"):"unsupported (optional package)")+
+                    " · "+VirtualInput.Status,EditorStyles.wordWrappedMiniLabel);
+                using(new EditorGUILayout.HorizontalScope()){
+                    if(GUILayout.Button("Verify selection active")) CheckSelected(true);
+                    if(GUILayout.Button("Verify selection inactive")) CheckSelected(false);
+                }
+                using(new EditorGUI.DisabledScope(!EditorApplication.isPlaying || EditorApplication.isPaused ||
+                    !VirtualInput.Available || VirtualInput.Busy))
+                    if(GUILayout.Button("Run W tap (0.25 s) on selection")) RunTap();
+                if(VirtualInput.Busy && GUILayout.Button("Cancel virtual input")){
+                    try{VirtualInput.Cancel();inputMessage="Cancellation requested.";}
+                    catch(Exception e){inputMessage=e.Message;}
+                }
+                var evidence=VirtualInput.Evidence;
+                if(evidence.Length>0){
+                    GUILayout.Label($"Latest input evidence: {evidence.Count(c=>c.passed)}/{evidence.Length} checks passed",EditorStyles.wordWrappedMiniLabel);
+                    foreach(var check in evidence.Where(c=>!c.passed).Take(4))
+                        GUILayout.Label("FAIL · "+check.label+": "+check.detail,EditorStyles.wordWrappedMiniLabel);
+                }
+                if(!string.IsNullOrEmpty(inputMessage)) EditorGUILayout.HelpBox(inputMessage,MessageType.Info);
                 if(FrameTrace.Count==0){
                     GUILayout.Label("In Play mode, select a scene object and start a trace.",EditorStyles.wordWrappedLabel);return;
                 }

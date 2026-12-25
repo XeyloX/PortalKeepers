@@ -31,7 +31,7 @@ internal static partial class UnityTutorTools
     {
         public string label, kind, target, component, property, expected;
         public Vector3 vector;
-        public float tolerance = .01f;
+        public float tolerance = .01f, distance;
         public bool manual;
     }
     [Serializable] internal class Check

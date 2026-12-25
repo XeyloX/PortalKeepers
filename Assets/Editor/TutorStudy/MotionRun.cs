@@ -14,6 +14,31 @@ namespace TutorStudy
         public int Count=>times.Count;
         public float Duration=>Count==0?0:times[Count-1];
         public float Peak {get;private set;}
+        public Vector3 Displacement=>Count==0?Vector3.zero:offsets[Count-1];
+        public RuntimeChecks.Check CheckMoved(string label,float minimum,float tolerance=.01f,float maximum=0)
+        {
+            string name=string.IsNullOrWhiteSpace(label)?"movement":label;
+            if(!(minimum>0 && minimum<=10000) || float.IsNaN(tolerance) || tolerance<0 || tolerance>10000 ||
+               !(maximum==0 || (maximum>=minimum && maximum<=10000)))
+                return new RuntimeChecks.Check{label=name,detail="Expected positive movement bounds."};
+            if(Count==0) return new RuntimeChecks.Check{label=name,detail="No motion samples."};
+            float moved=Displacement.magnitude;
+            float slack=Mathf.Clamp(tolerance,0,minimum);
+            bool ok=moved>.0001f && moved+slack>=minimum && (maximum==0 || moved<=maximum+slack);
+            string detail=$"{name} moved {moved:F3} m, expected at least {minimum:F3} m" +
+                (maximum>0?$" and at most {maximum:F3} m":"");
+            return new RuntimeChecks.Check{label=name,passed=ok,detail=ok?"Verified - "+detail:detail};
+        }
+        public RuntimeChecks.Check CheckStayed(string label,float tolerance=.01f)
+        {
+            string name=string.IsNullOrWhiteSpace(label)?"movement":label;
+            if(float.IsNaN(tolerance) || tolerance<0 || tolerance>10000)
+                return new RuntimeChecks.Check{label=name,detail="Expected a non-negative stillness tolerance."};
+            if(Count==0) return new RuntimeChecks.Check{label=name,detail="No motion samples."};
+            bool ok=Peak<=tolerance;
+            string detail=$"{name} peak movement {Peak:F3} m, expected at most {tolerance:F3} m";
+            return new RuntimeChecks.Check{label=name,passed=ok,detail=ok?"Verified - "+detail:detail};
+        }
         public void Add(float time,Vector3 offset)
         {
             if(!(time>=Duration && time<=30 && offset.sqrMagnitude<float.PositiveInfinity))
