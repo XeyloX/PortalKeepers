@@ -24,3 +24,7 @@ Update this matrix only with reproducible evidence and exact commit/test/evidenc
 | Independent runtime measurement comparison | Unity MCP execute_code observed analytic displacement 0.6 m, speed 0.6 m/s and net rotation 60 degrees matching RuntimeMeasurements output | Verified on UnityTutorSandbox 6000.3.28f1 |
 | Stage B inspection/diagnostics/adapters (I/E/S/U) | Not implemented yet | Pending |
 | Stage C teaching/release maturity (T/R) and public readiness (A/D) | Not implemented yet | Pending |
+
+
+## Stage B foundation evidence (unreleased)
+- Inspect scopes `inspect.capabilities/input/camera/settings/performance/editor/assets/subsystems/collaboration/all` return versioned `tutor-inspection-1` reports with bounded structured evidence; EditMode 103/103 passed on the foundation checkpoint. Full Stage B I/E/S/U matrix coverage remains pending.

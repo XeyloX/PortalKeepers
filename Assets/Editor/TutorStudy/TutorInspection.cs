@@ -1,0 +1,497 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace TutorStudy
+{
+    // Stage B inspection and structured evidence foundation. All probes are local,
+    // read-only, bounded and optional-dependency safe. No scene objects are created.
+    public static class TutorInspection
+    {
+        [Serializable] public class EvidenceItem
+        {
+            public string category, subject, observation, actual, expected, unit, status, detail, source, timestampUtc;
+        }
+        [Serializable] public class Report
+        {
+            public string schema = "tutor-inspection-1", version, generatedUtc, scope, editorState;
+            public string[] capabilities, items, limitations, blockedDependents;
+            public EvidenceItem[] evidence;
+        }
+        public const int MaxAdapters = 32, MaxEvidence = 200, MaxItems = 400, MaxLimitations = 64;
+
+        private static readonly Dictionary<string, Func<string[]>> Adapters =
+            new Dictionary<string, Func<string[]>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, int> LogCounts = new Dictionary<string, int> {
+            {"log", 0}, {"warning", 0}, {"error", 0}, {"exception", 0}
+        };
+        private static string lastLogLevel = "none";
+        private static string lastLogUtc = "";
+        private static bool hooked;
+        private static readonly string[] Scopes = {
+            "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera",
+            "inspect.settings", "inspect.performance", "inspect.editor", "inspect.assets",
+            "inspect.subsystems", "inspect.collaboration"
+        };
+
+        public static string[] InspectionActions => Scopes;
+        public static bool IsInspectionAction(string action) =>
+            !string.IsNullOrEmpty(action) && Scopes.Contains(action, StringComparer.Ordinal);
+
+        public static void RegisterAdapter(string name, Func<string[]> inspect)
+        {
+            if(string.IsNullOrWhiteSpace(name) || name.Length > 48) throw new ArgumentException("Adapter name must be 1-48 characters.");
+            if(inspect == null) throw new ArgumentNullException(nameof(inspect));
+            if(!Adapters.ContainsKey(name) && Adapters.Count >= MaxAdapters) throw new InvalidOperationException("At most " + MaxAdapters + " inspection adapters are supported.");
+            Adapters[name] = inspect;
+        }
+        public static void UnregisterAdapter(string name)
+        {
+            if(!string.IsNullOrEmpty(name)) Adapters.Remove(name);
+        }
+        public static string[] AdapterNames() => Adapters.Keys.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
+
+        public static Report Run(string action, string targetFilter = null)
+        {
+            EnsureHooks();
+            string scope = string.IsNullOrEmpty(action) ? "inspect.all" : action;
+            if(!Scopes.Contains(scope, StringComparer.Ordinal)) throw new ArgumentException("Unsupported inspection action.");
+            var report = new Report {
+                version = LocalBridge.Version,
+                generatedUtc = DateTime.UtcNow.ToString("o"),
+                scope = scope,
+                editorState = TutorAutomation.EditorState(),
+                capabilities = Capabilities(),
+                limitations = new List<string>().ToArray()
+            };
+            var items = new List<string>();
+            var evidence = new List<EvidenceItem>();
+            var limits = new List<string>();
+            try
+            {
+                bool all = scope == "inspect.all";
+                if(scope == "inspect.capabilities" || all) AddCapabilityItems(items, evidence);
+                if(scope == "inspect.input" || all) InputProbe(items, evidence, limits);
+                if(scope == "inspect.camera" || all) CameraProbe(items, evidence, limits);
+                if(scope == "inspect.settings" || all) SettingsProbe(items, evidence);
+                if(scope == "inspect.performance" || all) PerformanceProbe(items, evidence);
+                if(scope == "inspect.editor" || all) EditorProbe(items, evidence);
+                if(scope == "inspect.assets" || all) AssetProbe(items, evidence, limits);
+                if(scope == "inspect.subsystems" || all) SubsystemProbe(items, evidence, limits);
+                if(scope == "inspect.collaboration" || all) CollaborationProbe(items, evidence, limits);
+                if(all) ExtensionProbe(items, evidence, limits);
+            }
+            catch(Exception e)
+            {
+                limits.Add("Inspection probe failed: " + e.GetType().Name);
+                AddEvidence(evidence, "inspection", scope, "bounded probe failed", e.GetType().Name, "", "", "error", "A probe failed without mutating the project.", "TutorInspection");
+            }
+            report.items = items.Take(MaxItems).ToArray();
+            report.evidence = evidence.Take(MaxEvidence).ToArray();
+            report.limitations = limits.Take(MaxLimitations).ToArray();
+            report.blockedDependents = new string[0];
+            return report;
+        }
+
+        private static string[] Capabilities()
+        {
+            var list = new List<string> { "read-only", "bounded", "structured-evidence", "no-scene-writes", "portable-capability-probes" };
+            if(Type("UnityEngine.InputSystem.InputSystem") != null) list.Add("optional-input-system");
+            else list.Add("optional-input-system-unavailable");
+            if(Type("Cinemachine.CinemachineBrain") != null) list.Add("optional-cinemachine");
+            else list.Add("optional-cinemachine-unavailable");
+            string sf = TutorAutomation.SceneFusionStatus();
+            list.Add("optional-scene-fusion:" + sf);
+            foreach(var name in AdapterNames()) list.Add("adapter:" + name);
+            return list.ToArray();
+        }
+        private static void AddCapabilityItems(List<string> items, List<EvidenceItem> evidence)
+        {
+            items.Add("inspectionActions=" + string.Join(",", Scopes));
+            items.Add("adapters=" + string.Join(",", AdapterNames()));
+            items.Add("maxAdapters=" + MaxAdapters);
+            items.Add("maxEvidence=" + MaxEvidence);
+            items.Add("adapterContract=Func<string[]> returning bounded key=value lines");
+            items.Add("extension=register optional adapters via TutorInspection.RegisterAdapter");
+            AddEvidence(evidence, "capabilities", "Inspection", "inspection actions and adapters enumerated", Scopes.Length + " actions; " + AdapterNames().Length + " adapters", "bounded inventory", "items", "observed", "Read-only capability inventory is versioned by report schema and bounded by MaxItems/MaxEvidence.", "TutorInspection");
+        }
+
+        private static void InputProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        {
+            AddEvidence(evidence, "input", "Cursor", "lock and visibility observed", Cursor.lockState + "/" + Cursor.visible, "any", "", "observed", "Cursor state affects gameplay look input.", "UnityEngine.Cursor");
+            items.Add("cursor.lockState=" + Cursor.lockState);
+            items.Add("cursor.visible=" + Cursor.visible);
+            Type inputSystem = Type("UnityEngine.InputSystem.InputSystem");
+            if(inputSystem == null)
+            {
+                limits.Add("Optional Input System package is not installed; only cursor state is available.");
+                AddEvidence(evidence, "input", "InputSystem", "package available", "false", "true", "", "unavailable", "Install the optional Input System package for device, action and PlayerInput diagnostics.", "reflection");
+                return;
+            }
+            items.Add("inputSystem.package=available");
+            object devices = ReadStatic(inputSystem, "devices");
+            int deviceCount = 0;
+            var names = new List<string>();
+            var enumerable = devices as System.Collections.IEnumerable;
+            if(enumerable != null)
+                foreach(var device in enumerable)
+                {
+                    if(deviceCount >= 64) { limits.Add("Device listing bounded to 64."); break; }
+                    deviceCount++;
+                    string sim = GetMember(device, "displayName") as string;
+                    if(string.IsNullOrEmpty(sim)) sim = GetMember(device, "name") as string;
+                    string id = Convert.ToString(GetMember(device, "deviceId"));
+                    if(names.Count < 12) names.Add((sim ?? "device") + "#" + id);
+                }
+            items.Add("inputSystem.deviceCount=" + deviceCount);
+            items.Add("inputSystem.devices=" + string.Join(",", names));
+            AddEvidence(evidence, "input", "InputSystem", "available devices enumerated", deviceCount.ToString(), "bounded >=0", "devices", "observed", "Device names are truncated to 12 for bounded output.", "UnityEngine.InputSystem");
+            foreach(var kind in new[] {"Keyboard", "Mouse", "Gamepad", "Touchscreen"})
+            {
+                Type t = Type("UnityEngine.InputSystem." + kind);
+                if(t == null) continue;
+                object current = ReadStatic(t, "current");
+                bool present = current != null;
+                items.Add("inputSystem." + kind.ToLowerInvariant() + ".present=" + present);
+                AddEvidence(evidence, "input", kind, "current device present", present ? "true" : "false", "any", "", "observed", "Absent devices are reported without treating them as failures.", "reflection");
+            }
+            Type mouseType = Type("UnityEngine.InputSystem.Mouse");
+            if(mouseType != null)
+            {
+                items.Add("mouse.displacementSemantics=per-frame pixel delta reported through the pointing device delta control");
+                items.Add("mouse.scrollSemantics=scroll delta vector; positive y is upward wheel scroll");
+            }
+            Type playerInputType = Type("UnityEngine.InputSystem.PlayerInput");
+            if(playerInputType != null)
+            {
+                object all = ReadStatic(playerInputType, "all");
+                var list = all as System.Collections.IEnumerable;
+                int count = 0;
+                var lines = new List<string>();
+                if(list != null)
+                    foreach(var pi in list)
+                    {
+                        if(count >= 16) { limits.Add("PlayerInput listing bounded to 16."); break; }
+                        count++;
+                        string scheme = Convert.ToString(GetMember(pi, "currentControlScheme"));
+                        string map = Convert.ToString(GetMember(pi, "defaultActionMap"));
+                        string active = pi is Behaviour behaviour ? (behaviour != null && behaviour.isActiveAndEnabled).ToString().ToLowerInvariant() : "unknown";
+                        object devs = GetMember(pi, "devices");
+                        int paired = 0;
+                        if(devs is System.Collections.IEnumerable de) foreach(var unused in de) paired++;
+                        lines.Add("active=" + active + ";scheme=" + scheme + ";defaultMap=" + map + ";pairedDevices=" + paired);
+                    }
+                items.Add("playerInput.count=" + count);
+                for(int i = 0; i < lines.Count; i++) items.Add("playerInput[" + i + "]=" + lines[i]);
+                AddEvidence(evidence, "input", "PlayerInput", "active PlayerInput inventory", count.ToString(), "bounded 0-16", "objects", "observed", "Per-player scheme, map and paired device count are bounded.", "reflection");
+            }
+            items.Add("inputNote=delta delivered to controls is not proof gameplay consumed it; compare action values and resulting transforms separately.");
+        }
+
+        private static void CameraProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        {
+            var cameras = Camera.allCameras;
+            items.Add("camera.count=" + cameras.Length);
+            int shown = Math.Min(cameras.Length, 8);
+            for(int i = 0; i < shown; i++)
+            {
+                var cam = cameras[i];
+                if(cam == null) continue;
+                Vector3 euler = cam.transform.eulerAngles;
+                string line = "name=" + cam.name + ";enabled=" + cam.enabled + ";depth=" + cam.depth.ToString("F2") + ";fov=" + cam.fieldOfView.ToString("F2") +
+                    ";position=" + Fmt(cam.transform.position) + ";euler=" + Fmt(euler) + ";forward=" + Fmt(cam.transform.forward);
+                items.Add("camera[" + i + "]=" + line);
+                AddEvidence(evidence, "camera", cam.name, "camera transform and projection observed", line, "live", "camera", "observed", "Camera values are read-only; no camera or controller names are assumed.", "UnityEngine.Camera");
+            }
+            if(cameras.Length > shown) limits.Add("Camera listing bounded to 8 entries.");
+            Camera main = Camera.main;
+            items.Add("camera.main=" + (main != null ? main.name : "none"));
+            Type brainType = Type("Cinemachine.CinemachineBrain");
+            Type vcamType = Type("Cinemachine.CinemachineCamera");
+            if(vcamType == null) vcamType = Type("Cinemachine.CinemachineVirtualCamera");
+            if(brainType != null) items.Add("cinemachine.brainCount=" + CountObjects(brainType, 32));
+            else limits.Add("Optional Cinemachine package not detected; Cinemachine-specific fields are unavailable.");
+            if(vcamType != null) items.Add("cinemachine.cameraCount=" + CountObjects(vcamType, 32));
+            items.Add("camera.rotationSemantics=yaw is Y, pitch is X, roll is Z unless a project uses a different rig convention.");
+            items.Add("camera.safeAlternative=use Camera transform and field of view before relying on optional Cinemachine internals.");
+        }
+
+        private static void SettingsProbe(List<string> items, List<EvidenceItem> evidence)
+        {
+            items.Add("player.productName=" + PlayerSettings.productName);
+            items.Add("player.companyName=" + PlayerSettings.companyName);
+            items.Add("player.bundleVersion=" + PlayerSettings.bundleVersion);
+            items.Add("application.unityVersion=" + Application.unityVersion);
+            items.Add("application.platform=" + Application.platform);
+            items.Add("quality.level=" + QualitySettings.GetQualityLevel() + "/" + Math.Max(0, QualitySettings.names.Length - 1));
+            items.Add("quality.currentName=" + QualitySettings.names.ElementAtOrDefault(QualitySettings.GetQualityLevel()));
+            items.Add("quality.vSyncCount=" + QualitySettings.vSyncCount);
+            items.Add("time.timeScale=" + Time.timeScale.ToString("F3"));
+            items.Add("time.fixedDeltaTime=" + Time.fixedDeltaTime.ToString("F5"));
+            items.Add("time.maximumDeltaTime=" + Time.maximumDeltaTime.ToString("F3"));
+            items.Add("physics.gravity=" + Fmt(Physics.gravity));
+            items.Add("physics.defaultSolverIterations=" + Physics.defaultSolverIterations);
+            items.Add("build.sceneCount=" + EditorBuildSettings.scenes.Length);
+            AddEvidence(evidence, "settings", "ProjectSettings", "bounded player, quality, time, physics and build settings captured", "values above", "read-only", "", "observed", "Settings are summarized without modifying project or quality assets.", "UnityEditor/UnityEngine");
+        }
+
+        private static void PerformanceProbe(List<string> items, List<EvidenceItem> evidence)
+        {
+            int frame = Time.frameCount;
+            float elapsed = Time.realtimeSinceStartup;
+            long managed = GC.GetTotalMemory(false);
+            long working = 0;
+            try { using(var p = System.Diagnostics.Process.GetCurrentProcess()) working = p.WorkingSet64; } catch { }
+            items.Add("time.frameCount=" + frame);
+            items.Add("time.realtimeSinceStartup=" + elapsed.ToString("F3"));
+            items.Add("time.unscaledTime=" + Time.unscaledTime.ToString("F3"));
+            items.Add("time.time=" + Time.time.ToString("F3"));
+            items.Add("time.smoothDeltaTime=" + Time.smoothDeltaTime.ToString("F5"));
+            items.Add("memory.managedBytes=" + managed);
+            items.Add("memory.workingSetBytes=" + working);
+            items.Add("gc.gen0=" + GC.CollectionCount(0));
+            items.Add("gc.gen1=" + GC.CollectionCount(1));
+            items.Add("gc.gen2=" + GC.CollectionCount(2));
+            items.Add("application.targetFrameRate=" + Application.targetFrameRate);
+            AddEvidence(evidence, "performance", "Editor/Player", "bounded timing and memory snapshot captured", "frame=" + frame + ";managedBytes=" + managed, "read-only", "bytes", "observed", "Snapshot is a point-in-time observation, not a frame-budget guarantee.", "UnityEngine/System.GC");
+        }
+
+        private static void EditorProbe(List<string> items, List<EvidenceItem> evidence)
+        {
+            EnsureHooks();
+            Scene scene = SceneManager.GetActiveScene();
+            items.Add("editor.state=" + TutorAutomation.EditorState());
+            items.Add("editor.isPlaying=" + EditorApplication.isPlaying);
+            items.Add("editor.isPaused=" + EditorApplication.isPaused);
+            items.Add("editor.isCompiling=" + EditorApplication.isCompiling + ";" + EditorApplication.isUpdating);
+            items.Add("scene.name=" + (scene.IsValid() ? scene.name : "none"));
+            items.Add("scene.path=" + (scene.IsValid() ? scene.path : ""));
+            items.Add("scene.dirty=" + (scene.IsValid() && scene.isDirty));
+            int rootCount = 0, totalObjects = 0;
+            bool truncated = false;
+            if(scene.IsValid())
+            {
+                var stack = new Stack<Transform>();
+                foreach(var root in scene.GetRootGameObjects())
+                {
+                    if(root != null) stack.Push(root.transform);
+                }
+                while(stack.Count > 0)
+                {
+                    var t = stack.Pop();
+                    totalObjects++;
+                    if(totalObjects == 1) rootCount = scene.rootCount;
+                    if(totalObjects >= 500) { truncated = true; break; }
+                    for(int i = 0; i < t.childCount; i++) stack.Push(t.GetChild(i));
+                }
+            }
+            items.Add("scene.hierarchyObjects=" + totalObjects + (truncated ? "+" : ""));
+            items.Add("scene.selection=" + (Selection.activeGameObject != null ? Selection.activeGameObject.name : "none"));
+            items.Add("scene.selectionCount=" + Selection.objects.Length);
+            items.Add("console.log=" + LogCounts["log"]);
+            items.Add("console.warning=" + LogCounts["warning"]);
+            items.Add("console.error=" + LogCounts["error"]);
+            items.Add("console.exception=" + LogCounts["exception"]);
+            items.Add("console.lastLevel=" + lastLogLevel);
+            if(truncated) items.Add("scene.traversal=truncated at 500 objects");
+            AddEvidence(evidence, "editor", "EditorState", "play/compile/import and scene state observed", TutorAutomation.EditorState() + ";dirty=" + (scene.IsValid() && scene.isDirty), "read-only", "", "observed", "No scene save, reload or object creation is performed by inspection.", "UnityEditor");
+        }
+
+        private static void AssetProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        {
+            string[] extensions = {".cs", ".unity", ".prefab", ".mat", ".asset", ".inputactions", ".controller"};
+            var counts = new int[extensions.Length];
+            int scanned = 0, max = 2000;
+            bool truncated = false;
+            try
+            {
+                var stack = new Stack<string>();
+                stack.Push(Application.dataPath);
+                while(stack.Count > 0 && !truncated)
+                {
+                    string dir = stack.Pop();
+                    foreach(var sub in Directory.EnumerateDirectories(dir))
+                    {
+                        string name = Path.GetFileName(sub);
+                        if(name == "Plugins" || name == "TextMesh Pro") { }
+                        stack.Push(sub);
+                    }
+                    foreach(var file in Directory.EnumerateFiles(dir))
+                    {
+                        scanned++;
+                        if(scanned > max) { truncated = true; break; }
+                        string ext = Path.GetExtension(file).ToLowerInvariant();
+                        int idx = Array.IndexOf(extensions, ext);
+                        if(idx >= 0) counts[idx]++;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                limits.Add("Asset scan incomplete: " + e.GetType().Name);
+            }
+            items.Add("assets.filesScanned=" + Math.Min(scanned, max) + (truncated ? "+ (truncated at " + max + ")" : ""));
+            for(int i = 0; i < extensions.Length; i++) items.Add("assets." + extensions[i].TrimStart('.') + "=" + counts[i] + (truncated ? "+" : ""));
+            if(truncated) limits.Add("Asset scan bounded to " + max + " files.");
+            AddEvidence(evidence, "assets", "Assets", "bounded asset inventory captured", "filesScanned=" + Math.Min(scanned, max), "bounded " + max, "files", "observed", "Counts are limited and may be incomplete on large projects; no assets are imported or modified.", "System.IO/Application.dataPath");
+        }
+
+        private static void SubsystemProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        {
+            EvidenceCount(items, evidence, "Animator", typeof(Animator), 200);
+            EvidenceCount(items, evidence, "NavMeshAgent", typeof(UnityEngine.AI.NavMeshAgent), 200);
+            EvidenceCount(items, evidence, "CharacterController", typeof(CharacterController), 200);
+            EvidenceCount(items, evidence, "Rigidbody", typeof(Rigidbody), 200);
+            EvidenceCount(items, evidence, "AudioSource", typeof(AudioSource), 200);
+            EvidenceCount(items, evidence, "Terrain", typeof(Terrain), 50);
+            EvidenceTypeName(items, evidence, limits, "UIDocument", "UnityEngine.UIElements.UIDocument");
+            EvidenceTypeName(items, evidence, limits, "PlayerInput", "UnityEngine.InputSystem.PlayerInput");
+            EvidenceTypeName(items, evidence, limits, "CinemachineBrain", "Cinemachine.CinemachineBrain");
+            EvidenceTypeName(items, evidence, limits, "SceneFusion", "KS.SceneFusion.Client.Unity.Editor.SceneFusion");
+            items.Add("subsystems.note=counts are bounded observations; component presence does not assert project gameplay behavior.");
+        }
+        private static void EvidenceCount(List<string> items, List<EvidenceItem> evidence, string label, Type type, int max)
+        {
+            int count = CountObjects(type, max);
+            items.Add("subsystems." + label + "=" + count + (count >= max ? "+" : ""));
+            AddEvidence(evidence, "subsystems", label, "scene component inventory count", count + (count >= max ? "+" : ""), "bounded " + max, "components", count >= max ? "partial" : "observed", "Optional or project components are counted without hardcoded project names.", "UnityEngine.Resources");
+        }
+        private static void EvidenceTypeName(List<string> items, List<EvidenceItem> evidence, List<string> limits, string label, string fullName)
+        {
+            Type type = Type(fullName);
+            if(type == null) { items.Add("subsystems." + label + "=unavailable"); limits.Add("Optional " + label + " not installed."); return; }
+            int count = CountObjects(type, 100);
+            items.Add("subsystems." + label + "=" + count + (count >= 100 ? "+" : ""));
+            AddEvidence(evidence, "subsystems", label, "optional component inventory count", count.ToString(), "optional", "components", "observed", "Optional package detected through type lookup.", "reflection");
+        }
+
+        private static void CollaborationProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        {
+            string status = TutorAutomation.SceneFusionStatus();
+            items.Add("collaboration.sceneFusion=" + status);
+            items.Add("collaboration.autoPlayPolicy=" + (status == "connected" ? "blocked while collaboration connected" : "allowed when other readiness checks pass"));
+            items.Add("collaboration.temporarySceneObjects=none created by Tutor inspection");
+            items.Add("collaboration.safeAlternative=read-only inspection or learner-managed Play Mode while collaboration is connected");
+            if(status == "connected") limits.Add("Scene Fusion collaboration is connected; autonomous Play entry and verification remain blocked to avoid shared-session side effects.");
+            if(status != "not-installed") limits.Add("Scene Fusion compatibility has not been live-verified in this session; use the external collaboration acceptance checklist.");
+            AddEvidence(evidence, "collaboration", "Scene Fusion", "collaboration status observed", status, "installed/not-installed", "", status == "connected" ? "blocked" : "observed", "Probe is reflection-only and never disconnects or modifies collaboration safeguards.", "TutorAutomation.SceneFusionStatus");
+        }
+
+        private static void ExtensionProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        {
+            foreach(var pair in Adapters.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    string[] lines = pair.Value() ?? new string[0];
+                    int count = 0;
+                    foreach(var raw in lines)
+                    {
+                        if(count >= 50) { limits.Add("Adapter " + pair.Key + " output bounded to 50 lines."); break; }
+                        if(raw == null) continue;
+                        string line = raw.Length > 500 ? raw.Substring(0, 500) : raw;
+                        items.Add("adapter." + pair.Key + "." + count + "=" + Redact(line));
+                        count++;
+                    }
+                    AddEvidence(evidence, "extension", pair.Key, "registered inspection adapter sampled", count + " lines", "bounded <=50", "lines", "observed", "Project-specific adapters are optional and isolated from built-in portable probes.", "adapter:" + pair.Key);
+                }
+                catch(Exception e)
+                {
+                    limits.Add("Adapter " + pair.Key + " failed: " + e.GetType().Name);
+                    AddEvidence(evidence, "extension", pair.Key, "adapter failed safely", e.GetType().Name, "lines", "", "error", "Failure is isolated; other adapters and built-in probes still run.", "adapter:" + pair.Key);
+                }
+            }
+        }
+
+        private static string Redact(string text)
+        {
+            if(string.IsNullOrEmpty(text)) return "";
+            string lower = text.ToLowerInvariant();
+            if(lower.Contains("password") || lower.Contains("bearer ") || lower.Contains("api_key") || lower.Contains("apikey") || lower.Contains("secret") || lower.Contains("private key"))
+                return "[redacted]";
+            if(lower.Contains("trustkey") || lower.Contains("trust_key")) return "[redacted]";
+            return text;
+        }
+        private static Type Type(string fullName)
+        {
+            foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                var type = assembly.GetType(fullName, false);
+                if(type != null) return type;
+            }
+            return null;
+        }
+        private static object ReadStatic(Type type, string name)
+        {
+            try
+            {
+                var p = type.GetProperty(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if(p != null && p.CanRead) return p.GetValue(null, null);
+                var f = type.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                return f != null ? f.GetValue(null) : null;
+            }
+            catch { return null; }
+        }
+        private static object GetMember(object target, string name)
+        {
+            if(target == null) return null;
+            try
+            {
+                Type type = target.GetType();
+                while(type != null)
+                {
+                    var p = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if(p != null && p.CanRead) return p.GetValue(target, null);
+                    var f = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if(f != null) return f.GetValue(target);
+                    type = type.BaseType;
+                }
+            }
+            catch { }
+            return null;
+        }
+        private static int CountObjects(Type type, int max)
+        {
+            try
+            {
+                var objects = Resources.FindObjectsOfTypeAll(type);
+                int count = 0;
+                foreach(var obj in objects)
+                {
+                    if(obj == null || (obj.hideFlags & (HideFlags.HideAndDontSave | HideFlags.NotEditable)) != 0) continue;
+                    if(obj is UnityEditor.Editor) continue;
+                    count++;
+                    if(count >= max) return max;
+                }
+                return count;
+            }
+            catch { return 0; }
+        }
+        private static string Fmt(Vector3 v) => v.x.ToString("F3") + "," + v.y.ToString("F3") + "," + v.z.ToString("F3");
+        private static void AddEvidence(List<EvidenceItem> evidence, string category, string subject, string observation, string actual, string expected, string unit, string status, string detail, string source)
+        {
+            if(evidence.Count >= MaxEvidence) return;
+            evidence.Add(new EvidenceItem {
+                category = category, subject = subject, observation = observation, actual = actual,
+                expected = expected, unit = unit, status = status, detail = detail, source = source,
+                timestampUtc = DateTime.UtcNow.ToString("o")
+            });
+        }
+        private static void EnsureHooks()
+        {
+            if(hooked) return;
+            hooked = true;
+            Application.logMessageReceived += (condition, stackTrace, type) => {
+                string key = type == LogType.Error ? "error" : type == LogType.Exception ? "exception" : type == LogType.Warning ? "warning" : "log";
+                LogCounts[key] = LogCounts[key] + 1;
+                lastLogLevel = key;
+                lastLogUtc = DateTime.UtcNow.ToString("o");
+            };
+        }
+    }
+}

@@ -332,7 +332,11 @@ namespace TutorStudy
             {
                 if(File.Exists(Path.Combine(LocalBridge.Root, "request.json"))) list.Add("request.json");
                 if(Directory.Exists(LocalBridge.Root))
-                    foreach(var f in Directory.GetFiles(LocalBridge.Root, "read-*.tmp")) list.Add(Path.GetFileNameWithoutExtension(f));
+                    foreach(var f in Directory.GetFiles(LocalBridge.Root, "read-*.tmp")) {
+                        string name = Path.GetFileNameWithoutExtension(f);
+                        if(!string.IsNullOrEmpty(LocalBridge.CurrentProcessingId) && name == "read-" + LocalBridge.CurrentProcessingId) continue;
+                        list.Add(name);
+                    }
             }
             catch { }
             if(driver != null && driver.active) list.Add("automation:" + driver.id);

@@ -33,6 +33,7 @@ namespace TutorStudy
             public RuntimeChecks.Check[] checks;
             public CleanupReport cleanup;
             public RuntimeMeasurements.Result[] measurements;
+            public TutorInspection.Report inspection;
             public TutorAutomation.ScopeView[] taskScopes;
         }
         private const string Menu = "Tools/Unity Tutor/Local checks this session";
@@ -42,7 +43,9 @@ namespace TutorStudy
         public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
-            "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics"
+            "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
+            "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
+            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
             "task.begin", "task.end", "window.open", "window.focus",
@@ -59,6 +62,8 @@ namespace TutorStudy
         };
         private static double next;
         private static string activeInputId;
+        private static string currentProcessingId;
+        public static string CurrentProcessingId => currentProcessingId ?? "";
         private static string activeInputClientId = "";
         private const string HashPrefix = "TutorStudy.RequestHash.";
 
@@ -97,7 +102,9 @@ namespace TutorStudy
                 "runtime.assert", "catalog", "lesson.current", "bridge.reads", "bridge.actions",
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
-                "play.enter", "play.exit", "verify.run"
+                "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
+                "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
+                "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
             };
             if(VirtualInput.Available)
             {
@@ -199,7 +206,16 @@ namespace TutorStudy
                     r.items = TutorAutomation.Diagnostics();
                     r.detail = "Bridge diagnostics available; state=" + TutorAutomation.EditorState();
                     break;
-                default: throw new ArgumentException("Unsupported read-only action");
+                default:
+                    if(TutorInspection.IsInspectionAction(q.action))
+                    {
+                        r.inspection = TutorInspection.Run(q.action, q.target);
+                        r.items = r.inspection.items;
+                        r.detail = r.inspection.schema + " " + r.inspection.items.Length + " items; " + r.inspection.evidence.Length + " evidence; " + r.inspection.limitations.Length + " limitations";
+                        r.status = r.inspection.limitations.Any(l => l != null && l.StartsWith("ERROR", StringComparison.Ordinal)) ? "FAIL" : "OK";
+                        break;
+                    }
+                    throw new ArgumentException("Unsupported read-only action");
             }
             return r;
         }
@@ -372,6 +388,7 @@ namespace TutorStudy
                    !Guid.TryParseExact(request.id, "N", out _)) return;
                 handled = true;
                 TutorAutomation.TouchContact();
+                currentProcessingId = request.id;
                 if(!string.IsNullOrEmpty(request.protocolVersion) && request.protocolVersion != ProtocolVersion)
                 {
                     WriteResponse(request.id, Error(request, new InvalidOperationException("Incompatible bridge protocol: " + request.protocolVersion), "PROTOCOL_INCOMPATIBLE", false), false);
@@ -476,6 +493,7 @@ namespace TutorStudy
             catch(Exception e) {UnityEngine.Debug.LogWarning("Tutor local request failed: " + e.GetType().Name);}
             finally
             {
+                currentProcessingId = null;
                 if(handled) TutorAutomation.RecordResponse((float)(DateTime.UtcNow - started).TotalMilliseconds);
                 try
                 {
