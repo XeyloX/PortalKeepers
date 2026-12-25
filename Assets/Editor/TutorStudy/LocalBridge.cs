@@ -219,7 +219,7 @@ namespace TutorStudy
                 readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled,
                 trusted = TutorAutomation.IsTrustedRequest(q),
                 diagnostics = TutorAutomation.Diagnostics(),
-                pendingRequests = TutorAutomation.PendingRequests(),
+                pendingRequests = TutorAutomation.PendingRequests().Where(x => q == null || x != q.id && x != "read-" + q.id).ToArray(),
                 taskScopes = TutorAutomation.ScopeViews(),
                 capabilities = CapabilityList(),
                 cleanup = VirtualInput.Cleanup,
@@ -601,13 +601,17 @@ namespace TutorStudy
             }
             catch(Exception e) {Debug.LogWarning("Tutor local input result failed: " + e.GetType().Name);}
         }
-        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null)
+        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null, bool trusted = false)
         {
+            var started = DateTime.UtcNow;
             try
             {
                 var r = State(new Request {id = id}, status, detail);
+                r.trusted = trusted;
                 if(checks != null) r.checks = checks;
+                r.lastResponseMs = (float)(DateTime.UtcNow - started).TotalMilliseconds;
                 WriteResponse(id, r, true);
+                TutorAutomation.RecordResponse(r.lastResponseMs);
             }
             catch(Exception e) {Debug.LogWarning("Tutor local automation result failed: " + e.GetType().Name);}
         }

@@ -185,7 +185,9 @@ function sendRequest(editor,request,timeoutMs=45000){
   }
   if(!payload.action) throw new Error('Missing action');
   const folder=editor.requestDirectory || path.join(editor.projectPath,'Library','TutorStudy');
-  publishExclusive(path.join(folder,'request.json'),folder,payload);
+    const existing=path.join(folder,payload.id+'.json');
+    if(fs.existsSync(existing)) throw new Error('ID_ALREADY_USED: terminal response already exists for '+payload.id+'; use recover '+payload.id+' or a new request id.');
+    publishExclusive(path.join(folder,'request.json'),folder,payload);
   console.error('request '+payload.id+' action '+payload.action+' project '+editor.projectPath);
   return {id:payload.id,...waitResponse(editor,payload.id,timeoutMs)};
 }
@@ -260,7 +262,7 @@ async function main(){
     }
     if(response.protocolVersion && response.protocolVersion!==EXPECTED_PROTOCOL)
       throw new Error('PROTOCOL_INCOMPATIBLE: response protocol '+response.protocolVersion+' is not '+EXPECTED_PROTOCOL+'.');
-    const out={...response,id:result.id,state:result.state};
+    const out={...response,id:result.id,deliveryState:result.state};
     if(result.state==='pending') out.recover='node TutorTools/bridge.mjs recover '+result.id+(project?' --project '+JSON.stringify(project):'');
     if(response.errorCode==='AUTH_FAILED' || response.errorCode==='SCOPE_REQUIRED' || response.status==='ERROR' && /disabled|credentials|scope/i.test(response.detail||''))
       out.recoveryHint='Check local trust, task.begin capability scope and task expiry before retrying; do not repeat mutating actions without approval.';
@@ -279,7 +281,7 @@ async function main(){
       print({id,state:'missing',message:'No response found for this id. The request may not have been published, or it was interrupted before durable evidence. Inspect diagnostics; do not resend a mutating request without fresh approval.',recovery:'node TutorTools/bridge.mjs status --json'},flag('json'));
       process.exitCode=1;return;
     }
-    print({...response,id,state:result.state},flag('json') || response.status!=='OK');
+    print({...response,id,deliveryState:result.state},flag('json') || response.status!=='OK');
     if(response.status==='ERROR' || response.status==='FAIL' || response.status==='CANCELLED' || response.status==='UNSUPPORTED' || result.state==='conflict') process.exitCode=1;
     return;
   }

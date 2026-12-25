@@ -46,7 +46,7 @@ namespace TutorStudy
         }
         [Serializable] private class Driver
         {
-            public bool active, ownedPlay, force;
+            public bool active, ownedPlay, force, trusted;
             public string id, action, stage, detail, clientId, finalStatus, finalDetail;
             public long startedMs, deadlineMs;
             public int readyTicks;
@@ -676,7 +676,7 @@ namespace TutorStudy
             if(driver != null && driver.active)
                 throw new InvalidOperationException("Automation busy with request " + driver.id + ".");
             driver = new Driver {
-                active = true, id = request.id, action = action, stage = "begin",
+                active = true, id = request.id, action = action, stage = "begin", trusted = IsTrustedRequest(request),
                 clientId = request.clientId, force = request.force, steps = request.steps,
                 startedMs = NowMs(), deadlineMs = NowMs() + (long)AutomationTimeoutMs
             };
@@ -687,11 +687,12 @@ namespace TutorStudy
         {
             if(driver == null) return;
             string id = driver.id;
+            bool trusted = driver.trusted;
             driver.active = false;
             SaveDriver();
             driver = new Driver();
             SaveDriver();
-            LocalBridge.CompleteAutomation(id, status, detail, checks);
+            LocalBridge.CompleteAutomation(id, status, detail, checks, trusted);
             PublishDiscovery();
         }
         private static void Fail(string detail)

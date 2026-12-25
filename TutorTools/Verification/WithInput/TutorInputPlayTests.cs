@@ -327,10 +327,10 @@ public class TutorInputPlayTests
         LocalBridge.Response status = null;
         yield return SendFinal(request, r => status = r);
         Assert.AreEqual("OK", status.status, status.detail);
-        Assert.AreEqual("1.5.3", status.tutorVersion);
+        Assert.AreEqual("1.5.4", status.tutorVersion);
         Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), status.projectPath);
         Assert.IsTrue(status.supported);
-        StringAssert.Contains("Tutor Study 1.5.3", status.detail);
+        StringAssert.Contains("Tutor Study 1.5.4", status.detail);
         Assert.IsNotNull(status.capabilities);
         CollectionAssert.Contains(status.capabilities, "runtime.assert");
         CollectionAssert.Contains(status.capabilities, "lesson.current");

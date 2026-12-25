@@ -1,0 +1,17 @@
+# Unity Tutor / Unity MCP / Educational Framework Competitive Capability Matrix
+
+This matrix is intentionally evidence-gated: a capability is checked only when reproducible verification exists. Competitor capabilities are not fabricated; entries without independent testing remain unverified. Unity Tutor is compared at the feature category level only.
+
+| Capability | Unity Tutor evidence | Status | Competitor/matrix note |
+| --- | --- | --- | --- |
+| Local file bridge discovery and trust | Bridge manifest + registry; sandbox live status/trust/discovery v1.5.4 | Verified | CoplayDev Unity MCP is present in sandbox as an independent test tool; capability parity not audited |
+| Request idempotency/conflict safety | Editor hash/conflict tests; helper reused-ID guard | Verified in EditMode/helper syntax + sandbox live reuse refusal | Established MCP tools not independently benchmarked |
+| Autonomous Play Mode verification | Sandbox live verify.run entered/exited owned Play Mode and reported checks | Verified live | Independent Unity MCP offers editor automation; full parity matrix pending |
+| Deterministic runtime measurements | EditMode reference tests, standalone Play Mode input measurements | Verified deterministic/local | Live comparison against independent MCP observations pending |
+| Bounded virtual keyboard/mouse input | Standalone with-Input System tests + EditMode | Verified | Competitor scope not independently tested |
+| Temporary lessons and progress isolation | EditMode temporary lesson tests + v1.5.2 fixtures | Verified | Educational frameworks not independently audited |
+| Dedicated Unity Tutor MCP (A01-A10) | Not built | Not started | Major requirement; design future interfaces without coupling to file bridge/CoS |
+| Multi-OS and multi-Unity distribution (D03/D04) | Windows 6000.3.28f1 only | Limited | macOS/Linux/other Unity versions unverified |
+| Public readiness/security/licensing audit (D10) | Package guards exist; independent audit pending | Not ready | Do not claim public-ready status |
+
+Update this matrix only with reproducible evidence and exact commit/test/evidence references.

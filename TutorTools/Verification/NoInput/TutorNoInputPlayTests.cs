@@ -106,9 +106,9 @@ public class TutorNoInputPlayTests
         yield return Send(new LocalBridge.Request {id = NewId(), action = "status"},
             r => true, r => response = r);
         Assert.AreEqual("OK", response.status, response.detail);
-        Assert.AreEqual("1.5.3", response.tutorVersion, "Installed package must report its version.");
+        Assert.AreEqual("1.5.4", response.tutorVersion, "Installed package must report its version.");
         Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), response.projectPath);
-        StringAssert.Contains("Tutor Study 1.5.3", response.detail);
+        StringAssert.Contains("Tutor Study 1.5.4", response.detail);
         Assert.IsNotNull(response.capabilities);
         CollectionAssert.Contains(response.capabilities, "runtime.assert");
         CollectionAssert.Contains(response.capabilities, "lesson.current");
@@ -252,7 +252,7 @@ public class TutorNoInputPlayTests
             var parsed = JsonUtility.FromJson<TutorAutomation.BridgeManifest>(manifest);
             Assert.IsNotNull(parsed, "Bridge manifest should parse as JSON.");
             Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), parsed.projectPath);
-            StringAssert.Contains("1.5.3", manifest);
+            StringAssert.Contains("1.5.4", manifest);
             Assert.IsFalse(manifest.Contains(config.trustKey), "Trust key must never appear in discovery manifest.");
             Assert.IsTrue(File.Exists(TutorAutomation.RegistryFile), "Machine registry entry should exist.");
             Assert.IsFalse(File.ReadAllText(TutorAutomation.RegistryFile).Contains(config.trustKey), "Trust key must never appear in registry.");

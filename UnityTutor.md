@@ -631,7 +631,7 @@ and label count as a repeated failure. A passing rerun flags intermittency.
 Unknown transport outcomes are never automatically retried. Run
 node TutorTools/check.mjs diagnostic-test for the comparison fixtures.
 
-## Sharing Tutor Study 1.5.3
+## Sharing Tutor Study 1.5.4
 
 Tutor Study 1.5.2 is a standalone, globally reusable Unity 6000.3 editor
 package with the neutral identifier `com.tutorstudy.editor`. It is a patch of
@@ -639,7 +639,7 @@ package with the neutral identifier `com.tutorstudy.editor`. It is a patch of
 ChatGPT-through-CoS handoff and teaching guidance, and reproducible standalone
 verification fixtures. It does not depend on Portal Keepers gameplay types, a
 service, an account, a login or a companion application. Share only
-`TutorTools/Releases/com.tutorstudy.editor-1.5.3.tgz`.
+`TutorTools/Releases/com.tutorstudy.editor-1.5.4.tgz`.
 
 ### Install, upgrade and verify the archive
 
@@ -655,7 +655,7 @@ service, an account, a login or a companion application. Share only
    differently named older package or a second source copy before installing.
    Do not extract the package over an existing source copy.
 5. From the repository root, run
-   `node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.3.tgz --unity "<Unity Editor executable>"`.
+   `node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.4.tgz --unity "<Unity Editor executable>"`.
    It creates disposable projects and runs the repository fixtures under
    `TutorTools/Verification` with and without Input System in Play Mode plus
    Play exit and assembly reload lifecycle checks. Evidence is written under
@@ -1079,9 +1079,9 @@ do not claim it verified. External acceptance checklist:
 5. Record exact package versions, limitations and any blocked scenario; never
    present simulated collaboration as live verification.
 
-## Tutor Study 1.5.3 reliability and measurement correctness
+## Tutor Study 1.5.4 reliability and measurement correctness
 
-Version 1.5.3 adds a versioned bridge protocol (tutor-study-bridge-2), request integrity hashes, idempotent replay with same id/payload, ID_CONFLICT sidecars for different payloads and durable INTERRUPTED_NOT_REPLAYED cleanup for abandoned claim/act files. Authentication failures stop dependent automation and virtual input while legacy explicit session authorization remains available. The local helper adds state classification, bounded discovery retries/backoff, exclusive publication, timeout versus cancellation guidance and recovery by request id without resending. The Editor heartbeat refreshes every 0.5 s and runs durable maintenance even when toggles are off. Measurements report requested/actual durations, sample/frame counts, interval statistics, explicit time domains, landing status/origin, cumulative versus net rotation, horizontal/vertical/total speed and per-phase results; numerical measurement assertions use bounded operators/tolerances/units and fail on invalid or missing results. UnityTutorSandbox with Unity 6000.3.28f1 and Unity MCP is used for independent API inspection, MCP capability comparison, clean install and disposable runtime/fixture verification; Tutor150Work remains the primary source repository, Gates of Numerealms remains read-only reference, no project dependency enters the package, and future public-release testing must include additional Unity versions, operating systems and AI clients.
+Version 1.5.4 adds a versioned bridge protocol (tutor-study-bridge-2), request integrity hashes, idempotent replay with same id/payload, ID_CONFLICT sidecars for different payloads and durable INTERRUPTED_NOT_REPLAYED cleanup for abandoned claim/act files. Authentication failures stop dependent automation and virtual input while legacy explicit session authorization remains available. The local helper adds state classification, bounded discovery retries/backoff, exclusive publication, timeout versus cancellation guidance and recovery by request id without resending. The Editor heartbeat refreshes every 0.5 s and runs durable maintenance even when toggles are off. Measurements report requested/actual durations, sample/frame counts, interval statistics, explicit time domains, landing status/origin, cumulative versus net rotation, horizontal/vertical/total speed and per-phase results; numerical measurement assertions use bounded operators/tolerances/units and fail on invalid or missing results. UnityTutorSandbox with Unity 6000.3.28f1 and Unity MCP is used for independent API inspection, MCP capability comparison, clean install and disposable runtime/fixture verification; Tutor150Work remains the primary source repository, Gates of Numerealms remains read-only reference, no project dependency enters the package, and future public-release testing must include additional Unity versions, operating systems and AI clients.
 
 ## Sharing Tutor Study 1.3.0
 

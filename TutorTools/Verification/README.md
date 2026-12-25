@@ -4,7 +4,7 @@
 relying on earlier temporary folders:
 
 ```sh
-node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.3.tgz --unity "<Unity Editor executable>"
+node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.4.tgz --unity "<Unity Editor executable>"
 ```
 
 The runner reads the Unity version from `ProjectSettings/ProjectVersion.txt`
@@ -38,14 +38,14 @@ No fixture contains project-specific gameplay code. The same fixtures work
 against any project that installs the release archive.
 
 
-## v1.5.3 verification coverage
+## v1.5.4 verification coverage
 
-The repository verifier installs the deterministic com.tutorstudy.editor-1.5.3 archive into disposable Unity 6000.3 projects and checks:
+The repository verifier installs the deterministic com.tutorstudy.editor-1.5.4 archive into disposable Unity 6000.3 projects and checks:
 - no-input Play Mode: portable assertions, authorization gates, task scopes, trust enable/revoke, bridge discovery/registry, diagnostics, temporary lessons, unsupported Input System behavior.
 - Input System 1.20.1 Play Mode: approved sequences, cancellation, timeout, virtual mouse buttons/scroll, per-phase movement and rotation baselines, continuous measurements, structured evidence, cleanup reports, trusted task-scoped verify.run in an existing Play session, and restoration.
 - Lifecycle: Tutor-started Play entry, verification and automatic exit via TutorAutonomyVerify.Begin; Play Mode exit and assembly-reload cleanup via TutorLifecycleVerify.
-Run node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.3.tgz after building the archive. Evidence is written under Library/UnityTutor/Verification. Live Scene Fusion collaboration and a live two-developer CoS/ChatGPT session remain external acceptance checks documented in UnityTutor.md.
+Run node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-1.5.4.tgz after building the archive. Evidence is written under Library/UnityTutor/Verification. Live Scene Fusion collaboration and a live two-developer CoS/ChatGPT session remain external acceptance checks documented in UnityTutor.md.
 
-## v1.5.3 coverage
+## v1.5.4 coverage
 
 Stage A adds measurement validation/aggregation tests (time domains, duplicate timestamps, per-phase baselines, operators and invalid measurement failures), protocol compatibility/hash/idempotency/conflict tests, durable abandoned-request responses, auth-dependent cancellation and heartbeat/diagnostics checks. Use a clean installation in UnityTutorSandbox (Unity 6000.3.28f1, Unity MCP connected) for independent API/MCP comparison and disposable fixtures; keep Tutor150Work as the source repository, never add project dependencies to the package, and note that the sandbox is the preferred current version rather than the whole compatibility matrix.
