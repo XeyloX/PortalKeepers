@@ -184,6 +184,8 @@ namespace TutorStudy
                 var list = all as System.Collections.IEnumerable;
                 int count = 0;
                 var lines = new List<string>();
+                var actionLines = new List<string>();
+                int actionTotal = 0, actionMapTotal = 0;
                 if(list != null)
                     foreach(var pi in list)
                     {
@@ -196,10 +198,51 @@ namespace TutorStudy
                         int paired = 0;
                         if(devs is System.Collections.IEnumerable de) foreach(var unused in de) paired++;
                         lines.Add("active=" + active + ";scheme=" + scheme + ";defaultMap=" + map + ";pairedDevices=" + paired);
+                        try
+                        {
+                            object asset = GetMember(pi, "actions");
+                            if(asset != null)
+                            {
+                                object mapsObj = GetMember(asset, "actionMaps");
+                                if(mapsObj is System.Collections.IEnumerable maps)
+                                    foreach(var mapState in maps)
+                                    {
+                                        if(actionMapTotal >= 8) { if(!limits.Contains("Action map listing bounded to 8.")) limits.Add("Action map listing bounded to 8."); break; }
+                                        actionMapTotal++;
+                                        string mapName = Convert.ToString(GetMember(mapState, "name"));
+                                        object actionsObj = GetMember(mapState, "actions");
+                                        if(actionsObj is System.Collections.IEnumerable actions)
+                                            foreach(var action in actions)
+                                            {
+                                                if(actionTotal >= 32) { if(!limits.Contains("Action listing bounded to 32.")) limits.Add("Action listing bounded to 32."); break; }
+                                                actionTotal++;
+                                                string actionName = Convert.ToString(GetMember(action, "name"));
+                                                string actionType = Convert.ToString(GetMember(action, "type"));
+                                                string enabledText = GetMember(action, "enabled") is bool enabled ? enabled.ToString().ToLowerInvariant() : "unknown";
+                                                int controls = 0;
+                                                if(GetMember(action, "controls") is System.Collections.IEnumerable controlsList)
+                                                    foreach(var unusedControl in controlsList) controls++;
+                                                object value = null;
+                                                try
+                                                {
+                                                    var read = action.GetType().GetMethod("ReadValueAsObject", BindingFlags.Instance | BindingFlags.Public, null, System.Type.EmptyTypes, null);
+                                                    if(read != null) value = read.Invoke(action, null);
+                                                }
+                                                catch { }
+                                                string valueText = value == null ? "null" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+                                                if(actionLines.Count < 24) actionLines.Add(mapName + "." + actionName + " type=" + actionType + " enabled=" + enabledText + " controls=" + controls + " value=" + (string.IsNullOrEmpty(valueText) ? "null" : valueText));
+                                            }
+                                    }
+                            }
+                        }
+                        catch(Exception ex) { if(limits.Count < 64) limits.Add("Action reflection failed: " + ex.GetType().Name); }
                     }
                 items.Add("playerInput.count=" + count);
                 for(int i = 0; i < lines.Count; i++) items.Add("playerInput[" + i + "]=" + lines[i]);
+                items.Add("playerInput.actionCount=" + actionTotal);
+                for(int i = 0; i < actionLines.Count; i++) items.Add("playerInput.action[" + i + "]=" + actionLines[i]);
                 AddEvidence(evidence, "input", "PlayerInput", "active PlayerInput inventory", count.ToString(), "bounded 0-16", "objects", "observed", "Per-player scheme, map and paired device count are bounded.", "reflection");
+                AddEvidence(evidence, "input", "PlayerInputActions", "runtime action values and bound controls", actionTotal + " actions; " + actionLines.Count + " listed", "bounded 0-32", "actions", actionLines.Count > 0 ? "observed" : "unavailable", "Action values are read without enabling or modifying actions; compare with transform observations.", "reflection");
             }
             items.Add("inputNote=delta delivered to controls is not proof gameplay consumed it; compare action values and resulting transforms separately.");
         }
