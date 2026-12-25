@@ -15,3 +15,12 @@ This matrix is intentionally evidence-gated: a capability is checked only when r
 | Public readiness/security/licensing audit (D10) | Package guards exist; independent audit pending | Not ready | Do not claim public-ready status |
 
 Update this matrix only with reproducible evidence and exact commit/test/evidence references.
+
+## Live sandbox verification evidence (v1.5.4)
+
+| Evidence | Observed result | Verification status |
+| --- | --- | --- |
+| Full Editor restart trust persistence | Trust file hash unchanged across Editor PID change 6092 -> 42428; trusted bridge diagnostics returned OK with trusted true | Verified on UnityTutorSandbox 6000.3.28f1 |
+| Independent runtime measurement comparison | Unity MCP execute_code observed analytic displacement 0.6 m, speed 0.6 m/s and net rotation 60 degrees matching RuntimeMeasurements output | Verified on UnityTutorSandbox 6000.3.28f1 |
+| Stage B inspection/diagnostics/adapters (I/E/S/U) | Not implemented yet | Pending |
+| Stage C teaching/release maturity (T/R) and public readiness (A/D) | Not implemented yet | Pending |
