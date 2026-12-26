@@ -219,6 +219,14 @@
       "bytes": 262279,
       "sha256": "044fc221b94f7dee665c04107d6ba4789744b8bc609cd79ca6a2ea4895e74513",
       "milestone": "Compatibility architecture"
+    },
+    {
+      "version": "1.26.0",
+      "commit": "09b74990bd6118fc806bdca62df37524efa36ee1",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.26.0.tgz",
+      "bytes": 262790,
+      "sha256": "c17851001367ccc15f0fa571cdc4c8f03a618f0a7c427b9bcccea2201804c3fb",
+      "milestone": "Performance and context efficiency"
     }
   ]
 }

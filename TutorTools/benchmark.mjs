@@ -85,7 +85,7 @@ async function main() {
   const beforeEditor = editorProcess(project);
 
   const startup = [];
-  let initResult, statusResult, toolsResult;
+  let initResult, statusResult, statusCompactResult, onboardingResult, toolsResult;
   for (let i = 0; i < 3; i++) {
     const started = process.hrtime.bigint();
     const c = new McpClient(['--project', project].filter(Boolean));
@@ -95,7 +95,9 @@ async function main() {
     if (i === 0) {
       initResult = init.result;
       toolsResult = await c.request('tools/list');
-      statusResult = await c.request('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
+      statusCompactResult = await c.request('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
+      statusResult = await c.request('tools/call', {name: 'tutor_status', arguments: {...(project ? {project} : {}), detail: 'full'}});
+      onboardingResult = await c.request('tools/call', {name: 'tutor_onboarding', arguments: {}});
     }
     c.close();
   }
@@ -103,9 +105,18 @@ async function main() {
   result.offline = {
     startupAndInitializeMs: {samples: startup.map(round), median: round(pct(startup, .5)), max: round(Math.max(...startup))},
     initializeChars: initText.length, initializeBytes: bytes(initText), toolCount: toolsResult.result.tools.length,
-    toolsListChars: JSON.stringify(toolsResult.result).length, statusCallMs: round(statusResult.ms)
+    toolsListChars: JSON.stringify(toolsResult.result).length, statusCallMs: round(statusCompactResult.ms), statusFullCallMs: round(statusResult.ms),
+    compactStatusChars: textOf(statusCompactResult.result).length, onboardingChars: textOf(onboardingResult.result).length,
+    onboardingMs: round(onboardingResult.ms), minimalOnboardingChars: initText.length + textOf(onboardingResult.result).length
   };
   const statusObj = JSON.parse(textOf(statusResult.result));
+  const compactStatusObj = JSON.parse(textOf(statusCompactResult.result));
+  const onboardingObj = JSON.parse(textOf(onboardingResult.result));
+  need(compactStatusObj.detail === 'compact', 'compact status not marked compact');
+  need(onboardingObj.schema === 'tutor-onboarding-1', 'onboarding schema missing');
+  need(result.offline.minimalOnboardingChars <= 8000, 'minimal onboarding exceeds 2000 tokens (' + result.offline.minimalOnboardingChars + ' chars)');
+  need(result.offline.compactStatusChars <= 2000, 'compact status exceeds 500 tokens (' + result.offline.compactStatusChars + ' chars)');
+  need(result.offline.startupAndInitializeMs.median < 1000, 'MCP startup median exceeds 1000ms');
   result.packageVersion = statusObj.server?.version || null;
   result.offline.serverMemory = statusObj.server?.memory || null;
   result.offline.serverCpu = statusObj.server?.cpu || null;
@@ -127,12 +138,15 @@ async function main() {
   result.aiContext = {
     initializeChars: initText.length, guideChars: docs, toolsListChars: result.offline.toolsListChars,
     resourcesListChars: JSON.stringify(resources.result).length, promptsListChars: JSON.stringify(prompts.result).length,
-    promptStartChars: null, estimatedTokens: {}
+    promptStartChars: null, onboardingChars: result.offline.onboardingChars, minimalOnboardingChars: result.offline.minimalOnboardingChars,
+    compactStatusChars: result.offline.compactStatusChars, estimatedTokens: {}
   };
   const ps = await c.request('prompts/get', {name: 'start_tutor_lesson', arguments: {}});
   result.aiContext.promptStartChars = JSON.stringify(ps.result).length;
   result.aiContext.estimatedTokens = {initialize: estimateTokens(initText), quickstartSummary: estimateTokens(JSON.stringify(docs.quickstart)),
-    toolsList: estimateTokens(JSON.stringify(toolsResult.result))};
+    toolsList: estimateTokens(JSON.stringify(toolsResult.result)), minimalOnboarding: Math.ceil(result.offline.minimalOnboardingChars / 4), compactStatus: Math.ceil(result.offline.compactStatusChars / 4)};
+  need(result.aiContext.estimatedTokens.minimalOnboarding <= 2000, 'minimal onboarding tokens exceed 2000');
+  need(result.aiContext.estimatedTokens.compactStatus <= 500, 'compact status tokens exceed 500');
   need(initText.length <= MAX_DOC, 'initialize instructions exceed doc cap');
 
   if (project) {
@@ -141,7 +155,7 @@ async function main() {
       const r = await c.request(method, params); const text = textOf(r.result); const ms = r.ms;
       calls.push({label, ms: round(ms), chars: text.length, bytes: bytes(text), isError: !!r.result.isError});
       need(text.length <= limit, `${label} response exceeds ${limit} chars (${text.length})`);
-      return {r, text};
+      return {r, text, ms: r.ms};
     };
     const status = await metrics('status', 'tools/call', {name: 'tutor_status', arguments: {project}});
     const statusJson = JSON.parse(status.text);
@@ -171,8 +185,11 @@ async function main() {
     result.live = {
       calls: calls.length, ms: {min: round(Math.min(...msList)), median: round(pct(msList, .5)), p95: round(pct(msList, .95)), max: round(Math.max(...msList))},
       responseChars: {min: Math.min(...measured.map(x => x.chars)), median: pct(measured.map(x => x.chars), .5), max: Math.max(...measured.map(x => x.chars))},
+      statusCompactMs: round(status.ms), inspectP95Ms: round(pct(calls.filter(x => x.label.startsWith('inspect.')).map(x => x.ms), .95)),
       inspection, bridge: {version: statusJson.bridge?.version, protocolVersion: statusJson.bridge?.protocolVersion, state: statusJson.bridge?.state, readsEnabled: statusJson.bridge?.readsEnabled, actionsEnabled: statusJson.bridge?.actionsEnabled}
     };
+    need(result.live.statusCompactMs < 500, 'live status latency >= 500ms: ' + result.live.statusCompactMs);
+    need(result.live.inspectP95Ms < 1000, 'live inspect p95 >= 1000ms: ' + result.live.inspectP95Ms);
     const bridgeManifest = path.join(project, 'Library', 'TutorStudy', 'bridge.json');
     result.editorOverhead = {before: beforeEditor, after: editorProcess(project)};
     if (fs.existsSync(bridgeManifest)) result.editorOverhead.bridgeManifestBytes = fs.statSync(bridgeManifest).size;
@@ -182,15 +199,22 @@ async function main() {
     }
   }
   c.close();
+  const mem = result.offline.serverMemory;
+  if (mem && mem.rssBytes) need(mem.rssBytes < 100 * 1024 * 1024, 'MCP RSS exceeds 100 MiB: ' + mem.rssBytes);
   result.checks = [
+    {name: 'MCP startup median < 1000ms', passed: result.offline.startupAndInitializeMs.median < 1000},
+    {name: 'MCP RSS < 100 MiB', passed: !mem || !mem.rssBytes || mem.rssBytes < 100 * 1024 * 1024},
+    {name: 'Minimal onboarding < 2000 tokens', passed: result.aiContext.estimatedTokens.minimalOnboarding <= 2000},
+    {name: 'Compact status < 500 tokens', passed: result.aiContext.estimatedTokens.compactStatus <= 500},
     {name: 'MCP result caps', passed: !failures.some(f => f.includes('response exceeds'))},
     {name: 'Guide document caps', passed: !failures.some(f => f.includes('exceeds 12000'))},
     {name: 'Inspection item/evidence bounds', passed: !failures.some(f => f.includes('items') || f.includes('evidence'))},
-    {name: 'Local-only transport (0 external calls)', passed: true}
+    {name: 'Local-only transport (0 external calls)', passed: true},
+    {name: 'Live status/inspect latency targets', passed: !result.live.calls || (result.live.statusCompactMs < 500 && result.live.inspectP95Ms < 1000)}
   ];
   fs.mkdirSync(path.dirname(out), {recursive: true});
   fs.writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
-  console.log(`BENCHMARK version=${result.packageVersion || 'unknown'} startupMedianMs=${result.offline.startupAndInitializeMs.median} initChars=${result.aiContext.initializeChars} guideSummary=${docs.quickstart.summaryChars} guideFull=${docs.quickstart.fullChars} toolsListChars=${result.offline.toolsListChars}`);
+  console.log(`BENCHMARK version=${result.packageVersion || 'unknown'} startupMedianMs=${result.offline.startupAndInitializeMs.median} initChars=${result.aiContext.initializeChars} guideSummary=${docs.quickstart.summaryChars} guideFull=${docs.quickstart.fullChars} toolsListChars=${result.offline.toolsListChars} minimalOnboardingChars=${result.offline.minimalOnboardingChars} minimalOnboardingTokens=${result.aiContext.estimatedTokens.minimalOnboarding} compactStatusChars=${result.offline.compactStatusChars} compactStatusTokens=${result.aiContext.estimatedTokens.compactStatus}`);
   if (result.live.calls) console.log(`LIVE calls=${result.live.calls} medianMs=${result.live.ms.median} maxMs=${result.live.ms.max} maxResponseChars=${result.live.responseChars.max} inspectAllItems=${result.live.inspection.all?.items} inspectAllEvidence=${result.live.inspection.all?.evidence} inspectAllCompacted=${result.live.inspection.all?.compacted} inspectAllClipped=${result.live.inspection.all?.mcpClipped}`);
   if (result.editorOverhead?.workingSetDeltaBytes !== undefined) console.log(`EDITOR workingSetDeltaBytes=${result.editorOverhead.workingSetDeltaBytes} cpuDeltaSeconds=${result.editorOverhead.cpuDeltaSeconds} manifestBytes=${result.editorOverhead.bridgeManifestBytes}`);
   if (failures.length) { for (const f of failures) console.error('BENCHMARK_FAIL ' + f); process.exit(1); }

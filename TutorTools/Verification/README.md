@@ -231,3 +231,7 @@ verification exercises the v1.24.0 archive.
 ## v1.25.0 compatibility coverage
 
 EditMode TutorV125Regression covers tutor-compatibility-1 capture, classifications, optional degradation, Unicode/space paths, invalid path rejection, error manifest and read-only bridge inspect. node TutorTools/test-compatibility.mjs verifies Unicode/space client config generation offline and live compatibility compact/path-override reports. verify-acceptance includes this harness at MCP milestones.
+
+## v1.26.0 performance and context efficiency coverage
+
+v1.26.0 adds offline/live checks for tutor_onboarding schema and bounds, compact/full tutor_status, minimal onboarding token target (<2000), full acceptance transcript bound (<=40000), 31 tools/25 resources/5 prompts, approval boundaries and zero network usage. Run node TutorTools/test-mcp.mjs, node TutorTools/test-fresh-onboarding.mjs [--project <path>], node TutorTools/benchmark.mjs [--project <path> --server <packaged tutor-mcp.mjs> --out docs/tutor-benchmark-results.json], release-audit, requirements-audit, check-analyzers and verify-standalone. C# is unchanged from v1.25.0, so EditMode 140/140 remains the latest suite evidence.

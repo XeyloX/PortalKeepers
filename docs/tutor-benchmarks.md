@@ -43,3 +43,24 @@ MCP compaction. The MCP adapter is optional and its Node process memory is
 reported separately from the Unity Editor. Re-run the benchmark for each
 release candidate and environment; do not extrapolate these numbers to
 unmeasured platforms. D08 is verified only within this documented envelope.
+
+
+## v1.26.0 measured results (2026-12-26)
+
+Host: Windows, Node v26.15.1, Unity 6000.3.28f1, packaged server v1.26.0 in sandbox PackageCache com.tutorstudy.editor@59c654630e0d. Command: node TutorTools/benchmark.mjs --project F:\UnityProjects\UnityTutorSandbox --server <packaged Tools/tutor-mcp.mjs> --out docs/tutor-benchmark-results.json. All 9 envelope checks passed.
+
+| Metric | v1.26.0 measured | Target |
+| --- | --- | --- |
+| MCP startup + initialize median | 91.9 ms | < 1000 ms |
+| Initialize instructions | 1775 chars (~444 tokens) | context-bounded |
+| tutor_onboarding compact | 1358 chars | small first-contact payload |
+| Minimal onboarding (initialize + onboarding) | 3133 chars (~784 tokens) | < 2000 tokens |
+| Compact tutor_status | 1994 chars (~499 tokens) | < 500 tokens |
+| tools/list | 23716 chars (31 tools) | bounded |
+| Live calls (12) | median 438.53 ms, max 662.41 ms | status < 500 ms, inspect < 1000 ms |
+| Live responses | max 23946 chars valid JSON, inspect.all 188 items/47 evidence compacted, unclipped | <= 24000 chars valid JSON |
+| MCP process memory | RSS 44.96 MB-class (<100 MiB check passed) | < 100 MiB |
+| Editor overhead | workingSetDeltaBytes 12288, cpuDeltaSeconds 1.98, manifestBytes 3842 (point-in-time) | bounded, no sustained leak claim |
+| Network | 0 external calls | 0 |
+
+Full fresh acceptance transcript live: 31,862 chars (~7966 tokens), session 95b85aad-4099-443b-ac2e-3a3b3dfdf69a; minimal onboarding 3133 chars/784 tokens. The full transcript includes every acceptance check and remains under 40000 chars; minimal first contact is separately measured. Results are single-host observations, not universal guarantees.

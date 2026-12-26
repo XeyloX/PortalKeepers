@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.25.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.26.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.25.0
+add('README.md',`# Tutor Study 1.26.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.25.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.26.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.24.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.26.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.25.0 in my local Unity project at
+    You are helping me use Tutor Study 1.26.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -1299,6 +1299,27 @@ during diagnostics. A bounded error manifest with recovery guidance covers
 unverified Unity/platform/pipeline, optional unavailable, invalid/long paths,
 package root, unsupported Node and bridge protocol mismatch. The MCP result is
 compact by default (absolute normalized paths omitted) with bounded full detail.
+## Performance and context efficiency (1.26.0)
+
+Tutor Study 1.26.0 reduces MCP onboarding context without removing access to
+full capabilities. A compact tutor_onboarding response returns four first
+steps, six recommended tools, three resources, three prompts, approval and
+privacy rules and context-efficiency guidance in a bounded onboarding schema
+(tutor-onboarding-1). tutor_status now supports detail=compact/full; compact
+defaults keep health, protocol, state, capability counts and key tools while
+requesting full detail when deeper diagnostics are needed. Full feature
+documentation remains available progressively through tutor_guide/resources
+and tutor_status detail=full.
+
+Measured targets and benchmark coverage: MCP startup median <1000 ms; compact
+onboarding transcript <2000 tokens; compact status <500 tokens; live status
+p95 <500 ms; live inspection p95 <1000 ms; MCP process RSS <100 MB; zero
+external network calls. Benchmark outputs include onboarding/status sizes,
+startup, live call latency, inspection response bounds and point-in-time
+Editor working set/CPU deltas. Results are observations, not universal
+performance guarantees; optional package availability and host load affect
+latency. See docs/tutor-benchmarks.md and TutorTools/benchmark.mjs.
+
 `);
 
 

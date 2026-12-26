@@ -35,10 +35,25 @@ let transcriptChars = 0;
 try {
   const init = await c.req('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'fresh-conversation-' + session.slice(0, 8), version: '1.0.0'}});
   c.notify('notifications/initialized');
-  transcriptChars += JSON.stringify(init).length;
+  const initChars = JSON.stringify(init).length;
+  transcriptChars += initChars;
   check('initialize supplies first-run onboarding without prior context', () => {
     if (!init.instructions.includes('tutor_status') || !init.instructions.includes('tutor_guide') || !init.instructions.includes('approved=true')) throw new Error('instructions missing onboarding or permission boundaries');
     return 'instructionsChars=' + init.instructions.length;
+  });
+  const onboarding = await c.req('tools/call', {name: 'tutor_onboarding', arguments: project ? {project} : {}});
+  const onboardingText = text(onboarding);
+  const minimumOnboardingChars = initChars + onboardingText.length;
+  const minimumOnboardingTokens = Math.ceil(minimumOnboardingChars / 4);
+  transcriptChars += onboardingText.length;
+  check('minimal onboarding fits compact token budget', () => {
+    if (onboarding.isError) throw new Error(onboardingText.slice(0, 200));
+    const j = JSON.parse(onboardingText);
+    if (j.schema !== 'tutor-onboarding-1' || j.readOnlyFirst !== true || !Array.isArray(j.steps) || j.steps.length !== 4 || !Array.isArray(j.tools) || j.tools.length > 8) throw new Error('onboarding schema/steps/tools invalid');
+    if (!/approved=true/.test(j.approvalRule || '') || !j.privacy) throw new Error('approval/privacy guidance missing');
+    if (minimumOnboardingTokens > 2000) throw new Error('minimum onboarding exceeds 2000 tokens: ' + minimumOnboardingTokens);
+    if (project && onboardingText.includes(project)) throw new Error('onboarding leaks absolute project path');
+    return 'minimalChars=' + minimumOnboardingChars + ' minimalTokens=' + minimumOnboardingTokens + ' onboardingChars=' + onboardingText.length;
   });
   const status = await c.req('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
   transcriptChars += text(status).length;
@@ -101,14 +116,14 @@ try {
     if (!lesson.isError) { const j = JSON.parse(t); if (j.status !== 'OK') throw new Error('unexpected status ' + j.status); return (j.items || []).slice(0, 4).join('; '); }
     return 'structuredError';
   });
-  const secrets = JSON.stringify([init, status, guide, fallback, lesson, environment, context, plan]);
+  const secrets = JSON.stringify([init, onboarding, status, guide, fallback, lesson, environment, context, plan]);
   check('onboarding transcript never exposes a trust key', () => {
     if (/"trustKey"\s*:\s*"[A-Za-z0-9+/=_-]{8,}"/.test(secrets)) throw new Error('trustKey field with value in onboarding output');
     if (/\btrustKey\s*[:=]\s*[0-9a-f]{32,}/i.test(secrets)) throw new Error('trustKey assignment in onboarding output');
     if (project) { const tp = path.join(project, 'UserSettings', 'TutorStudy', 'trust.json'); if (fs.existsSync(tp)) { const key = JSON.parse(fs.readFileSync(tp, 'utf8')).trustKey; if (key && secrets.includes(key)) throw new Error('live trust key leaked into onboarding transcript'); } }
     return 'clean';
   });
-  check('fresh onboarding context remains bounded', () => { if (transcriptChars > 36000) throw new Error('transcript too large: ' + transcriptChars); return 'transcriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4); });
+  check('full acceptance transcript remains bounded and minimal onboarding stays small', () => { if (transcriptChars > 40000) throw new Error('full acceptance transcript too large: ' + transcriptChars); if (minimumOnboardingTokens > 2000) throw new Error('minimal onboarding too large: ' + minimumOnboardingTokens); return 'acceptanceTranscriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4) + ' minimalOnboardingChars=' + minimumOnboardingChars + ' minimalOnboardingTokens=' + minimumOnboardingTokens; });
 } catch (e) { failed++; console.log('FAIL harness :: ' + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e)); }
 finally { c.close(); }
 console.log('FRESH_ONBOARDING ' + (failed ? 'FAILED' : 'PASSED') + ' passed=' + passed + ' failed=' + failed + ' session=' + session + (project ? ' liveProject=yes' : ' offline'));

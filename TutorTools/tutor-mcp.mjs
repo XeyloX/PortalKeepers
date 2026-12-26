@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.25.0';
+const VERSION = '1.26.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -31,24 +31,14 @@ const contextCache = new Map();
 const MAX_CONTEXT_CACHE = 8;
 
 const INSTRUCTIONS = [
-  'Tutor Study is a local, read-only-first Unity teaching and diagnostics companion.',
-  'Start with tutor_status, then tutor_guide with topic=quickstart and depth=summary. Use tutor_environment for read-only package, Node runtime, MCP script, bridge and dependency diagnostics and self-service next steps.',
-  'Start or resume with tutor_context (read-only, bounded, revisioned; use sinceRevision for incremental updates). Observed context facts expire quickly; never infer hidden hints or learner knowledge from check passes alone.',
-  'Use tutor_lesson_info catalog/current/assessment before suggesting a lesson step; never bypass hidden hints or claim a learner completed a step without evidence.',
-  'Use tutor_teaching_plan for read-only adaptive guidance: choose mode (teaching/practice/diagnostic/review/implement) and assistanceLevel 0-5; it returns one next step, alternatives and redacted support without revealing hidden hints or advancing progress. Never infer mastery from tests alone.',
-  'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration). Use tutor_connectivity for multi-editor/client discovery and tutor_client_setup for guided config plans, validation and opted-in backup/rollback.',
-  'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
-  'Use tutor_learning_view for the read-only integrated Study window state and tutor_teaching_plan for bounded next-step guidance without exposing hidden hints.',
-  'Use tutor_code_analysis for portable bounded source heuristics (structure, lifecycle hooks, suspected hot paths, serialized fields, lexical references and alternative suggestions). It is not a compiler, bundles no Roslyn, never proves runtime behavior and never exposes secrets; confirm findings with the Unity compiler, Play Mode/runtime.assert and lesson assessment.',
-  'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
-  'Use tutor_visual_evidence for bounded read-only FrameTrace samples, SVG path/timing graphs, console/state signals and baseline comparison; it creates no images or mutations and reports empty traces explicitly.',
-  'Use tutor_collab_learning for local consenting profiles/shared objectives/conflict/isolation boundaries; mutations require approved=true via tutor_collab_action and never bypass Scene Fusion safety or share trust keys.',
-  'Use tutor_mastery_assessment to read local evidence-backed mastery separately from implementation checks and tutor_mastery_record (approved=true) to add or import bounded evidence; AI-assisted practice and completion never establish independent mastery.',
-  'Use tutor_lesson_share_preview to validate/redact a portable share bundle before exchange; tutor_lesson_share_export writes local Library bundles only with approved=true and never auto-imports or exposes hints/secrets.',
-  'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
-  'Use tutor_compatibility for the read-only platform/Unity/render-pipeline capability matrix, optional isolation/degradation, portable Unicode/space path checks, configurable runtime-path validation and actionable compatibility error codes. Never claim unverified OS or Unity versions are supported.',
-  'Use tutor_editor_plan for read-only dry-run controlled Editor plans and bounded history: only owned TutorStudyPractice_ fixtures with allowlisted components/properties, deterministic planId and conflict detection. Use tutor_editor_action only after explicit learner approval (approved=true) and with a trusted local edit task scope; it cannot self-grant capability, edit arbitrary objects/scripts/assets or auto-save scenes.',
-  'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
+  'Tutor Study is a local read-only-first Unity teaching and diagnostics MCP companion. Never print trust keys or secrets.',
+  'Start with tutor_onboarding (minimal context) or tutor_status (add detail=full only when needed), then tutor_guide topic=quickstart depth=summary.',
+  'Use tutor_context for revisioned project/editor/lesson facts; use sinceRevision for incremental refresh and never infer hidden hints or learner mastery from checks alone.',
+  'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
+  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
+  'State changes (task authorization, lesson select/temporary, deferred issues, mastery records, sharing/collab, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
+  'tutor_editor_plan is dry-run only for owned TutorStudyPractice_ fixtures; use tutor_editor_action only with approved=true and trusted edit scope. Never bypass guards or auto-save scenes.',
+  'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
 ].join(' ');
 
 const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
@@ -653,8 +643,12 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['apply', 'rollback']}, editOperation: {type: 'string', enum: ['create-fixture', 'add-component', 'set-property']}, approved: {type: 'boolean'}, target: {type: 'string', maxLength: 64}, component: {type: 'string', maxLength: 64}, property: {type: 'string', maxLength: 128}, value: {type: 'string', maxLength: 160}, planId: {type: 'string', maxLength: 128}, entryId: {type: 'string', maxLength: 128}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
   },
   {
+    name: 'tutor_onboarding', description: 'Minimal read-only first-contact onboarding for an AI tutor: compact schema, four first steps, a small recommended tool list, approval/privacy rules and progressive documentation entry points. Use before wider discovery to minimize context. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
-    inputSchema: {type: 'object', properties: {project: {type: 'string', description: 'Optional Unity project path when multiple Editors are live.'}}, additionalProperties: false}
+    inputSchema: {type: 'object', properties: {project: {type: 'string', description: 'Optional Unity project path when multiple Editors are live.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}}, additionalProperties: false}
   },
   {
     name: 'tutor_guide', description: 'Retrieve progressive Tutor Study documentation. Use depth=summary first to minimize context; full only when needed. Read-only.', readOnlyHint: true, destructiveHint: false,
@@ -926,11 +920,28 @@ async function callTool(name, a = {}) {
   }
   if (name === 'tutor_connectivity') return {text: JSON.stringify(connectivity(a), null, 2), error: false};
   if (name === 'tutor_client_setup') return {text: JSON.stringify(setupConfig(a), null, 2), error: false};
+  if (name === 'tutor_onboarding') {
+    const detail = a.detail === 'full' ? 'full' : 'compact';
+    const body = {schema: 'tutor-onboarding-1', version: VERSION, server: SERVER, protocolVersion: state.protocolVersion, transport: 'stdio', readOnlyFirst: true,
+      steps: ['Call tutor_status (compact default) to check live Editor health, state and permissions.', 'Read tutor_guide(topic=quickstart, depth=summary) only; request full docs for one topic when needed.', 'Use tutor_context and tutor_lesson_info current/assessment before suggesting a step; inspect only relevant scopes.', 'Propose one small learner step, wait, verify with measured tool evidence, and separate implementation checks from knowledge.'],
+      tools: ['tutor_status', 'tutor_guide', 'tutor_context', 'tutor_inspect', 'tutor_lesson_info', 'tutor_teaching_plan'],
+      resources: ['tutor://docs/index', 'tutor://docs/quickstart', 'tutor://docs/fallback'],
+      prompts: ['start_tutor_lesson', 'diagnose_unity_issue', 'review_unity_work'],
+      approvalRule: 'Ask the learner before any approved=true tool call; local trust, task scopes, collaboration guard and built-in authorization still apply.',
+      privacy: 'Never request or print trust keys or secrets; prefer compact/summary outputs, narrow scopes and incremental tutor_context sinceRevision.',
+      contextEfficiency: 'tutor_status, tutor_context, learning/mastery/adapters/verification tools default to compact or summary; use detail=full only when needed. External network calls: 0.'};
+    if (detail === 'full') { body.fullGuidance = 'For deeper topics call tutor_guide(topic, depth=summary) first; use tutor_compatibility and tutor_environment for diagnostics. All state changes require explicit approval.'; body.toolCount = TOOLS.length; body.resourceCount = RESOURCE_DOCS.length; body.promptCount = PROMPTS.length; }
+    return {text: clip(JSON.stringify(body), MAX_RESULT), error: false};
+  }
   if (name === 'tutor_status') {
     const st = bridgeStatus(project);
     const bridge = {health: st.health, error: st.error, version: st.version, protocolVersion: st.protocolVersion, state: st.state, projectPath: st.projectPath, projectName: st.projectName, editorPid: st.editorPid, heartbeatAgeSeconds: st.heartbeatAgeSeconds, readsEnabled: st.readsEnabled, actionsEnabled: st.actionsEnabled, capabilities: st.capabilities, optionalDependencies: st.optionalDependencies, pendingRequestCount: (st.pendingRequests || []).length, trusted: st.auth ? !!st.auth.localTrustFile : undefined};
     const mem = process.memoryUsage(); const cpu = process.cpuUsage();
-    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized, requests: state.requests, memory: {rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, externalBytes: mem.external}, cpu: {userMs: Math.round(cpu.user / 1000), systemMs: Math.round(cpu.system / 1000)}}, bridge, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}), error: false};
+    const serverFull = {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized, requests: state.requests, memory: {rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, externalBytes: mem.external}, cpu: {userMs: Math.round(cpu.user / 1000), systemMs: Math.round(cpu.system / 1000)}};
+    if (a.detail === 'full') return {text: JSON.stringify({server: serverFull, bridge, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}), error: false};
+    const compactBridge = {health: bridge.health, version: bridge.version, protocolVersion: bridge.protocolVersion, state: bridge.state, projectName: bridge.projectName, heartbeatAgeSeconds: bridge.heartbeatAgeSeconds, readsEnabled: bridge.readsEnabled, actionsEnabled: bridge.actionsEnabled, capabilities: bridge.capabilities};
+    const keyTools = ['tutor_onboarding', 'tutor_status', 'tutor_guide', 'tutor_context', 'tutor_inspect', 'tutor_lesson_info', 'tutor_teaching_plan', 'tutor_environment', 'tutor_connectivity', 'tutor_task', 'tutor_editor_plan'];
+    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, initialized: state.initialized}, bridge: compactBridge, tools: keyTools, toolCount: TOOLS.length, resources: ['tutor://docs/index'], resourceCount: RESOURCE_DOCS.length, prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true, detail: 'compact', fullDetail: 'Call tutor_status with detail=full for server memory/cpu, complete tool/resource lists and full bridge fields.'}), error: false};
   }
   if (name === 'tutor_environment') { const r = sendBridge({id: makeId(), action: 'environment.status'}, project); return {text: a.detail === 'full' ? responseText(r) : environmentText(r), error: responseError(r)}; }
   if (name === 'tutor_guide') {

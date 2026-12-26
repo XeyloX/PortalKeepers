@@ -64,7 +64,7 @@ async function main() {
         await check('live tutor_compatibility compact report has verified matrix and no secrets', () => {
           const t = textOf(live); assert(!live.isError, t.slice(0, 500)); assert(t.length <= 24000, 'too large ' + t.length);
           const r = JSON.parse(t), x = r.compatibility;
-          assert(x.schema === 'tutor-compatibility-1' && x.version === '1.25.0' && x.readOnly === true && x.bounded === true && x.optionalIsolation === true && x.degradationSafe === true);
+          assert(x.schema === 'tutor-compatibility-1' && /^\d+\.\d+\.\d+$/.test(x.version) && x.readOnly === true && x.bounded === true && x.optionalIsolation === true && x.degradationSafe === true);
           assert(x.unityCompatibility === 'verified' && x.platformCompatibility === 'verified' && x.verifiedPlatforms.includes('WindowsEditor'));
           assert(x.matrix.length >= 6 && x.capabilities.length >= 10 && x.capabilities.length <= 24 && x.paths.length <= 8);
           assert(x.paths.some(p => p.kind === 'runtime-storage' && p.valid === true)); assert(x.paths.every(p => p.normalized === undefined));

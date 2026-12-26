@@ -1421,3 +1421,7 @@ and progress remain. Private development release; external acceptance pending.
 ## Sharing Tutor Study 1.25.0
 
 Tutor Study 1.25.0 adds the read-only compatibility architecture report and MCP tutor_compatibility tool: explicit verified WindowsEditor/Unity 6000.3.28f1 boundaries, honest unverified OS/Unity/pipeline reporting, optional capability isolation and degradation plans, portable Unicode/space path validation without writes, configurable runtime-path checks, and actionable error codes with recovery. Install com.tutorstudy.editor-1.25.0.tgz or upgrade privately; no public release or registry publication.
+
+## Sharing Tutor Study 1.26.0
+
+Tutor Study 1.26.0 is the performance and context-efficiency development release. It adds compact MCP tutor_onboarding and compact/full tutor_status, progressive documentation retained, bounded minimal onboarding under the 2000-token target, measurable startup/latency/memory/context/Editor-overhead benchmarks and documented procedures. All existing capabilities remain available through full detail or progressive topics. Install com.tutorstudy.editor-1.26.0.tgz or upgrade privately; this remains a local development release, not a public release or v2.0 readiness claim.

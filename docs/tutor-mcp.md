@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.25.0)
+# Tutor Study MCP (v1.26.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -147,3 +147,7 @@ Adds read-only `tutor_mastery_assessment` (assessment or export) and approved `t
 ## v1.25.0 compatibility architecture
 
 Adds read-only tutor_compatibility (30 tools total) and tutor://docs/compatibility-architecture (25 resources total), plus TutorTools/test-compatibility.mjs for Unicode/space config paths and live runtimePath validation. Reports verified WindowsEditor/Unity 6000.3.28f1 boundaries, unverified other targets, optional isolation/degradation and bounded error recovery guidance without writes or trust-key access.
+
+## v1.26.0 performance and context efficiency
+
+Adds read-only tutor_onboarding (schema tutor-onboarding-1; 31 tools total) with a compact four-step onboarding payload (1358 chars at verification) and detail=full counts/guidance. tutor_status defaults to detail=compact (1994 chars/~499 tokens at verification) and supports detail=full for complete bridge/server memory/cpu and tool/resource inventories. Minimal onboarding transcript (initialize + tutor_onboarding) measured 3133 chars/~784 tokens, well under the 2000-token target; full acceptance transcript remains bounded <=40000 chars. Run TutorTools/benchmark.mjs and TutorTools/test-fresh-onboarding.mjs to measure host-specific startup, latency, context sizes and Editor overhead.

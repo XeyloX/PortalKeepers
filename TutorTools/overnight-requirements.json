@@ -380,10 +380,13 @@
       "id": "X15",
       "release": "v1.26.0",
       "title": "Performance and context efficiency",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorTools/tutor-mcp.mjs v1.26.0: compact read-only tutor_onboarding (tutor-onboarding-1), tutor_status detail compact/full, progressive docs preserved; benchmark captures onboarding/status tokens, startup/RSS/status/inspect latency, live response sizes and point-in-time Editor WS/CPU deltas; docs/tutor-performance-context.md, docs/tutor-benchmarks.md, test-mcp/test-fresh-onboarding/benchmark updated",
+      "verification": "Offline MCP 15/15; fresh offline 8/8; packaged live sandbox MCP 45/45; fresh live 11/11 (minimal 3133 chars/784 tokens, full transcript 31862 chars/7966 tokens); client setup 7/7; compatibility live 5/5; benchmark 9/9 targets (startup 91.9ms, live median 438.53ms max 662.41ms, max response 23946 chars, Editor WS +12288B/CPU +1.98s point-in-time, network 0); standalone v1.26 2/2+12/12+lifecycle/autonomy; release audit 28 archives; requirements audit 142 clean; analyzer 18 baseline/0 new; UserSettings hashes preserved 5/5",
+      "evidence": "docs/tutor-benchmark-results.json; docs/tutor-benchmarks.md; docs/tutor-performance-context.md; archive 262790 bytes SHA-256 c17851001367ccc15f0fa571cdc4c8f03a618f0a7c427b9bcccea2201804c3fb; sandbox PackageCache 59c654630e0d PID40304"
     },
     {
       "id": "X16",
