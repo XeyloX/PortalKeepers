@@ -1701,8 +1701,8 @@
       "title": "Durable attempt history and finer context revision semantics",
       "section": "11",
       "status": "partial",
-      "evidence": "Revisioned bounded context exists; all-or-nothing section granularity and durable attempts incomplete.",
-      "nextAction": "Add per-step/attempt persistence and finer incremental invalidation."
+      "evidence": "Durable per-learner attempt ledger added v1.32.0 (TutorAttemptLedger.cs, attempt-history-1); finer per-attribute context revision granularity remains incomplete.",
+      "nextAction": "Refine context revision invalidation per section/attribute and integrate attempt history into context snapshot."
     },
     {
       "id": "M05",
@@ -1751,6 +1751,14 @@
       "status": "partial",
       "evidence": "F11/F14 fixed local trust/identity binding; single trust config and fixed local-assistant identity remain.",
       "nextAction": "Consider per-client credential records with independent scope/revocation if required."
+    },
+    {
+      "id": "M11",
+      "title": "Durable bounded attempt and mistake history",
+      "section": "11",
+      "status": "fixed-local-verified",
+      "evidence": "TutorAttemptLedger.cs tutor-attempt-history-1, bridge attempt.list/attempt.record, MCP tutor_attempts/tutor_attempt_record; EditMode 166/166 and MCP checks.",
+      "nextAction": "Integrate attempt history read-only facts into tutor_context/content continuity; external re-audit."
     }
   ],
   "expansions": [
@@ -2067,23 +2075,67 @@
     }
   ],
   "release": {
-    "version": "1.31.0",
-    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.31.0.tgz",
-    "bytes": 285629,
-    "sha256": "cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef",
-    "editMode": "164/164",
-    "mcpOffline": "15/15",
+    "version": "1.32.0",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.32.0.tgz",
+    "bytes": 289430,
+    "sha256": "e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc",
+    "editMode": "166/166",
+    "analyzer": "18 baseline UNT/0 new",
+    "mcpOffline": "17/17",
     "clientSetup": "8/8",
     "freshOffline": "8/8",
-    "mcpLive": "48/48",
+    "fixtures": "5/5",
+    "distributionOffline": "5/5",
+    "mcpLive": "51/51",
     "freshLive": "11/11",
     "compatibilityLive": "5/5",
-    "distributionOffline": "5/5",
     "distributionLive": "6/6",
-    "fixtures": "5/5",
     "standalone": "passed",
-    "sandboxPackageCache": "com.tutorstudy.editor@e4b7bd24e4a6",
-    "sandboxPid": 45472,
+    "sandboxPackageCache": "com.tutorstudy.editor@132e500b707c",
+    "sandboxPid": 29364,
     "userSettingsHashesPreserved": "5/5"
-  }
+  },
+  "releaseHistory": [
+    {
+      "version": "1.31.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.31.0.tgz",
+      "bytes": 285629,
+      "sha256": "cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef",
+      "editMode": "164/164",
+      "mcpOffline": "15/15",
+      "clientSetup": "8/8",
+      "freshOffline": "8/8",
+      "mcpLive": "48/48",
+      "freshLive": "11/11",
+      "compatibilityLive": "5/5",
+      "distributionOffline": "5/5",
+      "distributionLive": "6/6",
+      "fixtures": "5/5",
+      "standalone": "passed",
+      "sandboxPackageCache": "com.tutorstudy.editor@e4b7bd24e4a6",
+      "sandboxPid": 45472,
+      "userSettingsHashesPreserved": "5/5"
+    },
+    {
+      "version": "1.32.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.32.0.tgz",
+      "bytes": 289430,
+      "sha256": "e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc",
+      "editMode": "166/166",
+      "analyzer": "18 baseline UNT/0 new",
+      "mcpOffline": "17/17",
+      "clientSetup": "8/8",
+      "freshOffline": "8/8",
+      "fixtures": "5/5",
+      "distributionOffline": "5/5",
+      "mcpLive": "51/51",
+      "freshLive": "11/11",
+      "compatibilityLive": "5/5",
+      "distributionLive": "6/6",
+      "standalone": "passed",
+      "sandboxPackageCache": "com.tutorstudy.editor@132e500b707c",
+      "sandboxPid": 29364,
+      "userSettingsHashesPreserved": "5/5"
+    }
+  ]
 }

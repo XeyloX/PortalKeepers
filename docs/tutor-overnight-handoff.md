@@ -149,3 +149,10 @@ Baseline v1.11.0 (`1f2d894`). Machine-readable roadmap: `TutorTools/overnight-re
 - Release archive 285,629 bytes SHA-256 cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef; EditMode 164/164; analyzer 18/0 new; offline MCP 15/15; client setup 8/8; fresh offline 8/8; distribution offline 5/5; fixtures 5/5; release audit 33 archives.
 - Sandbox v1.31.0 PackageCache com.tutorstudy.editor@e4b7bd24e4a6 PID45472; packaged live MCP 48/48; fresh live 11/11; compatibility 5/5; distribution 6/6; standalone 2/2+12/12/lifecycle/autonomy OK; UserSettings hashes preserved 5/5.
 - Next: mandatory missing scope M01-M10 (gamepad/touch, semantic analysis, repair/uninstall, durable attempts/context granularity, accessibility/RTL, visual recording/replay, lesson import breadth, per-client trust) in subsequent private corrective releases; external acceptance/licensing remains deferred.
+
+
+## v1.32.0 durable attempt history (private corrective)
+
+- Implements M04/M11 durable bounded local attempt/mistake history per learner (TutorAttemptLedger.cs, UserSettings/TutorAttempts-v1.json, max 512 global/64 recent, atomic backup). Bridge attempt.list read-only + attempt.record routine approval; MCP tutor_attempts + approved tutor_attempt_record (36 tools/29 resources). No progress/mastery/scene/network mutation. M04 remains partial for finer per-attribute context invalidation.
+- Archive 289,430 bytes SHA-256 e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc; EditMode 166/166; live MCP 51/51; fresh live 11/11; compatibility 5/5; distribution 6/6; standalone OK; sandbox PackageCache com.tutorstudy.editor@132e500b707c PID29364 hashes preserved 5/5.
+- Next corrective scope: M01 gamepad/touch input, M02 semantic analysis, M03 repair/uninstall, M04 finer context revisions, M05 accessibility/RTL/themes, M06 visual recording/replay, M07 lesson import breadth, M10 per-client trust; external M08/M09 remain deferred.

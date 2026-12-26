@@ -138,7 +138,8 @@ if (manifest) {
         ['1.27.0', 'package/Editor/TutorSecurityPrivacy.cs'],
         ['1.28.0', 'package/Editor/TutorDistribution.cs'],
         ['1.30.0', 'package/Editor/TutorCodeAnalysis.cs'],
-        ['1.29.0', 'package/Editor/TutorAcceptanceMatrix.cs']
+        ['1.29.0', 'package/Editor/TutorAcceptanceMatrix.cs'],
+        ['1.32.0', 'package/Editor/TutorAttemptLedger.cs']
       ];
       for (const [minVersion, file] of layered)
         if (versionAtLeast(rel.version, minVersion)) need(entries.has(file), label + ': expected packaged file ' + file);
@@ -155,7 +156,7 @@ if (manifest) {
   need(currentInManifest, 'current version ' + currentVersion + ' is not in release manifest');
 }
 for (const doc of ['tutor-mcp.md', 'tutor-protocol.md', 'tutor-units-semantics.md', 'tutor-compatibility.md',
-  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md', 'tutor-connectivity.md', 'tutor-context.md', 'tutor-adaptive-teaching.md', 'tutor-learning-ui.md', 'tutor-code-analysis.md', 'tutor-gameplay-verification.md', 'tutor-adapters.md', 'tutor-visual-evidence.md', 'tutor-collab-learning.md', 'tutor-lesson-sharing.md', 'tutor-mastery-assessment.md', 'tutor-controlled-editing.md', 'tutor-compatibility-architecture.md', 'tutor-performance-context.md', 'tutor-security-recovery.md', 'tutor-distribution.md', 'tutor-acceptance-matrix.md', 'tutor-remediation-checklist.md'])
+  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md', 'tutor-connectivity.md', 'tutor-context.md', 'tutor-adaptive-teaching.md', 'tutor-learning-ui.md', 'tutor-code-analysis.md', 'tutor-gameplay-verification.md', 'tutor-adapters.md', 'tutor-visual-evidence.md', 'tutor-collab-learning.md', 'tutor-lesson-sharing.md', 'tutor-mastery-assessment.md', 'tutor-controlled-editing.md', 'tutor-compatibility-architecture.md', 'tutor-performance-context.md', 'tutor-security-recovery.md', 'tutor-distribution.md', 'tutor-acceptance-matrix.md', 'tutor-remediation-checklist.md', 'tutor-attempt-history.md'])
   need(fs.existsSync(path.join(root, 'docs', doc)), 'missing documentation: docs/' + doc);
 
 for (const row of rows) console.log(row);

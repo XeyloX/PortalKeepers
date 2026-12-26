@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.31.0)
+# Tutor Study MCP (v1.32.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,15 +27,15 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (34). Read-only:
+- Tools (36). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
   `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
   `tutor_visual_evidence`, `tutor_collab_learning`,
-  `tutor_lesson_share_preview`, `tutor_mastery_assessment`,
+  `tutor_lesson_share_preview`, `tutor_mastery_assessment`, `tutor_attempts`,
   `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
   `tutor_window_state`, `tutor_runtime_assert`, `tutor_security_audit`, `tutor_distribution`, `tutor_acceptance_matrix`;
-  approved state-changing tools: `tutor_collab_action`,
+  approved state-changing tools: `tutor_attempt_record`, `tutor_collab_action`,
   `tutor_lesson_share_export`, `tutor_mastery_record`,
   `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
@@ -48,7 +48,7 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 28 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 29 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, unity-adapters, visual-evidence, collab-learning,
   lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
@@ -169,3 +169,7 @@ Adds read-only `tutor_acceptance_matrix` (schema `tutor-acceptance-matrix-1`; 34
 
 No tool/resource/prompt count change (34 tools/28 docs resources/5 prompts). Findings now include deterministic concept/explanation/verification teaching fields in full analysis output and compact/full MCP code analysis summaries. See docs/tutor-code-analysis.md and docs/tutor-full-prompt-audit.md (full original prompt/X01-X18 reconciliation).
 \n## v1.31.0 corrective safety and evidence integrity\n\nCorrective private release after independent audit. Fixes F01-F22 across controlled editing, gameplay classification/plans, performance metrics, visual sampling, code analysis lifecycle parsing, prefab portability, client config rollback, interruption recoverability, trust revocation visibility, collaboration edit guard, measurement metric compatibility, authenticated profile selection, phase bounds/attribution, statistics, adapter counts/availability, evidence-derived acceptance matrix and internal-vs-external distribution readiness. Tool/resource/prompt counts remain 34/28/5. Current statuses are maintained in docs/tutor-remediation-checklist.md; previous completion claims are historical and superseded.\n
+
+## v1.32.0 durable attempt history
+
+Adds read-only `tutor_attempts` and approved `tutor_attempt_record` (36 tools, 29 docs resources including `tutor://docs/attempt-history`) with bounded per-learner attempt/mistake history. Candidate evidence only; no progress/mastery/scene/network mutation. See docs/tutor-attempt-history.md.

@@ -15,7 +15,7 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight;
             public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
@@ -57,6 +57,7 @@ namespace TutorStudy
             public TutorSecurityPrivacy.Report security;
             public TutorDistribution.Report distribution;
             public TutorAcceptanceMatrix.Report acceptance;
+            public TutorAttemptLedger.Report attempts;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -66,15 +67,15 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix",
+            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
             "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration", "visual.evidence", "collab.learning", "lesson.share.preview",
-            "environment.status"
+            "environment.status", "attempt.list"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
-            "task.begin", "task.end", "window.open", "window.focus", "window.control",
+            "task.begin", "task.end", "window.open", "window.focus", "window.control", "attempt.record",
             "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
             "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "lesson.share.export",
             "mastery.evidence.add", "mastery.evidence.import"
@@ -131,7 +132,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -320,6 +321,11 @@ namespace TutorStudy
                     r.editHistory = TutorControlledEditing.GetHistory();
                     r.items = r.editHistory.items;
                     r.detail = "Controlled edit history: " + r.editHistory.total + " entries; rolledBack=" + r.editHistory.rolledBack;
+                    break;
+                case "attempt.list":
+                    r.attempts = TutorAttemptLedger.Capture(q.student);
+                    r.items = r.attempts.items;
+                    r.detail = "Attempt history " + r.attempts.schema + ": learner=" + r.attempts.learner + "; total=" + r.attempts.total + "; failed=" + r.attempts.failed + "; readOnly=true";
                     break;
                 case "security.audit":
                     r.security = TutorSecurityPrivacy.Capture();
@@ -725,6 +731,13 @@ namespace TutorStudy
                         WriteResponse(q.id, rollbackResponse, false);
                         break;
                     }
+                    case "attempt.record":
+                        var record = TutorAttemptLedger.Record(q.student, q.lesson, q.index, q.kind, q.outcome, q.note, q.independent);
+                        var attemptResponse = State(q, "OK", "Attempt recorded");
+                        attemptResponse.attempts = TutorAttemptLedger.Capture(q.student);
+                        attemptResponse.items = new[] {"attempt.id=" + record.id, "attempt.learner=" + record.learner, "attempt.lesson=" + record.lesson, "attempt.step=" + record.stepIndex, "attempt.kind=" + record.kind, "attempt.outcome=" + record.outcome, "attempt.progressMutation=false"};
+                        WriteResponse(q.id, attemptResponse, false);
+                        break;
                     case "mastery.evidence.add":
                         var addedMastery = TutorMasteryAssessment.RecordEvidence(q.student, q.concept, q.kind, q.lesson, q.source, q.note, q.independent, q.aiAssisted, q.score, q.weight);
                         var masteryAddResponse = State(q, "OK", "Mastery evidence recorded");

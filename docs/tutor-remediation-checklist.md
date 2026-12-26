@@ -129,3 +129,16 @@ Authority: independent audit report/checkpoint in F:\UnityProjects\TutorAudit_4f
 - Offline MCP 15/15; client setup 8/8; fresh offline 8/8; fixtures 5/5; distribution offline 5/5; acceptance matrix evidence-derived original=142/0/142 expansion=0/18 (historical snapshot superseded).
 - Packaged live sandbox MCP 48/48; fresh live 11/11 (34,456 chars/~8,614 tokens; minimal onboarding 3,200 chars/~800 tokens); compatibility live 5/5; distribution live 6/6; client setup 8/8; UserSettings/trust hashes preserved 5/5.
 - Standalone v1.31.0 archive: no-input 2/2, input 12/12, lifecycle PlayExit/Reload and autonomy OK.
+
+
+## v1.32.0 M04/M11 update
+
+- Implemented durable bounded per-learner attempt history and mistake grouping via TutorAttemptLedger.cs, bridge attempt.list/attempt.record and MCP tutor_attempts/tutor_attempt_record (36 tools/29 docs resources). Attempts are candidate evidence only; writes require approved=true; no progress/mastery/scene/network mutation.
+- M04 remains partial for finer per-attribute context revision granularity; M11 durable attempt ledger marked fixed-local-verified pending independent re-audit and integration into context continuity.
+
+
+## v1.32.0 durable attempt history release evidence
+
+- M11/M04 durable bounded per-learner attempt history implemented via TutorAttemptLedger.cs, bridge attempt.list/attempt.record, MCP tutor_attempts/tutor_attempt_record (36 tools/29 docs resources). Candidate evidence only; writes require approved=true; no progress/mastery/scene/network mutation.
+- Archive com.tutorstudy.editor-1.32.0.tgz 289,430 bytes SHA-256 e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc; EditMode 166/166; analyzer 18 baseline/0 new; release audit 34 private archives.
+- MCP offline 17/17; client setup 8/8; fresh offline 8/8; fixtures 5/5; distribution offline 5/5; live sandbox v1.32.0 PackageCache com.tutorstudy.editor@132e500b707c PID29364: MCP 51/51, fresh 11/11 (34,965 chars/~8,742 tokens; minimal 3,388 chars/~847 tokens), compatibility 5/5, distribution 6/6, UserSettings hashes 5/5 preserved; standalone 2/2+12/12/lifecycle/autonomy OK.

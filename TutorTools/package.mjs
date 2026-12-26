@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.31.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.32.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,7 +26,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.31.0
+add('README.md',`# Tutor Study 1.32.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.31.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.32.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.31.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.32.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.31.0 in my local Unity project at
+    You are helping me use Tutor Study 1.32.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -1344,7 +1344,11 @@ Tutor Study 1.30.0 enriches every structural/heuristic code-analysis finding wit
 
 Bridge code.analyze items append concept/explanation/verification and MCP codeToolResult compact/full payloads include them automatically. No new dependencies, Roslyn, compiler proof, runtime mutation or network call is added; findings remain review hints that require focused Play Mode/runtime evidence. See docs/tutor-code-analysis.md and docs/tutor-full-prompt-audit.md.
 
-## Corrective safety and evidence integrity (1.31.0)\n\nTutor Study 1.31.0 is the first corrective cycle release after the independent audit of v1.30.0. It fixes all 22 registered defects: destructive fixture rollback and stale controlled-edit plans; zero-evidence gameplay success; stale performance metrics; late visual events; implicit-private and expression-body lifecycle analysis; prefabInstance portability; config rollback overwrite; uncertain interrupted mutation retryability; revoke failure visibility and session invalidation; collaboration guard coverage for edit actions; measurement metric/kind mismatch; authenticated developer profile selection; 64-phase evidence; phase attribution isolation; speed/rotation statistics; adapter truncation/availability honesty; evidence-derived acceptance counts; internal-vs-external distribution readiness; coyote-buffer behavior assertions; and camera-relative diagonal checks.\n\nThe independent audit supersedes prior optimistic completion claims; historical records are preserved, while current reconciliation lives in docs/tutor-remediation-checklist.md and TutorTools/remediation-ledger.json (original prior verified rows conservatively downgraded pending re-audit and missing-scope completion). All public/external acceptance remains deferred; no LICENSE/public release.\n\n`);
+## Corrective safety and evidence integrity (1.31.0)\n\nTutor Study 1.31.0 is the first corrective cycle release after the independent audit of v1.30.0. It fixes all 22 registered defects: destructive fixture rollback and stale controlled-edit plans; zero-evidence gameplay success; stale performance metrics; late visual events; implicit-private and expression-body lifecycle analysis; prefabInstance portability; config rollback overwrite; uncertain interrupted mutation retryability; revoke failure visibility and session invalidation; collaboration guard coverage for edit actions; measurement metric/kind mismatch; authenticated developer profile selection; 64-phase evidence; phase attribution isolation; speed/rotation statistics; adapter truncation/availability honesty; evidence-derived acceptance counts; internal-vs-external distribution readiness; coyote-buffer behavior assertions; and camera-relative diagonal checks.\n\nThe independent audit supersedes prior optimistic completion claims; historical records are preserved, while current reconciliation lives in docs/tutor-remediation-checklist.md and TutorTools/remediation-ledger.json (original prior verified rows conservatively downgraded pending re-audit and missing-scope completion). All public/external acceptance remains deferred; no LICENSE/public release.\n\n## Durable local attempt history (1.32.0)
+
+Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-history-1) per learner: practice/diagnostic/explanation/debugging/review attempts with passed/failed/blocked/cancelled outcomes, optional independent flag and bounded note. Reads report totals, recent entries and grouped failure patterns for teaching follow-up. Writes require explicit approved=true and reject credentials, absolute paths, control characters and injection text. Attempt history is candidate evidence only and never mutates lesson progress, mastery, scenes or network state; max 512 entries globally with oldest eviction. MCP exposes read-only tutor_attempts and approved tutor_attempt_record.
+
+`);
 
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

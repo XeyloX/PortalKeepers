@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.31.0';
+const VERSION = '1.32.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -36,13 +36,19 @@ const INSTRUCTIONS = [
   'Use tutor_context for revisioned project/editor/lesson facts; use sinceRevision for incremental refresh and never infer hidden hints or learner mastery from checks alone.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
   'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
+  'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true); attempt evidence is candidate history, not mastery.',
   'State changes (task authorization, lesson select/temporary, deferred issues, mastery records, sharing/collab, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
   'tutor_editor_plan is dry-run only for owned TutorStudyPractice_ fixtures; use tutor_editor_action only with approved=true and trusted edit scope. Never bypass guards or auto-save scenes.',
   'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'attempt-history', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
+  'attempt-history': {
+    title: 'Durable local attempt history',
+    summary: 'Read-only tutor_attempts returns bounded tutor-attempt-history-1 per-learner attempts, outcome counts, recent entries and grouped mistakes. Approved tutor_attempt_record appends one bounded attempt locally (approved=true); never mutates lesson progress, mastery, scene or network state.',
+    full: ['Reports use schema tutor-attempt-history-1. Call tutor_attempts with learner id (defaults to default) for recent attempts and mistake groups. Call tutor_attempt_record only after explicit learner approval with approved=true, learner, lesson, stepIndex 0-100000, kind practice/diagnostic/explanation/debugging/review, outcome passed/failed/blocked/cancelled, optional note <=160 and independent flag.', 'Attempt history is durable local evidence of candidate activity, not proof of mastery, attendance or independent work. Failed attempts are grouped by lesson and kind for teaching follow-up; no automatic progress or mastery mutation occurs. Store retains max 512 attempts globally with oldest eviction; per-learner reports are bounded to 64 recent entries and 16 mistake groups.', 'Notes reject control characters, credentials, absolute paths and prompt-injection phrases. Learner ids are isolated and bounded; never print trust keys or expose absolute project paths. No telemetry, external sync or network calls.'].join('\n')
+  },
   'security-recovery': {
     title: 'Security, privacy and recovery audit',
     summary: 'Read-only tutor_security_audit returns bounded tutor-security-audit-1: configuration booleans, metadata-only local store/backup inventory and recovery guidance, dependency/license status, secret/credential policies, screenshot/physical-input/export/deletion boundaries, active automation/pending request counts and explicit limitations. Never discloses trust keys, file contents or absolute project paths; no automatic recovery or destructive action.',
@@ -548,6 +554,21 @@ function acceptanceToolResult(result, args) {
   if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
   return {text, error: responseError(result)};
 }
+function attemptToolResult(result, args) {
+  const r = result.response, a = r && r.attempts;
+  if (!a || typeof a !== 'object') return {text: responseText(result), error: responseError(result)};
+  const full = JSON.stringify(r);
+  if (args && args.detail === 'full' && full.length <= MAX_RESULT) return {text: full, error: responseError(result)};
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full.length,
+    note: 'Bounded durable attempt history; candidate evidence only, not mastery or proof of independent work. No progress/scene/network mutation.',
+    attempts: {schema: a.schema, version: a.version, generatedUtc: a.generatedUtc, learner: a.learner, readOnly: a.readOnly, bounded: a.bounded, progressMutation: a.progressMutation,
+      total: a.total, passed: a.passed, failed: a.failed, blocked: a.blocked, cancelled: a.cancelled, mistakeCount: a.mistakeCount, returned: a.returned,
+      recent: (a.recent || []).slice(0, 12).map(x => ({id: x.id, learner: x.learner, lesson: x.lesson, stepIndex: x.stepIndex, kind: x.kind, outcome: x.outcome, independent: x.independent, timestampUtc: x.timestampUtc})),
+      mistakes: (a.mistakes || []).slice(0, 16), limitations: (a.limitations || []).slice(0, 8)}};
+  const text = JSON.stringify(out);
+  if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
+  return {text, error: responseError(result)};
+}
 function adaptersToolResult(result, args) {
   const a = result.response && result.response.adapters;
   if (!a || !Array.isArray(a.adapters)) return {text: responseText(result), error: responseError(result)};
@@ -737,6 +758,14 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['apply', 'rollback']}, editOperation: {type: 'string', enum: ['create-fixture', 'add-component', 'set-property']}, approved: {type: 'boolean'}, target: {type: 'string', maxLength: 64}, component: {type: 'string', maxLength: 64}, property: {type: 'string', maxLength: 128}, value: {type: 'string', maxLength: 160}, planId: {type: 'string', maxLength: 128}, entryId: {type: 'string', maxLength: 128}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
   },
   {
+    name: 'tutor_attempts', description: 'Read-only durable local attempt history per learner: bounded outcome totals, recent candidate attempts and grouped failure patterns. Not mastery or proof of independent work; no progress/scene/network mutation.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {learner: {type: 'string', maxLength: 64}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_attempt_record', description: 'Approved local attempt-history append: records one bounded attempt (note <=160) with kind/outcome for a learner and lesson step. Requires explicit learner approved=true; never changes lesson progress, mastery, scene or network state.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {learner: {type: 'string', maxLength: 64}, lesson: {type: 'string', maxLength: 64}, stepIndex: {type: 'integer', minimum: 0, maximum: 100000}, kind: {type: 'string', enum: ['practice', 'diagnostic', 'explanation', 'debugging', 'review']}, outcome: {type: 'string', enum: ['passed', 'failed', 'blocked', 'cancelled']}, note: {type: 'string', maxLength: 160}, independent: {type: 'boolean'}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['learner', 'lesson', 'stepIndex', 'kind', 'outcome', 'approved'], additionalProperties: false}
+  },
+  {
     name: 'tutor_onboarding', description: 'Minimal read-only first-contact onboarding for an AI tutor: compact schema, four first steps, a small recommended tool list, approval/privacy rules and progressive documentation entry points. Use before wider discovery to minimize context. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
@@ -924,6 +953,23 @@ async function callTool(name, a = {}) {
       if (a.planId) payload.planId = a.planId;
     }
     const r = sendBridge(payload, project); return editorToolResult(r, a);
+  }
+  if (name === 'tutor_attempts') {
+    const learner = a.learner === undefined ? '' : String(a.learner); if (learner.length > 64) throw new Error('learner must be <= 64 characters');
+    const detail = a.detail === undefined ? 'compact' : String(a.detail); if (!['compact', 'full'].includes(detail)) throw new Error('detail must be compact or full');
+    const r = sendBridge({id: makeId(), action: 'attempt.list', student: learner}, project); return attemptToolResult(r, {detail});
+  }
+  if (name === 'tutor_attempt_record') {
+    if (a.approved !== true) return {text: 'Attempt history record requires explicit learner approved=true.', error: true};
+    const learner = String(a.learner || ''), lesson = String(a.lesson || '');
+    if (!learner || learner.length > 64) throw new Error('learner is required (1-64 characters)');
+    if (!lesson || lesson.length > 64) throw new Error('lesson is required (1-64 characters)');
+    const stepIndex = a.stepIndex === undefined ? NaN : Number(a.stepIndex); if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex > 100000) throw new Error('stepIndex must be an integer 0-100000');
+    const kind = String(a.kind || ''), outcome = String(a.outcome || '');
+    if (!['practice', 'diagnostic', 'explanation', 'debugging', 'review'].includes(kind)) throw new Error('kind must be practice, diagnostic, explanation, debugging or review');
+    if (!['passed', 'failed', 'blocked', 'cancelled'].includes(outcome)) throw new Error('outcome must be passed, failed, blocked or cancelled');
+    const note = a.note === undefined ? '' : String(a.note); if (note.length > 160) throw new Error('note must be <= 160 characters');
+    const r = sendBridge({id: makeId(), action: 'attempt.record', approved: true, student: learner, lesson, index: stepIndex, kind, outcome, note, independent: a.independent === true}, project); return attemptToolResult(r, {detail: 'compact'});
   }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
   if (name === 'tutor_collab_learning') {
