@@ -99,6 +99,14 @@
       "bytes": 154485,
       "sha256": "7b21cbb7a3246afcccc86c5851d9895668326c5d48e77629f884a7066d42863c",
       "milestone": "AI-first learning interface consolidation and onboarding"
+    },
+    {
+      "version": "1.11.0",
+      "commit": "73e43396b808b5c0faf2d5c1cb68952a679ff57b",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.11.0.tgz",
+      "bytes": 156694,
+      "sha256": "e1949f31bb453fa770fb5bc70cc3c5a169fe1ac037ecba1b3ca747f2ce8358a0",
+      "milestone": "Requirement audit, overhead benchmarks, onboarding path and auto-highlight fixes"
     }
   ]
 }
