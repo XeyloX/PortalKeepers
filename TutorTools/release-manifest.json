@@ -155,6 +155,14 @@
       "bytes": 199301,
       "sha256": "bc8e85a39825fa992c923931f25f089c27646965196e3f74e8958533a6a98570",
       "milestone": "Portable C# structural and heuristic source analysis"
+    },
+    {
+      "version": "1.18.0",
+      "commit": "79a2b304260c73b4aaeb0031ae83301450c23103",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.18.0.tgz",
+      "bytes": 209808,
+      "sha256": "8dd211a616598aabf2337a02f7ce3ff0b68d828c76072008998ac3d3cb1234be",
+      "milestone": "Advanced gameplay verification primitives"
     }
   ]
 }
