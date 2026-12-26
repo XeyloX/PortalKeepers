@@ -88,3 +88,11 @@ platform override summary, physics/physics2d/time/quality/graphics/player/editor
 entries, tags/layers and package listing, projectSetting equality and numeric
 at-least/at-most assertions, missing-key causes, and inspect.settings evidence.
 The report and assertions remain read-only and optional APIs degrade safely.
+
+## v1.6.4 performance coverage
+
+EditMode coverage verifies inspect.performance schema, read-only bounded
+metrics, rolling sample-ring cap, baseline comparison, structured evidence,
+performance threshold assertions and unsupported-metric failures. Standalone
+verification continues to cover no-input, input/lifecycle/autonomy behavior on
+the packaged archive.

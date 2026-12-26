@@ -360,4 +360,57 @@ public sealed class TutorV16Regression
             Assert.IsTrue(inspection.inspection.evidence.Any(e => e.category == "settings" && e.subject == "Packages"));
         }
 
+        [Test]
+        public void PerformanceInspectionSamplesAndThresholdAssertionsWork()
+        {
+            TutorPerformanceInspection.ResetHistory();
+            var first = LocalBridge.Inspect(new LocalBridge.Request {id = "v164-perf-1", action = "inspect.performance"});
+            Assert.AreEqual("OK", first.status, first.detail);
+            Assert.IsNotNull(first.inspection.performance);
+            var p1 = first.inspection.performance;
+            Assert.AreEqual("tutor-performance-1", p1.schema);
+            Assert.IsTrue(p1.readOnly && p1.bounded);
+            Assert.GreaterOrEqual(p1.fps, 0);
+            Assert.Greater(p1.managedBytes, 0);
+            Assert.AreEqual(1, p1.sampleCount);
+            Assert.IsFalse(p1.comparison.hasBaseline);
+            var text1 = string.Join("\n", first.inspection.items);
+            StringAssert.Contains("performance.schema=tutor-performance-1", text1);
+            StringAssert.Contains("performance.fps=", text1);
+            StringAssert.Contains("performance.memory.managedBytes=", text1);
+            StringAssert.Contains("performance.gc.gen0=", text1);
+            StringAssert.Contains("performance.samples.count=1", text1);
+            Assert.IsTrue(first.inspection.evidence.Any(e => e.category == "performance" && e.subject == "FrameTiming"));
+            Assert.IsTrue(first.inspection.evidence.Any(e => e.category == "performance" && e.subject == "Comparison"));
+
+            var second = LocalBridge.Inspect(new LocalBridge.Request {id = "v164-perf-2", action = "inspect.performance"});
+            Assert.AreEqual("OK", second.status, second.detail);
+            var p2 = second.inspection.performance;
+            Assert.AreEqual(2, p2.sampleCount);
+            Assert.IsTrue(p2.comparison.hasBaseline);
+            StringAssert.Contains("fps delta", p2.comparison.summary);
+            for(int i = 0; i < 12; i++) LocalBridge.Inspect(new LocalBridge.Request {id = "v164-perf-ring-" + i, action = "inspect.performance"});
+            Assert.AreEqual(TutorPerformanceInspection.MaxSamples, TutorPerformanceInspection.Latest.sampleCount);
+            Assert.AreEqual(TutorPerformanceInspection.MaxSamples, TutorPerformanceInspection.Latest.samples.Length);
+
+            double metric; string unit, detail;
+            Assert.IsTrue(TutorPerformanceInspection.TryMetric("managedBytes", out metric, out unit, out detail));
+            Assert.AreEqual("bytes", unit);
+            Assert.Greater(metric, 0);
+            Assert.IsFalse(TutorPerformanceInspection.TryMetric("unknownMetric", out metric, out unit, out detail));
+            var pass = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "performanceAtLeast", target = "managedBytes", expected = "1"});
+            Assert.IsTrue(pass.passed, pass.detail);
+            Assert.AreEqual("RuntimePerformance", pass.component);
+            Assert.AreEqual("managedBytes", pass.property);
+            var fail = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "performanceAtMost", target = "managedBytes", expected = "1"});
+            Assert.IsFalse(fail.passed);
+            Assert.IsFalse(string.IsNullOrEmpty(fail.likelyCause));
+            var eq = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "performanceEquals", target = "timeScale", expected = "1", tolerance = .001f});
+            Assert.IsTrue(eq.passed, eq.detail);
+            var bad = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "performanceAtLeast", target = "unknownMetric", expected = "1"});
+            Assert.IsFalse(bad.passed);
+            var nonNumeric = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "performanceAtLeast", target = "managedBytes", expected = "nope"});
+            Assert.IsFalse(nonNumeric.passed);
+        }
+
 }

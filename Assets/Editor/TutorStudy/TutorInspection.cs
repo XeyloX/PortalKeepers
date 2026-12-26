@@ -22,6 +22,7 @@ namespace TutorStudy
             public string schema = "tutor-inspection-1", version, generatedUtc, scope, editorState;
             public string[] capabilities, items, limitations, blockedDependents;
             public EvidenceItem[] evidence;
+            public TutorPerformanceInspection.Report performance;
         }
         public const int MaxAdapters = 32, MaxEvidence = 200, MaxItems = 400, MaxLimitations = 64;
 
@@ -73,6 +74,7 @@ namespace TutorStudy
             var items = new List<string>();
             var evidence = new List<EvidenceItem>();
             var limits = new List<string>();
+            TutorPerformanceInspection.Report performance = null;
             try
             {
                 bool all = scope == "inspect.all";
@@ -80,7 +82,7 @@ namespace TutorStudy
                 if(scope == "inspect.input" || all) InputProbe(items, evidence, limits);
                 if(scope == "inspect.camera" || all) CameraProbe(items, evidence, limits);
                 if(scope == "inspect.settings" || all) SettingsProbe(items, evidence, limits, scope == "inspect.settings");
-                if(scope == "inspect.performance" || all) PerformanceProbe(items, evidence);
+                if(scope == "inspect.performance" || all) performance = PerformanceProbe(items, evidence, limits);
                 if(scope == "inspect.editor" || all) EditorProbe(items, evidence);
                 if(scope == "inspect.assets" || all) AssetProbe(items, evidence, limits);
                 if(scope == "inspect.subsystems" || all) SubsystemProbe(items, evidence, limits);
@@ -96,6 +98,7 @@ namespace TutorStudy
             report.evidence = evidence.Take(MaxEvidence).ToArray();
             report.limitations = limits.Take(MaxLimitations).ToArray();
             report.blockedDependents = new string[0];
+            report.performance = performance;
             return report;
         }
 
@@ -398,25 +401,23 @@ namespace TutorStudy
             AddEvidence(evidence, "settings", "ProjectSettings", "bounded player, quality, time, physics and build settings captured", "values above", "read-only", "", "observed", "Settings are summarized without modifying project or quality assets.", "UnityEditor/UnityEngine");
         }
 
-        private static void PerformanceProbe(List<string> items, List<EvidenceItem> evidence)
+        private static TutorPerformanceInspection.Report PerformanceProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
         {
-            int frame = Time.frameCount;
-            float elapsed = Time.realtimeSinceStartup;
-            long managed = GC.GetTotalMemory(false);
-            long working = 0;
-            try { using(var p = System.Diagnostics.Process.GetCurrentProcess()) working = p.WorkingSet64; } catch { }
-            items.Add("time.frameCount=" + frame);
-            items.Add("time.realtimeSinceStartup=" + elapsed.ToString("F3"));
-            items.Add("time.unscaledTime=" + Time.unscaledTime.ToString("F3"));
-            items.Add("time.time=" + Time.time.ToString("F3"));
-            items.Add("time.smoothDeltaTime=" + Time.smoothDeltaTime.ToString("F5"));
-            items.Add("memory.managedBytes=" + managed);
-            items.Add("memory.workingSetBytes=" + working);
-            items.Add("gc.gen0=" + GC.CollectionCount(0));
-            items.Add("gc.gen1=" + GC.CollectionCount(1));
-            items.Add("gc.gen2=" + GC.CollectionCount(2));
-            items.Add("application.targetFrameRate=" + Application.targetFrameRate);
-            AddEvidence(evidence, "performance", "Editor/Player", "bounded timing and memory snapshot captured", "frame=" + frame + ";managedBytes=" + managed, "read-only", "bytes", "observed", "Snapshot is a point-in-time observation, not a frame-budget guarantee.", "UnityEngine/System.GC");
+            var report = TutorPerformanceInspection.Capture();
+            foreach(var line in report.items) items.Add(line);
+            foreach(var limit in report.limitations ?? new string[0]) if(!limits.Contains(limit)) limits.Add(limit);
+            AddEvidence(evidence, "performance", "FrameTiming", "bounded frame timing, memory and GC snapshot captured",
+                "frame=" + report.frame + ";fps=" + report.fps.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) +
+                ";managedBytes=" + report.managedBytes + ";samples=" + report.sampleCount,
+                "read-only bounded snapshot", "mixed", "observed",
+                "Performance values are point-in-time observations and do not guarantee frame budgets; optional profiler markers report unavailable where unsupported.",
+                "UnityEngine/UnityEngine.Profiling/System.GC");
+            if(report.comparison != null)
+                AddEvidence(evidence, "performance", "Comparison", "comparison against prior performance snapshot",
+                    report.comparison.summary, report.comparison.hasBaseline ? "prior baseline" : "no baseline", "", "observed",
+                    "Comparison deltas are only as precise as the two point-in-time samples; no frame budget guarantee.",
+                    "TutorPerformanceInspection");
+            return report;
         }
 
         private static void EditorProbe(List<string> items, List<EvidenceItem> evidence)

@@ -1231,3 +1231,14 @@ safety, structured diagnostic evidence and existing release archives. Install
 com.tutorstudy.editor-1.6.3.tgz with Package Manager. Dedicated Tutor MCP,
 further Unity-wide subsystem adapters and final v2.0 stabilization remain in
 progress.
+
+## Sharing Tutor Study 1.6.4
+
+Tutor Study 1.6.4 is the performance inspection development release. It adds
+the read-only tutor-performance-1 report to inspect.performance with bounded
+FPS, frame time, delta time, memory, GC, optional ProfilerRecorder, render and
+physics diagnostics, an eight-sample rolling ring, before/after comparison,
+and performance threshold runtime assertions. Existing archives remain
+available. Install com.tutorstudy.editor-1.6.4.tgz or upgrade from 1.6.3.
+This is a private development milestone; final v2.0 stabilization remains in
+progress.

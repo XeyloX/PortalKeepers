@@ -44,6 +44,7 @@ namespace TutorStudy
 
         private static readonly string[] Kinds = {
             "movement", "grounded", "navigation", "waiting", "measurement", "cameraMovement", "projectSetting", "projectSettingAtLeast", "projectSettingAtMost",
+            "performance", "performanceAtLeast", "performanceAtMost", "performanceEquals",
             "cursorLock", "cursorVisible", "applicationFocus", "gameViewFocus",
             "exists", "object", "selected", "active",
             "component", "componentAbsent", "componentEnabled", "enabled", "trigger",
@@ -171,9 +172,10 @@ namespace TutorStudy
             string written = (s.kind ?? "").Trim().ToLowerInvariant();
             check.kind = string.IsNullOrWhiteSpace(written) ? "" : written;
             check.property = !string.IsNullOrWhiteSpace(s.property) ? s.property :
-                (check.kind.StartsWith("projectsetting", StringComparison.Ordinal) ? (s.target ?? "") : check.kind);
+                ((check.kind.StartsWith("projectsetting", StringComparison.Ordinal) || check.kind.StartsWith("performance", StringComparison.Ordinal)) ? (s.target ?? "") : check.kind);
             if(!string.IsNullOrWhiteSpace(s.component)) check.component = s.component;
             else if(check.kind.StartsWith("projectsetting", StringComparison.Ordinal)) check.component = "ProjectSettings";
+            else if(check.kind.StartsWith("performance", StringComparison.Ordinal)) check.component = "RuntimePerformance";
             else
             if(check.kind == "movement" || check.kind == "position" || check.kind == "rotation" ||
                 check.kind == "scale" || check.kind == "facing" || check.kind == "cameramovement") check.component = "Transform";
@@ -245,7 +247,12 @@ namespace TutorStudy
                     return FocusState(label, s, "applicationFocus");
                 case "gameViewFocus":
                     return FocusState(label, s, "gameViewFocus");
-                case "projectSetting":
+                case "performance":
+            case "performanceAtLeast":
+            case "performanceAtMost":
+            case "performanceEquals":
+                return Performance(label, s);
+            case "projectSetting":
             case "projectSettingAtLeast":
             case "projectSettingAtMost":
                 return ProjectSetting(label, s);
@@ -856,6 +863,33 @@ namespace TutorStudy
                 default: value = 0f; return false;
             }
         }
+        private static Check Performance(string label, Step s)
+        {
+            string kind = (s.kind ?? "").Trim().ToLowerInvariant();
+            string op = kind == "performanceatleast" ? "atLeast" : kind == "performanceatmost" ? "atMost" : kind == "performanceequals" ? "equals" :
+                (s.comparison ?? "atLeast").Trim().ToLowerInvariant();
+            if(op == "atleast" || op == "at-most" || op == "atmost") { }
+            if(op == "atleast") op = "atLeast"; else if(op == "atmost" || op == "at-most") op = "atMost";
+            else if(op == "equal" || op == "eq" || op == "exact") op = "equals";
+            string metric = s.target ?? "";
+            double actual, expected;
+            string unit, info;
+            if(!double.TryParse(s.expected, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out expected))
+                return Result(label, false, "Performance threshold expected value is not numeric: " + (s.expected ?? "null"), metric, kind + " " + s.expected, "", s.tolerance, "", "Provide a numeric expected threshold in invariant culture.");
+            if(!TutorPerformanceInspection.TryMetric(metric, out actual, out unit, out info))
+                return Result(label, false, info, metric, op + " " + expected, "", s.tolerance, unit, "The performance metric is unknown or unsupported on this platform; inspect.performance lists available metrics.");
+            bool passed;
+            if(op == "atLeast") passed = actual >= expected - s.tolerance;
+            else if(op == "atMost") passed = actual <= expected + s.tolerance;
+            else if(op == "equals") passed = Math.Abs(actual - expected) <= Math.Max(s.tolerance, 0.0001f);
+            else return Result(label, false, "Unknown performance comparison '" + op + "'; use atLeast, atMost or equals.", metric, op + " " + expected, "", s.tolerance, unit, "Use comparison atLeast, atMost or equals.");
+            string actualText = actual.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(unit) ? "" : " " + unit);
+            string expectedText = op + " " + expected.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(unit) ? "" : " " + unit);
+            string detail = metric + " " + actualText + " expected " + expectedText + " (tolerance " + s.tolerance.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) + "); " + info;
+            string likely = passed ? null : "Performance metric " + metric + " did not satisfy " + expectedText + "; reproduce with inspect.performance and optimize the related subsystem before raising a threshold.";
+            return Result(label, passed, detail, metric, expectedText, actualText, s.tolerance, unit, likely);
+        }
+
         private static Check ProjectSetting(string label, Step s)
         {
             string actual, detail;
