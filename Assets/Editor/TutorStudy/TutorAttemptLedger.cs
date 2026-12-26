@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -39,12 +41,20 @@ namespace TutorStudy
         }
         [Serializable] public class Report
         {
-            public string schema = Schema, version, generatedUtc, learner;
+            public string schema = Schema, version, generatedUtc, learner, revision;
             public bool readOnly = true, bounded = true, progressMutation = false;
             public int total, passed, failed, blocked, cancelled, mistakeCount, totalMistakeCount, returnedMistakeCount, returned;
             public Attempt[] recent;
             public Mistake[] mistakes;
             public string[] items, limitations;
+        }
+        [Serializable] public class LessonContinuity
+        {
+            public string schema = "tutor-attempt-continuity-1", lesson, revision, lastOutcome, lastKind, lastTimestampUtc, resumeMode, guidance;
+            public bool hasHistory, lastIndependent, readOnly = true, bounded = true, progressMutation = false;
+            public int total, passed, failed, blocked, cancelled, lastStepIndex, mistakeCount, totalMistakeCount;
+            public string[] recent, items, limitations;
+            public Mistake[] mistakes;
         }
 
         private static string StorePath => string.IsNullOrWhiteSpace(StorePathOverride)
@@ -192,6 +202,7 @@ namespace TutorStudy
                     .Take(16).ToArray();
                 var report = new Report {
                     version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture), learner = learner,
+                    revision = AttemptRevision(all.OrderBy(a => UtcOrThrow(a.timestampUtc)).ThenBy(a => a.id, StringComparer.Ordinal)),
                     total = all.Length, passed = all.Count(a => a.outcome == "passed"), failed = all.Count(a => a.outcome == "failed"),
                     blocked = all.Count(a => a.outcome == "blocked"), cancelled = all.Count(a => a.outcome == "cancelled"),
                     mistakeCount = mistakes.Length, totalMistakeCount = allMistakes.Length, returnedMistakeCount = mistakes.Length,
@@ -206,6 +217,7 @@ namespace TutorStudy
                 };
                 var items = new List<string> {
                     "attempts.schema=" + Schema, "attempts.version=" + report.version, "attempts.learner=" + report.learner,
+                    "attempts.revision=" + report.revision,
                     "attempts.readOnly=true;bounded=true;progressMutation=false",
                     "attempts.total=" + report.total + ";passed=" + report.passed + ";failed=" + report.failed + ";blocked=" + report.blocked + ";cancelled=" + report.cancelled,
                     "attempts.returned=" + report.returned + ";mistakes=" + report.mistakeCount + ";totalMistakes=" + report.totalMistakeCount
@@ -215,6 +227,74 @@ namespace TutorStudy
                 foreach(var l in report.limitations) items.Add("attempts.limitation=" + l);
                 report.items = items.Take(80).ToArray();
                 return report;
+            }
+        }
+        private static string AttemptRevision(IEnumerable<Attempt> ordered)
+        {
+            string text = string.Join("\n", ordered.Select(a => a.id + "|" + a.timestampUtc + "|" + a.lesson + "|" +
+                a.stepIndex.ToString(CultureInfo.InvariantCulture) + "|" + a.kind + "|" + a.outcome + "|" + (a.independent ? "1" : "0")));
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
+        }
+        public static LessonContinuity GetLessonContinuity(string learner, string lesson)
+        {
+            learner = string.IsNullOrWhiteSpace(learner) ? "default" : learner.Trim();
+            if(!ValidLearner(learner)) throw new ArgumentException("Learner id must be 1-64 portable characters.");
+            lesson = (lesson ?? "").Trim();
+            if(!ValidLesson(lesson)) throw new ArgumentException("Lesson id must be a valid portable lesson id.");
+            lock(Sync)
+            {
+                var all = Load().items.Where(a => string.Equals(a.learner, learner, StringComparison.Ordinal) &&
+                    string.Equals(a.lesson, lesson, StringComparison.Ordinal))
+                    .OrderByDescending(a => UtcOrThrow(a.timestampUtc)).ThenByDescending(a => a.id, StringComparer.Ordinal).ToArray();
+                var latest = all.FirstOrDefault();
+                var allMistakes = all.Where(a => a.outcome == "failed").GroupBy(a => a.kind, StringComparer.Ordinal)
+                    .Select(g => new Mistake {lesson = lesson, kind = g.Key, count = g.Count()})
+                    .OrderByDescending(m => m.count).ThenBy(m => m.kind, StringComparer.Ordinal).ToArray();
+                var mistakes = allMistakes.Take(8).ToArray();
+                string mode = latest == null ? "fresh-start"
+                    : latest.outcome == "passed" ? "continue-after-pass"
+                    : latest.outcome == "cancelled" ? "restart-step" : "revisit-step";
+                string guidance = latest == null
+                    ? "No durable attempts for this lesson yet; start from the current lesson step and ask before any state change."
+                    : latest.outcome == "passed"
+                        ? "Last durable attempt passed; continue from current lesson progress without replaying prior actions blindly."
+                        : latest.outcome == "cancelled"
+                            ? "Last durable attempt was cancelled; restart this step from fresh observation before making changes."
+                            : "Last durable attempt was " + latest.outcome + "; revisit this objective with smaller support and re-check current state instead of replaying prior edits.";
+                var recent = all.Take(8).Select(a => a.outcome + ";" + a.kind + ";step=" + a.stepIndex +
+                    ";independent=" + (a.independent ? "true" : "false") + ";" + a.timestampUtc).ToArray();
+                var continuity = new LessonContinuity {
+                    lesson = lesson,
+                    revision = AttemptRevision(all.OrderBy(a => UtcOrThrow(a.timestampUtc)).ThenBy(a => a.id, StringComparer.Ordinal)),
+                    hasHistory = all.Length > 0, total = all.Length, passed = all.Count(a => a.outcome == "passed"),
+                    failed = all.Count(a => a.outcome == "failed"), blocked = all.Count(a => a.outcome == "blocked"),
+                    cancelled = all.Count(a => a.outcome == "cancelled"),
+                    lastOutcome = latest != null ? latest.outcome : "", lastKind = latest != null ? latest.kind : "",
+                    lastStepIndex = latest != null ? latest.stepIndex : -1,
+                    lastTimestampUtc = latest != null ? latest.timestampUtc : "", lastIndependent = latest != null && latest.independent,
+                    mistakeCount = mistakes.Length, totalMistakeCount = allMistakes.Length, recent = recent, mistakes = mistakes,
+                    resumeMode = mode, guidance = guidance,
+                    limitations = new[] {
+                        "Durable local candidate-attempt summary only; attempt notes and learner identifiers are excluded and it never proves mastery.",
+                        "Safe-resume guidance is advisory and never replays actions or mutates lesson progress or scene state.",
+                        "Bounded to the active learner's attempts for this lesson; at most 8 recent summaries and 8 returned failure groups."
+                    }
+                };
+                var items = new List<string> {
+                    "attemptContinuity.schema=" + continuity.schema, "attemptContinuity.lesson=" + lesson,
+                    "attemptContinuity.revision=" + continuity.revision,
+                    "attemptContinuity.readOnly=true;bounded=true;progressMutation=false",
+                    "attemptContinuity.total=" + continuity.total + ";passed=" + continuity.passed + ";failed=" + continuity.failed +
+                        ";blocked=" + continuity.blocked + ";cancelled=" + continuity.cancelled,
+                    "attemptContinuity.mistakes=" + continuity.mistakeCount + ";totalMistakes=" + continuity.totalMistakeCount,
+                    "attemptContinuity.resume=" + continuity.resumeMode + ";hasHistory=" + (continuity.hasHistory ? "true" : "false"),
+                    "attemptContinuity.guidance=" + continuity.guidance
+                };
+                foreach(var m in mistakes) items.Add("attemptContinuity.mistake=" + m.kind + ";count=" + m.count);
+                foreach(var limitation in continuity.limitations) items.Add("attemptContinuity.limitation=" + limitation);
+                continuity.items = items.Take(32).ToArray();
+                return continuity;
             }
         }
     }

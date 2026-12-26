@@ -2,10 +2,14 @@
 
 This is the M02 source-intelligence slice: a System-only, compiler-free C#
 source index with bounded, evidence-labelled semantic name resolution plus
-content-hash change tracking. It has **no** UnityEngine/UnityEditor/Roslyn
-dependency in the core (`TutorSource*.cs`, except `TutorSourceIndexWatcher.cs`
-which is the Editor polling wrapper). It never claims compiler proof,
-serialization behavior or runtime outcome.
+content-hash change tracking. An **optional compiler-validation layer**
+(v1.35) can discover Unity's bundled Roslyn at runtime by reflection (no
+compile-time or package dependency) to validate resolutions, upgrade
+external Unity/BCL targets and record explicit provenance. When Roslyn or
+compilation inputs are unavailable the index falls back to the source-only
+report with `semanticStatus=fallback` and an explicit reason. It never claims
+serialization behavior or runtime outcome, and compiler evidence is limited
+to the supplied compilation units/references/defines.
 
 ## Files
 
@@ -16,10 +20,12 @@ serialization behavior or runtime outcome.
 | `Assets/Editor/TutorStudy/TutorSourceIndexModels.cs` | `[Serializable]` public-field report models for `JsonUtility`, schema constants and caps. |
 | `Assets/Editor/TutorStudy/TutorSourceIndexResolver.cs` | Partial-declaration merge by full name + arity, bounded source-only type resolution, base/interface chain, Unity `MonoBehaviour` transitive flag, member lookup/return type inference. |
 | `Assets/Editor/TutorStudy/TutorSourceIndexReferences.cs` | Member type refs, candidate-chain resolution (local, parameter, field/property/event, nested type, base/this, events `.Invoke()`), reference dedupe/dependencies (`dependsOn`/`referencedBy`), lifecycle/serialization classification, symbol/type/file/report projection, `items`. |
-| `Assets/Editor/TutorStudy/TutorSourceIndexTracker.cs` | `TutorSourceChangeTracker`: direct working-tree fingerprinting, incremental reparse, monotonic revision, change log, cached report, filtering. |
+| `Assets/Editor/TutorStudy/TutorSourceIndexTracker.cs` | `TutorSourceChangeTracker`: direct working-tree fingerprinting, incremental reparse, monotonic revision, change log, cached report, filtering, optional compiler context overload and bounded compiler cache. |
+| `Assets/Editor/TutorStudy/TutorSourceIndexCompiler.cs` | Optional reflection-only Roslyn backend: assembles metadata references, compiles bounded units, extracts semantic occurrences/type facts, overlays/upgrades source references, records provenance/conflicts/fallback, caches syntax trees and unit facts. No `Microsoft.CodeAnalysis` compile-time reference. |
 | `Assets/Editor/TutorStudy/TutorSourceIndexWatcher.cs` | `[InitializeOnLoad]` Editor-only watcher polling every 2 s while not compiling/updating/playing; calls `TutorCodeAnalysis.RefreshSourceIndex()`. `TutorSourceIndexWatcher.Enabled=false` pauses polling. Never blocks compilation or Play Mode. |
-| `Assets/Editor/TutorStudy/TutorCodeAnalysis.cs` | Existing heuristic analyzer left intact; additive wrapper API only (`SourceIndexSchema`, `AnalyzeSourceIndex`, `CaptureSourceIndex`, `RefreshSourceIndex`, `ResetSourceIndex`). |
+| `Assets/Editor/TutorStudy/TutorCodeAnalysis.cs` | Existing heuristic analyzer left intact; additive source-index wrapper API (`SourceIndexSchema`, `AnalyzeSourceIndex`, `CaptureSourceIndex` with optional explicit compiler context, `RefreshSourceIndex`, `ResetSourceIndex`, `CreateUnityCompilerContext`). |
 | `Assets/Editor/Tests/TutorV132SourceIndexRegression.cs` | EditMode NUnit regression tests for parser recovery, symbols/lifecycle, cross-file semantic resolution/partials, tracker and additive API compatibility. |
+| `Assets/Editor/Tests/TutorV135SemanticCompilerRegression.cs` | EditMode NUnit tests for compiler validation/upgrade/provenance, deterministic fallback, diagnostics/partial coverage, preprocessor defines, incremental tree/unit reuse and filtered compiler reports. |
 
 All new `.cs` files have checked-in `.meta` files. `TutorCodeAnalysis.cs` was
 already in the package list.
@@ -33,11 +39,12 @@ fields (`SourceIndexReport`, all public serializable fields):
 - `revision`, `filesIndexed`, `filesSkipped`, `skippedLarge`, `skippedBudget`, `totalBytes`
 - `typeCount`, `symbolCount`, `memberCount`, `methodCount`, `fieldCount`, `propertyCount`, `eventCount`, `lifecycleHookCount`, `serializedFieldCount`, `diagnosticCount`
 - `referenceCount`, `resolvedReferenceCount`, `unresolvedReferenceCount`, `crossFileReferenceCount`, `changeCount`
-- `limitations`, `items` (bounded summary strings: `source.schema=...`, `source.counts=...`, `source.type[i]=...`, `source.reference[i]=...`, `source.change[i]=...`, `source.limitation[i]=...`)
+- `limitations`, `items` (bounded summary strings: `source.schema=...`, `source.backend=...`, `source.counts=...`, `source.type[i]=...`, `source.reference[i]=...` with provenance/compiler status, `source.change[i]=...`, `source.limitation[i]=...`)
+- Compiler provenance/status: `semanticBackend` (`roslyn-compiler` or `source-only`), `semanticStatus` (`compiler-validated`, `compiler-partial`, `fallback`), `fallback`, `fallbackReason`, `compilerAvailable`, `compilerVersion`, `compilerLocation`, `provenance[]`, `compilerRunCount`, `compilerUnitsCompiled/Reused/Failed`, `compilerSyntaxTreesParsed/Reused`, `compilerFilesCovered/Total`, `compilerDiagnosticCount/ErrorCount/WarningCount`, `compilerMissingReferenceCount`, `compilerDiagnostics[]` (bounded), `compilerValidatedReferenceCount`, `compilerUpgradedReferenceCount`, `compilerExternalReferenceCount`, `compilerConflictCount`, `compilerAmbiguousReferenceCount`, `compilerUnresolvedReferenceCount`, `compilerTypeVerifiedCount`, `compilerTypeConflictCount`
 - `files[]` (`SourceIndexFile`): `path`, `sha256`, `bytes`, `lines`, `typeCount`, `memberCount`, `syntaxBalanced`, `unterminated`, `lexTruncated`, `parseTruncated`, `usings`, `typeKeys`, `diagnostics`
-- `types[]` (`SourceIndexType`): `key`, `fullName`, `name`, `ns`, `kind`, `declaringType`, `baseList`, `baseClass`, `baseTypes` (raw, order retained), `resolvedBases`, `interfaces`, `baseChain`, `attributes`, `lifecycleHooks`, `dependsOn`, `referencedBy`, `arity`, `line`, `endLine`, `declarationCount`, `memberCount`, flags (`partial`, `isStatic`, `isAbstract`, `isSealed`, visibility, `isReadonly`, `isNew`, `isUnityBehaviour`), `sourceFiles`, `members[]`
+- `types[]` (`SourceIndexType`): `key`, `fullName`, `name`, `ns`, `kind`, `declaringType`, `baseList`, `baseClass`, `baseTypes` (raw, order retained), `resolvedBases`, `interfaces`, `baseChain`, `attributes`, `lifecycleHooks`, `dependsOn`, `referencedBy`, `arity`, `line`, `endLine`, `declarationCount`, `memberCount`, flags (`partial`, `isStatic`, `isAbstract`, `isSealed`, visibility, `isReadonly`, `isNew`, `isUnityBehaviour`), `sourceFiles`, `members[]`, and compiler fields (`compilerVerified`, `compilerStatus` (`verified`/`conflict`/`not-covered`/`not-observed`), `compilerBaseClass`, `compilerInterfaces`, `compilerUnityBehaviour`, `compilerUnityBehaviourKnown`). Compiler evidence is authoritative for `isUnityBehaviour` when available.
 - `members[]` (`SourceIndexSymbol`): `owner`, `ownerKind`, `name`, `kind` (`method`, `constructor`, `field`, `property`, `indexer`, `event`, `enum-member`, `operator`, `delegate`), `signature`, `returnType`, `resolvedReturnType`, `modifiers`, `attributes`, `typeParameters`, `parameterTypes`, `resolvedParameterTypes`, `references` (bounded resolved target strings), `line`, `endLine`, `genericArity`, `parameterCount`, modifiers/flags (`isStatic`, visibility, `isReadonly`, `isConst`, `isAsync`, `isVirtual`, `isOverride`, `isAbstract`, `isPartial`, `isNew`, `isSealed`, `isUnsafe`, `isExtern`, `hasInitializer`), `isSerializedField`, `isEvent`, `isLifecycleHook`
-- `references[]` (`SourceIndexReference`): `fromType`, `fromMember`, `file`, `toType`, `toMember`, `target`, `kind` (`base`, `interface`, `type`, `call`, `member`, `event`, declaration kinds like `field-type`, `return-type`, `parameter`, `local`, `attribute-type`, ...; unresolved candidates use `unresolved`), `confidence` (`resolved`, `inferred` for unique simple-name fallback, `unresolved`), `line`, `resolved`, `crossFile`
+- `references[]` (`SourceIndexReference`): `fromType`, `fromMember`, `file`, `toType`, `toMember`, `target`, `kind` (`base`, `interface`, `type`, `call`, `member`, `event`, declaration kinds like `field-type`, `return-type`, `parameter`, `local`, `attribute-type`, ...; unresolved candidates use `unresolved`), `confidence` (`resolved`, `inferred` for unique simple-name fallback, `compiler` after a compiler upgrade, `unresolved`), `line`, `resolved`, `crossFile`, and compiler provenance fields (`provenance` = `source-index`, `source-index+roslyn-compiler` or `roslyn-compiler`; `compilerVerified`; `compilerStatus` = `verified`, `upgraded`, `external`, `conflict`, `ambiguous`, `unresolved`, `not-covered`, `not-observed`; `compilerTarget`; `compilerKind`)
 - `changes[]` (`SourceIndexChange`): bounded to last 128; `kind` (`added`, `modified`, `removed`), `path`, `detail`, `beforeSha256`, `afterSha256`, `bytesBefore`, `bytesAfter`, `typesAfter`, `revision`, `syntaxBalanced`
 
 ### Bounds (all caps explicit in `TutorSourceIndex`)
@@ -116,6 +123,75 @@ ordinal for determinism).
   poll or on explicit `RefreshSourceIndex()`/`CaptureSourceIndex()`. It does
   not run in players and does not trigger imports or writes.
 
+## Optional compiler validation backend (v1.35)
+
+`TutorSourceIndexCompiler` is reflection-only and has no compile-time Roslyn
+dependency. A `SourceIndexCompilerContext` supplies bounded units
+(`SourceIndexCompilationUnit`: `name`, `sourceFiles` display paths,
+`metadataReferences` DLL paths, `preprocessorSymbols`), an optional
+`roslynDirectory`, probe directories, `allowLoadedAssemblies`, and caps
+(`maxDiagnostics=24`, `maxCompilerOccurrences=12000`, `maxCompilationUnits=64`,
+`maxMetadataReferences=512`). When `roslynDirectory` is explicitly set only
+that directory is probed (deterministic fallback tests); otherwise
+`TUTOR_ROSLYN_DIR`, probe directories and loaded assemblies are tried.
+Assemblies are loaded with `LoadFrom`/reflection and invoked through cached
+reflection helpers so the same source compiles under Unity and offline .NET.
+
+Semantic rules and provenance:
+
+- Each unit is parsed with Roslyn (`CSharpParseOptions` plus its
+  preprocessor symbols), compiled as a dynamically linked library against its
+  metadata references, and walked with a `SemanticModel`. Diagnostics are
+  bounded and counted (`compilerErrorCount`, `compilerWarningCount`,
+  `compilerDiagnostics`).
+- Real compiler declarations supply type facts (`compilerBaseClass`,
+  `compilerInterfaces`, `compilerUnityBehaviour`, arity/full name) and
+  identifier/member occurrences supply targets (including external Unity/BCL
+  symbols). Source references on the same file/line/enclosing type/member are
+  compared: matching resolved targets become `verified`; unresolved source
+  references with compiler evidence are upgraded (`confidence=compiler`,
+  `provenance=roslyn-compiler`) and set `crossFile`/`dependsOn`/`referencedBy`
+  when the target is indexed; indexed upgrades are `upgraded`, external
+  upgrades are `external`. Source/compiler disagreements are `conflict`
+  (source target preserved, `compilerTarget` recorded), ambiguous candidates
+  are `ambiguous`, unresolved compiler lookups are `unresolved`, and
+  unobserved/out-of-coverage references are `not-observed`/`not-covered`.
+- `semanticStatus=compiler-validated` only when every indexed file is covered,
+  no unit failed, no compiler errors occurred and output was not truncated.
+  Otherwise the report is `compiler-partial` with explicit limitations.
+  Missing/unusable Roslyn or a null context produces `fallback` with
+  `fallbackReason`, `provenance` (`compiler-fallback: ...`), retained
+  source-only references and a `Compiler fallback:` limitation.
+- Incremental caches are bounded (`MaxTrees=512`, `MaxUnits=64`). Unchanged
+  files reuse cached syntax trees; unchanged unit fingerprints (file SHA-256,
+  reference path/size/mtime, preprocessor symbols, host version, occurrence
+  cap) reuse plain cached facts without Roslyn objects. `Capture` also caches
+  the compiled report per context key; when a file changes only affected units
+  and trees are recompiled/parsed.
+- `TutorCodeAnalysis.CaptureSourceIndex(filter, refresh)` attempts
+  `CreateUnityCompilerContext()`: reflection over
+  `UnityEditor.Compilation.CompilationPipeline.GetAssemblies()` collects
+  project source files, metadata references and defines, and discovers
+  `DotNetSdkRoslyn` under `EditorApplication.applicationContentsPath`
+  (or `TUTOR_ROSLYN_DIR`). Any failure returns null and falls back cleanly.
+  `CaptureSourceIndex(filter, refresh, context)` and
+  `AnalyzeSourceIndex(path, source, context)` accept explicit contexts.
+- `TutorSourceChangeTracker.Capture(filter, version, compilerContext)` is
+  additive; the old `Capture(filter, version)` delegates with a null context
+  and remains source-only. `FilterReport` copies compiler/provenance fields
+  and recomputes compiler reference/type counters.
+
+Integrated MCP projection (v1.35.0): `LocalBridge` `code.index` calls
+`TutorCodeAnalysis.CaptureSourceIndex(q.target)`, and MCP `tutor_source_index`
+surfaces bounded `semanticBackend`, `semanticStatus`, `fallback`,
+`fallbackReason`, `compilerAvailable`, `compilerVersion`,
+`compilerLocationPresent`, `provenance` (<=12), `compilerDiagnostics` (<=12) and
+the compiler counters/coverage fields, trimming arrays to keep the 24,000-char
+MCP cap. The absolute `compilerLocation` path is intentionally reduced to a
+presence boolean in MCP output. When no compiler context is available the report
+is explicit `semanticStatus=fallback` with reason/limitation; derived counters
+remain bounded and never claim runtime proof.
+
 ## Continuous change tracking
 
 `TutorSourceChangeTracker(rootPath, displayPrefix = "Assets")` provides:
@@ -165,17 +241,24 @@ The existing `TutorCodeAnalysis.Capture(filter)` (`tutor-code-analysis-1`,
   - `SourceIndexResolvesCrossFileSymbolsPartialsAliasesAndDependencies`
   - `SourceIndexTrackerTracksChangesWithoutCompilationAndHonorsFilter`
   - `ExistingHeuristicSchemaAndAdditiveSourceIndexApiRemainCompatible`
+- Compiler regression tests: `Assets/Editor/Tests/TutorV135SemanticCompilerRegression.cs`
+  (`TutorV135SemanticCompilerRegression`):
+  - `CompilerValidatesInternalSymbolsAndUpgradesExternalUnityAndBclTargets`
+  - `FallbackIsExplicitAndDeterministicWhenCompilerDirectoryIsUnavailable`
+  - `CompilerReportsDiagnosticsPartialCoverageAndHonorsPreprocessorSymbols`
+  - `IncrementalCompilerTrackingReusesUnitsAndSyntaxTreesAndSupportsFiltering`
 - Existing `TutorV117Regression`/`TutorV131RemediationRegression` code-analysis
   tests are untouched and must remain passing.
 - Unity was deliberately **not** launched in this worker (shared-editor
-  policy). Local verification used a temporary .NET 11 console harness in
-  `C:\Users\itays\AppData\Local\Temp\opencode\sourceindex-harness` that
+  policy). Local verification (v1.35) used a temporary .NET 11 console harness
+  in `C:\Users\itays\AppData\Local\Temp\opencode\sourceindex-harness` that
   compiles the pure `TutorSource*.cs` files plus `TutorCodeAnalysis.cs`
-  against minimal Unity/LocalBridge stubs and executes (a) self-tests (92
-  checks) and (b) the NUnit regression class through a tiny NUnit stub.
-  Also parsed all 103 `Assets/**/*.cs` files (including new sources):
-  0 diagnostics, 0 unbalanced, 0 truncated. This is not a substitute for
-  the Unity EditMode run.
+  against minimal Unity/LocalBridge stubs, executing both regression classes
+  through a tiny NUnit stub (9/9 passed: 5 v1.32 + 4 v1.35) with Unity
+  bundled Roslyn 4.3.0.0 and Unity `NetStandard/ref/2.1.0` +
+  `UnityEngine.CoreModule.dll` metadata references. The previous v1.33
+  harness also ran self-tests. This is not a substitute for the Unity
+  EditMode run or live MCP verification.
 
 ## Integration verification (v1.33.0 working tree)
 
@@ -218,11 +301,19 @@ Evidence (2026-12-26):
 
 - Resolver does not read `.asmdef`/compiled assemblies or skip excluded
   directories (e.g. `Library`, `Temp` are outside `Assets` when rooted at
-  `Application.dataPath`, so the wrapper only walks Assets C#). Package/
-  Plugins code under Assets is indexed as source; external types remain
-  unresolved.
-- Preprocessor branch selection is not evaluated; diagnostics are
-  best-effort recovery signals, not compiler errors.
+  `Application.dataPath`, so the wrapper only walks Assets C#). The v1.35
+  compiler context reads Unity's compilation pipeline when available, but
+  the source-only fallback still walks Assets C# directly.
+- Preprocessor branch selection is not evaluated by the source pass;
+  diagnostics there are best-effort recovery signals, not compiler errors.
+  The compiler overlay applies per-unit defines only to compiler facts, so
+  reports may retain inactive source symbols as `not-observed`.
+- The automatic Unity compiler context is a single synthetic unit unioning
+  indexed Assets sources, references and defines; assembly boundary/define
+  differences between Unity assemblies are approximated in that unit, and
+  external/package project validation is not yet part of the EditMode suite.
+  Explicit `SourceIndexCompilerContext` units support accurate per-unit
+  compilation for callers and tests.
 - Full-index bridge JSON can exceed MCP result caps; MCP exposes a bounded
   compact projection (first 24 items, last 12 changes) and filters reduce the
   index, while the bridge only serializes `sourceIndex` for `code.index`

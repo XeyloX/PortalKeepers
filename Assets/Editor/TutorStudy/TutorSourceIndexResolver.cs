@@ -10,6 +10,7 @@ namespace TutorStudy
         public int Bytes, Lines;
         public DateTime LastWriteUtc;
         public SourceFileParse Parse;
+        public string Source = "";
     }
 
     // Portable semantic index builder. Part 1 aggregates declarations and
@@ -56,7 +57,7 @@ namespace TutorStudy
             }
         }
 
-        private sealed partial class Builder
+        internal sealed partial class Builder
         {
             private readonly IList<SourceTrackedEntry> _entries;
             private readonly int _revision;

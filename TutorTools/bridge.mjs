@@ -49,6 +49,7 @@ function classify(editor,now=nowSeconds()){
   return {...editor,health,heartbeatAgeSeconds:age===Number.MAX_SAFE_INTEGER?null:age,
     pendingRequests:pending,protocolCompatible:editor.protocolVersion===EXPECTED_PROTOCOL,
     auth:{trustConfigured:editor.trustConfigured==='true',trustedClientId:editor.trustedClientId || 'none',
+      trustState:editor.trustState || 'unknown',trustedClientCount:Number(editor.trustedClientCount || 0),
       localTrustFile:false,anonymous:flag('anonymous')}};
 }
 function discoverEditors(project){
@@ -123,11 +124,71 @@ function chooseEditor(project){
   return list[0];
 }
 function requestId(){return crypto.randomBytes(16).toString('hex');}
-function trustFor(projectPath){
+const TRUST_SCHEMA='tutor-trust-2';
+const TRUST_MAX_BYTES=262144;
+const TRUST_MAX_CLIENTS=32;
+function portableId(value){return typeof value==='string' && /^[\p{L}\p{N}._@-]{1,64}$/u.test(value);}
+function trustKeyShape(value){return typeof value==='string' && /^[0-9a-f]{64}$/.test(value);}
+function trustTimestamp(value){
+  return typeof value==='string' && value.length>0 && value.length<=40 &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?Z$/.test(value) && Number.isFinite(Date.parse(value));
+}
+function exactKeys(value,keys){return value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(k=>Object.prototype.hasOwnProperty.call(value,k));}
+// Strict per-client trust reader. Legacy/malformed unsupported stores never
+// yield credentials; shape checks mirror the Unity trust module.
+function trustFor(projectPath,requestedClient){
   const file=path.join(projectPath,'UserSettings','TutorStudy','trust.json');
-  const data=readJson(file);
-  if(data && data.enabled && data.clientId && data.trustKey) return {present:true,file,clientId:data.clientId,trustKey:data.trustKey};
-  return {present:false,file,clientId:null,trustKey:null};
+  const result={present:false,file,clientId:null,trustKey:null,state:'missing',migrationRequired:false,
+    clientCount:0,clients:[],selectionError:null,error:null};
+  const requested=typeof requestedClient==='string' && requestedClient.length>0 ? requestedClient : null;
+  try{
+    if(!fs.existsSync(file)) return result;
+    const stat=fs.lstatSync(file);
+    if(!stat.isFile() || stat.isSymbolicLink() || stat.size<=0 || stat.size>TRUST_MAX_BYTES){result.state='invalid';result.error='trust-store-file-shape';return result;}
+    let data;
+    try{data=JSON.parse(fs.readFileSync(file,'utf8'));}catch{result.state='invalid';result.error='trust-store-json';return result;}
+    if(!data || typeof data!=='object' || Array.isArray(data)){result.state='invalid';result.error='trust-store-root';return result;}
+    if(!Object.prototype.hasOwnProperty.call(data,'schema')){
+      const keys=Object.keys(data);
+      const allowed=['enabled','clientId','trustKey','createdUtc'];
+      const legacyShape=(keys.length>=3 && keys.length<=4 && keys.every(k=>allowed.includes(k)) &&
+        typeof data.enabled==='boolean' && typeof data.clientId==='string' && typeof data.trustKey==='string' &&
+        (data.createdUtc===undefined || typeof data.createdUtc==='string'));
+      if(legacyShape){
+        result.migrationRequired=true;
+        result.state='migration-required';
+        result.error='legacy-single-client';
+      } else {
+        result.state='invalid';
+        result.error='unrecognized-store-shape';
+      }
+      return result;
+    }
+    if(data.schema!==TRUST_SCHEMA){result.state='unsupported';result.error='unsupported-schema';return result;}
+    if(!exactKeys(data,['schema','revision','clients']) || !Number.isInteger(data.revision) || data.revision<1 ||
+       !Array.isArray(data.clients) || data.clients.length>TRUST_MAX_CLIENTS){result.state='invalid';result.error='trust-store-fields';return result;}
+    const ids=new Set();
+    const clients=[];
+    for(const c of data.clients){
+      if(!exactKeys(c,['clientId','trustKey','createdUtc']) || !portableId(c.clientId) || !trustKeyShape(c.trustKey) || !trustTimestamp(c.createdUtc) || ids.has(c.clientId)){
+        result.state='invalid';result.error='trust-client-record';return result;
+      }
+      ids.add(c.clientId);clients.push({clientId:c.clientId,trustKey:c.trustKey,createdUtc:c.createdUtc});
+    }
+    result.clients=clients;result.clientCount=clients.length;result.state=clients.length?'active':'empty';
+    if(!clients.length) return result;
+    result.present=true;
+    if(requested){
+      const selected=clients.find(c=>c.clientId===requested);
+      if(!selected){result.selectionError='client-not-found';return result;}
+      result.clientId=selected.clientId;result.trustKey=selected.trustKey;return result;
+    }
+    if(clients.length===1){result.clientId=clients[0].clientId;result.trustKey=clients[0].trustKey;return result;}
+    result.selectionError='client-required';
+    return result;
+  }catch{
+    result.present=false;result.clientId=null;result.trustKey=null;result.state='unreadable';result.error='trust-store-unreadable';return result;
+  }
 }
 function existingResponse(projectPath,id){
   const folder=path.join(projectPath,'Library','TutorStudy');
@@ -179,21 +240,61 @@ function sendRequest(editor,request,timeoutMs=45000){
   if(editor.protocolVersion!==EXPECTED_PROTOCOL)
     throw new Error('PROTOCOL_INCOMPATIBLE: Editor protocol '+(editor.protocolVersion||'missing')+' is not '+EXPECTED_PROTOCOL+'.');
   const payload={...request,id:request.id || requestId(),protocolVersion:EXPECTED_PROTOCOL};
-  if(!flag('anonymous')){
-    const trust=trustFor(editor.projectPath);
-    if(trust.present){payload.clientId=payload.clientId || trust.clientId;payload.trustKey=payload.trustKey || trust.trustKey;}
+  const trustClientArg=String(arg('trust-client','')||'');
+  if(flag('anonymous')){
+    // --anonymous never sends credential fields, even if supplied in the payload.
+    delete payload.clientId;
+    delete payload.trustKey;
+  } else {
+    const hasClient=typeof payload.clientId==='string' && payload.clientId.length>0;
+    const hasKey=typeof payload.trustKey==='string' && payload.trustKey.length>0;
+    if(trustClientArg && !portableId(trustClientArg)) throw new Error('TRUST_CLIENT_INVALID: --trust-client must be 1-64 portable characters.');
+    if(payload.clientId!==undefined && payload.clientId!==null && typeof payload.clientId!=='string')
+      throw new Error('TRUST_CLIENT_INVALID: request clientId must be a string.');
+    if(trustClientArg && hasClient && payload.clientId!==trustClientArg)
+      throw new Error('TRUST_CLIENT_CONFLICT: request clientId does not match --trust-client.');
+    if(!hasClient || !hasKey){
+      const requested=trustClientArg || (hasClient ? payload.clientId : '');
+      const trust=trustFor(editor.projectPath,requested || null);
+      if(trust.migrationRequired || trust.state==='migration-required')
+        throw new Error('TRUST_MIGRATION_REQUIRED: legacy single-client trust is not accepted; migrate explicitly in Unity Tutor before sending trusted requests.');
+      if(trust.state==='unsupported' || trust.state==='invalid' || trust.state==='unreadable')
+        throw new Error('TRUST_STORE_INVALID: local trust store is not usable; no credentials were sent.');
+      if(trust.present){
+        if(hasClient && !hasKey){
+          if(!trust.clientId || trust.clientId!==payload.clientId)
+            throw new Error('TRUST_CLIENT_UNKNOWN: no local trust credential matches the requested client.');
+          payload.trustKey=trust.trustKey;
+        } else if(!hasClient && !hasKey){
+          if(trust.selectionError==='client-required')
+            throw new Error('TRUST_CLIENT_REQUIRED: multiple local trust clients exist; pass --trust-client <id> or explicit credentials.');
+          if(trust.selectionError==='client-not-found')
+            throw new Error('TRUST_CLIENT_UNKNOWN: no local trust credential matches --trust-client.');
+          if(trust.clientId && trust.trustKey){payload.clientId=trust.clientId;payload.trustKey=trust.trustKey;}
+        }
+        // A caller-supplied trustKey without a clientId is left untouched for
+        // the Editor to reject; credentials are never mixed across clients.
+      } else if(trustClientArg){
+        throw new Error('TRUST_CLIENT_UNKNOWN: no local trust credential matches --trust-client.');
+      }
+    }
   }
   if(!payload.action) throw new Error('Missing action');
   const folder=editor.requestDirectory || path.join(editor.projectPath,'Library','TutorStudy');
-    const existing=path.join(folder,payload.id+'.json');
-    if(fs.existsSync(existing)) throw new Error('ID_ALREADY_USED: terminal response already exists for '+payload.id+'; use recover '+payload.id+' or a new request id.');
-    publishExclusive(path.join(folder,'request.json'),folder,payload);
+  const existing=path.join(folder,payload.id+'.json');
+  if(fs.existsSync(existing)) throw new Error('ID_ALREADY_USED: terminal response already exists for '+payload.id+'; use recover '+payload.id+' or a new request id.');
+  publishExclusive(path.join(folder,'request.json'),folder,payload);
   console.error('request '+payload.id+' action '+payload.action+' project '+editor.projectPath);
   return {id:payload.id,...waitResponse(editor,payload.id,timeoutMs)};
 }
 function formatEditor(editor){
-  const auth=trustFor(editor.projectPath).present;
-  editor.auth.localTrustFile=auth;
+  const trust=trustFor(editor.projectPath,arg('trust-client'));
+  editor.auth.localTrustFile=trust.present;
+  editor.auth.localTrustClients=trust.clientCount;
+  editor.auth.localTrustState=trust.state;
+  editor.auth.localTrustMigrationRequired=trust.migrationRequired;
+  editor.auth.localTrustClientRequired=trust.selectionError==='client-required';
+  editor.auth.localTrustSelectionError=trust.selectionError;
   return {
     projectPath:editor.projectPath,projectName:editor.projectName,version:editor.version,protocolVersion:editor.protocolVersion,
     health:editor.health,state:editor.state,heartbeatUnix:editor.heartbeatUnix,heartbeatAgeSeconds:editor.heartbeatAgeSeconds,
@@ -216,9 +317,9 @@ function usage(){
 Usage:
   node TutorTools/bridge.mjs discover [--json] [--project <path>]
   node TutorTools/bridge.mjs status [--project <path>] [--json]
-  node TutorTools/bridge.mjs send <request.json> | --json '<json>' [--project <path>] [--anonymous] [--timeout seconds]
+  node TutorTools/bridge.mjs send <request.json> | --json '<json>' [--project <path>] [--trust-client <id>] [--anonymous] [--timeout seconds]
   node TutorTools/bridge.mjs recover <32hex-id> [--project <path>] [--timeout seconds] [--json]
-Options: --project selects one project; --anonymous never reads local trust; --json prints JSON; --no-retry disables discovery retry.`);
+Options: --project selects one project; --trust-client selects one explicit per-client credential when several exist; --anonymous never reads local trust; --json prints JSON; --no-retry disables discovery retry.`);
 }
 async function main(){
   const command=process.argv[2];
@@ -281,10 +382,33 @@ async function main(){
       print({id,state:'missing',message:'No response found for this id. The request may not have been published, or it was interrupted before durable evidence. Inspect diagnostics; do not resend a mutating request without fresh approval.',recovery:'node TutorTools/bridge.mjs status --json'},flag('json'));
       process.exitCode=1;return;
     }
+    if(response.trusted===true){
+      // Trusted response content is only recoverable through a valid active
+      // local trust selection; anonymous/corrupt/legacy stores fail closed.
+      if(flag('anonymous')) throw new Error('TRUST_REQUIRED: trusted response recovery requires an active local trust client; --anonymous is not allowed.');
+      const trust=trustFor(editor.projectPath, String(arg('trust-client','')||'') || null);
+      if(trust.migrationRequired || trust.state==='migration-required')
+        throw new Error('TRUST_MIGRATION_REQUIRED: trusted response recovery is blocked until local trust is explicitly migrated.');
+      if(trust.state==='unsupported' || trust.state==='invalid' || trust.state==='unreadable')
+        throw new Error('TRUST_STORE_INVALID: trusted response recovery is blocked because the local trust store is not usable.');
+      if(trust.selectionError==='client-required')
+        throw new Error('TRUST_CLIENT_REQUIRED: multiple local trust clients exist; pass --trust-client <id> to recover a trusted response.');
+      if(trust.selectionError==='client-not-found')
+        throw new Error('TRUST_CLIENT_UNKNOWN: no local trust credential matches --trust-client.');
+      if(!trust.present || !trust.clientId || !trust.trustKey)
+        throw new Error('TRUST_REQUIRED: trusted response recovery requires an active local trust client.');
+      const boundClient=typeof response.trustedClientHash==='string' ? response.trustedClientHash : '';
+      if(boundClient){
+        const selectedHash=crypto.createHash('sha256').update(trust.clientId,'utf8').digest('hex');
+        if(boundClient!==selectedHash)
+          throw new Error('TRUST_CLIENT_MISMATCH: trusted response is bound to a different local trust client.');
+      }
+    }
     print({...response,id,deliveryState:result.state},flag('json') || response.status!=='OK');
     if(response.status==='ERROR' || response.status==='FAIL' || response.status==='CANCELLED' || response.status==='UNSUPPORTED' || result.state==='conflict') process.exitCode=1;
     return;
   }
+
   usage();process.exitCode=1;
 }
 try{await main();}catch(error){

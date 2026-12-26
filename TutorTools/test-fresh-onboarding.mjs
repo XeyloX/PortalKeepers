@@ -29,6 +29,14 @@ class C {
   close() { try { this.p.stdin.end(); } catch {} try { this.p.kill(); } catch {} }
 }
 const text = r => (r.content || []).map(c => c.text || '').join('\n');
+function liveTrustKey(file) {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (typeof data.trustKey === 'string') return data.trustKey;
+    if (Array.isArray(data.clients) && data.clients[0] && typeof data.clients[0].trustKey === 'string') return data.clients[0].trustKey;
+  } catch {}
+  return '';
+}
 
 const c = new C();
 let transcriptChars = 0;
@@ -120,7 +128,7 @@ try {
   check('onboarding transcript never exposes a trust key', () => {
     if (/"trustKey"\s*:\s*"[A-Za-z0-9+/=_-]{8,}"/.test(secrets)) throw new Error('trustKey field with value in onboarding output');
     if (/\btrustKey\s*[:=]\s*[0-9a-f]{32,}/i.test(secrets)) throw new Error('trustKey assignment in onboarding output');
-    if (project) { const tp = path.join(project, 'UserSettings', 'TutorStudy', 'trust.json'); if (fs.existsSync(tp)) { const key = JSON.parse(fs.readFileSync(tp, 'utf8')).trustKey; if (key && secrets.includes(key)) throw new Error('live trust key leaked into onboarding transcript'); } }
+    if (project) { const tp = path.join(project, 'UserSettings', 'TutorStudy', 'trust.json'); if (fs.existsSync(tp)) { const key = liveTrustKey(tp); if (key && secrets.includes(key)) throw new Error('live trust key leaked into onboarding transcript'); } }
     return 'clean';
   });
   check('full acceptance transcript remains bounded and minimal onboarding stays small', () => { if (transcriptChars > 40000) throw new Error('full acceptance transcript too large: ' + transcriptChars); if (minimumOnboardingTokens > 2000) throw new Error('minimal onboarding too large: ' + minimumOnboardingTokens); return 'acceptanceTranscriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4) + ' minimalOnboardingChars=' + minimumOnboardingChars + ' minimalOnboardingTokens=' + minimumOnboardingTokens; });

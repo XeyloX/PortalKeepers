@@ -19,6 +19,8 @@ namespace TutorStudy
         private readonly List<SourceIndexChange> _changes = new List<SourceIndexChange>();
         private readonly List<string> _limitations = new List<string>();
         private SourceIndexReport _cached;
+        private readonly TutorSourceIndexCompilerCache _compilerCache = new TutorSourceIndexCompilerCache();
+        private string _cachedContextKey;
         private int _revision, _totalChanges, _filesSkipped, _skippedLarge, _skippedBudget;
         private string _limitationsKey = "";
         private bool _truncated, _readErrors;
@@ -42,7 +44,9 @@ namespace TutorStudy
                 _changes.Clear();
                 _limitations.Clear();
                 _cached = null;
+                _cachedContextKey = null;
                 _limitationsKey = "";
+                _compilerCache.Reset();
                 _revision = _totalChanges = _filesSkipped = _skippedLarge = _skippedBudget = 0;
                 _truncated = _readErrors = false;
             }
@@ -131,7 +135,7 @@ namespace TutorStudy
                                 var parsed = TutorSourceSyntax.Parse(displayPath, source);
                                 _entries[displayPath] = new SourceTrackedEntry {
                                     Path = displayPath, FullPath = fullPath, Sha256 = sha, Bytes = bytes,
-                                    Lines = parsed.Lines, LastWriteUtc = LastWrite(fullPath), Parse = parsed
+                                    Lines = parsed.Lines, LastWriteUtc = LastWrite(fullPath), Parse = parsed, Source = source
                                 };
                                 seen.Add(displayPath);
                                 changes.Add(new SourceIndexChange {
@@ -154,6 +158,7 @@ namespace TutorStudy
                                     existing.Lines = parsed.Lines;
                                     existing.LastWriteUtc = LastWrite(fullPath);
                                     existing.Parse = parsed;
+                                    existing.Source = source;
                                     changes.Add(new SourceIndexChange {
                                         kind = "modified", path = displayPath, detail = "source content changed",
                                         beforeSha256 = beforeSha, afterSha256 = sha, bytesBefore = beforeBytes,
@@ -206,6 +211,7 @@ namespace TutorStudy
                     }
                     while(_changes.Count > TutorSourceIndex.MaxChangeLog) _changes.RemoveAt(0);
                     _cached = null;
+                    _cachedContextKey = null;
                 }
 
                 var batch = new SourceIndexChangeBatch {
@@ -228,13 +234,25 @@ namespace TutorStudy
 
         public SourceIndexReport Capture(string filter = "", string version = "")
         {
+            return Capture(filter, version, null);
+        }
+
+        // Optional compiler context. Without a context (or when the compiler
+        // cannot run) the report is the source-only fallback with explicit
+        // provenance and limitation text.
+        public SourceIndexReport Capture(string filter, string version, SourceIndexCompilerContext compilerContext)
+        {
             lock(_gate)
             {
-                if(_cached == null)
+                string contextKey = TutorSourceIndexCompiler.ContextKey(compilerContext);
+                if(_cached == null || !string.Equals(_cachedContextKey, contextKey, StringComparison.Ordinal))
                 {
-                    _cached = TutorSourceIndexBuilder.Build(
+                    var baseReport = TutorSourceIndexBuilder.Build(
                         _entries.Values.OrderBy(e => e.Path, StringComparer.Ordinal).ToList(),
                         _revision, _changes, _totalChanges, _limitations);
+                    _cached = TutorSourceIndexCompiler.Apply(baseReport,
+                        _entries.Values.OrderBy(e => e.Path, StringComparer.Ordinal), compilerContext, _compilerCache);
+                    _cachedContextKey = contextKey;
                 }
                 _cached.filesSkipped = _filesSkipped;
                 _cached.skippedLarge = _skippedLarge;
@@ -295,7 +313,19 @@ namespace TutorStudy
                 totalBytes = files.Sum(f => (long)f.bytes) > int.MaxValue ? int.MaxValue : files.Sum(f => f.bytes),
                 typeCount = matchedTypes.Count, memberCount = matchedTypes.Sum(t => t.memberCount),
                 changeCount = source.changeCount, files = files, types = matchedTypes.ToArray(),
-                references = references, changes = changes, limitations = source.limitations
+                references = references, changes = changes, limitations = (string[])(source.limitations ?? Array.Empty<string>()).Clone(),
+                semanticBackend = source.semanticBackend, semanticStatus = source.semanticStatus,
+                fallback = source.fallback, fallbackReason = source.fallbackReason, compilerAvailable = source.compilerAvailable,
+                compilerVersion = source.compilerVersion, compilerLocation = source.compilerLocation,
+                provenance = (string[])(source.provenance ?? Array.Empty<string>()).Clone(),
+                compilerRunCount = source.compilerRunCount, compilerUnitsCompiled = source.compilerUnitsCompiled,
+                compilerUnitsReused = source.compilerUnitsReused, compilerUnitsFailed = source.compilerUnitsFailed,
+                compilerSyntaxTreesParsed = source.compilerSyntaxTreesParsed,
+                compilerSyntaxTreesReused = source.compilerSyntaxTreesReused,
+                compilerFilesCovered = source.compilerFilesCovered, compilerFilesTotal = source.compilerFilesTotal,
+                compilerDiagnosticCount = source.compilerDiagnosticCount, compilerErrorCount = source.compilerErrorCount,
+                compilerWarningCount = source.compilerWarningCount, compilerMissingReferenceCount = source.compilerMissingReferenceCount,
+                compilerDiagnostics = (string[])(source.compilerDiagnostics ?? Array.Empty<string>()).Clone()
             };
             report.symbolCount = report.typeCount + report.memberCount;
             foreach(var type in matchedTypes)
@@ -313,9 +343,23 @@ namespace TutorStudy
             report.unresolvedReferenceCount = references.Count(r => !r.resolved);
             report.referenceCount = references.Length;
             report.crossFileReferenceCount = references.Count(r => r.resolved && r.crossFile);
+            report.compilerValidatedReferenceCount = references.Count(r => r.compilerStatus == "verified");
+            report.compilerUpgradedReferenceCount = references.Count(r => r.compilerStatus == "upgraded");
+            report.compilerExternalReferenceCount = references.Count(r => r.compilerStatus == "external");
+            report.compilerConflictCount = references.Count(r => r.compilerStatus == "conflict");
+            report.compilerAmbiguousReferenceCount = references.Count(r => r.compilerStatus == "ambiguous");
+            report.compilerUnresolvedReferenceCount = references.Count(r => r.compilerStatus == "unresolved");
+            report.compilerTypeVerifiedCount = matchedTypes.Count(t => t.compilerStatus == "verified");
+            report.compilerTypeConflictCount = matchedTypes.Count(t => t.compilerStatus == "conflict");
             var items = new List<string>();
             items.Add("source.schema=" + report.schema + ";mode=" + report.mode + ";filter=" + filter +
                 ";revision=" + report.revision + ";types=" + report.typeCount + ";files=" + files.Length);
+            items.Add("source.backend=" + report.semanticBackend + ";status=" + report.semanticStatus +
+                ";fallback=" + (report.fallback ? "true" : "false") + ";compiler=" +
+                (report.compilerAvailable ? report.compilerVersion : "unavailable") +
+                ";filesCovered=" + report.compilerFilesCovered + "/" + report.compilerFilesTotal +
+                ";validated=" + report.compilerValidatedReferenceCount + ";upgraded=" + report.compilerUpgradedReferenceCount +
+                ";external=" + report.compilerExternalReferenceCount + ";conflicts=" + report.compilerConflictCount);
             for(int i = 0; i < matchedTypes.Count && i < 50 && items.Count < TutorSourceIndex.MaxItems - 10; i++)
             {
                 var t = matchedTypes[i];

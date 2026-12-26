@@ -37,11 +37,11 @@ namespace TutorStudy
             public string protocolVersion = "tutor-study-bridge-2";
             public string schema = "tutor-study-bridge-1";
             public string packageName, version, projectPath, projectName, unityVersion, editorPid, editorId, registryFile;
-            public string state, requestDirectory, requestFile, responsePattern, trustConfigured, trustedClientId;
+            public string state, requestDirectory, requestFile, responsePattern, trustConfigured, trustedClientId, trustState;
             public string sceneFusion, scene, updatedUtc, lastContactUtc;
             public bool readsEnabled, actionsEnabled, inputSystem;
             public long heartbeatUnix;
-            public int taskScopeCount;
+            public int taskScopeCount, trustedClientCount;
             public string[] capabilities, optionalDependencies, pendingRequests, blockedUnderCollaboration, safeOperations;
             public string collaborationMode, playOwner;
         }
@@ -86,7 +86,6 @@ namespace TutorStudy
         private static string lastContactUtc = "";
         private static float lastResponseMs;
         private static string lastTimeoutCause = "";
-        private static bool trustRevokedInSession;
         public static bool LastRevocationIncomplete {get; private set;}
         public static string LastRevocationError {get; private set;} = "";
 
@@ -155,67 +154,75 @@ namespace TutorStudy
         private static long NowSeconds() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         private static long NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+        private static TrustConfig ToTrustConfig(TutorTrust.ClientCredential credential)
+        {
+            if(credential == null) return null;
+            return new TrustConfig {
+                enabled = true, clientId = credential.clientId, trustKey = credential.trustKey, createdUtc = credential.createdUtc
+            };
+        }
         public static TrustConfig LoadTrust()
         {
-            if(trustRevokedInSession) return null;
-            try
-            {
-                if(!File.Exists(TrustPath)) return null;
-                var config = JsonUtility.FromJson<TrustConfig>(File.ReadAllText(TrustPath));
-                return config != null && config.enabled && !string.IsNullOrWhiteSpace(config.clientId) &&
-                    !string.IsNullOrWhiteSpace(config.trustKey) ? config : null;
-            }
-            catch { return null; }
+            // Compatibility view for single-client callers. Actual authentication
+            // always checks the matching per-client record in TutorTrust.
+            return ToTrustConfig(TutorTrust.GetFirstActiveClient(TrustPath));
         }
-        public static bool TrustConfigured => LoadTrust() != null;
+        public static bool TrustConfigured => TutorTrust.HasConfiguredTrust(TrustPath);
+        public static int TrustedClientCount => TutorTrust.CountActiveClients(TrustPath);
+        public static TutorTrust.StoreStatus TrustStatus() => TutorTrust.GetStatus(TrustPath);
         public static TrustConfig EnableTrust() => EnableTrust("local-assistant");
         public static TrustConfig EnableTrust(string clientId)
         {
             string identity = (clientId ?? "").Trim();
-            if(identity.Length < 1 || identity.Length > 64 || !identity.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '-' || c == '@'))
-                throw new ArgumentException("Trust client identity must be 1-64 portable characters.");
-            var config = new TrustConfig {enabled = true, clientId = identity, createdUtc = DateTime.UtcNow.ToString("o")};
-            var bytes = new byte[32];
-            using(var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
-            config.trustKey = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
-            Directory.CreateDirectory(Path.GetDirectoryName(TrustPath));
-            WriteAtomic(TrustPath, JsonUtility.ToJson(config, true));
-            trustRevokedInSession = false;
+            TutorTrust.ValidateClientId(identity);
+            var credential = TutorTrust.EnableClient(TrustPath, identity);
+            ClearClientScopes(identity);
             LastRevocationIncomplete = false;
             LastRevocationError = "";
-            ClearAllScopes();
             PublishDiscovery();
-            return config;
+            return ToTrustConfig(credential);
+        }
+        public static TutorTrust.MigrationResult MigrateLegacyTrust()
+        {
+            var result = TutorTrust.MigrateLegacy(TrustPath);
+            PublishDiscovery();
+            return result;
         }
         public static void RevokeTrust()
         {
-            string failure = null;
-            try { LocalBridge.StopDependentOperations("Trust revoked."); } catch { }
-            ClearAllScopes();
             try
             {
-                if(File.Exists(TrustPath))
-                {
-                    try { File.Delete(TrustPath); }
-                    catch(Exception e) { failure = e.GetType().Name; }
-                    if(File.Exists(TrustPath))
-                    {
-                        trustRevokedInSession = true;
-                        try
-                        {
-                            var disabled = new TrustConfig {enabled = false, clientId = "", trustKey = "", createdUtc = DateTime.UtcNow.ToString("o")};
-                            WriteAtomic(TrustPath, JsonUtility.ToJson(disabled, true));
-                        }
-                        catch(Exception e2) { failure = (failure ?? "delete-failed") + ";neutralize-" + e2.GetType().Name; }
-                    }
-                }
+                try { LocalBridge.StopDependentOperations("Trust revoked."); } catch { }
+                ClearAllScopes();
             }
             finally
             {
+                TutorTrust.RevocationResult result;
+                try { result = TutorTrust.RevokeAll(TrustPath); }
+                catch(Exception e) { result = new TutorTrust.RevocationResult {complete = false, error = e.GetType().Name}; }
                 ClearAllScopes();
-                LastRevocationError = failure ?? "";
-                LastRevocationIncomplete = failure != null;
-                if(failure == null) trustRevokedInSession = false;
+                LastRevocationError = result.complete ? "" : (string.IsNullOrEmpty(result.error) ? "revocation-failed" : result.error);
+                LastRevocationIncomplete = !result.complete;
+                PublishDiscovery();
+            }
+        }
+        public static void RevokeTrust(string clientId)
+        {
+            string identity = (clientId ?? "").Trim();
+            TutorTrust.ValidateClientId(identity);
+            try
+            {
+                try { LocalBridge.StopDependentOperations("Trust revoked for client.", identity); } catch { }
+                ClearClientScopes(identity);
+            }
+            finally
+            {
+                TutorTrust.RevocationResult result;
+                try { result = TutorTrust.RevokeClient(TrustPath, identity); }
+                catch(Exception e) { result = new TutorTrust.RevocationResult {complete = false, error = e.GetType().Name}; }
+                ClearClientScopes(identity);
+                LastRevocationError = result.complete ? "" : (string.IsNullOrEmpty(result.error) ? "revocation-failed" : result.error);
+                LastRevocationIncomplete = !result.complete;
                 PublishDiscovery();
             }
         }
@@ -225,6 +232,14 @@ namespace TutorStudy
             EnableTrust();
             Debug.Log("Tutor Study: trusted local assistant enabled for this project.");
         }
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Assistant Trust/Migrate legacy single-client trust")]
+        public static void MigrateLegacyTrustMenu()
+        {
+            var result = MigrateLegacyTrust();
+            if(result.migrated) Debug.Log("Tutor Study: legacy local trust migrated to per-client trust.");
+            else if(result.alreadyCurrent) Debug.Log("Tutor Study: local trust already uses per-client trust.");
+            else Debug.LogWarning("Tutor Study: legacy local trust was not migrated (" + result.error + "); no legacy credentials are accepted.");
+        }
         [MenuItem("Tools/Unity Tutor/Advanced Tools/Assistant Trust/Revoke trusted local assistant and task scopes")]
         public static void RevokeTrustMenu()
         {
@@ -232,24 +247,20 @@ namespace TutorStudy
             if(LastRevocationIncomplete) Debug.LogWarning("Tutor Study: local trust revoked in-session, but trust file removal/neutralization requires attention: " + LastRevocationError + ". Restart-blocked trust is rejected until resolved.");
             else Debug.Log("Tutor Study: trusted local assistant and task scopes revoked.");
         }
+        public static string AuthenticatedClientId(LocalBridge.Request request)
+        {
+            if(request == null || string.IsNullOrWhiteSpace(request.clientId) || string.IsNullOrWhiteSpace(request.trustKey)) return null;
+            var credential = TutorTrust.Authenticate(TrustPath, request.clientId, request.trustKey);
+            return credential != null ? credential.clientId : null;
+        }
         public static bool IsTrustedRequest(LocalBridge.Request request)
         {
-            if(request == null || string.IsNullOrWhiteSpace(request.clientId) || string.IsNullOrWhiteSpace(request.trustKey)) return false;
-            var config = LoadTrust();
-            if(config == null || !string.Equals(config.clientId, request.clientId, StringComparison.Ordinal)) return false;
-            return FixedTimeEquals(config.trustKey, request.trustKey);
+            return AuthenticatedClientId(request) != null;
         }
-        public static bool IsTrustedWithCapability(LocalBridge.Request request, string capability) =>
-            IsTrustedRequest(request) && HasScope(request.clientId, capability);
-
-        private static bool FixedTimeEquals(string left, string right)
+        public static bool IsTrustedWithCapability(LocalBridge.Request request, string capability)
         {
-            byte[] a = Encoding.UTF8.GetBytes(left ?? ""), b = Encoding.UTF8.GetBytes(right ?? "");
-            int diff = a.Length ^ b.Length;
-            int length = Math.Max(a.Length, b.Length);
-            for(int i = 0; i < length; i++)
-                diff |= (i < a.Length ? a[i] : 0) ^ (i < b.Length ? b[i] : 0);
-            return diff == 0;
+            string clientId = AuthenticatedClientId(request);
+            return clientId != null && HasScope(clientId, capability);
         }
 
         private static ScopeList LoadScopes()
@@ -398,6 +409,7 @@ namespace TutorStudy
         }
         public static string[] Diagnostics()
         {
+            var trustStatus = TutorTrust.GetStatus(TrustPath);
             var list = new List<string> {
                 "state=" + EditorState(),
                 "protocol=" + LocalBridge.ProtocolVersion,
@@ -411,8 +423,10 @@ namespace TutorStudy
                 "dirty=" + (AnySceneDirty() ? "true" : "false"),
                 "readsEnabled=" + (LocalBridge.ReadsEnabled ? "true" : "false"),
                 "actionsEnabled=" + (LocalBridge.ActionsEnabled ? "true" : "false"),
-                "trustConfigured=" + (TrustConfigured ? "true" : "false"),
-                "trustedClient=" + (LoadTrust() != null ? LoadTrust().clientId : "none"),
+                "trustConfigured=" + (trustStatus.configured ? "true" : "false"),
+                "trustedClients=" + trustStatus.activeClients,
+                "trustedClient=" + (trustStatus.configured && trustStatus.clients.Length > 0 ? trustStatus.clients[0].clientId : "none"),
+                "trustState=" + trustStatus.state,
                 "inputSystem=" + (VirtualInput.Available ? "available" : "unavailable"),
                 "sceneFusion=" + SceneFusionStatus(),
                 "collaborationMode=" + TutorCollaboration.Mode,
@@ -431,7 +445,9 @@ namespace TutorStudy
             if(EditorApplication.isCompiling) return "Wait for script compilation to finish, then retry status.";
             if(CompilationFailed()) return "Fix compilation errors and wait for reload before sending requests.";
             if(EditorApplication.isUpdating) return "Wait for asset import to finish before retrying.";
-            if(!TrustConfigured) return "Enable Tools > Unity Tutor > Enable trusted local assistant once, or use session toggles.";
+            var trustStatus = TutorTrust.GetStatus(TrustPath);
+            if(trustStatus.migrationRequired) return "Legacy single-client trust requires explicit migration before credentials are accepted.";
+            if(!trustStatus.configured) return "Enable Tools > Unity Tutor > Enable trusted local assistant once, or use session toggles.";
             if(ScopeViews().Length == 0) return "Send task.begin with required capabilities before Play or input actions.";
             return "Ready";
         }
@@ -515,6 +531,7 @@ namespace TutorStudy
         private static BridgeManifest BuildManifest()
         {
             var scopes = ScopeViews();
+            var trustStatus = TutorTrust.GetStatus(TrustPath);
             var manifest = new BridgeManifest {
                 protocolVersion = LocalBridge.ProtocolVersion,
                 packageName = "com.tutorstudy.editor",
@@ -529,8 +546,10 @@ namespace TutorStudy
                 requestDirectory = LocalBridge.Root,
                 requestFile = "request.json",
                 responsePattern = "<id>.json",
-                trustConfigured = TrustConfigured ? "true" : "false",
-                trustedClientId = LoadTrust() != null ? LoadTrust().clientId : "none",
+                trustConfigured = trustStatus.configured ? "true" : "false",
+                trustedClientId = trustStatus.configured && trustStatus.clients.Length > 0 ? trustStatus.clients[0].clientId : "none",
+                trustState = trustStatus.state,
+                trustedClientCount = trustStatus.activeClients,
                 sceneFusion = SceneFusionStatus(),
                 scene = CurrentSceneName(),
                 updatedUtc = DateTime.UtcNow.ToString("o"),

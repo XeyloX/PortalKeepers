@@ -16,7 +16,8 @@ namespace TutorStudy
         [Serializable] public class Request
         {
             public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
-            public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight;
+            public string expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, observedUtc;
+            public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight, maxAgeSeconds;
             public float durationSeconds;
             public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
@@ -24,10 +25,11 @@ namespace TutorStudy
             public InputPhase[] phases;
             public RuntimeChecks.Step[] steps;
             public RuntimeMeasurements.Config[] measurements;
+            public KeyRevision[] expectedAttributes;
         }
         [Serializable] public class Response
         {
-            public string id, status, detail, unity, tutorVersion, projectPath, protocolVersion, requestHash, errorCode, state, lastContactUtc;
+            public string id, status, detail, unity, tutorVersion, projectPath, protocolVersion, requestHash, errorCode, state, lastContactUtc, trustedClientHash;
             public bool playing, dirty, busy, supported, readsEnabled, actionsEnabled, trusted, retryable;
             public long heartbeatUnix;
             public float lastResponseMs;
@@ -204,9 +206,8 @@ namespace TutorStudy
         public static string AuthenticatedProfile(Request q)
         {
             if(q == null) return "default";
-            if(!TutorAutomation.IsTrustedRequest(q)) return "default";
-            var config = TutorAutomation.LoadTrust();
-            return config != null && !string.IsNullOrWhiteSpace(config.clientId) ? config.clientId : "default";
+            string clientId = TutorAutomation.AuthenticatedClientId(q);
+            return !string.IsNullOrWhiteSpace(clientId) ? clientId : "default";
         }
         // Attempt and mastery selectors must match the caller's authenticated profile.
         // Untrusted callers can only address the local "default" profile.
@@ -217,6 +218,34 @@ namespace TutorStudy
             if(requested.Length > 0 && !string.Equals(requested, profile, StringComparison.Ordinal))
                 throw new UnauthorizedAccessException("Requested learner/profile is not authorized for the authenticated caller.");
             return profile;
+        }
+        private static ContextExpectation ContextExpectation(Request q)
+        {
+            if(q == null) return null;
+            var sections = new List<KeyRevision>();
+            if(!string.IsNullOrWhiteSpace(q.expectedLessonRevision)) sections.Add(new KeyRevision {key = "lesson", revision = q.expectedLessonRevision.Trim()});
+            if(!string.IsNullOrWhiteSpace(q.expectedProjectRevision)) sections.Add(new KeyRevision {key = "project", revision = q.expectedProjectRevision.Trim()});
+            var attributes = new List<KeyRevision>();
+            foreach(var attribute in q.expectedAttributes ?? Array.Empty<KeyRevision>())
+            {
+                if(attributes.Count >= 32) break;
+                if(attribute == null || string.IsNullOrWhiteSpace(attribute.key) || string.IsNullOrWhiteSpace(attribute.revision)) continue;
+                string key = attribute.key.Trim(), revision = attribute.revision.Trim();
+                if(key.Length > 160 || revision.Length > 64) continue;
+                attributes.Add(new KeyRevision {key = key, revision = revision});
+            }
+            bool hasExpectation = !string.IsNullOrWhiteSpace(q.expectedRevision) || sections.Count > 0 ||
+                !string.IsNullOrWhiteSpace(q.expectedAttemptRevision) || attributes.Count > 0 ||
+                !string.IsNullOrWhiteSpace(q.observedUtc) || q.maxAgeSeconds > 0;
+            if(!hasExpectation) return null;
+            return new ContextExpectation {
+                revision = string.IsNullOrWhiteSpace(q.expectedRevision) ? null : q.expectedRevision.Trim(),
+                generatedUtc = string.IsNullOrWhiteSpace(q.observedUtc) ? null : q.observedUtc.Trim(),
+                attemptRevision = string.IsNullOrWhiteSpace(q.expectedAttemptRevision) ? null : q.expectedAttemptRevision.Trim(),
+                maxAgeSeconds = q.maxAgeSeconds > 0 ? Math.Min(q.maxAgeSeconds, 86400) : 0,
+                sections = sections.ToArray(),
+                attributes = attributes.ToArray()
+            };
         }
         public static Response Inspect(Request q)
         {
@@ -277,10 +306,11 @@ namespace TutorStudy
                     r.detail = "Diagnostic only: " + diag.passedCount + "/" + diag.stepCount + " passed; progress unchanged";
                     break;
                 case "context.snapshot":
-                    r.context = TutorContext.Capture(q.sinceRevision);
+                    r.context = TutorContext.Capture(q.sinceRevision, ContextExpectation(q));
                     r.items = r.context.items;
                     r.detail = "Tutor context " + r.context.schema + " revision " + r.context.revision +
-                        (r.context.unchanged ? " unchanged" : " fresh");
+                        (r.context.unchanged ? " unchanged" : " fresh") +
+                        (r.context.stale ? " stale conflicts=" + r.context.conflicts.Length : "");
                     break;
                 case "teaching.plan":
                     r.teaching = TutorAdaptiveTeaching.Create(q.lesson, q.index, q.mode, q.assistanceLevel < 0 ? 2 : q.assistanceLevel, q.independent, q.history);
@@ -457,6 +487,7 @@ namespace TutorStudy
                 busy = VirtualInput.Busy || PhysicalInput.Busy, supported = VirtualInput.Available,
                 readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled,
                 trusted = TutorAutomation.IsTrustedRequest(q),
+                trustedClientHash = TrustedClientHash(q),
                 diagnostics = TutorAutomation.Diagnostics(),
                 pendingRequests = TutorAutomation.PendingRequests().Where(x => q == null || x != q.id && x != "read-" + q.id).ToArray(),
                 taskScopes = TutorAutomation.ScopeViews(),
@@ -490,6 +521,11 @@ namespace TutorStudy
             return $"Complete path. Remaining distance {a.remainingDistance:F2} m";
         }
 
+        private static string TrustedClientHash(Request q)
+        {
+            string clientId = q != null ? TutorAutomation.AuthenticatedClientId(q) : null;
+            return string.IsNullOrEmpty(clientId) ? "" : Sha256(clientId);
+        }
         private static string Sha256(string text)
         {
             using(var sha = System.Security.Cryptography.SHA256.Create())
@@ -567,21 +603,44 @@ namespace TutorStudy
                 try { if(File.GetLastWriteTimeUtc(path) < cutoff) File.Delete(path); } catch { }
             }
         }
-        private static void StopDependentOnAuthFailure(Request request)
+        private static void StopDependentOnAuthFailure(string authenticatedClientId)
         {
-            if(request == null || string.IsNullOrEmpty(request.clientId)) return;
-            bool matchesInput = activeInputClientId.Length > 0 && activeInputClientId == request.clientId;
-            bool matchesAutomation = TutorAutomation.ActiveAutomationClientId.Length > 0 && TutorAutomation.ActiveAutomationClientId == request.clientId;
+            // Only a caller that actually authenticated as this client may cancel
+            // its own dependent operations. Untrusted request.clientId claims are
+            // never matched against active owner IDs.
+            if(string.IsNullOrEmpty(authenticatedClientId)) return;
+            bool matchesInput = activeInputClientId.Length > 0 && string.Equals(activeInputClientId, authenticatedClientId, StringComparison.Ordinal);
+            bool matchesAutomation = TutorAutomation.ActiveAutomationClientId.Length > 0 && string.Equals(TutorAutomation.ActiveAutomationClientId, authenticatedClientId, StringComparison.Ordinal);
             if(!matchesInput && !matchesAutomation) return;
             if(matchesInput && VirtualInput.Busy) VirtualInput.Cancel();
             if(matchesInput && PhysicalInput.Busy) PhysicalInput.Cancel();
-            if(matchesAutomation) TutorAutomation.CancelActive("Authorization failed for this client; dependent operation cancelled.", request.clientId);
+            if(matchesAutomation) TutorAutomation.CancelActive("Authorization failed for this client; dependent operation cancelled.", authenticatedClientId);
         }
-        public static void StopDependentOperations(string detail)
+        private static void WriteDenied(Request request, string message, string errorCode)
         {
-            if(VirtualInput.Busy) VirtualInput.Cancel();
-            if(PhysicalInput.Busy) PhysicalInput.Cancel();
-            if(TutorAutomation.AutomationActive) TutorAutomation.CancelActive(detail);
+            var denied = Error(request, new UnauthorizedAccessException(message), errorCode, false);
+            string output = Path.Combine(Root, request.id + ".json");
+            if(File.Exists(output))
+            {
+                // Never return an existing (possibly trusted) cached reply to a caller
+                // whose request failed authorization. Record a conflict instead.
+                denied.requestHash = RequestHash(request);
+                WriteResponseFile(Path.Combine(Root, request.id + ".conflict.json"), denied);
+                return;
+            }
+            WriteResponse(request.id, denied, false);
+        }
+        public static void StopDependentOperations(string detail, string clientId = null)
+        {
+            bool all = string.IsNullOrEmpty(clientId);
+            bool cancelInput = all || (activeInputClientId.Length > 0 && string.Equals(activeInputClientId, clientId, StringComparison.Ordinal));
+            if(cancelInput)
+            {
+                if(VirtualInput.Busy) VirtualInput.Cancel();
+                if(PhysicalInput.Busy) PhysicalInput.Cancel();
+            }
+            if(TutorAutomation.AutomationActive && (all || string.Equals(TutorAutomation.ActiveAutomationClientId, clientId, StringComparison.Ordinal)))
+                TutorAutomation.CancelActive(detail, clientId);
         }
         private static void Poll()
         {
@@ -640,7 +699,17 @@ namespace TutorStudy
                         new InvalidOperationException("A read claim cannot run a mutating action.")), false);
                     return;
                 }
-                bool trusted = TutorAutomation.IsTrustedRequest(request);
+                string authenticatedClientId = TutorAutomation.AuthenticatedClientId(request);
+                bool trusted = authenticatedClientId != null;
+                bool credentialAttempt = !trusted && (!string.IsNullOrWhiteSpace(request.clientId) || !string.IsNullOrWhiteSpace(request.trustKey));
+                if(credentialAttempt)
+                {
+                    // Supplying credentials is an explicit authentication attempt; a
+                    // wrong or stale credential must fail closed instead of falling
+                    // back to local read/actions session allowances.
+                    WriteDenied(request, "Authorization failed: supplied local trust credentials are invalid or not authorized.", "AUTH_FAILED");
+                    return;
+                }
                 if(read)
                 {
                     if(!trusted)
@@ -649,9 +718,7 @@ namespace TutorStudy
                         bool allowed = inputStatus ? (ReadsEnabled || ActionsEnabled) : ReadsEnabled;
                         if(!allowed)
                         {
-                            StopDependentOnAuthFailure(request);
-                            WriteResponse(request.id, Error(request,
-                                new InvalidOperationException("Local checks this session is disabled."), "UNAUTHORIZED", false), false);
+                            WriteDenied(request, "Local checks this session is disabled.", "UNAUTHORIZED");
                             return;
                         }
                     }
@@ -660,20 +727,18 @@ namespace TutorStudy
                 {
                     if(routine && !request.approved)
                     {
-                        StopDependentOnAuthFailure(request);
-                        WriteResponse(request.id, Error(request,
-                            new InvalidOperationException("Explicit approval is required for this action."), "APPROVAL_REQUIRED", false), false);
+                        StopDependentOnAuthFailure(authenticatedClientId);
+                        WriteDenied(request, "Explicit approval is required for this action.", "APPROVAL_REQUIRED");
                         return;
                     }
                     if(gated)
                     {
                         string capability = request.action == "edit.apply" || request.action == "edit.rollback" ? "edit" :
                             InputActions.Contains(request.action) ? "input" : "playmode";
-                        if(!TutorAutomation.HasScope(request.clientId, capability))
+                        if(!TutorAutomation.HasScope(authenticatedClientId, capability))
                         {
-                            StopDependentOnAuthFailure(request);
-                            WriteResponse(request.id, Error(request,
-                                new InvalidOperationException("Task scope " + capability + " is not authorized. Send task.begin first."), "SCOPE_REQUIRED", false), false);
+                            StopDependentOnAuthFailure(authenticatedClientId);
+                            WriteDenied(request, "Task scope " + capability + " is not authorized. Send task.begin first.", "SCOPE_REQUIRED");
                             return;
                         }
                     }
@@ -682,9 +747,7 @@ namespace TutorStudy
                 {
                     if(!ActionsEnabled)
                     {
-                        StopDependentOnAuthFailure(request);
-                        WriteResponse(request.id, Error(request,
-                            new InvalidOperationException("Local actions this session is disabled."), "UNAUTHORIZED", false), false);
+                        WriteDenied(request, "Local actions this session is disabled.", "UNAUTHORIZED");
                         return;
                     }
                     bool needsApproval = routine || request.action == "input.sequence" || request.action == "input.start" ||
@@ -693,8 +756,8 @@ namespace TutorStudy
                     {
                         string message = InputActions.Contains(request.action) ?
                             "Explicit approval required for virtual input." : "Explicit approval is required for this action.";
-                        StopDependentOnAuthFailure(request);
-                        WriteResponse(request.id, Error(request, new InvalidOperationException(message), "APPROVAL_REQUIRED", false), false);
+                        StopDependentOnAuthFailure(authenticatedClientId);
+                        WriteDenied(request, message, "APPROVAL_REQUIRED");
                         return;
                     }
                 }

@@ -20,9 +20,17 @@ Tutor Study has two separately versioned protocols:
 
 The bridge and MCP server never bypass Editor authorization. Actions are grouped
 as read-only, routine, runtime and approval-gated. Local Trust enablement is
-explicit and stored outside the package so upgrades preserve it. State-changing
-MCP tools require `approved=true`; trust keys are never printed in tool output,
-logs, diagnostics or configuration templates.
+explicit and stored outside the package so upgrades preserve it. Trust now uses
+the per-client `tutor-trust-2` schema: each clientId has its own key and scopes,
+authentication matches both client and key in fixed time, and legacy
+single-client files must be migrated explicitly (they are never accepted or
+rewritten implicitly). Multiple clients require `--trust-client <id>` or
+matching request credentials. Supplied invalid credentials fail closed
+(`AUTH_FAILED`) instead of using session allowances; untrusted callers cannot
+cancel another client's dependent operation; trusted response recovery requires
+an active local trust selection matching the response client binding hash when present. State-changing MCP tools require
+`approved=true`; trust keys are never printed in tool output, logs, diagnostics
+or configuration templates.
 
 Bounded task scopes authorize runtime work such as `play.enter`, `play.exit`,
 `input.sequence` and `verify.run`. Collaboration mode blocks unsafe

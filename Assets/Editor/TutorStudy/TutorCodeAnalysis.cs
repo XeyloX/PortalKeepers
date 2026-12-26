@@ -630,27 +630,200 @@ namespace TutorStudy
 
         public static SourceIndexReport AnalyzeSourceIndex(string relativePath, string source)
         {
+            return AnalyzeSourceIndex(relativePath, source, null);
+        }
+
+        public static SourceIndexReport AnalyzeSourceIndex(string relativePath, string source, SourceIndexCompilerContext compilerContext)
+        {
             string path = string.IsNullOrEmpty(relativePath) ? "Source.cs" : relativePath.Replace('\\', '/');
             var parsed = TutorSourceSyntax.Parse(path, source ?? "");
             var entries = new List<SourceTrackedEntry> {
                 new SourceTrackedEntry {
                     Path = path, FullPath = path, Sha256 = parsed.Sha256, Bytes = parsed.Bytes,
-                    Lines = parsed.Lines, Parse = parsed
+                    Lines = parsed.Lines, Parse = parsed, Source = source ?? ""
                 }
             };
-            var report = TutorSourceIndexBuilder.Build(entries, 1, new List<SourceIndexChange>(), 0, new List<string>());
+            var baseReport = TutorSourceIndexBuilder.Build(entries, 1, new List<SourceIndexChange>(), 0, new List<string>());
+            var report = TutorSourceIndexCompiler.Apply(baseReport, entries, compilerContext, new TutorSourceIndexCompilerCache());
             report.version = LocalBridge.Version;
             return report;
         }
 
         public static SourceIndexReport CaptureSourceIndex(string filter = "", bool refresh = true)
         {
+            return CaptureSourceIndex(filter, refresh, CreateUnityCompilerContext());
+        }
+
+        public static SourceIndexReport CaptureSourceIndex(string filter, bool refresh, SourceIndexCompilerContext compilerContext)
+        {
             lock(SourceIndexGate)
             {
                 var tracker = EnsureSourceIndexTracker();
                 if(refresh) tracker.Refresh();
-                return tracker.Capture(filter, LocalBridge.Version);
+                return tracker.Capture(filter, LocalBridge.Version, compilerContext);
             }
+        }
+
+        // Builds an explicit compilation context from the active Unity
+        // compilation pipeline (assemblies, source files, metadata references
+        // and defines). Reflection keeps this module portable and lets all
+        // callers fall back cleanly when the pipeline is unavailable.
+        public static SourceIndexCompilerContext CreateUnityCompilerContext()
+        {
+            try
+            {
+                string dataPath = Application.dataPath;
+                if(string.IsNullOrEmpty(dataPath)) return null;
+                string dataRoot = dataPath.Replace('\\', '/').TrimEnd('/');
+                Type pipelineType = FindLoadedType("UnityEditor.Compilation.CompilationPipeline");
+                if(pipelineType == null) return null;
+                var getAssemblies = pipelineType.GetMethod("GetAssemblies", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if(getAssemblies == null) return null;
+                var assemblies = getAssemblies.Invoke(null, null) as System.Collections.IEnumerable;
+                if(assemblies == null) return null;
+
+                var sourceSet = new HashSet<string>(StringComparer.Ordinal);
+                var referenceSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var defineSet = new HashSet<string>(StringComparer.Ordinal);
+                Type appType = FindLoadedType("UnityEditor.EditorApplication");
+                var contentsProp = appType != null ? appType.GetProperty("applicationContentsPath", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static) : null;
+                string contents = contentsProp != null ? Convert.ToString(contentsProp.GetValue(null, null), CultureInfo.InvariantCulture) : "";
+                string contentRoot = string.IsNullOrEmpty(contents) ? "" : contents.Replace('\\', '/').TrimEnd('/');
+                foreach(var assembly in assemblies)
+                {
+                    if(assembly == null) continue;
+                    var sourceFiles = ReflectionMember(assembly, "sourceFiles") as System.Collections.IEnumerable;
+                    if(sourceFiles != null)
+                    {
+                        foreach(var sf in sourceFiles)
+                        {
+                            string full = Convert.ToString(sf, CultureInfo.InvariantCulture);
+                            if(string.IsNullOrEmpty(full)) continue;
+                            full = full.Replace('\\', '/');
+                            if(full.StartsWith(dataRoot + "/", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string display = "Assets/" + full.Substring(dataRoot.Length + 1);
+                                if(sourceSet.Count < 2048) sourceSet.Add(display);
+                            }
+                        }
+                    }
+                    var defines = ReflectionMember(assembly, "defines") as System.Collections.IEnumerable;
+                    if(defines != null)
+                    {
+                        foreach(var d in defines)
+                        {
+                            string text = Convert.ToString(d, CultureInfo.InvariantCulture);
+                            if(!string.IsNullOrWhiteSpace(text) && defineSet.Count < 256) defineSet.Add(text.Trim());
+                        }
+                    }
+                    CollectReferences(assembly, "compiledAssemblyReferences", contentRoot, referenceSet);
+                    CollectReferences(assembly, "assemblyReferences", contentRoot, referenceSet);
+                }
+                if(sourceSet.Count == 0) return null;
+
+                string roslynDir = Environment.GetEnvironmentVariable("TUTOR_ROSLYN_DIR");
+                if(string.IsNullOrEmpty(roslynDir) && !string.IsNullOrEmpty(contentRoot))
+                {
+                    // Prefer the Mono-compatible Roslyn assemblies bundled with the
+                    // Editor runtime. DotNetSdkRoslyn is kept as a portable fallback.
+                    string mono = contentRoot + "/MonoBleedingEdge/lib/mono/4.5";
+                    string sdk = contentRoot + "/DotNetSdkRoslyn";
+                    if(File.Exists(mono + "/Microsoft.CodeAnalysis.dll") && File.Exists(mono + "/Microsoft.CodeAnalysis.CSharp.dll"))
+                        roslynDir = mono;
+                    else if(Directory.Exists(sdk)) roslynDir = sdk;
+                }
+                // Common framework/engine reference files for editor scripts.
+                AddIfExists(referenceSet, contentRoot + "/NetStandard/ref/2.1.0/netstandard.dll");
+                AddIfExists(referenceSet, contentRoot + "/Managed/UnityEngine/UnityEngine.CoreModule.dll");
+                AddIfExists(referenceSet, contentRoot + "/Managed/UnityEngine/UnityEditor.CoreModule.dll");
+                AddIfExists(referenceSet, contentRoot + "/Managed/UnityEngine/UnityEditor.dll");
+                var unit = new SourceIndexCompilationUnit {
+                    name = "Unity.IndexedSources",
+                    sourceFiles = sourceSet.OrderBy(s => s, StringComparer.Ordinal).Take(TutorSourceIndex.MaxFiles).ToArray(),
+                    metadataReferences = referenceSet.OrderBy(s => s, StringComparer.Ordinal).Take(512).ToArray(),
+                    preprocessorSymbols = defineSet.OrderBy(s => s, StringComparer.Ordinal).ToArray()
+                };
+                var context = new SourceIndexCompilerContext {
+                    units = new[] { unit }, roslynDirectory = roslynDir ?? "", allowLoadedAssemblies = true
+                };
+                return context;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static Type FindLoadedType(string fullName)
+        {
+            try
+            {
+                var t = Type.GetType(fullName + ", UnityEditor.CoreModule") ?? Type.GetType(fullName + ", UnityEditor");
+                if(t != null) return t;
+                foreach(var asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    try
+                    {
+                        t = asm.GetType(fullName, false);
+                        if(t != null) return t;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static object ReflectionMember(object target, string name)
+        {
+            if(target == null) return null;
+            try
+            {
+                var type = target.GetType();
+                var prop = type.GetProperty(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                if(prop != null) return prop.GetValue(target, null);
+                var field = type.GetField(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                if(field != null) return field.GetValue(target);
+            }
+            catch { }
+            return null;
+        }
+
+        private static void CollectReferences(object assembly, string memberName, string contentRoot, HashSet<string> referenceSet)
+        {
+            var items = ReflectionMember(assembly, memberName) as System.Collections.IEnumerable;
+            if(items == null) return;
+            foreach(var item in items)
+            {
+                string raw = Convert.ToString(item, CultureInfo.InvariantCulture);
+                if(string.IsNullOrWhiteSpace(raw)) continue;
+                raw = raw.Trim().Trim('"');
+                string candidate = raw.Replace('\\', '/');
+                if(File.Exists(candidate)) { if(referenceSet.Count < 512) referenceSet.Add(Path.GetFullPath(candidate)); continue; }
+                if(!string.IsNullOrEmpty(contentRoot))
+                {
+                    string file = Path.GetFileName(candidate);
+                    string[] dirs = {
+                        contentRoot + "/Managed", contentRoot + "/Managed/UnityEngine",
+                        contentRoot + "/NetStandard/ref/2.1.0", contentRoot + "/NetStandard/compat/2.1.0/shims/netfx",
+                        contentRoot + "/NetStandard/compat/2.1.0/shims/netstandard", contentRoot + "/NetCoreRuntime"
+                    };
+                    foreach(var d in dirs)
+                    {
+                        string probe = d + "/" + file;
+                        if(File.Exists(probe)) { if(referenceSet.Count < 512) referenceSet.Add(Path.GetFullPath(probe)); break; }
+                    }
+                }
+            }
+        }
+
+        private static void AddIfExists(HashSet<string> set, string path)
+        {
+            try
+            {
+                if(set.Count < 512 && File.Exists(path)) set.Add(Path.GetFullPath(path));
+            }
+            catch { }
         }
 
         public static SourceIndexChangeBatch RefreshSourceIndex()

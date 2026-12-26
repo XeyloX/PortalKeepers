@@ -348,8 +348,9 @@ public class TutorNoInputPlayTests
                 clientId = config.clientId, trustKey = config.trustKey, approved = true, capabilities = new[] {"input"}},
                 r => true, r => response = r);
             Assert.AreEqual("ERROR", response.status, response.detail);
+            Assert.AreEqual("AUTH_FAILED", response.errorCode, response.detail);
             Assert.IsFalse(response.trusted);
-            StringAssert.Contains("Local actions this session is disabled", response.detail);
+            StringAssert.Contains("invalid or not authorized", response.detail);
         }
         finally
         {

@@ -39,11 +39,15 @@ namespace TutorStudy
             public string oneNextStep, classification, assessmentBoundary, adaptiveDifficulty, practiceExercise;
             public string explanationBoundary;
             public HintPlan hint;
+            public bool attemptHistoryAvailable;
+            public string attemptRevision, resumeGuidance;
+            public TutorAttemptLedger.LessonContinuity attemptContinuity;
+            public string[] durableAttempts, durableMistakes;
             public string[] alternatives, progressiveSupport, recurringMistakes, priorAttempts, observedFailures, items, limitations;
         }
 
         public static Plan Create(string lessonId = null, int index = -1, string mode = "teaching",
-            int assistanceLevel = 2, bool independent = false, string[] reportedHistory = null)
+            int assistanceLevel = 2, bool independent = false, string[] reportedHistory = null, string learner = null)
         {
             string requestedMode = (mode ?? "teaching").Trim().ToLowerInvariant();
             if(!Modes.Contains(requestedMode)) throw new ArgumentException("Teaching mode must be teaching, practice, diagnostic, review or implement.");
@@ -157,8 +161,23 @@ namespace TutorStudy
             }
             var recurring = history.GroupBy(x => x.ToLowerInvariant()).Where(g => g.Count() > 1).Select(g => g.Key).Take(4).ToList();
 
+            TutorAttemptLedger.LessonContinuity continuity = null;
+            try
+            {
+                string activeLearner = string.IsNullOrWhiteSpace(learner) ? Lessons.ActiveDeveloper : learner.Trim();
+                continuity = TutorAttemptLedger.GetLessonContinuity(activeLearner, pack.id);
+            }
+            catch { }
+            var durableAttempts = continuity != null ? continuity.recent : Array.Empty<string>();
+            var durableMistakes = continuity != null
+                ? continuity.mistakes.Select(m => m.kind + ":" + m.count).ToArray()
+                : Array.Empty<string>();
+            string resumeGuidance = continuity != null ? continuity.guidance
+                : "Durable attempt history is unavailable; use current observed lesson state and ask before changes.";
+            bool durableFailure = continuity != null && (continuity.failed + continuity.blocked) > 0;
+
             string difficulty;
-            if(blocked || recurring.Count > 0) difficulty = "foundational-guided-support";
+            if(blocked || recurring.Count > 0 || durableFailure) difficulty = "foundational-guided-support";
             else if(assessment.implementation == "needs-work") difficulty = "guided-practice";
             else if(assessment.implementation == "verified" && assessment.knowledge == "not-assessed") difficulty = "explanation-check";
             else if(assessment.implementation == "verified") difficulty = "independent-application";
@@ -173,6 +192,7 @@ namespace TutorStudy
             var support = new List<string>();
             for(int i = 0; i <= assistanceLevel && i < AssistanceLabels.Length; i++) support.Add(AssistanceLabels[i]);
             if(recurring.Count > 0) support.Add("Caller-reported repeated attempts noted; lower difficulty and ask a smaller sub-question first.");
+            if(durableFailure) support.Add("Durable lesson attempts include failed or blocked outcomes; revisit the same objective with smaller support before advancing.");
 
             var plan = new Plan {
                 version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
@@ -189,11 +209,15 @@ namespace TutorStudy
                     : "AI-assisted practice: use for scaffolding and do not count as independent mastery evidence without a later unaided check.",
                 hint = hint, alternatives = alternatives.Take(3).ToArray(), progressiveSupport = support.ToArray(),
                 recurringMistakes = recurring.ToArray(), priorAttempts = history.ToArray(), observedFailures = observedFailures.ToArray(),
+                attemptHistoryAvailable = continuity != null, attemptRevision = continuity != null ? continuity.revision : "",
+                attemptContinuity = continuity, durableAttempts = durableAttempts, durableMistakes = durableMistakes,
+                resumeGuidance = resumeGuidance,
                 limitations = new[]
                 {
                     "Plan is read-only and never advances or resets lesson progress.",
                     "Hidden hint text is never disclosed; learner must use the Hint control.",
-                    "Caller-reported history is unverified; observed automated checks are evidence of implementation only.",
+                    "Caller-reported history is unverified; durable attempts are read-only candidate evidence and neither proves mastery.",
+                    "Safe-resume guidance never replays actions or mutates progress, scene state or attempt history.",
                     "Adaptive difficulty is a recommendation, not a mastery judgment."
                 }
             };
@@ -207,6 +231,10 @@ namespace TutorStudy
                 "hint.revealed=" + (plan.hint.revealed ? "true" : "false"), "hint.rawHintDisclosed=false",
                 "hint.redacted=true", "recurringMistakes=" + plan.recurringMistakes.Length,
                 "observedFailures=" + plan.observedFailures.Length,
+                "attempt.revision=" + plan.attemptRevision,
+                "attempt.total=" + (continuity != null ? continuity.total : 0),
+                "attempt.resume=" + (continuity != null ? continuity.resumeMode : "unavailable"),
+                "durableAttempts=" + plan.durableAttempts.Length, "durableMistakes=" + plan.durableMistakes.Length,
                 "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary
             };
             plan.items = items.ToArray();

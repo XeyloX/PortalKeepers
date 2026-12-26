@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.34.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.35.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -27,7 +27,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexWatcher.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -37,7 +37,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.34.0
+add('README.md',`# Tutor Study 1.35.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -47,14 +47,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.34.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.35.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.34.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.35.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -1375,6 +1375,14 @@ Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-hi
 ## Gamepad, touch and physical input verification (1.34.0)
 
 Tutor Study 1.34.0 extends optional Input System virtual input with validated gamepad buttons/sticks/triggers and normalized touch points while preserving keyboard/mouse pairing and no-Input-System portability. The runner creates at most one virtual keyboard, mouse, gamepad and touchscreen for the requested phases, requires one matching PlayerInput control scheme, restores devices/settings/background behavior and reports sanitized per-phase input evidence plus independent device-count restoration. A single approved input.observe action (and MCP tutor_input observe) performs bounded focused-only physical device observation for 0.1-10 seconds with no device creation and no background capture; it stops on focus loss, pause, exit or cancel and reports hardwareIdentityVerified=false and explicit limitations. The verification catalog adds gamepad-move, gamepad-jump and touch-drag-look; MCP adds tutor_input and the input-verification docs topic. No public release or external acceptance is claimed.
+
+## Context expectations, compiler provenance and per-client trust (1.35.0)
+
+Tutor Study 1.35.0 adds deterministic per-attribute context revisions, bounded incremental diffs, forwarded expectation checks (overall/section/attribute/attempt revisions plus observedUtc/maxAgeSeconds TTL), stale conflict reporting and safe-resume guidance to bridge context.snapshot and MCP tutor_context. Stale results set requiresFreshVerification and warn against replaying previous state-changing requests. Attempt continuity is summarized read-only for the authenticated developer (no learner ids or notes) and appears in tutor_context and tutor_teaching_plan; client-supplied learner overrides are never used for context.
+
+Source indexing keeps deterministic source-only fallback and optionally uses a reflection-only local Roslyn compiler when available, exposing bounded semanticStatus/semanticBackend, fallbackReason, provenance, counters and compilerDiagnostics through tutor_source_index. Compiler evidence is bounded point-in-time support, not proof of runtime behavior or learner knowledge.
+
+Local trust uses schema tutor-trust-2 with independent per-client records, keys and task scopes. Legacy single-client stores are refused until explicitly migrated with Tools > Unity Tutor > Advanced Tools > Assistant Trust > Migrate legacy single-client trust; they are never overwritten implicitly. Multiple clients require --trust-client <id> in the bridge/MCP tools or explicit matching credentials. Passing invalid credentials fails closed instead of falling back to session allowances, untrusted requests cannot cancel another client's active operation, and trusted response recovery requires a valid active local trust selection. Revocation stops only the matching client's operations where scoped, reports incomplete persistence, and denies in-session as a fail-closed measure. Never print trust keys or secrets.
 
 `);
 

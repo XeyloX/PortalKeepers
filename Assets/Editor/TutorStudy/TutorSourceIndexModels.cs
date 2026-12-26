@@ -50,6 +50,10 @@ namespace TutorStudy
         public bool isReadonly, isNew, isUnityBehaviour;
         public string[] sourceFiles = Array.Empty<string>();
         public SourceIndexSymbol[] members = Array.Empty<SourceIndexSymbol>();
+        // Compiler overlay fields. They remain empty/false for source-only fallback.
+        public bool compilerVerified, compilerUnityBehaviour, compilerUnityBehaviourKnown;
+        public string compilerStatus = "not-observed", compilerBaseClass = "";
+        public string[] compilerInterfaces = Array.Empty<string>();
     }
 
     [Serializable]
@@ -59,6 +63,33 @@ namespace TutorStudy
         public string toType = "", toMember = "", target = "", kind = "", confidence = "";
         public int line;
         public bool resolved, crossFile;
+        // Explicit provenance and compiler comparison result. Source-only
+        // fallback keeps these at their neutral defaults.
+        public string provenance = "source-index", compilerStatus = "not-observed";
+        public string compilerTarget = "", compilerKind = "";
+        public bool compilerVerified;
+    }
+
+    [Serializable]
+    public sealed class SourceIndexCompilationUnit
+    {
+        public string name = "";
+        public string[] sourceFiles = Array.Empty<string>();
+        public string[] metadataReferences = Array.Empty<string>();
+        public string[] preprocessorSymbols = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public sealed class SourceIndexCompilerContext
+    {
+        public SourceIndexCompilationUnit[] units = Array.Empty<SourceIndexCompilationUnit>();
+        public string roslynDirectory = "";
+        public string[] probeDirectories = Array.Empty<string>();
+        public bool allowLoadedAssemblies = true;
+        public int maxDiagnostics = 24;
+        public int maxCompilerOccurrences = 12000;
+        public int maxCompilationUnits = 64;
+        public int maxMetadataReferences = 512;
     }
 
     [Serializable]
@@ -91,6 +122,19 @@ namespace TutorStudy
         public int eventCount, lifecycleHookCount, serializedFieldCount, diagnosticCount;
         public int referenceCount, resolvedReferenceCount, unresolvedReferenceCount, crossFileReferenceCount;
         public int changeCount;
+        // Compiler backend provenance and comparison counters.
+        public string semanticBackend = "source-only", semanticStatus = "fallback";
+        public bool fallback = true, compilerAvailable;
+        public string fallbackReason = "No compiler context supplied; using source-only index.", compilerVersion = "", compilerLocation = "";
+        public string[] provenance = Array.Empty<string>();
+        public int compilerRunCount, compilerUnitsCompiled, compilerUnitsReused, compilerUnitsFailed;
+        public int compilerSyntaxTreesParsed, compilerSyntaxTreesReused;
+        public int compilerFilesCovered, compilerFilesTotal;
+        public int compilerDiagnosticCount, compilerErrorCount, compilerWarningCount, compilerMissingReferenceCount;
+        public string[] compilerDiagnostics = Array.Empty<string>();
+        public int compilerValidatedReferenceCount, compilerUpgradedReferenceCount, compilerExternalReferenceCount;
+        public int compilerConflictCount, compilerAmbiguousReferenceCount, compilerUnresolvedReferenceCount;
+        public int compilerTypeVerifiedCount, compilerTypeConflictCount;
         public string[] limitations = Array.Empty<string>();
         public string[] items = Array.Empty<string>();
         public SourceIndexFile[] files = Array.Empty<SourceIndexFile>();

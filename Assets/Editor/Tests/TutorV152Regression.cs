@@ -175,7 +175,8 @@ public sealed class TutorV152Regression
             string deniedId = NewId(); ids.Add(deniedId);
             var denied = Send(new LocalBridge.Request {id = deniedId, action = "lesson.reload", clientId = "unknown", trustKey = "wrong"});
             Assert.AreEqual("ERROR", denied.status);
-            StringAssert.Contains("Local actions this session is disabled", denied.detail);
+            Assert.AreEqual("AUTH_FAILED", denied.errorCode);
+            StringAssert.Contains("invalid or not authorized", denied.detail);
 
             string reloadId = NewId(); ids.Add(reloadId);
             var reloaded = Send(new LocalBridge.Request {id = reloadId, action = "lesson.reload", approved = true, clientId = config.clientId, trustKey = config.trustKey});

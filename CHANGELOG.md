@@ -1,5 +1,12 @@
 # Tutor Study changelog (private development)
 
+## v1.35.0 - private development candidate (context expectations, attempt continuity, compiler provenance, per-client trust)
+
+- Adds bounded per-attribute context revisions, incremental diff baselines, forwarded revision/attribute/attempt/TTL expectations, stale conflict reporting and safe-resume guidance in TutorContextRevision/TutorContext/LocalBridge/MCP tutor_context; attempt continuity is read-only for the authenticated developer and surfaced in context and teaching plans without notes or hidden hints.
+- Adds optional reflection-only local Roslyn compiler validation for source indexing with bounded provenance/status/counters/diagnostics and deterministic explicit source-only fallback; MCP tutor_source_index surfaces the bounded projection and does not expose compilerLocation paths.
+- Adds strict per-client tutor-trust-2 local trust with isolated scopes, rotation/revocation, explicit fail-closed legacy migration, bridge/MCP --trust-client selection and secret-free diagnostics. Invalid credentials fail closed, untrusted callers cannot cancel another client's active operation, and cached trusted replies require valid trust selection to recover.
+- Private development candidate only; no public release, external acceptance or independent security certification is claimed.
+
 ## v1.34.0 - private development candidate (M01 gamepad, touch and physical input)
 
 - Adds optional Input System gamepad/touch virtual input to the existing keyboard/mouse pipeline: validated phase schema (gamepad buttons/sticks/triggers, normalized touches), bounded per-sequence device ownership, matching control-scheme selection, cancellation, cleanup with independent device-count restoration, sanitized per-phase evidence and bridge/MCP `tutor_input` support. Keyboard/mouse compatibility and no-Input-System portability are preserved.

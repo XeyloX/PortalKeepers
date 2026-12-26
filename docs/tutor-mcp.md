@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.34.0)
+# Tutor Study MCP (v1.35.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -213,3 +213,11 @@ Client-side corrective protections in this checkpoint (see the scoped report for
   `hardwareIdentityVerified=false` and explicit limitations. Collaboration mode
   blocks it. See `docs/tutor-input-verification.md`.
 - Verification: 179/179 EditMode, 18/18 offline MCP, 57/57 live MCP and 19/19 standalone PlayMode (worker evidence). Physical hardware acceptance and live MCP-driven PlayMode remain pending; no public release.
+
+## v1.35.0 context expectations, attempt continuity, compiler provenance and per-client trust
+
+- `tutor_context` forwards expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, expectedAttributes, observedUtc and maxAgeSeconds (1-86400) to the bridge. Reports surface stale, requiresFreshVerification, resumeMode, resumeInstruction, staleReasons, changedAttributes, conflicts with scope/key (and legacy section for section conflicts), per-section attributes and bounded attemptContinuity. On stale/conflict results do not replay mutating requests: re-read context and re-verify.
+- `tutor_teaching_plan` includes read-only durable attempt continuity fields (attemptHistoryAvailable, attemptRevision, attemptContinuity, durableAttempts, durableMistakes, resumeGuidance) for the authenticated developer; notes remain omitted and hidden hint text is never disclosed.
+- `tutor_source_index` surfaces bounded semanticBackend, semanticStatus (compiler-validated/compiler-partial/fallback), fallback, fallbackReason, compilerAvailable, compilerVersion, provenance, compilerDiagnostics and compiler counters. compilerLocation is reduced to compilerLocationPresent; no absolute compiler path is returned. Compiler evidence remains bounded point-in-time support and does not replace runtime/scene verification or learner assessment.
+- Trust is per-client `tutor-trust-2`. Legacy single-client stores return TRUST_MIGRATION_REQUIRED until explicitly migrated in Unity (Tools > Unity Tutor > Advanced Tools > Assistant Trust > Migrate legacy single-client trust). Multiple clients require `--trust-client <id>` (MCP server, bridge send/status/discover/recover) or an explicit matching request clientId. Invalid/unsupported stores return TRUST_STORE_INVALID without rewriting or printing keys; invalid credentials fail closed instead of using session allowances; untrusted callers cannot cancel another client's operation; trusted response recovery requires an active local trust selection whose client matches the response client binding hash when present. Existing Trust UI buttons target the default local-assistant/all-revoke flows; per-client enable/revoke APIs and migration menu are available, with per-client UI management still a documented limitation.
+- Offline verification: test-trust.mjs, test-mcp.mjs (schema/validation/docs), test-mcp-attempt-protections.mjs and related scripts; EditMode coverage includes TutorV135ContextRegression, TutorV135SemanticCompilerRegression, TutorV135TrustRegression and updated V152 expectations. Live sandbox and standalone evidence are recorded in the coordination integration report.

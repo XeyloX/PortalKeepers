@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.34.0';
+const VERSION = '1.35.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -21,6 +21,11 @@ const projectArg = arg('project', '');
 const configRootArg = arg('config-root', '');
 const allowConfigWriteFlag = flag('allow-config-write');
 const attemptLearnerPinArg = arg('attempt-learner', '');
+const trustClientArg = arg('trust-client', '');
+if (trustClientArg && !/^[\p{L}\p{N}._@-]{1,64}$/u.test(trustClientArg)) {
+  console.error('--trust-client must be 1-64 portable characters.');
+  process.exit(1);
+}
 function configRoot() { return path.resolve(configRootArg || os.homedir()); }
 function resolveBridge() {
   const candidates = [path.join(here, 'bridge.mjs'), path.join(here, '..', 'TutorTools', 'bridge.mjs')];
@@ -34,9 +39,9 @@ const MAX_CONTEXT_CACHE = 8;
 const INSTRUCTIONS = [
   'Tutor Study is a local read-only-first Unity teaching and diagnostics MCP companion. Never print trust keys or secrets.',
   'Start with tutor_onboarding (minimal context) or tutor_status (add detail=full only when needed), then tutor_guide topic=quickstart depth=summary.',
-  'Use tutor_context for revisioned project/editor/lesson facts; use sinceRevision for incremental refresh and never infer hidden hints or learner mastery from checks alone.',
+  'Use tutor_context for revisioned project/editor/lesson facts and attempt continuity; use sinceRevision for incremental refresh, expected revisions/attributes/attempt/TTL for staleness, and never infer hidden hints or learner mastery from checks alone. Stale expectations require re-reading and re-verifying, never replaying mutating requests.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
-  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
+  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_source_index, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations. tutor_source_index surfaces bounded optional compiler provenance/status/diagnostics with explicit source-only fallback and is not compiler proof.',
   'Use tutor_input for read-only input status or explicitly approved keyboard/mouse/gamepad/touch input.sequence/input.start/cancel and focused physical input observation; approved=true is required for sequence/start/observe, and physical observation never runs as a background capture.',
   'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true; notes are omitted from MCP reports); attempt evidence is candidate history, not mastery.',
   'State changes (task authorization, lesson select/temporary, deferred issues, mastery records, sharing/collab, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
@@ -83,13 +88,13 @@ const DOCS = {
   },
   'adaptive-teaching': {
     title: 'Adaptive teaching intelligence and assistance levels',
-    summary: 'Read-only tutor_teaching_plan chooses one next step for teaching/practice/diagnostic/review/implement modes with assistanceLevel 0-5 strictly enforced, redacted hint strategy, alternatives, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge separation. Never reveals hidden hint text or advances progress.',
-    full: ['Call tutor_teaching_plan with optional lesson, index, mode (teaching, practice, diagnostic, review or implement), assistanceLevel 0-5 and optional independent flag and prior attempt notes (history max 8, 120 chars each). Inputs are validated; invalid modes/levels fail.', 'Levels: 0 Socratic objective-only, 1 concept cue, 2 targeted nudge, 3 scaffold/checkpoint guidance, 4 guided comparison, 5 verbal walkthrough allowed. Higher levels never disclose raw hidden hint text: hint.rawHintDisclosed is false and hint.redacted is true; only the learner-facing hint control shows revealed hints.', 'The plan always returns oneNextStep, alternatives (up to 3), progressiveSupport up to the selected level, partialObjective and learnerControlledAdvancement=true. automaticProgressMutation and automaticAdvance are false; the tool never advances lessons.', 'Guidance is adaptive from prior failed attempts/observed failures/recurring mistakes and prerequisite status, recommending practice difficulty and a project-aware generic exercise. Report each fact as observed or reported, not proof of mastery.', 'assessmentBoundary separates implementation evidence from learner knowledge; classification distinguishes prerequisite gaps, diagnostic-only observation, knowledge evidence required, implementation practice needed or complete awaiting independent review. explanationBoundary separates independent practice from AI-assisted practice.', 'Read-only and privacy-safe: no trust keys, hidden hints, raw history echo beyond bounded facts, or project absolute paths. Use with tutor_context/tutor_lesson_info and ask the learner before any approved=true action.'].join('\n')
+    summary: 'Read-only tutor_teaching_plan chooses one next step for teaching/practice/diagnostic/review/implement modes with assistanceLevel 0-5 strictly enforced, redacted hint strategy, alternatives, adaptive difficulty/practice, recurring mistakes, durable attempt continuity and implementation-vs-knowledge separation. Never reveals hidden hint text or advances progress.',
+    full: ['Call tutor_teaching_plan with optional lesson, index, mode (teaching, practice, diagnostic, review or implement), assistanceLevel 0-5 and optional independent flag and prior attempt notes (history max 8, 120 chars each). Inputs are validated; invalid modes/levels fail.', 'Levels: 0 Socratic objective-only, 1 concept cue, 2 targeted nudge, 3 scaffold/checkpoint guidance, 4 guided comparison, 5 verbal walkthrough allowed. Higher levels never disclose raw hidden hint text: hint.rawHintDisclosed is false and hint.redacted is true; only the learner-facing hint control shows revealed hints.', 'The plan always returns oneNextStep, alternatives (up to 3), progressiveSupport up to the selected level, partialObjective and learnerControlledAdvancement=true. automaticProgressMutation and automaticAdvance are false; the tool never advances lessons.', 'Durable attempt continuity fields (attemptHistoryAvailable, attemptRevision, attemptContinuity, durableAttempts, durableMistakes, resumeGuidance) come from bounded local attempt history for the authenticated developer; notes and private ids are omitted and failed/blocked attempts adjust practice difficulty. They are candidate history, not mastery.', 'Guidance is adaptive from prior failed attempts/observed failures/recurring mistakes and prerequisite status, recommending practice difficulty and a project-aware generic exercise. Report each fact as observed or reported, not proof of mastery.', 'assessmentBoundary separates implementation evidence from learner knowledge; classification distinguishes prerequisite gaps, diagnostic-only observation, knowledge evidence required, implementation practice needed or complete awaiting independent review. explanationBoundary separates independent practice from AI-assisted practice.', 'Read-only and privacy-safe: no trust keys, hidden hints, raw history echo beyond bounded facts, or project absolute paths. Use with tutor_context/tutor_lesson_info and ask the learner before any approved=true action.'].join('\n')
   },
   'code-analysis': {
     title: 'Portable C# structural and heuristic source analysis',
     summary: 'Read-only tutor_code_analysis scans bounded Assets C# sources and returns tutor-code-analysis-1: type/lifecycle structure, serialized fields, events, lexical references, suspected hot-path/async/null/tag/allocation findings with alternatives. It is heuristic/structural, not a compiler, bundles no Roslyn and never inspects secret/trust data.',
-    full: ['Call tutor_code_analysis with an optional file/type substring filter; default detail is a bounded valid-JSON summary and detail=full returns the full bounded report. Limits: 80 files, 512 KB per file, 4 MB total, 160 findings, 24 findings/type entries per file, 180 items; truncated is reported explicitly.', 'Analysis levels are structural (brace/paren imbalance, syntax-aware stripping of comments/literals, types/base list, lifecycle hooks, async void), heuristic (serialized reference initialization, hot-path GetComponent/Find/Camera.main/Debug.Log/LINQ/allocation, tag comparisons, unchecked GetComponent dereference, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates) and runtime-boundary (what must be verified by compiler, Unity Play Mode, runtime.assert, inspect.* and learner assessment).', 'Additive read-only tutor_source_index (bridge code.index, schema tutor-source-index-1, mode semantic-source-index) exposes a bounded source-only symbol/reference/change index with optional filter and refreshes changed files without waiting for compilation; see docs/tutor-source-index.md. Inferred references are not compiler proof and do not replace tutor_code_analysis.', 'It never executes code, writes files or modifies assets/progress. Findings are review candidates, not compiler diagnostics or proof of a defect/mastery. Scene/prefab serialized GUID wiring and dynamic reflection/AddComponent usage are not inspected; confirm before removal.', 'No Roslyn/Microsoft.CodeAnalysis binaries are bundled or required at end user runtime; optional dev-only analyzers are not an end-user dependency. Source text is read locally from Assets only, output uses project-relative paths and redacts trust/secret content.', 'Pair with tutor_inspect, tutor_runtime_assert and tutor_teaching_plan: use measured expected/actual and runtime evidence before claiming implementation correctness or learner understanding.'].join('\n')
+    full: ['Call tutor_code_analysis with an optional file/type substring filter; default detail is a bounded valid-JSON summary and detail=full returns the full bounded report. Limits: 80 files, 512 KB per file, 4 MB total, 160 findings, 24 findings/type entries per file, 180 items; truncated is reported explicitly.', 'Analysis levels are structural (brace/paren imbalance, syntax-aware stripping of comments/literals, types/base list, lifecycle hooks, async void), heuristic (serialized reference initialization, hot-path GetComponent/Find/Camera.main/Debug.Log/LINQ/allocation, tag comparisons, unchecked GetComponent dereference, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates) and runtime-boundary (what must be verified by compiler, Unity Play Mode, runtime.assert, inspect.* and learner assessment).', 'Additive read-only tutor_source_index (bridge code.index, schema tutor-source-index-1, mode semantic-source-index) exposes a bounded symbol/reference/change index with optional filter and refreshes changed files without waiting for compilation; see docs/tutor-source-index.md. When a local Roslyn compiler is available it reports bounded provenance/status/diagnostics (semanticBackend, semanticStatus compiler-validated/compiler-partial/fallback, fallbackReason, provenance, compilerDiagnostics, compiler counters); otherwise it deterministically falls back to source-only and reports why. Inferred references are not compiler proof and do not replace tutor_code_analysis.', 'It never executes code, writes files or modifies assets/progress. Findings are review candidates, not compiler diagnostics or proof of a defect/mastery. Scene/prefab serialized GUID wiring and dynamic reflection/AddComponent usage are not inspected; confirm before removal.', 'No Roslyn/Microsoft.CodeAnalysis binaries are bundled or required at end user runtime; the optional compiler layer is reflection-only over locally available Unity editor compiler assemblies, and optional dev-only analyzers are not an end-user dependency. compilerLocation is reduced to compilerLocationPresent in MCP output. Source text is read locally from Assets only, output uses project-relative paths and redacts trust/secret content.', 'Pair with tutor_inspect, tutor_runtime_assert and tutor_teaching_plan: use measured expected/actual and runtime evidence before claiming implementation correctness or learner understanding.'].join('\n')
   },
   'learning-ui': {
     title: 'Integrated interactive learning view',
@@ -113,8 +118,8 @@ const DOCS = {
   },
   context: {
     title: 'Onboarding and bounded project context',
-    summary: 'tutor_context is a private, bounded, revisioned snapshot for starting or resuming: editor/package environment, project architecture/references, current lesson progress/status/objective, issues count, last sequence checks, and preferences. No hints, secrets, raw client ids or absolute paths. Use sinceRevision for incremental updates and expected revisions for conflicts.',
-    full: ['Call tutor_context first in a new conversation and after interruptions. It returns schema tutor-context-1 with a deterministic revision, generatedUtc, ttlSeconds=30, sections (environment, project, lesson, issues, verification, preferences) and observed facts. No absolute user paths, trust keys, raw client ids, hidden hint text, or free-text issue summaries are included.', 'Start-or-resume fields include current lesson id/title/step/kind/target/prerequisite, implementation versus knowledge assessment, check state, hintAvailable/hintRevealed only, open/resolved issue counts, last sequence checks, active automation and preferences. The resume.mode fact indicates start or resume.', 'For incremental updates pass sinceRevision from the last snapshot in the same MCP server process. If nothing changed, unchanged=true with no repeated facts. If tool/lesson sections changed, only changed sections are returned; unknown revisions return the full snapshot with cacheMiss=true.', 'Pass expectedLessonRevision or expectedProjectRevision to detect concurrent progress or project change. conflicts lists mismatches and requiresFreshVerification=true; re-read current facts and re-check before acting, never replay a previous mutating request by assumption.', 'Staleness: treat facts as observed at generatedUtc. Scene, hierarchy, selection, package, progress and issues can change after the snapshot; ttlSeconds=30 is a freshness guide, not a guarantee. Re-call tutor_context after learner work, Play transitions, upgrades or interruptions.', 'Leakage and privacy: hints redacted, no trust key fields, developer scope is hashed, only project-relative Assets paths, package names, and tutor://docs URIs are included. Never ask the learner to paste secrets.', 'Cross-client continuity comes from persisted lesson progress/issues plus this snapshot, not conversation history. Re-prime a fresh AI session with tutor_context, tutor_lesson_info current/assessment and a progressive doc summary. Ask before every approved=true state change.'].join('\n')
+    summary: 'tutor_context is a private, bounded, revisioned snapshot for starting or resuming: editor/package environment, project architecture/references, current lesson progress/status/objective, issues count, last sequence checks, preferences and bounded attempt continuity. No hints, secrets, raw client ids or absolute paths. Use sinceRevision for incremental updates and expected revisions/attributes/attempt/TTL for conflict/staleness checks; stale results require fresh verification and never request replay.',
+    full: ['Call tutor_context first in a new conversation and after interruptions. It returns schema tutor-context-1 with a deterministic revision, generatedUtc, ttlSeconds=30, sections (environment, project, lesson, issues, verification, preferences) with per-section and per-attribute revisions, attemptContinuity and observed facts. No absolute user paths, trust keys, raw client ids, hidden hint text, learner notes, or free-text issue summaries are included.', 'Start-or-resume fields include current lesson id/title/step/kind/target/prerequisite, implementation versus knowledge assessment, check state, hintAvailable/hintRevealed only, open/resolved issue counts, last sequence checks, active automation, preferences and the authenticated developer lesson attempt continuity (bounded recent outcomes/groups, no notes). The resume.mode fact indicates start or resume.', 'For incremental updates pass sinceRevision from the last snapshot. If nothing changed, unchanged=true with no repeated facts. Only changed included sections/attributes are returned with changedSections/changedAttributes; unknown revisions return the full snapshot with cacheMiss=true. Bridge and MCP baseline caches are bounded.', 'Expectations are forwarded to the Unity bridge for evaluation: expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, expectedAttributes (array <=32 of {key, revision}) and observedUtc with maxAgeSeconds 1-86400. Mismatches or expired observation set stale=true, requiresFreshVerification=true, conflicts with scope/key/expected/current (plus legacy section for section conflicts), staleReasons, resumeMode=reverify-required and a resumeInstruction warning not to replay. Safe uncorroborated results may report resumeMode=safe-resume; never assume stale observations are current.', 'Staleness: treat facts as observed at generatedUtc. Scene, hierarchy, selection, package, progress and issues can change after the snapshot; ttlSeconds=30 is a freshness guide, not a guarantee. Re-call tutor_context after learner work, Play transitions, upgrades or interruptions; never replay a previous mutating request by assumption.', 'Leakage and privacy: hints redacted, no trust key fields, developer scope is hashed, only project-relative Assets paths, package names, and tutor://docs URIs are included; client learner overrides are not used for context or attempt continuity. Never ask the learner to paste secrets.', 'Cross-client continuity comes from persisted lesson progress/issues/attempts plus this snapshot, not conversation history. Re-prime a fresh AI session with tutor_context, tutor_lesson_info current/assessment and a progressive doc summary. Ask before every approved=true state change.'].join('\n')
   },
   overview: {
     title: 'Tutor Study overview',
@@ -285,6 +290,7 @@ function discoverClients() {
 }
 function discoverEditors(project) {
   const a = ['discover', '--json']; if (project || projectArg) a.push('--project', project || projectArg);
+  if (trustClientArg) a.push('--trust-client', trustClientArg);
   const r = runBridge(a); const parsed = parseJson(r.stdout);
   if (!Array.isArray(parsed)) return [];
   return parsed.map(e => ({projectPath: e.projectPath, projectName: e.projectName, version: e.version, protocolVersion: e.protocolVersion, health: e.health, state: e.state, editorPid: e.editorPid, heartbeatAgeSeconds: e.heartbeatAgeSeconds, trusted: e.auth ? !!e.auth.localTrustFile : false, readsEnabled: !!e.readsEnabled, actionsEnabled: !!e.actionsEnabled})).sort((a, b) => String(a.projectPath).localeCompare(String(b.projectPath)));
@@ -403,7 +409,7 @@ function setupConfig(a) {
 }
 
 if (flag('help') || flag('h')) {
-  console.log('Tutor Study MCP stdio server ' + VERSION + '\nUsage: node tutor-mcp.mjs [--project <UnityProject>] [--config-root <dir>] [--allow-config-write] [--attempt-learner <id>] [--print-config --client <name> [--project <path>]]\nSpeaks MCP JSON-RPC over stdio. Config apply/rollback require --allow-config-write plus approved=true; legacy or incomplete rollback markers are refused. --attempt-learner pins MCP attempt selectors only and is not authentication. No trust key is ever printed.');
+  console.log('Tutor Study MCP stdio server ' + VERSION + '\nUsage: node tutor-mcp.mjs [--project <UnityProject>] [--config-root <dir>] [--allow-config-write] [--attempt-learner <id>] [--trust-client <id>] [--print-config --client <name> [--project <path>]]\nSpeaks MCP JSON-RPC over stdio. Config apply/rollback require --allow-config-write plus approved=true; legacy or incomplete rollback markers are refused. --attempt-learner pins MCP attempt selectors only and is not authentication. --trust-client selects one explicit per-client local credential for bridge sends when several exist. No trust key is ever printed.');
   process.exit(0);
 }
 if (flag('print-config')) {
@@ -421,12 +427,14 @@ function runBridge(argv) {
 function parseJson(text) { try { return JSON.parse(text); } catch { return null; } }
 function bridgeStatus(project) {
   const a = ['status', '--json']; if (project || projectArg) a.push('--project', project || projectArg);
+  if (trustClientArg) a.push('--trust-client', trustClientArg);
   const r = runBridge(a); const data = parseJson(r.stdout);
   return data || {health: 'unavailable', error: (r.stderr || r.stdout || 'Bridge status unavailable').trim()};
 }
 function sendBridge(payload, project) {
   const a = ['send', '--json', JSON.stringify(payload), '--timeout', '45'];
   const p = project || projectArg; if (p) a.push('--project', p);
+  if (trustClientArg) a.push('--trust-client', trustClientArg);
   const r = runBridge(a); const data = parseJson(r.stdout);
   return {exitCode: r.exitCode, response: data, stderr: r.stderr};
 }
@@ -811,8 +819,8 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {project: {type: 'string'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}}, additionalProperties: false}
   },
   {
-    name: 'tutor_context', description: 'Read-only private bounded onboarding/resume context snapshot: environment, project architecture/references, current lesson assessment, issues counts, last checks and preferences. Revisioned; supports incremental sinceRevision and expected lesson/project revision conflict detection. Never returns hints or secrets.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
-    inputSchema: {type: 'object', properties: {sinceRevision: {type: 'string', description: 'Revision from a prior tutor_context snapshot; returns unchanged or changed sections when cached.'}, expectedLessonRevision: {type: 'string', description: 'Expected lesson section revision; mismatch reports a conflict.'}, expectedProjectRevision: {type: 'string', description: 'Expected project section revision; mismatch reports a conflict.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+    name: 'tutor_context', description: 'Read-only private bounded onboarding/resume context snapshot: environment, project architecture/references, current lesson assessment, issues counts, last checks, bounded lesson attempt continuity and preferences. Revisioned with per-section attributes; supports incremental sinceRevision, expected revision/section/attribute/attempt/TTL staleness conflicts and safe resume guidance. Never returns hints, notes or secrets.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {sinceRevision: {type: 'string', maxLength: 64, description: 'Revision from a prior tutor_context snapshot; returns unchanged or changed sections/attributes when cached.'}, expectedRevision: {type: 'string', maxLength: 64, description: 'Expected combined snapshot revision; mismatch reports a stale conflict and requires fresh verification.'}, expectedLessonRevision: {type: 'string', maxLength: 64, description: 'Expected lesson section revision; mismatch reports a conflict.'}, expectedProjectRevision: {type: 'string', maxLength: 64, description: 'Expected project section revision; mismatch reports a conflict.'}, expectedAttemptRevision: {type: 'string', maxLength: 64, description: 'Expected lesson attempt-continuity revision; mismatch reports a stale conflict.'}, expectedAttributes: {type: 'array', maxItems: 32, description: 'Prior section/attribute keys and 16-hex revisions from a previous context snapshot; changed or missing entries report attribute conflicts.', items: {type: 'object', properties: {key: {type: 'string', minLength: 1, maxLength: 160}, revision: {type: 'string', minLength: 1, maxLength: 64}}, required: ['key', 'revision'], additionalProperties: false}}, observedUtc: {type: 'string', maxLength: 40, description: 'UTC timestamp when the prior facts were observed (for example a previous generatedUtc); used with maxAgeSeconds to flag stale snapshots.'}, maxAgeSeconds: {type: 'integer', minimum: 1, maximum: 86400, description: 'Maximum snapshot age in seconds when observedUtc is supplied (default 30).'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
     name: 'tutor_teaching_plan', description: 'Read-only adaptive teaching guidance: validates mode (teaching/practice/diagnostic/review/implement) and assistanceLevel 0-5, returns one next step, alternatives, redacted support plan, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge boundaries. Never reveals raw hidden hints or advances progress.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -843,7 +851,7 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {lesson: {type: 'string', maxLength: 64}, author: {type: 'string', maxLength: 48}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['lesson', 'approved'], additionalProperties: false}
   },
   {
-    name: 'tutor_source_index', description: 'Read-only bounded source-only C# symbol and change index, refreshed without waiting for compilation. Inferred references are not compiler proof.', readOnlyHint:true, destructiveHint:false, idempotentHint:true, openWorldHint:false,
+    name: 'tutor_source_index', description: 'Read-only bounded source index for C# symbols and changes, refreshed without waiting for compilation, with optional reflection-only local compiler provenance/status/diagnostics. Source-only fallback is deterministic and explicit; inferred references are not compiler proof.', readOnlyHint:true, destructiveHint:false, idempotentHint:true, openWorldHint:false,
     inputSchema:{type:'object',properties:{filter:{type:'string',maxLength:128},project:{type:'string'}},additionalProperties:false}
   },
   {
@@ -1011,23 +1019,53 @@ function contextToolResult(result, args, project) {
   const since = String(args.sinceRevision || '').trim();
   const previous = since ? contextCache.get(baseKey + '|' + since) : null;
   const section = n => (ctx.sections || []).find(s => s.name === n);
-  const conflicts = [];
-  if (args.expectedLessonRevision && section('lesson') && section('lesson').revision !== String(args.expectedLessonRevision)) conflicts.push({section: 'lesson', expected: String(args.expectedLessonRevision), current: section('lesson').revision});
-  if (args.expectedProjectRevision && section('project') && section('project').revision !== String(args.expectedProjectRevision)) conflicts.push({section: 'project', expected: String(args.expectedProjectRevision), current: section('project').revision});
-  const out = {schema: ctx.schema, version: ctx.version, generatedUtc: ctx.generatedUtc, ttlSeconds: ctx.ttlSeconds, fresh: ctx.fresh, revision: ctx.revision, sinceRevision: ctx.sinceRevision || '', unchanged: !!ctx.unchanged, requiresFreshVerification: conflicts.length > 0, conflicts, notObserved: ctx.notObserved, limitations: ctx.limitations};
+  let conflicts;
+  if (Array.isArray(ctx.conflicts)) {
+    conflicts = ctx.conflicts.slice(0, 32).map(c => {
+      const scope = String(c.scope || '').slice(0, 32), key = String(c.key || '').slice(0, 160);
+      const item = {scope, key, expected: String(c.expected ?? '').slice(0, 128), current: String(c.current ?? '').slice(0, 128)};
+      if (scope === 'section') item.section = key;
+      return item;
+    });
+  } else {
+    conflicts = [];
+    if (args.expectedLessonRevision && section('lesson') && section('lesson').revision !== String(args.expectedLessonRevision)) conflicts.push({scope: 'section', key: 'lesson', section: 'lesson', expected: String(args.expectedLessonRevision), current: section('lesson').revision});
+    if (args.expectedProjectRevision && section('project') && section('project').revision !== String(args.expectedProjectRevision)) conflicts.push({scope: 'section', key: 'project', section: 'project', expected: String(args.expectedProjectRevision), current: section('project').revision});
+  }
+  const stale = !!ctx.stale || conflicts.length > 0;
+  const requiresFreshVerification = !!(ctx.requiresFreshVerification || stale);
+  const resumeMode = ctx.resumeMode || (requiresFreshVerification ? 'reverify-required' : 'safe-resume');
+  const changedAttributes = Array.isArray(ctx.changedAttributes) ? ctx.changedAttributes.slice(0, 128) : [];
+  const out = {schema: ctx.schema, version: ctx.version, generatedUtc: ctx.generatedUtc, ttlSeconds: ctx.ttlSeconds, fresh: ctx.fresh,
+    revision: ctx.revision, sinceRevision: ctx.sinceRevision || '', unchanged: !!ctx.unchanged,
+    stale, requiresFreshVerification, resumeMode, resumeInstruction: ctx.resumeInstruction || '',
+    staleReasons: Array.isArray(ctx.staleReasons) ? ctx.staleReasons.slice(0, 32) : [],
+    conflicts, changedAttributes: ctx.unchanged ? [] : changedAttributes,
+    attemptContinuity: ctx.attemptContinuity || null, notObserved: ctx.notObserved, limitations: ctx.limitations};
+  const bridgeDiffers = (ctx.sections || []).some(s => s.included === false || s.changed === true) || changedAttributes.length > 0;
+  const bridgeCacheMiss = !!ctx.cacheMiss;
   if (ctx.unchanged) {
-    out.incremental = true; out.sections = []; out.changedSections = []; out.unchangedSections = (ctx.sections || []).map(s => s.name);
+    out.incremental = true; out.sections = []; out.changedSections = []; out.changedAttributes = [];
+    out.unchangedSections = (ctx.sections || []).map(s => s.name);
     out.instruction = 'No context changed since the supplied revision. Do not repeat stateful actions; continue from known observed evidence and ask for learner progress.';
-  } else if (previous) {
-    const prior = new Map(previous.sections.map(s => [s.name, s.revision]));
-    out.incremental = true; out.previousRevision = since; out.sections = []; out.changedSections = []; out.unchangedSections = [];
+  } else if (previous || (since && !bridgeCacheMiss && bridgeDiffers)) {
+    out.incremental = true; out.previousRevision = since; out.sections = []; out.changedSections = [];
+    out.unchangedSections = [];
+    const changedFromBridge = Array.isArray(ctx.changedSections) ? ctx.changedSections : null;
     for (const s of ctx.sections || []) {
-      if (prior.get(s.name) === s.revision) out.unchangedSections.push(s.name);
-      else { out.changedSections.push(s.name); out.sections.push({...s, changed: true, included: true}); }
+      const priorRevision = previous ? (previous.sections.find(p => p.name === s.name) || {}).revision : null;
+      const changed = previous ? priorRevision !== s.revision : (s.changed === true || s.included !== false);
+      if (!changed) out.unchangedSections.push(s.name);
+      else {
+        out.changedSections.push(s.name);
+        out.sections.push({...s, changed: true, included: true});
+      }
     }
+    if (out.changedSections.length === 0 && changedFromBridge && changedFromBridge.length) out.changedSections = changedFromBridge.slice(0, 12);
     out.instruction = out.changedSections.length ? 'Only changed sections are included. Treat changed facts as newly observed; re-verify before any state-changing action.' : 'Section revisions match; no new facts are repeated.';
   } else {
-    out.incremental = false; out.sections = ctx.sections || []; out.changedSections = ctx.changedSections || [];
+    out.incremental = false; out.sections = ctx.sections || [];
+    out.changedSections = Array.isArray(ctx.changedSections) ? ctx.changedSections : [];
     if (since) out.cacheMiss = true;
     out.instruction = 'Treat facts as observed at generatedUtc. Current lesson implementation checks do not prove learner knowledge; hidden hints remain redacted. Ask before every approved=true action.';
   }
@@ -1151,7 +1189,46 @@ function inputToolResult(result, args) {
 }
 async function callTool(name, a = {}) {
   const project = a.project || '';
-  if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
+  if (name === 'tutor_context') {
+    const payload = {id: makeId(), action: 'context.snapshot'};
+    if (a.sinceRevision !== undefined) {
+      if (typeof a.sinceRevision !== 'string' || a.sinceRevision.length > 64 || /[\x00-\x1f\x7f]/.test(a.sinceRevision)) return {text: 'sinceRevision must be a string of at most 64 characters.', error: true};
+      if (a.sinceRevision.trim()) payload.sinceRevision = a.sinceRevision.trim();
+    }
+    for (const field of ['expectedRevision', 'expectedLessonRevision', 'expectedProjectRevision', 'expectedAttemptRevision']) {
+      if (a[field] === undefined) continue;
+      if (typeof a[field] !== 'string' || a[field].length > 64 || /[\x00-\x1f\x7f]/.test(a[field])) return {text: field + ' must be a string of at most 64 characters.', error: true};
+      if (a[field].trim()) payload[field] = a[field].trim();
+    }
+    if (a.expectedAttributes !== undefined) {
+      if (!Array.isArray(a.expectedAttributes) || a.expectedAttributes.length > 32) return {text: 'expectedAttributes must be an array of at most 32 key/revision entries.', error: true};
+      const attributes = [];
+      for (const raw of a.expectedAttributes) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {text: 'Each expectedAttributes entry must be an object with key and revision.', error: true};
+        const key = typeof raw.key === 'string' ? raw.key.trim() : '', revision = typeof raw.revision === 'string' ? raw.revision.trim() : '';
+        if (!/^[A-Za-z0-9._:@/#-]{1,160}$/.test(key) || !revision || revision.length > 64 || /[\x00-\x1f\x7f]/.test(revision)) return {text: 'expectedAttributes entries require a bounded portable key and revision.', error: true};
+        attributes.push({key, revision});
+      }
+      if (attributes.length) payload.expectedAttributes = attributes;
+    }
+    if (a.observedUtc !== undefined) {
+      if (typeof a.observedUtc !== 'string' || a.observedUtc.length > 40 || !a.observedUtc.trim()) return {text: 'observedUtc must be a UTC timestamp string.', error: true};
+      const raw = a.observedUtc.trim();
+      let canonical = raw;
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z$/.test(raw)) {
+        const ms = Date.parse(raw);
+        if (!Number.isFinite(ms)) return {text: 'observedUtc must be a valid UTC timestamp.', error: true};
+        canonical = new Date(ms).toISOString().replace(/Z$/, '0000Z');
+      }
+      payload.observedUtc = canonical;
+      if (a.maxAgeSeconds === undefined) payload.maxAgeSeconds = 30;
+    }
+    if (a.maxAgeSeconds !== undefined) {
+      if (!Number.isInteger(a.maxAgeSeconds) || a.maxAgeSeconds < 1 || a.maxAgeSeconds > 86400) return {text: 'maxAgeSeconds must be an integer from 1 to 86400.', error: true};
+      payload.maxAgeSeconds = a.maxAgeSeconds;
+    }
+    const r = sendBridge(payload, project); return contextToolResult(r, a, project);
+  }
   if (name === 'tutor_mastery_assessment') {
     const op = a.operation === undefined ? 'assessment' : String(a.operation); if (!['assessment','export'].includes(op)) return {text: 'operation must be assessment or export.', error: true};
     const student = a.student === undefined ? '' : String(a.student); if (student.length > 64) return {text: 'student must be <= 64 characters.', error: true};
@@ -1332,9 +1409,12 @@ async function callTool(name, a = {}) {
     const r = sendBridge({id: makeId(), action: 'code.index', target: String(a.filter || '').slice(0, 128)}, project);
     const c = r.response?.sourceIndex;
     if (!c) return {text: responseText(r), error: responseError(r)};
-    const out = {schema:c.schema, version:c.version, mode:c.mode, revision:c.revision, filesIndexed:c.filesIndexed, typeCount:c.typeCount, memberCount:c.memberCount, referenceCount:c.referenceCount, resolvedReferenceCount:c.resolvedReferenceCount, unresolvedReferenceCount:c.unresolvedReferenceCount, changeCount:c.changeCount, truncated:c.truncated, limitations:c.limitations, items:(c.items || []).slice(0,24), changes:(c.changes || []).slice(-12), readOnly:true, compacted:true};
+    const out = {schema:c.schema, version:c.version, mode:c.mode, revision:c.revision, filesIndexed:c.filesIndexed, typeCount:c.typeCount, memberCount:c.memberCount, referenceCount:c.referenceCount, resolvedReferenceCount:c.resolvedReferenceCount, unresolvedReferenceCount:c.unresolvedReferenceCount, changeCount:c.changeCount, truncated:c.truncated, semanticBackend:c.semanticBackend, semanticStatus:c.semanticStatus, fallback:c.fallback, fallbackReason:c.fallbackReason, compilerAvailable:c.compilerAvailable, compilerVersion:c.compilerVersion, compilerLocationPresent:!!c.compilerLocation, provenance:(c.provenance || []).slice(0, 12), compilerRunCount:c.compilerRunCount, compilerUnitsCompiled:c.compilerUnitsCompiled, compilerUnitsReused:c.compilerUnitsReused, compilerUnitsFailed:c.compilerUnitsFailed, compilerSyntaxTreesParsed:c.compilerSyntaxTreesParsed, compilerSyntaxTreesReused:c.compilerSyntaxTreesReused, compilerFilesCovered:c.compilerFilesCovered, compilerFilesTotal:c.compilerFilesTotal, compilerDiagnosticCount:c.compilerDiagnosticCount, compilerErrorCount:c.compilerErrorCount, compilerWarningCount:c.compilerWarningCount, compilerMissingReferenceCount:c.compilerMissingReferenceCount, compilerValidatedReferenceCount:c.compilerValidatedReferenceCount, compilerUpgradedReferenceCount:c.compilerUpgradedReferenceCount, compilerExternalReferenceCount:c.compilerExternalReferenceCount, compilerConflictCount:c.compilerConflictCount, compilerAmbiguousReferenceCount:c.compilerAmbiguousReferenceCount, compilerUnresolvedReferenceCount:c.compilerUnresolvedReferenceCount, compilerTypeVerifiedCount:c.compilerTypeVerifiedCount, compilerTypeConflictCount:c.compilerTypeConflictCount, compilerDiagnostics:(c.compilerDiagnostics || []).slice(0, 12), limitations:(c.limitations || []).slice(0, 12), items:(c.items || []).slice(0,24), changes:(c.changes || []).slice(-12), readOnly:true, compacted:true};
     while (JSON.stringify(out).length > MAX_RESULT && out.items.length) out.items.pop();
     while (JSON.stringify(out).length > MAX_RESULT && out.changes.length) out.changes.shift();
+    while (JSON.stringify(out).length > MAX_RESULT && out.compilerDiagnostics.length) out.compilerDiagnostics.pop();
+    while (JSON.stringify(out).length > MAX_RESULT && out.provenance.length) out.provenance.pop();
+    while (JSON.stringify(out).length > MAX_RESULT && out.limitations.length) out.limitations.pop();
     return {text:JSON.stringify(out), error:responseError(r)};
   }
   if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }

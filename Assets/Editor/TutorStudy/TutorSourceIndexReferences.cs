@@ -7,7 +7,7 @@ namespace TutorStudy
 {
     internal static partial class TutorSourceIndexBuilder
     {
-        private sealed partial class Builder
+        internal sealed partial class Builder
         {
             private const int MaxSymbolReferences = 64;
             private const int MaxParameterTypes = 32;
@@ -590,11 +590,19 @@ namespace TutorStudy
                 return report;
             }
 
-            private static string[] BuildItems(SourceIndexReport report)
+            internal static string[] BuildItems(SourceIndexReport report)
             {
                 var items = new List<string>();
                 items.Add("source.schema=" + report.schema + ";mode=" + report.mode + ";revision=" + report.revision +
                     ";files=" + report.filesIndexed + ";types=" + report.typeCount + ";symbols=" + report.symbolCount);
+                items.Add("source.backend=" + report.semanticBackend + ";status=" + report.semanticStatus +
+                    ";fallback=" + (report.fallback ? "true" : "false") +
+                    ";compiler=" + (report.compilerAvailable ? report.compilerVersion : "unavailable") +
+                    ";units=" + report.compilerUnitsCompiled + "/" + report.compilerUnitsReused + "/" + report.compilerUnitsFailed +
+                    ";filesCovered=" + report.compilerFilesCovered + "/" + report.compilerFilesTotal +
+                    ";validated=" + report.compilerValidatedReferenceCount + ";upgraded=" + report.compilerUpgradedReferenceCount +
+                    ";external=" + report.compilerExternalReferenceCount + ";conflicts=" + report.compilerConflictCount +
+                    ";ambiguous=" + report.compilerAmbiguousReferenceCount + ";unresolved=" + report.compilerUnresolvedReferenceCount);
                 items.Add("source.counts=members:" + report.memberCount + ";methods:" + report.methodCount + ";fields:" +
                     report.fieldCount + ";properties:" + report.propertyCount + ";events:" + report.eventCount +
                     ";lifecycle:" + report.lifecycleHookCount + ";serialized:" + report.serializedFieldCount +
@@ -614,7 +622,8 @@ namespace TutorStudy
                     if(!r.resolved) continue;
                     items.Add("source.reference[" + i + "]=" + r.fromType + "." + r.fromMember + "->" + r.toType +
                         (r.toMember.Length > 0 ? "." + r.toMember : "") + " kind=" + r.kind + ";line=" + r.line +
-                        ";confidence=" + r.confidence + ";crossFile=" + r.crossFile.ToString().ToLowerInvariant());
+                        ";confidence=" + r.confidence + ";crossFile=" + r.crossFile.ToString().ToLowerInvariant() +
+                        ";provenance=" + r.provenance + ";compiler=" + r.compilerStatus);
                 }
                 for(int i = report.changes.Length - 1; i >= 0 && i >= report.changes.Length - 12 && items.Count < TutorSourceIndex.MaxItems - 4; i--)
                 {
@@ -626,6 +635,11 @@ namespace TutorStudy
                     items.Add("source.limitation[" + i + "]=" + report.limitations[i]);
                 return items.ToArray();
             }
+        }
+
+        internal static string[] BuildItems(SourceIndexReport report)
+        {
+            return Builder.BuildItems(report);
         }
     }
 }
