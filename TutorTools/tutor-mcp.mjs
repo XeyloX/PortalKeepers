@@ -748,11 +748,20 @@ function adaptersToolResult(result, args) {
         itemCount: x.itemCount, factCount: x.factCount, sampleCount: x.sampleCount, facts: (x.facts || []).slice(0, 6), samples: (x.samples || []).slice(0, 3), limitations: (x.limitations || []).slice(0, 4)}))}};
   return {text: JSON.stringify(out), error: responseError(result)};
 }
+// Unity serializes default objects for unrelated actions. Bound only the requested payload.
+function scopedReadResult(result, field) {
+  const r = result.response;
+  if (!r) return {text: responseText(result), error: responseError(result)};
+  const {id, status, detail, tutorVersion, protocolVersion, errorCode, retryable, state, items} = r;
+  const response = {id, status, detail, tutorVersion, protocolVersion, errorCode, retryable, state, items};
+  if (field) response[field] = r[field];
+  return {text: responseText({...result, response}), error: responseError(result)};
+}
 function verificationToolResult(result, args) {
   const hasPlan = result.response && result.response.verification && Array.isArray(result.response.verification.cases);
   const hasCatalog = result.response && result.response.verificationCatalog && Array.isArray(result.response.verificationCatalog.suites) && result.response.verificationCatalog.suites.length > 0;
   if (!hasPlan && !hasCatalog) return {text: responseText(result), error: responseError(result)};
-  if (args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  if (args.detail === 'full') return scopedReadResult(result, hasCatalog ? 'verificationCatalog' : 'verification');
   const r = result.response, full = JSON.stringify(r).length;
   const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full, note: 'Bounded verification plan/catalog summary; pass detail=full for the complete bounded payload. Planning never executes input or changes learner progress.'};
   if (hasCatalog) {
@@ -1847,6 +1856,7 @@ async function callTool(name, a = {}) {
     else throw new Error('Invalid lesson info operation');
     if (payload.lessonJson && payload.lessonJson.length > 65536) throw new Error('lessonJson exceeds 65536 characters');
     const r = sendBridge(payload, project);
+    if (op === 'current') return scopedReadResult(r);
     return {text: responseText(r), error: responseError(r)};
   }
   if (name === 'tutor_window_state') { const r = sendBridge({id: makeId(), action: 'window.state'}, project); return {text: responseText(r), error: responseError(r)}; }

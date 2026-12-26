@@ -354,7 +354,7 @@ process.stdout.write(JSON.stringify({id: payload.id, status: 'OK', detail: paylo
       });
       const vplan2 = await c.request('tools/call', {name: 'tutor_verification', arguments: {operation: 'plan', suite: 'locomotion', pattern: 'walk-forward', target: 'Player', seed: 42, retries: 1, detail: 'full', project}});
       await check('live tutor_verification plan is stable across repeated planning and full detail is bounded', () => {
-        const a = JSON.parse(textOf(vplan)); const t2 = textOf(vplan2); assert(!vplan2.isError && t2.length <= 24000); const b = JSON.parse(t2);
+        const a = JSON.parse(textOf(vplan)); const t2 = textOf(vplan2); assert(!vplan2.isError && t2.length <= 24000); const b = JSON.parse(t2); assert(!('packageDraft' in b) && !('visualFrame' in b));
         assert(b.verification && b.verification.cases && b.verification.cases.length === 1 && b.verification.cases[0].id === a.verification.cases[0].id);
         assert(b.verification.cases[0].phases.length === a.verification.cases[0].phaseCount && b.verification.cases[0].measurements.length === a.verification.cases[0].measurementCount);
         return 'stable id=' + b.verification.cases[0].id + ' fullChars=' + t2.length;
@@ -548,7 +548,7 @@ process.stdout.write(JSON.stringify({id: payload.id, status: 'OK', detail: paylo
         assert(!t.includes(project) && !/trustKey/.test(t)); return 'total=' + h.total + ' active=' + h.active + ' chars=' + t.length;
       });
       const cur = await c.request('tools/call', {name: 'tutor_lesson_info', arguments: {operation: 'current', project}});
-      await check('live tutor_lesson_info current returns lesson state without crashing', () => { assert(!cur.isError, textOf(cur).slice(0, 500)); const r = JSON.parse(textOf(cur)); assert(r.status === 'OK'); return (r.items || []).slice(0, 5).join('; '); });
+      await check('live tutor_lesson_info current returns lesson state without crashing', () => { assert(!cur.isError, textOf(cur).slice(0, 500)); const r = JSON.parse(textOf(cur)); assert(r.status === 'OK'); assert(Array.isArray(r.items) && !('packageDraft' in r) && !('verification' in r)); return (r.items || []).slice(0, 5).join('; '); });
       const win = await c.request('tools/call', {name: 'tutor_window_state', arguments: {project}});
       await check('live tutor_window_state hides hint text', () => { assert(!win.isError, textOf(win).slice(0, 500)); const r = JSON.parse(textOf(win)); assert(r.status === 'OK'); const t = textOf(win); assert(!/hint=/.test(t)); return r.detail; });
       const rt = await c.request('tools/call', {name: 'tutor_runtime_assert', arguments: {steps: [{kind: 'exists', target: 'Main Camera'}], project}});
