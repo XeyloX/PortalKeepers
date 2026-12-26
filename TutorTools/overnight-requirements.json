@@ -310,10 +310,35 @@
       "id": "X11",
       "release": "v1.22.0",
       "title": "Visual lesson authoring and sharing",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorLessonSharing.cs portable tutor-lesson-share-1 bundles, SHA-256 integrity, portable validation, atomic Library shared export",
+        "LocalBridge lesson.share.preview read-only + lesson.share.export approved",
+        "MCP v1.22.0 tutor_lesson_share_preview/tutor_lesson_share_export, lesson-sharing docs topic and tests",
+        "docs/tutor-lesson-sharing.md, package README v1.22.0, release audit/layered docs"
+      ],
+      "verification": [
+        "EditMode 136/136 (TutorV122Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 38/38 v1.22.0 (share preview valid/redacted/checksum, collab report bounded, visual no-samples explicit, adapters 15/15 full 20250 chars; no secrets)",
+        "Fresh onboarding live 10/10 (31,702 chars ~7,926 tokens, no trust key)",
+        "Standalone final archive 0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 24 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded v1.22.0 PackageCache com.tutorstudy.editor@be35e0badfe1 PID29856; UserSettings/search/issues/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.22.0.tgz",
+        "bytes": 235880,
+        "sha256": "0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2"
+      },
+      "remaining": [
+        "Shared bundles are integrity-checked JSON, not signatures; learner must explicitly activate imported content locally",
+        "No network/git publication or live third-party lesson marketplace acceptance"
+      ]
     },
     {
       "id": "X12",

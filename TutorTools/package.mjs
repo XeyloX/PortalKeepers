@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.21.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.22.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,7 +26,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorHub.cs','TutorEnvironment.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorHub.cs','TutorEnvironment.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.21.0
+add('README.md',`# Tutor Study 1.22.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.21.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.22.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.21.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.22.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.21.0 in my local Unity project at
+    You are helping me use Tutor Study 1.22.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -1204,6 +1204,18 @@ and paths; mutations via collab.participant/objective or tutor_collab_action
 require explicit approved=true, never share credentials, edit scenes or alter
 learner progress. Scene Fusion safety remains authoritative and live two-
 developer acceptance remains external.
+
+## Portable lesson sharing bundles (1.22.0)
+
+Tutor Study 1.22.0 adds bounded tutor-lesson-share-1 bundles for portable lesson
+sharing: preview validates schema, portable target/path rules, lesson-id and
+author text, SHA-256 pack integrity, credentials-like content rejection, and
+returns bounded step/hint counts with redacted items and no pack/hint text.
+Approved export writes only Library/TutorStudy/Shared/<lessonId>-<sha12>.json
+atomically and never writes Assets/saves/progress or auto-imports. Preview is
+not a signature/trust credential; learners explicitly activate shared lessons
+in their own environment. MCP exposes read-only preview and approved export
+with no network/git/trust-key disclosures.
 `);
 
 

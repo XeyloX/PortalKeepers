@@ -187,6 +187,14 @@
       "bytes": 232286,
       "sha256": "379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711",
       "milestone": "Collaborative learning profiles and shared objectives"
+    },
+    {
+      "version": "1.22.0",
+      "commit": "7a90aef708e84e4772448d2f40051f32421a9cc3",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.22.0.tgz",
+      "bytes": 235880,
+      "sha256": "0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2",
+      "milestone": "Portable lesson sharing bundles"
     }
   ]
 }

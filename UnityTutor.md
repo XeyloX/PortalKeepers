@@ -1392,3 +1392,13 @@ MCP without credentials, scene writes, automatic Scene Fusion actions or
 learner-progress mutation. Install com.tutorstudy.editor-1.21.0.tgz or upgrade
 from 1.20.0; prior archives/trust/progress remain. Private development release;
 external two-developer acceptance remains pending.
+
+## Sharing Tutor Study 1.22.0
+
+Tutor Study 1.22.0 adds portable lesson sharing bundles (tutor-lesson-share-1)
+with SHA-256 integrity, portable-rule validation, credential-like text
+rejection and redacted previews. Approved local export writes bounded bundles
+only under Library/TutorStudy/Shared for manual sharing; nothing imports
+automatically or writes Assets/progress/saves. Install
+com.tutorstudy.editor-1.22.0.tgz or upgrade from 1.21.0; prior archives/trust/
+progress remain. Private development release; external acceptance pending.

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.21.0';
+const VERSION = '1.22.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -43,11 +43,12 @@ const INSTRUCTIONS = [
   'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
   'Use tutor_visual_evidence for bounded read-only FrameTrace samples, SVG path/timing graphs, console/state signals and baseline comparison; it creates no images or mutations and reports empty traces explicitly.',
   'Use tutor_collab_learning for local consenting profiles/shared objectives/conflict/isolation boundaries; mutations require approved=true via tutor_collab_action and never bypass Scene Fusion safety or share trust keys.',
+  'Use tutor_lesson_share_preview to validate/redact a portable share bundle before exchange; tutor_lesson_share_export writes local Library bundles only with approved=true and never auto-imports or exposes hints/secrets.',
   'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'unity-adapters': {
     title: 'Comprehensive Unity-wide read-only adapters',
@@ -143,6 +144,11 @@ const DOCS = {
     title: 'Collaborative learning profiles and shared objectives',
     summary: 'Read-only collab.learning/tutor_collab_learning returns tutor-collab-learning-1: local profiles with explicit consent, visible shared objectives, conflict detection, isolation boundaries and a two-developer procedure. No network sync, trust keys or automatic Scene Fusion actions.',
     full: ['Call tutor_collab_learning with optional participantId viewer to see visible objectives; reports use schema tutor-collab-learning-1. Participants have portable ids, role, independentAi declaration and explicit consentToShare; display names are not echoed by MCP reports.', 'Shared objectives remain local metadata. Publish/complete mutations require approved=true via tutor_collab_action; only owners can complete, shared peers must exist and consent, conflict detection flags duplicate shared titles. These are not authentication or mastery claims.', 'Learner progress remains isolated per developer/client profile in separate Lesson progress files. Never share trust keys, credentials or private history. independentAi is a participant declaration; independent work still needs evidence and should not be inferred merely from tests/completion/time.', 'Scene Fusion safety remains authoritative: Tutor never auto-connects/disconnects or mutates shared scenes; Play/verify/autonomous input remain blocked while connected per collaboration guard.', 'Two-developer acceptance (e.g., Itay/Ori separate environments) remains external and unclaimed. Use the included procedure: separate projects/environments, independent trust, consenting profiles, portable lesson audit/exchange, independent AI evidence comparison and read-only checks.'].join('\n')
+  },
+  'lesson-sharing': {
+    title: 'Portable lesson bundle preview and export',
+    summary: 'Read-only lesson.share.preview/tutor_lesson_share_preview validates tutor-lesson-share-1 bundles (portable schema, SHA-256 pack integrity, step/hint counts) and returns redacted previews. Approved lesson.share.export writes a bounded local bundle under Library/TutorStudy/Shared only; no auto-import, progress mutation, hints or secrets in MCP output.',
+    full: ['Use tutor_lesson_share_preview with a bounded bundleJson (max 90000 chars). Preview returns schema tutor-lesson-share-1, validity, portable status, stepCount, hintCount, author, packSha256, issues and limitations without echoing packJson or hint text. Tampered checksums, portable violations and credential-like authors are reported safely.', 'Use tutor_lesson_share_export only with explicit learner approved=true, a lesson id and optional portable author (max 48). It creates/replaces Library/TutorStudy/Shared/<lessonId>-<sha12>.json for manual sharing via version control/portable files; it never writes Assets, saves or learner progress and never imports automatically.', 'Bundles are SHA-256 integrity-checked JSON, not signatures/trust credentials. Shared lesson content is untrusted authoring input; learner must review/board-preview and explicitly activate via approved lesson/teaching flow in their own environment. Auditing uses lesson.audit/ValidatePortable; diagnostic non-advancing checks use lesson.diagnostic.', 'No network/git operation occurs; sharing is via user-controlled file exchange. Preview/Export never disclose trust keys, raw hidden hints, absolute paths or client ids in MCP output.'].join('\n')
   },
   'bridge-protocol': {
     title: 'Bridge and MCP protocol compatibility',
@@ -546,6 +552,14 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['participant', 'publish', 'complete']}, target: {type: 'string', minLength: 1, maxLength: 48}, displayName: {type: 'string', maxLength: 64}, role: {type: 'string', maxLength: 32}, independentAi: {type: 'boolean'}, consent: {type: 'boolean'}, objectiveTitle: {type: 'string', maxLength: 120}, sharedWith: {type: 'array', items: {type: 'string', maxLength: 48}, maxItems: 8}, participantId: {type: 'string', maxLength: 48}, objectiveCompleted: {type: 'boolean'}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['operation', 'target', 'approved'], additionalProperties: false}
   },
   {
+    name: 'tutor_lesson_share_preview', description: 'Read-only preview of a portable tutor-lesson-share-1 JSON bundle: validates schema/SHA-256 integrity/portable rules, reports bounded step/hint counts and issues while redacting pack content/hints. Never imports, executes or advances progress.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {bundleJson: {type: 'string', maxLength: 90000}, project: {type: 'string'}}, required: ['bundleJson'], additionalProperties: false}
+  },
+  {
+    name: 'tutor_lesson_share_export', description: 'Approved local export of a validated portable lesson bundle to Library/TutorStudy/Shared for manual sharing. Requires explicit learner approved=true; never writes Assets, imports, edits scenes/progress or prints hint text, paths or secrets.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {lesson: {type: 'string', maxLength: 64}, author: {type: 'string', maxLength: 48}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['lesson', 'approved'], additionalProperties: false}
+  },
+  {
     name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
@@ -682,6 +696,24 @@ async function callTool(name, a = {}) {
     else if (op === 'publish' || op === 'complete') r = sendBridge({id: makeId(), action: 'collab.objective', operation: op, target, participantId: a.participantId, objectiveTitle: a.objectiveTitle, sharedWith: Array.isArray(a.sharedWith) ? a.sharedWith.slice(0, 8).join(',') : '', objectiveCompleted: a.objectiveCompleted === true, approved: true}, project);
     else return {text: 'operation must be participant, publish or complete.', error: true};
     return {text: responseText(r), error: responseError(r)};
+  }
+  if (name === 'tutor_lesson_share_preview') {
+    const bundleJson = typeof a.bundleJson === 'string' ? a.bundleJson : '';
+    if (!bundleJson || bundleJson.length > 90000) return {text: 'bundleJson is required and must be <= 90000 characters.', error: true};
+    const r = sendBridge({id: makeId(), action: 'lesson.share.preview', lessonJson: bundleJson}, project);
+    if (!r.response || !r.response.share) return {text: responseText(r), error: responseError(r)};
+    const p = r.response.share;
+    const out = {id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, schema: p.schema, version: p.version, lessonId: p.lessonId, title: p.title, requires: p.requires, author: p.author, packSha256: p.packSha256, stepCount: p.stepCount, hintCount: p.hintCount, valid: p.valid, portable: p.portable, bounded: true, hintsRedacted: true, progressMutation: false, statusValue: p.status, issues: (p.issues || []).slice(0, 12), limitations: (p.limitations || []).slice(0, 8)};
+    return {text: clip(JSON.stringify(out), MAX_RESULT), error: false};
+  }
+  if (name === 'tutor_lesson_share_export') {
+    if (a.approved !== true) return {text: 'Sharing export requires explicit learner approval; retry with approved=true only after approval.', error: true};
+    const lesson = typeof a.lesson === 'string' ? a.lesson.trim() : '';
+    if (!lesson || lesson.length > 64) return {text: 'lesson id is required (1-64 characters).', error: true};
+    const r = sendBridge({id: makeId(), action: 'lesson.share.export', lesson, author: typeof a.author === 'string' ? a.author.slice(0, 48) : '', approved: true}, project);
+    if (!r.response || !r.response.share) return {text: responseText(r), error: responseError(r)};
+    const p = r.response.share;
+    return {text: JSON.stringify({id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, schema: p.schema, version: p.version, lessonId: p.lessonId, title: p.title, author: p.author, packSha256: p.packSha256, stepCount: p.stepCount, hintCount: p.hintCount, valid: p.valid, portable: p.portable, hintsRedacted: true, progressMutation: false, file: p.file, issues: p.issues || [], limitations: p.limitations || []}), error: false};
   }
   if (name === 'tutor_visual_evidence') {
     if (a.detail !== undefined && a.detail !== 'summary' && a.detail !== 'full') return {text: 'Invalid detail: choose summary or full.', error: true};

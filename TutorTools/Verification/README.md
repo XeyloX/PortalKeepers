@@ -207,3 +207,7 @@ EditMode TutorV120Regression covers synthetic FrameTrace metrics, two bounded SV
 ## v1.21.0 collaborative learning coverage
 
 EditMode TutorV121Regression covers consenting participant profiles, owner-only shared objective publication/completion, peer consent/unknown-peer rejection, viewer filtering/isolation, duplicate-title/withdrawn-consent conflicts, credential-like text/path bounds, atomic backup and LocalBridge collab.learning redaction. MCP tests verify 23 tools/21 resources including read-only tutor_collab_learning, approval-gated tutor_collab_action and live bounded report; standalone verification exercises the v1.21.0 archive.
+
+## v1.22.0 portable lesson sharing coverage
+
+EditMode TutorV122Regression verifies portable bundle export/checksum/integrity, tamper detection, redacted preview without hint text, unsafe author rejection, atomic local Library export path and read-only progress preservation. MCP tests verify 25 tools/22 resources including tutor_lesson_share_preview validation and approval-gated tutor_lesson_share_export; standalone verification exercises the v1.22.0 archive.
