@@ -181,3 +181,7 @@ independent vs AI-assisted explanation boundary, LocalBridge teaching.plan and
 structured evidence. MCP tests verify 16 tools, 15 resources, 5 prompts and
 offline/live tutor_teaching_plan behavior; fresh onboarding exercises a
 read-only diagnostic plan.
+
+## v1.16.0 integrated learning view coverage
+
+v1.16.0 adds EditMode coverage for the read-only tutor-learning-view-1 snapshot (objective, expected/actual, assessment boundaries, hidden-hint redaction and trust-key non-disclosure, safe highlight status, review summary, accessibility preferences, and no progress mutation). The dedicated MCP harness checks 17 tools, 16 resources including learning-ui, and live tutor_learning_view behavior; standalone verification continues to exercise packaged input/lifecycle/autonomy behavior.

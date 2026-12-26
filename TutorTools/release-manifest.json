@@ -139,6 +139,14 @@
       "sha256": "ca3f24e382668ede7aaf7071b9b18317fe0c4a31ce0d610b23b78b27afa58f04",
       "milestone": "Adaptive teaching intelligence",
       "commit": "9e9af8c016c0ba213ebe34d4b2f8e42cd2fd6d9f"
+    },
+    {
+      "version": "1.16.0",
+      "commit": "65b0e97f480117cb70aef03d19768d2a08d0ba8a",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.16.0.tgz",
+      "bytes": 186944,
+      "sha256": "87e1c9252164e6aa63506672e387e6e965239dd12e38c64de25083b6ef2d1ce8",
+      "milestone": "Interactive learning UI and accessibility"
     }
   ]
 }

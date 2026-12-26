@@ -127,10 +127,24 @@
       "id": "X05",
       "release": "v1.16.0",
       "title": "Interactive learning UI and highlighting",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorLearningPanel.cs tutor-learning-view-1 read-only integrated view: objective, live expected vs actual, implementation vs knowledge assessment/classification/boundary, redacted hint availability/revealed only, safe highlight target/kind/available/auto, review summary, redacted connection/automation summary, accessibility preferences; no progress mutation/hint disclosure/secret values",
+        "StudyWindow toolbar Compact/Large text/High contrast/RTL Label preferences, integrated summary and duplicate evidence helpbox suppression in compact mode; TutorHub SettingsSnapshot/settings window toggles + Reset UI layout; Lessons.Draw expected/actual lines; Review.Summary read-only counts/due/current metadata; LocalBridge learning.view + Response.learning + ReadOnly/CapabilityList",
+        "MCP v1.16.0 17 tools (read-only tutor_learning_view), 16 docs resources (learning-ui topic), 5 prompts; docs/tutor-learning-ui.md; package/README/UnityTutor/Verification/matrix docs"
+      ],
+      "verification": [
+        "EditMode 127/127 passed (TutorV116Regression view status/expected/actual/assessment/redacted hint/highlight flags/preferences/review summary/no trust key/progress unchanged)",
+        "Analyzer gate 18 UNT baseline, 0 new, 0 resolved; requirements audit 142/142 clean (132 verified, 7 awaiting acceptance, 3 external-blocked); release audit 18 private archives OK",
+        "MCP offline 14/14 (17 tools incl tutor_learning_view readOnly, 16 resources incl learning-ui, 5 prompts, 9 templates); client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP on sandbox PackageCache com.tutorstudy.editor@2c5e08f1300b 27/27: live tutor_learning_view status=needs-work objective=Build a checkpoint hintIncluded=false chars=16483, no trust key/hidden hint/project path leak; fresh onboarding live 10/10 (26,727 chars ~6,682 estimated tokens)",
+        "Standalone v1.16.0 archive 186,944 bytes SHA-256 87e1c9252164e6aa63506672e387e6e965239dd12e38c64de25083b6ef2d1ce8: no-input 2/2 (28.5s), input 12/12 (43.0s), PlayExit/Reload OK, autonomy OK, exit0",
+        "Sandbox upgraded v1.15.0->v1.16.0 via unity CLI close/open, PID28972 PackageCache com.tutorstudy.editor@2c5e08f1300b; trust/progress/editor/search hashes preserved; only Unity layout default-6000.dwlt rewritten; generated ProjectSettings noise restored"
+      ],
+      "remaining": "Internal local UI/MCP view verified; external independent AI-client/human accessibility and public-readiness acceptance remains A09/A10/UX10. Continue X06 v1.17.0 C# structural/semantic analysis."
     },
     {
       "id": "X06",

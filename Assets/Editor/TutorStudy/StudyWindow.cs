@@ -115,9 +115,12 @@ namespace TutorStudy
                 if(GUILayout.Button("Settings")) TutorSettingsWindow.Open();
                 if(GUILayout.Button("Refresh")) Repaint();
             }
+            TutorLearningPanel.DrawPreferences();
             lessons=GUILayout.Toolbar(lessons?0:1,new[]{"Guided Lessons","Spaced Review"})==0;
-            if(TutorHub.ShowEvidenceSummary)
-                EditorGUILayout.HelpBox("Primary learning view: lessons, objectives, progress and review together. Read-only diagnostics/evidence are available to a connected AI or Assistant; hints are revealed only when requested.", MessageType.None);
+            var learningView=TutorLearningPanel.Capture();
+            TutorLearningPanel.DrawSummary(learningView,lessons);
+            if(TutorHub.ShowEvidenceSummary && !TutorLearningPanel.CompactMode)
+                EditorGUILayout.HelpBox("Primary learning view: objectives, live expected/actual validation, progress, evidence boundaries and spaced review together. Hidden hints and trust secrets are never shown here.", MessageType.None);
             if(lessons) Lessons.Draw(); else Review.Draw();
         }
 

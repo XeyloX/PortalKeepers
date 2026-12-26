@@ -70,6 +70,10 @@ namespace TutorStudy
             return new[] {
                 "showEvidenceSummary=" + (ShowEvidenceSummary ? "true" : "false"),
                 "autoHighlight=" + (AutoHighlight ? "true" : "false"),
+                "compactMode=" + (TutorLearningPanel.CompactMode ? "true" : "false"),
+                "largeText=" + (TutorLearningPanel.LargeText ? "true" : "false"),
+                "highContrast=" + (TutorLearningPanel.HighContrast ? "true" : "false"),
+                "rightToLeft=" + (TutorLearningPanel.RightToLeft ? "true" : "false"),
                 "automaticHighlightRequiresTrust=true",
                 "onboardingComplete=" + (OnboardingComplete ? "true" : "false"),
                 "learnerProgressStorage=UserSettings",
@@ -208,12 +212,21 @@ namespace TutorStudy
             if(autoHighlight != TutorHub.AutoHighlight) TutorHub.AutoHighlight = autoHighlight;
             bool onboarding = EditorGUILayout.Toggle("Onboarding complete", TutorHub.OnboardingComplete);
             if(onboarding != TutorHub.OnboardingComplete) TutorHub.OnboardingComplete = onboarding;
+            bool compact = EditorGUILayout.Toggle("Compact learning header", TutorLearningPanel.CompactMode);
+            if(compact != TutorLearningPanel.CompactMode) TutorLearningPanel.CompactMode = compact;
+            bool large = EditorGUILayout.Toggle("Large learning text", TutorLearningPanel.LargeText);
+            if(large != TutorLearningPanel.LargeText) TutorLearningPanel.LargeText = large;
+            bool contrast = EditorGUILayout.Toggle("High contrast learning summary", TutorLearningPanel.HighContrast);
+            if(contrast != TutorLearningPanel.HighContrast) TutorLearningPanel.HighContrast = contrast;
+            bool rtl = EditorGUILayout.Toggle("Right-to-left learning summary labels", TutorLearningPanel.RightToLeft);
+            if(rtl != TutorLearningPanel.RightToLeft) TutorLearningPanel.RightToLeft = rtl;
             EditorGUILayout.HelpBox("Learner progress, review history and local trust are stored outside the package so upgrades preserve them. Trust secrets are never displayed.", MessageType.None);
             using(new EditorGUILayout.HorizontalScope())
             {
                 if(GUILayout.Button("Open AI Connection")) TutorConnectionWindow.Open();
                 if(GUILayout.Button("Guided Setup")) TutorOnboardingWindow.Open();
                 if(GUILayout.Button("Reset Onboarding")) { TutorHub.OnboardingComplete = false; Repaint(); }
+                if(GUILayout.Button("Reset UI layout")) { TutorLearningPanel.ResetUiPreferences(); Repaint(); }
             }
         }
     }

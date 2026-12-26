@@ -105,6 +105,34 @@ namespace TutorStudy
                 error=null;
             } catch(Exception e){error=e.Message;}
         }
+        public static string[] Summary()
+        {
+            if(cards==null && error==null) Reload();
+            if(!string.IsNullOrEmpty(error) || cards==null) return new[] {"review.decks=0", "review.status=error"};
+            var now=DateTime.UtcNow;
+            Card selected=null;
+            if(!string.IsNullOrEmpty(history.selected)) selected=cards.FirstOrDefault(c=>c.id==history.selected);
+            if(selected==null)
+                selected=cards.Where(c=>history.For(c).due<=now.Ticks)
+                    .OrderBy(c=>history.For(c).reviews==0?1:0).ThenBy(c=>history.For(c).due).FirstOrDefault();
+            int recalled=cards.Count(c=>history.For(c).streak>=2);
+            int solved=cards.Count(c=>history.For(c).reviews>0);
+            int demonstrations=cards.Sum(c=>history.For(c).demonstrations);
+            int due=cards.Count(c=>history.For(c).due<=now.Ticks);
+            long nextDue=cards.Min(c=>history.For(c).due);
+            return new[] {
+                "review.decks="+cards.Length,
+                "review.concepts="+cards.Select(c=>c.concept).Distinct().Count(),
+                "review.recalledTwice="+recalled,
+                "review.solved="+solved,
+                "review.dueNow="+due,
+                "review.demonstrations="+demonstrations,
+                "review.current="+(selected!=null?selected.concept:"none"),
+                "review.currentPrompt="+(selected!=null?selected.prompt:"none"),
+                "review.hintsRevealed="+(selected!=null?history.For(selected).hints:0),
+                "review.nextDueUtc="+new DateTime(nextDue,DateTimeKind.Utc).ToString("O")
+            };
+        }
         public static void Draw()
         {
             if(!string.IsNullOrEmpty(ProgressStore.Notice)) EditorGUILayout.HelpBox(ProgressStore.Notice,MessageType.Info);

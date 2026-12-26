@@ -401,6 +401,9 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 GUILayout.Space(8);
                 var result=Evaluate(step);
                 EditorGUILayout.HelpBox(result.detail,result.passed?MessageType.Info:MessageType.None);
+                var expectedActual=TutorLearningPanel.Describe(step,result);
+                GUILayout.Label(expectedActual[0],EditorStyles.wordWrappedLabel);
+                GUILayout.Label(expectedActual[1],EditorStyles.wordWrappedLabel);
                 TryAutoHighlight(pack,progress.index);
                 if(!string.IsNullOrEmpty(step.hint)){
                     if(progress.hint) GUILayout.Label(step.hint,EditorStyles.wordWrappedLabel);

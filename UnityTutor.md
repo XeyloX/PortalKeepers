@@ -1343,3 +1343,7 @@ tutor_teaching_plan, topic adaptive-teaching and prompt guide_next_teaching_step
 Existing lesson progress, trust, settings and archives remain untouched. Install
 com.tutorstudy.editor-1.15.0.tgz or upgrade from 1.14.0; private development
 release only, not public-ready.
+
+## Sharing Tutor Study 1.16.0
+
+Tutor Study 1.16.0 is the interactive learning UI development release. The primary Study window now includes an integrated read-only learning view with objective, expected-versus-actual validation, assessment boundaries, safe highlight status, review summary, redacted connection state and accessible Compact/Large text/High contrast/RTL preferences. MCP clients gain the read-only tutor_learning_view tool and learning-ui progressive topic. Existing lessons, progress, trust, archives v1.5.4-v1.15.0 and safeguards remain intact. Install com.tutorstudy.editor-1.16.0.tgz or upgrade from an earlier private archive. This is a private development release, not public-ready.

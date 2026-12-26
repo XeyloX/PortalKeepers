@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -38,15 +38,21 @@ const INSTRUCTIONS = [
   'Use tutor_teaching_plan for read-only adaptive guidance: choose mode (teaching/practice/diagnostic/review/implement) and assistanceLevel 0-5; it returns one next step, alternatives and redacted support without revealing hidden hints or advancing progress. Never infer mastery from tests alone.',
   'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration). Use tutor_connectivity for multi-editor/client discovery and tutor_client_setup for guided config plans, validation and opted-in backup/rollback.',
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
+  'Use tutor_learning_view for the read-only integrated Study window state and tutor_teaching_plan for bounded next-step guidance without exposing hidden hints.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'adaptive-teaching': {
     title: 'Adaptive teaching intelligence and assistance levels',
     summary: 'Read-only tutor_teaching_plan chooses one next step for teaching/practice/diagnostic/review/implement modes with assistanceLevel 0-5 strictly enforced, redacted hint strategy, alternatives, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge separation. Never reveals hidden hint text or advances progress.',
     full: ['Call tutor_teaching_plan with optional lesson, index, mode (teaching, practice, diagnostic, review or implement), assistanceLevel 0-5 and optional independent flag and prior attempt notes (history max 8, 120 chars each). Inputs are validated; invalid modes/levels fail.', 'Levels: 0 Socratic objective-only, 1 concept cue, 2 targeted nudge, 3 scaffold/checkpoint guidance, 4 guided comparison, 5 verbal walkthrough allowed. Higher levels never disclose raw hidden hint text: hint.rawHintDisclosed is false and hint.redacted is true; only the learner-facing hint control shows revealed hints.', 'The plan always returns oneNextStep, alternatives (up to 3), progressiveSupport up to the selected level, partialObjective and learnerControlledAdvancement=true. automaticProgressMutation and automaticAdvance are false; the tool never advances lessons.', 'Guidance is adaptive from prior failed attempts/observed failures/recurring mistakes and prerequisite status, recommending practice difficulty and a project-aware generic exercise. Report each fact as observed or reported, not proof of mastery.', 'assessmentBoundary separates implementation evidence from learner knowledge; classification distinguishes prerequisite gaps, diagnostic-only observation, knowledge evidence required, implementation practice needed or complete awaiting independent review. explanationBoundary separates independent practice from AI-assisted practice.', 'Read-only and privacy-safe: no trust keys, hidden hints, raw history echo beyond bounded facts, or project absolute paths. Use with tutor_context/tutor_lesson_info and ask the learner before any approved=true action.'].join('\n')
+  },
+  'learning-ui': {
+    title: 'Integrated interactive learning view',
+    summary: 'Read-only tutor_learning_view returns the primary Tutor Study UI state: objective, live expected vs actual, implementation vs knowledge assessment, redacted hint availability, safe highlight target, review summary, connection/automation flags and accessibility preferences. Never advances progress, changes selection or leaks hidden hints/secrets.',
+    full: ['Call tutor_learning_view when explaining what the learner sees in the primary Study window or when resuming after UI/context changes. It returns schema tutor-learning-view-1 and is strictly read-only: readOnly=true, progressMutation=false, hintTextIncluded=false, rawHintDisclosed=false.', 'Fields include objective, kind, target, status (verified, verified-hint-available, needs-work, blocked, complete or unavailable), expected and actual live values, classification, assessment status, implementation and knowledge states, prerequisite, boundary, highlightAvailable/Kind/Target/Auto, reviewSummary, connectionSummary (redacted) and preferences.', 'Highlight guidance is safe and non-destructive: only the verified current target is eligible, automatic PingObject requires local trust, evidence-guidance and auto-highlight preferences in Edit mode; it never changes selection or advances progress and does not modify shared collaboration state.', 'Accessibility preferences (Compact mode, Large text, High contrast, RTL labels) are reflected in the view and editable only in Tutor Study Settings/StudyWindow toolbar. Hidden hint text and trust keys are never disclosed.', 'Use with tutor_teaching_plan, tutor_context and tutor_lesson_info; ask the learner before any approved=true action. A blocked step should be addressed by completing its prerequisite first.'].join('\n')
   },
   environment: {
     title: 'Environment, dependency and self-service diagnostics',
@@ -361,6 +367,7 @@ function compactResponse(obj, originalChars) {
       prereqCount: (e.prerequisites || []).length, blockedCount: (e.blockedDependents || []).length, followUpCount: (e.followUpChecks || []).length, logCount: (e.logs || []).length};
   }
   if (obj.checks) pick.checks = obj.checks.slice(0, 16);
+  if (obj.learning && typeof obj.learning === 'object') { const v = obj.learning; pick.learning = {schema: v.schema, version: v.version, generatedUtc: v.generatedUtc, objective: v.objective, status: v.status, expected: v.expected, actual: v.actual, implementation: v.implementation, knowledge: v.knowledge, classification: v.classification, hintAvailable: v.hintAvailable, hintRevealed: v.hintRevealed, hintTextIncluded: false, rawHintDisclosed: false, highlightAvailable: v.highlightAvailable, highlightAuto: v.highlightAuto, highlightTarget: v.highlightTarget, compact: v.compact, largeText: v.largeText, highContrast: v.highContrast, rightToLeft: v.rightToLeft, readOnly: v.readOnly, progressMutation: v.progressMutation, reviewSummary: v.reviewSummary, connectionSummary: v.connectionSummary, limitations: v.limitations, itemCount: (v.items || []).length}; }
   if (obj.environment && typeof obj.environment === 'object') { const v = obj.environment; pick.environment = {schema: v.schema, packageVersion: v.packageVersion, packageSource: v.packageSource, packageResolved: v.packageResolved, packageResolvedPath: v.packageResolvedPath, nodeFound: v.nodeFound, nodeVersion: v.nodeVersion, nodeVersionSupported: v.nodeVersionSupported, mcpScriptPath: v.mcpScriptPath, mcpScriptExists: v.mcpScriptExists, bridgeFresh: v.bridgeFresh, bridgeVersion: v.bridgeVersion, trustConfigured: v.trustConfigured, readsEnabled: v.readsEnabled, actionsEnabled: v.actionsEnabled, checks: (v.checks || []).slice(0, 12), nextSteps: (v.nextSteps || []).slice(0, 8), limitations: (v.limitations || []).slice(0, 8), dependencies: (v.dependencies || []).slice(0, 12)}; }
   return pick;
 }
@@ -441,6 +448,10 @@ const TOOLS = [
   {
     name: 'tutor_teaching_plan', description: 'Read-only adaptive teaching guidance: validates mode (teaching/practice/diagnostic/review/implement) and assistanceLevel 0-5, returns one next step, alternatives, redacted support plan, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge boundaries. Never reveals raw hidden hints or advances progress.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {lesson: {type: 'string', description: 'Optional lesson id; defaults to current lesson.'}, index: {type: 'integer', minimum: 0, description: 'Optional step index; defaults to current progress index.'}, mode: {type: 'string', enum: ['teaching', 'practice', 'diagnostic', 'review', 'implement'], default: 'teaching'}, assistanceLevel: {type: 'integer', minimum: 0, maximum: 5, default: 2}, independent: {type: 'boolean', default: false}, history: {type: 'array', items: {type: 'string', maxLength: 120}, maxItems: 8, description: 'Optional prior attempt/mistake notes reported by the learner.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_learning_view', description: 'Read-only integrated Tutor Study learning view: current objective, live expected vs actual, implementation-vs-knowledge assessment, redacted hint availability, safe highlight target, review summary, redacted connection/automation state and accessibility preferences. Never advances progress, changes selection or discloses hidden hints/trust keys. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {project: {type: 'string'}}, additionalProperties: false}
   },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -550,6 +561,7 @@ function contextToolResult(result, args, project) {
 async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
+  if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
   if (name === 'tutor_teaching_plan') {
     const mode = String(a.mode || 'teaching'); if (!['teaching', 'practice', 'diagnostic', 'review', 'implement'].includes(mode)) throw new Error('mode must be teaching, practice, diagnostic, review or implement');
     const level = a.assistanceLevel === undefined ? 2 : Number(a.assistanceLevel); if (!Number.isInteger(level) || level < 0 || level > 5) throw new Error('assistanceLevel must be an integer 0-5');
