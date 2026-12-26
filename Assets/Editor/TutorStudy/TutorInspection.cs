@@ -23,6 +23,7 @@ namespace TutorStudy
             public string[] capabilities, items, limitations, blockedDependents;
             public EvidenceItem[] evidence;
             public TutorPerformanceInspection.Report performance;
+            public TutorEditorInspection.Report editorDetails;
         }
         public const int MaxAdapters = 32, MaxEvidence = 200, MaxItems = 400, MaxLimitations = 64;
 
@@ -75,6 +76,7 @@ namespace TutorStudy
             var evidence = new List<EvidenceItem>();
             var limits = new List<string>();
             TutorPerformanceInspection.Report performance = null;
+            TutorEditorInspection.Report editorDetails = null;
             try
             {
                 bool all = scope == "inspect.all";
@@ -83,7 +85,7 @@ namespace TutorStudy
                 if(scope == "inspect.camera" || all) CameraProbe(items, evidence, limits);
                 if(scope == "inspect.settings" || all) SettingsProbe(items, evidence, limits, scope == "inspect.settings");
                 if(scope == "inspect.performance" || all) performance = PerformanceProbe(items, evidence, limits);
-                if(scope == "inspect.editor" || all) EditorProbe(items, evidence);
+                if(scope == "inspect.editor" || all) editorDetails = EditorProbe(items, evidence);
                 if(scope == "inspect.assets" || all) AssetProbe(items, evidence, limits);
                 if(scope == "inspect.subsystems" || all) SubsystemProbe(items, evidence, limits);
                 if(scope == "inspect.collaboration" || all) CollaborationProbe(items, evidence, limits);
@@ -99,6 +101,7 @@ namespace TutorStudy
             report.limitations = limits.Take(MaxLimitations).ToArray();
             report.blockedDependents = new string[0];
             report.performance = performance;
+            report.editorDetails = editorDetails;
             return report;
         }
 
@@ -420,10 +423,12 @@ namespace TutorStudy
             return report;
         }
 
-        private static void EditorProbe(List<string> items, List<EvidenceItem> evidence)
+        private static TutorEditorInspection.Report EditorProbe(List<string> items, List<EvidenceItem> evidence)
         {
             EnsureHooks();
             Scene scene = SceneManager.GetActiveScene();
+            var details = TutorEditorInspection.Capture();
+            foreach(var line in TutorEditorInspection.Describe(details)) items.Add(line);
             items.Add("editor.state=" + TutorAutomation.EditorState());
             items.Add("editor.isPlaying=" + EditorApplication.isPlaying);
             items.Add("editor.isPaused=" + EditorApplication.isPaused);
@@ -431,25 +436,7 @@ namespace TutorStudy
             items.Add("scene.name=" + (scene.IsValid() ? scene.name : "none"));
             items.Add("scene.path=" + (scene.IsValid() ? scene.path : ""));
             items.Add("scene.dirty=" + (scene.IsValid() && scene.isDirty));
-            int rootCount = 0, totalObjects = 0;
-            bool truncated = false;
-            if(scene.IsValid())
-            {
-                var stack = new Stack<Transform>();
-                foreach(var root in scene.GetRootGameObjects())
-                {
-                    if(root != null) stack.Push(root.transform);
-                }
-                while(stack.Count > 0)
-                {
-                    var t = stack.Pop();
-                    totalObjects++;
-                    if(totalObjects == 1) rootCount = scene.rootCount;
-                    if(totalObjects >= 500) { truncated = true; break; }
-                    for(int i = 0; i < t.childCount; i++) stack.Push(t.GetChild(i));
-                }
-            }
-            items.Add("scene.hierarchyObjects=" + totalObjects + (truncated ? "+" : ""));
+            items.Add("scene.hierarchyObjects=" + details.hierarchyCount + (details.hierarchyTruncated ? "+" : ""));
             items.Add("scene.selection=" + (Selection.activeGameObject != null ? Selection.activeGameObject.name : "none"));
             items.Add("scene.selectionCount=" + Selection.objects.Length);
             items.Add("console.log=" + LogCounts["log"]);
@@ -457,8 +444,10 @@ namespace TutorStudy
             items.Add("console.error=" + LogCounts["error"]);
             items.Add("console.exception=" + LogCounts["exception"]);
             items.Add("console.lastLevel=" + lastLogLevel);
-            if(truncated) items.Add("scene.traversal=truncated at 500 objects");
+            if(details.hierarchyTruncated) items.Add("scene.traversal=truncated at " + details.hierarchyLimit + " objects");
             AddEvidence(evidence, "editor", "EditorState", "play/compile/import and scene state observed", TutorAutomation.EditorState() + ";dirty=" + (scene.IsValid() && scene.isDirty), "read-only", "", "observed", "No scene save, reload or object creation is performed by inspection.", "UnityEditor");
+            AddEvidence(evidence, "editor", "EditorDiagnostics", "structured editor diagnostics captured", "hierarchy=" + details.hierarchyCount + ";missingScripts=" + details.missingScriptCount + ";brokenRefs=" + details.brokenReferenceCount + ";consoleRing=" + details.console.Length + ";prefabs=" + details.prefabInstanceCount + ";assets=" + details.assets.Length, "bounded tutor-editor-inspection-1", "items", details.hierarchyTruncated ? "partial" : "observed", "Read-only bounded snapshot of Console, compilation state, Game/Scene view, hierarchy, script/reference issues, property samples, undo/dirty state, assets/import settings/dependencies and prefab overrides.", "TutorEditorInspection");
+            return details;
         }
 
         private static void AssetProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)

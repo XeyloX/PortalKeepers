@@ -96,3 +96,13 @@ metrics, rolling sample-ring cap, baseline comparison, structured evidence,
 performance threshold assertions and unsupported-metric failures. Standalone
 verification continues to cover no-input, input/lifecycle/autonomy behavior on
 the packaged archive.
+
+
+## v1.6.5 Editor diagnostics coverage
+
+v1.6.5 adds EditMode coverage for tutor-editor-inspection-1: bounded console,
+compilation state, Game/Scene views, selection, bounded hierarchy, missing
+scripts/references, property snapshots, undo/dirty state, asset metadata and
+dependencies, prefab overrides/status, and structured EditorDiagnostics
+evidence. The verifier header continues to derive the package version from the
+tested archive.

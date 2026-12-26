@@ -1242,3 +1242,15 @@ and performance threshold runtime assertions. Existing archives remain
 available. Install com.tutorstudy.editor-1.6.4.tgz or upgrade from 1.6.3.
 This is a private development milestone; final v2.0 stabilization remains in
 progress.
+
+
+## Sharing Tutor Study 1.6.5
+
+Tutor Study 1.6.5 is the incremental Unity-wide Editor diagnostics release.
+It adds the bounded tutor-editor-inspection-1 report for console, compilation,
+Game/Scene view, selection, hierarchy, missing scripts and broken references,
+serialized-vs-runtime properties, undo/dirty state, asset metadata/dependencies
+and prefab overrides through inspect.editor. Reports are read-only snapshots
+with fixed bounds and explicit partial limitations. Install
+com.tutorstudy.editor-1.6.5.tgz or upgrade from 1.6.4; existing lesson progress
+and prior archives are preserved. This remains a private development release.

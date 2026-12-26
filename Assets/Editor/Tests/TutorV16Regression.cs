@@ -413,4 +413,51 @@ public sealed class TutorV16Regression
             Assert.IsFalse(nonNumeric.passed);
         }
 
+        [Test]
+        public void EditorInspectionReportsReadOnlyConsoleHierarchyViewsUndoAssetsAndPrefabs()
+        {
+            bool dirtyBefore = UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty;
+            var selectedBefore = UnityEditor.Selection.activeObject;
+            var response = LocalBridge.Inspect(new LocalBridge.Request {id = "v165-editor", action = "inspect.editor"});
+            Assert.AreEqual("OK", response.status, response.detail);
+            var r = response.inspection != null ? response.inspection.editorDetails : null;
+            Assert.IsNotNull(r, "inspect.editor must return structured tutor-editor-inspection-1 details.");
+            Assert.AreEqual("tutor-editor-inspection-1", r.schema);
+            Assert.AreEqual(LocalBridge.Version, r.version);
+            Assert.IsTrue(r.bounded, "Editor diagnostics must declare bounded collection.");
+            Assert.GreaterOrEqual(r.bounds.Length, 8);
+            Assert.Greater(r.hierarchyCount, 0);
+            Assert.AreEqual(r.hierarchyCount, r.hierarchy.Length);
+            Assert.LessOrEqual(r.hierarchyCount, TutorEditorInspection.MaxHierarchy);
+            Assert.AreEqual(TutorEditorInspection.MaxHierarchy, r.hierarchyLimit);
+            Assert.IsNotNull(r.console);
+            Assert.LessOrEqual(r.console.Length, TutorEditorInspection.MaxConsole);
+            Assert.IsNotNull(r.gameView);
+            Assert.IsNotNull(r.sceneView);
+            Assert.IsNotNull(r.selection);
+            Assert.IsNotNull(r.undo);
+            Assert.IsNotNull(r.assets);
+            Assert.LessOrEqual(r.assets.Length, TutorEditorInspection.MaxAssets);
+            Assert.IsNotNull(r.prefabInstances);
+            Assert.LessOrEqual(r.prefabInstances.Length, TutorEditorInspection.MaxPrefabInstances);
+            Assert.IsNotNull(r.properties);
+            Assert.LessOrEqual(r.properties.Length, TutorEditorInspection.MaxProperties);
+            Assert.AreEqual("idle", r.lastCompilationState == "compiling" && !r.compiling ? "bad" : "idle");
+            Assert.LessOrEqual(r.missingScriptObjects.Length, TutorEditorInspection.MaxScriptIssues);
+            Assert.LessOrEqual(r.brokenReferenceObjects.Length, TutorEditorInspection.MaxReferenceIssues);
+            var text = string.Join("\n", response.inspection.items);
+            StringAssert.Contains("editor.details.schema=tutor-editor-inspection-1", text);
+            StringAssert.Contains("editor.hierarchy.count=", text);
+            StringAssert.Contains("editor.gameView.available=", text);
+            StringAssert.Contains("editor.sceneView.available=", text);
+            StringAssert.Contains("editor.undo.dirty=", text);
+            StringAssert.Contains("editor.assets.sampled=", text);
+            StringAssert.Contains("editor.prefabs.instances=", text);
+            Assert.IsTrue(response.inspection.evidence.Any(e => e.subject == "EditorDiagnostics"));
+            Assert.AreEqual(dirtyBefore, UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty, "Inspection must not dirty the scene.");
+            Assert.AreSame(selectedBefore, UnityEditor.Selection.activeObject, "Inspection must not alter selection.");
+            var described = TutorEditorInspection.Describe(r);
+            StringAssert.Contains("editor.details.schema=tutor-editor-inspection-1", string.Join("\n", described));
+        }
+
 }
