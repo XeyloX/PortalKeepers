@@ -299,6 +299,14 @@
       "bytes": 395295,
       "sha256": "ca124441cc8f09a57ad367ce5587f24a94bd00127a94e338cd152f15d4d17760",
       "milestone": "Context expectations, attempt continuity, compiler provenance and per-client trust"
+    },
+    {
+      "version": "1.36.0",
+      "commit": "71dd11cbe0e8d711358df78aa63721aabb28f491",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.36.0.tgz",
+      "bytes": 438845,
+      "sha256": "32e57417bd251372dc7c0f0de27197e6fb4020e82c771ef49fff278789504f60",
+      "milestone": "Accessible UI controls and explicitly approved bounded Game view capture"
     }
   ]
 }

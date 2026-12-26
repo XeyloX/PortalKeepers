@@ -2075,17 +2075,17 @@
     }
   ],
   "release": {
-    "version": "1.35.0",
-    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.35.0.tgz",
-    "bytes": 395295,
-    "sha256": "ca124441cc8f09a57ad367ce5587f24a94bd00127a94e338cd152f15d4d17760",
-    "editMode": "194/194",
+    "version": "1.36.0",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.36.0.tgz",
+    "bytes": 438845,
+    "sha256": "32e57417bd251372dc7c0f0de27197e6fb4020e82c771ef49fff278789504f60",
+    "editMode": "204/204",
     "analyzer": "18 baseline UNT/0 new",
-    "mcpOffline": "19/19",
-    "mcpLive": "pending: sandbox Missing Signature modal blocker",
-    "standalone": "19/19",
+    "mcpOffline": "21/21",
+    "mcpLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
+    "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK (headless; focused Game view live capture pixels deferred)",
     "distributionOffline": "5/5",
-    "distributionLive": "pending: sandbox Missing Signature modal blocker"
+    "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests"
   },
   "releaseHistory": [
     {
@@ -2166,6 +2166,22 @@
       "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
       "sandboxPid": 31108,
       "trustState": "backup taken; legacy migration/live pending modal blocker"
+    },
+    {
+      "version": "1.36.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.36.0.tgz",
+      "bytes": 438845,
+      "sha256": "32e57417bd251372dc7c0f0de27197e6fb4020e82c771ef49fff278789504f60",
+      "editMode": "204/204",
+      "analyzer": "18 baseline UNT/0 new",
+      "mcpOffline": "21/21",
+      "mcpLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
+      "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK (headless; focused Game view live capture pixels deferred)",
+      "distributionOffline": "5/5",
+      "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
+      "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
+      "sandboxPid": 31108,
+      "trustState": "legacy trust unchanged; backup preserved; migration/live tests deferred pending explicit user approval"
     }
   ]
 }
