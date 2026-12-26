@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -42,7 +42,7 @@ const DOCS = {
   },
   quickstart: {
     title: 'Quickstart for an AI tutor',
-    summary: '1) tutor_status  2) tutor_guide quickstart  3) tutor_lesson_info catalog  4) tutor_lesson_info current/assessment  5) tutor_inspect input|camera|editor as relevant  6) propose one small next step and ask before approved actions.',
+    summary: '1) tutor_status  2) tutor_guide quickstart  3) tutor_lesson_info catalog  4) tutor_lesson_info current/assessment  5) tutor_inspect input|camera|editor as relevant  6) propose one small next step and ask before state changes; use approved=true only after explicit learner approval.',
     full: ['Call tutor_status and report whether an Editor is live, its version/state and whether reads/actions/trust are configured.', 'Call tutor_guide with topic=quickstart depth=summary; avoid dumping full documentation unless asked.', 'List lessons with tutor_lesson_info operation=catalog; inspect the current lesson with operation=current and operation=assessment.', 'Before judging a step, call tutor_inspect for relevant diagnostics (for example input, camera, performance, editor, assets, subsystems). Cite actual values and evidence timestamps.', 'Run tutor_runtime_assert only while Unity is in Play Mode; checks are read-only and return structured checks/evidence.', 'Ask the learner to perform one small step. Use approved=true only after the learner explicitly approves a state-changing tool call such as lesson.select or task.begin.', 'Never reveal a hidden hint unless the learner explicitly asks or it is already revealed through window state. Never claim success without tool evidence.'].join('\n')
   },
   teaching: {
@@ -113,7 +113,7 @@ if (flag('print-config')) {
   catch (e) { console.error(e.message); process.exit(1); }
 }
 
-function clip(text, limit) { const s = String(text ?? ''); return s.length <= limit ? s : s.slice(0, limit) + '\n[tutor-mcp truncated at ' + limit + ' chars; narrow the request or use a summary]'; }
+function clip(text, limit) { const s = String(text ?? ''); if (s.length <= limit) return s; const note = '\n[tutor-mcp truncated at ' + limit + ' chars; narrow the request or use a summary]'; return s.slice(0, Math.max(0, limit - note.length)) + note; }
 function makeId() { return crypto.randomBytes(16).toString('hex'); }
 function runBridge(argv) {
   if (!fs.existsSync(bridgePath)) return {exitCode: 2, stdout: '', stderr: 'bridge.mjs not found beside tutor-mcp.mjs'};
@@ -132,9 +132,59 @@ function sendBridge(payload, project) {
   const r = runBridge(a); const data = parseJson(r.stdout);
   return {exitCode: r.exitCode, response: data, stderr: r.stderr};
 }
+function compactResponse(obj, originalChars) {
+  const pick = {};
+  for (const k of ['id','status','detail','unity','tutorVersion','projectPath','protocolVersion','errorCode','state','playing','dirty','busy','supported','readsEnabled','actionsEnabled','trusted','retryable'])
+    if (obj[k] !== undefined) pick[k] = obj[k];
+  pick.compacted = true;
+  pick.originalChars = originalChars;
+  pick.note = 'Response exceeded the MCP result bound; this is a valid-JSON bounded summary. Re-run a narrower scope or use tutor_guide summaries.';
+  if (Array.isArray(obj.items)) { pick.itemCount = obj.items.length; pick.items = obj.items.slice(0, 120); }
+  if (Array.isArray(obj.capabilities)) pick.capabilities = obj.capabilities.slice(0, 64);
+  if (obj.inspection && typeof obj.inspection === 'object') {
+    const i = obj.inspection;
+    pick.inspection = {schema: i.schema, version: i.version, scope: i.scope, editorState: i.editorState,
+      capabilities: i.capabilities, limitations: (i.limitations || []).slice(0, 24), blockedDependents: (i.blockedDependents || []).slice(0, 24),
+      itemCount: (i.items || []).length, evidenceCount: (i.evidence || []).length,
+      items: (i.items || []).slice(0, 120), evidence: (i.evidence || []).slice(0, 48)};
+    if (i.performance) pick.inspection.performanceSummary = {schema: i.performance.schema, fps: i.performance.fps, frame: i.performance.frame, managedBytes: i.performance.managedBytes, sampleCount: i.performance.sampleCount, comparison: i.performance.comparison};
+    if (i.editorDetails) pick.inspection.editorSummary = {schema: i.editorDetails.schema, hierarchyCount: i.editorDetails.hierarchyCount, hierarchyTruncated: i.editorDetails.hierarchyTruncated, missingScriptCount: i.editorDetails.missingScriptCount, brokenReferenceCount: i.editorDetails.brokenReferenceCount};
+    if (i.subsystems) pick.inspection.subsystemSummary = {schema: i.subsystems.schema, adapters: (i.subsystems.adapters || []).map(a => ({name: a.name, status: a.status, objectCount: a.objectCount, summary: a.summary}))};
+  }
+  if (obj.evidence && typeof obj.evidence === 'object' && !Array.isArray(obj.evidence)) {
+    const e = obj.evidence;
+    pick.evidence = {schema: e.schema, action: e.action, status: e.status, bounded: e.bounded, summary: e.summary,
+      bounds: e.bounds, categories: e.categories, values: (e.values || []).slice(0, 16), observations: (e.observations || []).slice(0, 16),
+      explanations: (e.explanations || []).slice(0, 16), hypotheses: (e.hypotheses || []).slice(0, 16),
+      prereqCount: (e.prerequisites || []).length, blockedCount: (e.blockedDependents || []).length, followUpCount: (e.followUpChecks || []).length, logCount: (e.logs || []).length};
+  }
+  if (obj.checks) pick.checks = obj.checks.slice(0, 16);
+  return pick;
+}
 function responseText(result) {
   if (!result.response) return 'Bridge returned no JSON response. ' + (result.stderr || '').trim() + '\n' + (result.exitCode === 0 ? '' : 'Check Unity Editor connection with tutor_status.');
-  return JSON.stringify(result.response);
+  const full = JSON.stringify(result.response);
+  if (full.length <= MAX_RESULT) return full;
+  try {
+    const compact = compactResponse(result.response, full.length);
+    let text = JSON.stringify(compact);
+    for (let i = 0; text.length > MAX_RESULT && i < 20; i++) {
+      const target = compact.inspection || compact;
+      if (Array.isArray(target.items) && target.items.length > 1) target.items = target.items.slice(0, Math.max(1, Math.floor(target.items.length / 2)));
+      else if (Array.isArray(target.evidence) && target.evidence.length > 1) target.evidence = target.evidence.slice(0, Math.max(1, Math.floor(target.evidence.length / 2)));
+      else if (Array.isArray(compact.checks) && compact.checks.length > 1) compact.checks = compact.checks.slice(0, Math.max(1, Math.floor(compact.checks.length / 2)));
+      else if (target.performanceSummary) delete target.performanceSummary;
+      else if (target.editorSummary) delete target.editorSummary;
+      else if (target.subsystemSummary) delete target.subsystemSummary;
+      else if (compact.evidence) delete compact.evidence;
+      else if (compact.capabilities) delete compact.capabilities;
+      else if (Array.isArray(target.items) && target.items.length) target.items = [];
+      else break;
+      text = JSON.stringify(compact);
+    }
+    if (text.length <= MAX_RESULT) return text;
+  } catch {}
+  return clip(full, MAX_RESULT);
 }
 function responseError(result) {
   if (!result.response) return true;
@@ -217,7 +267,8 @@ async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_status') {
     const st = bridgeStatus(project);
-    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized}, bridge: st, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}, null, 2), error: false};
+    const mem = process.memoryUsage(); const cpu = process.cpuUsage();
+    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized, requests: state.requests, memory: {rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, externalBytes: mem.external}, cpu: {userMs: Math.round(cpu.user / 1000), systemMs: Math.round(cpu.system / 1000)}}, bridge: st, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}, null, 2), error: false};
   }
   if (name === 'tutor_guide') {
     const topic = String(a.topic || 'quickstart'); if (!DOCS[topic]) throw new Error('Unknown topic. Choose: ' + TOPICS.join(', '));

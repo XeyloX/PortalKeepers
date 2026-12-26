@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.10.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.11.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.10.0
+add('README.md',`# Tutor Study 1.11.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.10.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.11.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.10.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.11.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.10.0 in my local Unity project at
+    You are helping me use Tutor Study 1.11.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -896,7 +896,9 @@ Initialize returns discoverable onboarding and teaching instructions. Eleven
 tools are exposed: tutor_status, tutor_guide, tutor_inspect, tutor_lesson_info,
 tutor_window_state, tutor_runtime_assert, tutor_window_control,
 tutor_lesson_action, tutor_temp_lesson, tutor_deferred_issue and tutor_task.
-Read-only tools are annotated accordingly and first. State-changing tools
+Read-only tools are annotated accordingly and first. Oversized inspection
+responses are compacted into valid JSON summaries under the 24000-character
+result bound rather than cutting JSON mid-value. State-changing tools
 require explicit learner approved=true, remain bounded by the local bridge
 permissions, trust, task scopes, collaboration guard and authorization rules,
 and never accept raw project mutation actions. Trust keys are read only by the
@@ -928,6 +930,22 @@ task tools require explicit approval and preserve existing bridge safeguards.
 Fresh-conversation independent acceptance and live AI client interoperability
 remain documented acceptance items; the included protocol harness exercises
 the standard stdio contract and live bridge.
+
+## Audit, benchmarks, auto-highlight and onboarding path fixes (1.11.0)
+
+Tutor Study 1.11.0 is a private hardening release. Guided first-run setup now
+shows the resolved full path to the packaged \`Tools/tutor-mcp.mjs\` helper, and
+Settings adds an opt-out for automatic read-only lesson target highlighting.
+Auto-highlight runs only in trusted, authorized Edit mode, pings one unique
+objective-like target without changing selection and deduplicates per step,
+target and developer scope.
+
+Added \`TutorTools/requirements-audit.mjs\`, \`TutorTools/benchmark.mjs\` and
+security/release audit procedures plus measured MCP/context bounds in
+\`docs/tutor-benchmarks.md\` and JSON results. The MCP status tool reports its
+own bounded process memory and CPU counters for overhead measurement. Existing
+safeguards, archives and learner data stay in place; independent external
+acceptance remains required before any public release.
 
 This is an incremental private development release. Later milestones cover
 remaining distribution, final acceptance and public-readiness requirements.

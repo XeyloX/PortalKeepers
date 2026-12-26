@@ -129,6 +129,33 @@ namespace TutorStudy
                 .Where(t=>name.Contains("/")?AnimationUtility.CalculateTransformPath(t,null)==name:t.name==name)
                 .Select(t=>t.gameObject).ToArray();
         }
+        private static string autoHighlightKey;
+        public static void ResetAutoHighlight() { autoHighlightKey=null; }
+        public static bool TryAutoHighlight(Pack pack, int index)
+        {
+            if(pack==null || index<0 || index>=pack.steps.Length) return false;
+            if(EditorApplication.isPlayingOrWillChangePlaymode || !TutorHub.TrustedHighlightAllowed)
+            {
+                autoHighlightKey=null;
+                return false;
+            }
+            var step=pack.steps[index];
+            if(step==null) return false;
+            UnityEngine.Object target=null;
+            if(new[]{"asset","folder","scriptAsset","inputAction","inputBinding","inputComposite"}.Contains(step.kind))
+                target=AssetDatabase.LoadMainAssetAtPath(step.target);
+            else if(!new[]{"saved","package","inputSystem","sceneOpen","reviewCheckpoint"}.Contains(step.kind))
+            {
+                var objects=Matches(step.target);
+                if(objects.Length==1) target=objects[0];
+            }
+            if(target==null) return false;
+            string key=ActiveDeveloper+"|"+pack.id+"|"+index+"|"+step.kind+"|"+step.target+"|"+target.GetInstanceID();
+            if(key==autoHighlightKey) return false;
+            autoHighlightKey=key;
+            EditorGUIUtility.PingObject(target);
+            return true;
+        }
         public static Func<Step,Check> OptionalInputCheck;
         public static Check Evaluate(Step s)
         {
@@ -260,6 +287,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(ActiveDeveloper==id && activeFile==target) return;
             ActiveDeveloper=id; activeFile=target;
             temporary=null; packs=null; book=null; problem=null;
+            autoHighlightKey=null;
             Reload();
         }
         public static Pack FindPack(string id)
@@ -373,6 +401,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 GUILayout.Space(8);
                 var result=Evaluate(step);
                 EditorGUILayout.HelpBox(result.detail,result.passed?MessageType.Info:MessageType.None);
+                TryAutoHighlight(pack,progress.index);
                 if(!string.IsNullOrEmpty(step.hint)){
                     if(progress.hint) GUILayout.Label(step.hint,EditorStyles.wordWrappedLabel);
                     else if(GUILayout.Button("Hint")){progress.hint=true;Save();}

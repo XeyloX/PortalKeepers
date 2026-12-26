@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
@@ -19,6 +20,7 @@ namespace TutorStudy
             "Tools/Unity Tutor/Advanced Tools"};
         private const string EvidencePref = "TutorStudy.Settings.ShowEvidenceSummary";
         private const string OnboardingPref = "TutorStudy.Settings.OnboardingComplete";
+        private const string AutoHighlightPref = "TutorStudy.Settings.AutoHighlight";
 
         public static bool ShowEvidenceSummary
         {
@@ -30,6 +32,12 @@ namespace TutorStudy
             get { return EditorPrefs.GetBool(OnboardingPref, false); }
             set { EditorPrefs.SetBool(OnboardingPref, value); }
         }
+        public static bool AutoHighlight
+        {
+            get { return EditorPrefs.GetBool(AutoHighlightPref, true); }
+            set { EditorPrefs.SetBool(AutoHighlightPref, value); }
+        }
+        public static bool TrustedHighlightAllowed => TutorAutomation.TrustConfigured && ShowEvidenceSummary && AutoHighlight;
 
         public static string[] ConnectionSnapshot()
         {
@@ -61,6 +69,8 @@ namespace TutorStudy
         {
             return new[] {
                 "showEvidenceSummary=" + (ShowEvidenceSummary ? "true" : "false"),
+                "autoHighlight=" + (AutoHighlight ? "true" : "false"),
+                "automaticHighlightRequiresTrust=true",
                 "onboardingComplete=" + (OnboardingComplete ? "true" : "false"),
                 "learnerProgressStorage=UserSettings",
                 "trustStorage=UserSettings/TutorStudy/trust.json",
@@ -68,13 +78,32 @@ namespace TutorStudy
             };
         }
 
+        private static string McpServerScript()
+        {
+            try
+            {
+                var info = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(TutorHub).Assembly);
+                if(info != null && !string.IsNullOrEmpty(info.resolvedPath))
+                {
+                    string packaged = Path.Combine(info.resolvedPath, "Tools", "tutor-mcp.mjs");
+                    if(File.Exists(packaged)) return Path.GetFullPath(packaged);
+                }
+            }
+            catch { }
+            string project = LocalBridge.ProjectPath;
+            string source = Path.Combine(project, "TutorTools", "tutor-mcp.mjs");
+            if(File.Exists(source)) return Path.GetFullPath(source);
+            return Path.Combine(project, "Library", "PackageCache", "com.tutorstudy.editor@" + LocalBridge.Version, "Tools", "tutor-mcp.mjs");
+        }
+
         public static string[] OnboardingItems()
         {
             string project = LocalBridge.ProjectPath.Replace('\\', '/');
+            string script = McpServerScript().Replace('\\', '/');
             return new[] {
                 "step=1;title=Package installed;detail=Tutor Study " + LocalBridge.Version + " is loaded in this project.;done=true",
                 "step=2;title=Local authorization;detail=Enable local trust only for an assistant you control; read-only diagnostics then run without toggling each request.;done=" + (TutorAutomation.TrustConfigured ? "true" : "false"),
-                "step=3;title=Connect AI client;detail=Use Tools/tutor-mcp.mjs --print-config --client <claude-desktop|claude-code|cursor|vscode|windsurf|opencode> --project " + project + ";done=false",
+                "step=3;title=Connect AI client;detail=Use node \"" + script + "\" --print-config --client <claude-desktop|claude-code|cursor|vscode|windsurf|opencode> --project \"" + project + "\";done=false",
                 "step=4;title=Open Unity Tutor;detail=Use Open Unity Tutor for guided lessons, progress, review and diagnostics.;done=" + (OnboardingComplete ? "true" : "false")
             };
         }
@@ -175,6 +204,8 @@ namespace TutorStudy
             GUILayout.Label("Tutor Study - Settings", EditorStyles.boldLabel);
             bool evidence = EditorGUILayout.Toggle("Show evidence guidance in learning view", TutorHub.ShowEvidenceSummary);
             if(evidence != TutorHub.ShowEvidenceSummary) TutorHub.ShowEvidenceSummary = evidence;
+            bool autoHighlight = EditorGUILayout.Toggle("Auto-highlight verified lesson targets when trusted", TutorHub.AutoHighlight);
+            if(autoHighlight != TutorHub.AutoHighlight) TutorHub.AutoHighlight = autoHighlight;
             bool onboarding = EditorGUILayout.Toggle("Onboarding complete", TutorHub.OnboardingComplete);
             if(onboarding != TutorHub.OnboardingComplete) TutorHub.OnboardingComplete = onboarding;
             EditorGUILayout.HelpBox("Learner progress, review history and local trust are stored outside the package so upgrades preserve them. Trust secrets are never displayed.", MessageType.None);

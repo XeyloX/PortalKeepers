@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+// Simulates a fresh AI conversation: no prior project knowledge, only MCP
+// initialize instructions and progressive guide calls. Internal harness only;
+// not a substitute for independent human/new-user acceptance (UX10/D09/A10).
+import path from 'node:path';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+function opt(name, fallback) { const flag = name.startsWith('--') ? name : '--' + name; const i = argv.indexOf(flag); return i >= 0 && i < argv.length - 1 ? argv[i + 1] : fallback; }
+const project = opt('--project', '');
+const server = opt('--server', path.join(here, 'tutor-mcp.mjs'));
+const session = crypto.randomUUID();
+let passed = 0, failed = 0;
+function check(name, fn) { try { const v = fn(); if (v === false) throw new Error('false'); passed++; console.log('PASS ' + name + (typeof v === 'string' ? ' :: ' + v : '')); } catch (e) { failed++; console.log('FAIL ' + name + ' :: ' + (e && e.message ? e.message : e)); } }
+
+class C {
+  constructor() {
+    this.p = spawn(process.execPath, [server, ...(project ? ['--project', project] : [])], {cwd: here, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+    this.id = 1; this.pending = new Map(); this.buf = '';
+    this.p.stdout.setEncoding('utf8');
+    this.p.stdout.on('data', d => { this.buf += d; let i; while ((i = this.buf.indexOf('\n')) >= 0) { const l = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1); if (!l) continue; let m; try { m = JSON.parse(l); } catch { continue; } const q = this.pending.get(m.id); if (q) { this.pending.delete(m.id); m.error ? q.reject(new Error(m.error.message)) : q.resolve(m.result); } } });
+  }
+  req(method, params = {}) { const id = this.id++; return new Promise((resolve, reject) => { this.pending.set(id, {resolve, reject}); this.p.stdin.write(JSON.stringify({jsonrpc: '2.0', id, method, params}) + '\n'); }); }
+  notify(method, params = {}) { this.p.stdin.write(JSON.stringify({jsonrpc: '2.0', method, params}) + '\n'); }
+  close() { try { this.p.stdin.end(); } catch {} try { this.p.kill(); } catch {} }
+}
+const text = r => (r.content || []).map(c => c.text || '').join('\n');
+
+const c = new C();
+let transcriptChars = 0;
+try {
+  const init = await c.req('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'fresh-conversation-' + session.slice(0, 8), version: '1.0.0'}});
+  c.notify('notifications/initialized');
+  transcriptChars += JSON.stringify(init).length;
+  check('initialize supplies first-run onboarding without prior context', () => {
+    if (!init.instructions.includes('tutor_status') || !init.instructions.includes('tutor_guide') || !init.instructions.includes('approved=true')) throw new Error('instructions missing onboarding or permission boundaries');
+    return 'instructionsChars=' + init.instructions.length;
+  });
+  const status = await c.req('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
+  transcriptChars += text(status).length;
+  check('fresh model can discover live status and dynamic capabilities', () => {
+    if (status.isError) throw new Error(text(status).slice(0, 300));
+    const s = JSON.parse(text(status));
+    if (!s.tools?.includes('tutor_inspect') || !s.tools?.includes('tutor_guide')) throw new Error('tool discovery incomplete');
+    if (!s.bridge || !['healthy', 'ok', 'unavailable'].includes(s.bridge.health)) throw new Error('bridge health missing');
+    return 'bridgeHealth=' + s.bridge.health + ' version=' + s.server.version;
+  });
+  const guide = await c.req('tools/call', {name: 'tutor_guide', arguments: {topic: 'quickstart', depth: 'summary'}});
+  transcriptChars += text(guide).length;
+  check('progressive quickstart stays concise and actionable', () => {
+    const t = text(guide); if (guide.isError) throw new Error(t.slice(0, 200));
+    if (t.length > 1600 || !t.includes('tutor_status') || !t.includes('approved=true')) throw new Error('guide missing onboarding or too large: ' + t.length);
+    return 'chars=' + t.length;
+  });
+  const fallback = await c.req('tools/call', {name: 'tutor_guide', arguments: {topic: 'fallback', depth: 'summary'}});
+  transcriptChars += text(fallback).length;
+  check('fallback instructions exist for partial/no-MCP clients', () => {
+    const t = text(fallback); if (fallback.isError || !t.includes('bridge.mjs') || !/fallback/i.test(t)) throw new Error('fallback guide incomplete');
+    return 'chars=' + t.length;
+  });
+  const lesson = await c.req('tools/call', {name: 'tutor_lesson_info', arguments: {operation: 'current', project}});
+  transcriptChars += text(lesson).length;
+  check('fresh session can read current lesson state or structured error', () => {
+    const t = text(lesson); if (!t) throw new Error('empty lesson result');
+    if (!lesson.isError) { const j = JSON.parse(t); if (j.status !== 'OK') throw new Error('unexpected status ' + j.status); return (j.items || []).slice(0, 4).join('; '); }
+    return 'structuredError';
+  });
+  const secrets = JSON.stringify([init, status, guide, fallback, lesson]);
+  check('onboarding transcript never exposes a trust key', () => {
+    if (/"trustKey"\s*:\s*"[A-Za-z0-9+/=_-]{8,}"/.test(secrets)) throw new Error('trustKey field with value in onboarding output');
+    if (/\btrustKey\s*[:=]\s*[0-9a-f]{32,}/i.test(secrets)) throw new Error('trustKey assignment in onboarding output');
+    if (project) { const tp = path.join(project, 'UserSettings', 'TutorStudy', 'trust.json'); if (fs.existsSync(tp)) { const key = JSON.parse(fs.readFileSync(tp, 'utf8')).trustKey; if (key && secrets.includes(key)) throw new Error('live trust key leaked into onboarding transcript'); } }
+    return 'clean';
+  });
+  check('fresh onboarding context remains bounded', () => { if (transcriptChars > 16000) throw new Error('transcript too large: ' + transcriptChars); return 'transcriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4); });
+} catch (e) { failed++; console.log('FAIL harness :: ' + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e)); }
+finally { c.close(); }
+console.log('FRESH_ONBOARDING ' + (failed ? 'FAILED' : 'PASSED') + ' passed=' + passed + ' failed=' + failed + ' session=' + session + (project ? ' liveProject=yes' : ' offline'));
+if (failed) process.exit(1);

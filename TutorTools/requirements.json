@@ -1,0 +1,1434 @@
+{
+  "schema": "tutor-requirements-audit-1",
+  "generatedUtc": "2026-12-26T03:12:31.538Z",
+  "total": 142,
+  "counts": {
+    "Verified complete": 132,
+    "Implemented, awaiting acceptance": 7,
+    "Partially implemented": 0,
+    "Not started": 0,
+    "Blocked by external acceptance": 3
+  },
+  "requirements": [
+    {
+      "id": "A01",
+      "requirement": "Dedicated Unity Tutor MCP using standard MCP interfaces",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "Dedicated stdio MCP server Tools/tutor-mcp.mjs with bundled Tools/bridge.mjs and standard JSON-RPC initialize/tools/resources/prompts",
+      "evidence": "test-mcp 17/17 offline + live packaged sandbox; protocol negotiation 2025-06-18/2025-03-26/2024-11-05/fallback verified; archive SHA 6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "limitations": "None for incremental milestone; independent AI-client acceptance tracked A09",
+      "checklistLine": 228
+    },
+    {
+      "id": "A02",
+      "requirement": "No dependency on Chat on Steroids, OpenCode or another Unity MCP package",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "Self-contained Node MCP server using only node builtins and local Tutor file bridge; no third-party packages, Chat on Steroids, OpenCode or other Unity MCP dependency",
+      "evidence": "Standalone archive includes Tools/tutor-mcp.mjs + Tools/bridge.mjs; test-mcp 17/17; no external service/network; SHA 6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "limitations": "None for adapter runtime; Node.js is required for optional MCP adapter only",
+      "checklistLine": 229
+    },
+    {
+      "id": "A03",
+      "requirement": "Automatic AI onboarding and discoverable teaching instructions",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "initialize instructions, tutor_guide quickstart/overview, reusable start/diagnose/review prompts and handoff resource",
+      "evidence": "test-mcp verifies instructions mention tutor_status/approved=true; live packaged tutor_guide summary=259 full=1005; prompts/get verified",
+      "limitations": "Independent fresh-conversation acceptance tracked A10",
+      "checklistLine": 230
+    },
+    {
+      "id": "A04",
+      "requirement": "Structured tools, resources and reusable prompts",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "11 structured tools with schemas/readOnly annotations; 12 progressive resources; 3 reusable prompts",
+      "evidence": "test-mcp tools/list, resources/list/read/templates, prompts/list/get passed 17/17 packaged live",
+      "limitations": "Additional tool breadth intentionally allowlisted, no raw mutations",
+      "checklistLine": 231
+    },
+    {
+      "id": "A05",
+      "requirement": "Progressive documentation retrieval to minimize AI context consumption",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "tutor://docs/index plus summary/full retrieval, tutor_guide topic+depth, tool result 24000-char cap and doc 12000-char cap",
+      "evidence": "test-mcp summary=259 full=1005 <=12000; tool result clip; fallback bridge CLI guide",
+      "limitations": "None for incremental milestone",
+      "checklistLine": 232
+    },
+    {
+      "id": "A06",
+      "requirement": "Dynamic capability discovery and protocol compatibility negotiation",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "MCP protocol negotiation 2025-06-18/2025-03-26/2024-11-05 with latest fallback; tutor_status dynamic tools/resources/prompts + live bridge protocol/capabilities/version",
+      "evidence": "negotiation shell verified requested 2025-03-26->2025-03-26, 2024-11-05->2024-11-05, 1999-01-01->2025-06-18; live status version 1.8.0 capabilities",
+      "limitations": "None for incremental milestone",
+      "checklistLine": 233
+    },
+    {
+      "id": "A07",
+      "requirement": "Guided configuration for major supported AI clients",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "--print-config and tutor_guide client-config templates for claude-desktop, claude-code, cursor, vscode, windsurf, opencode; no automatic config edits",
+      "evidence": "test-mcp generated all six templates incl vscode .vscode/mcp.json and CLI config; packaged server live",
+      "limitations": "Live client restart acceptance tracked A09",
+      "checklistLine": 234
+    },
+    {
+      "id": "A08",
+      "requirement": "Fallback onboarding for clients with partial MCP support",
+      "status": "Verified complete",
+      "release": "v1.8.0",
+      "implementation": "tutor://docs/fallback + handoff topic, tool-only partial-client workflow, bridge.mjs discover/status/send/recover fallback instructions",
+      "evidence": "test-mcp fallback resource contains bridge.mjs and handoff prompt within cap; handoff prompt verified",
+      "limitations": "Independent human fallback acceptance tracked A09/A10",
+      "checklistLine": 235
+    },
+    {
+      "id": "A09",
+      "requirement": "Live interoperability tests across supported AI clients",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.8.0",
+      "implementation": "Standard MCP stdio harness test-mcp.mjs + live sandbox verification of packaged Tools/tutor-mcp.mjs; other-version negotiation verified",
+      "evidence": "test-mcp 17/17 live packaged sandbox version 1.8.0; inspect.input 26 items/11 evidence; lesson current/window state/runtime assert error handling; SHA 6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "limitations": "Independent live tests across major AI clients (Claude Desktop/Code, Cursor, VS Code, Windsurf, OpenCode) not performed",
+      "checklistLine": 236
+    },
+    {
+      "id": "A10",
+      "requirement": "Independent fresh-conversation tests without prior project or Tutor knowledge",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.8.0",
+      "implementation": "Fresh-conversation handoff prompt/resource, onboarding instructions and client config templates",
+      "evidence": "Handoff resource and initialize instructions verified bounded; live packaged tool calls exercised in fresh MCP harness session",
+      "limitations": "Independent fresh-conversation human/LLM acceptance not performed",
+      "checklistLine": 237
+    },
+    {
+      "id": "B01",
+      "requirement": "Intermittent discovery",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 28
+    },
+    {
+      "id": "B02",
+      "requirement": "Heartbeat reliability",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 29
+    },
+    {
+      "id": "B03",
+      "requirement": "State classification",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 30
+    },
+    {
+      "id": "B04",
+      "requirement": "Discovery retries",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 31
+    },
+    {
+      "id": "B05",
+      "requirement": "Request integrity",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 32
+    },
+    {
+      "id": "B06",
+      "requirement": "Request recovery",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 33
+    },
+    {
+      "id": "B07",
+      "requirement": "Idempotency",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 34
+    },
+    {
+      "id": "B08",
+      "requirement": "Authorization failure",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 35
+    },
+    {
+      "id": "B09",
+      "requirement": "Cleanup guarantees",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 36
+    },
+    {
+      "id": "B10",
+      "requirement": "Regression tests",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "LocalBridge.cs, TutorAutomation.cs, RuntimeMeasurements.cs, TutorTools/bridge.mjs",
+      "evidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "limitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "checklistLine": 37
+    },
+    {
+      "id": "D01",
+      "requirement": "Simple Unity Package Manager installation",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.9.0",
+      "implementation": "Local tarball Package Manager path",
+      "evidence": "Standalone clean projects install archive; sandbox resolves 1.9.0",
+      "limitations": "Public registry publication not authorized",
+      "checklistLine": 242
+    },
+    {
+      "id": "D02",
+      "requirement": "Guided MCP installation and connection setup",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "docs/tutor-installation.md + tutor-mcp.mjs --print-config",
+      "evidence": "Six client templates generated; live MCP sandbox 17/17",
+      "limitations": "Guided docs/config templates; no public release",
+      "checklistLine": 243
+    },
+    {
+      "id": "D03",
+      "requirement": "Supported Windows, macOS and Linux compatibility matrix",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.9.0",
+      "implementation": "docs/tutor-compatibility.md",
+      "evidence": "Windows verified only; macOS/Linux untested",
+      "limitations": "External platform testing required",
+      "checklistLine": 244
+    },
+    {
+      "id": "D04",
+      "requirement": "Supported Unity version compatibility matrix",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.9.0",
+      "implementation": "docs/tutor-compatibility.md",
+      "evidence": "Unity 6000.3.28f1 verified; older versions untested",
+      "limitations": "External version matrix pending",
+      "checklistLine": 245
+    },
+    {
+      "id": "D05",
+      "requirement": "Clean installation without project-specific fixes",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "verify-standalone disposable projects",
+      "evidence": "Clean standalone projects install 1.9.0 and pass no-input/input/lifecycle/autonomy",
+      "limitations": "Windows/Unity 6000.3.28f1 scope",
+      "checklistLine": 246
+    },
+    {
+      "id": "D06",
+      "requirement": "Safe upgrades preserving configuration, authorization and learner progress",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "Repeated sandbox archive upgrades",
+      "evidence": "v1.8.0->1.9.0 preserved trust/progress; prior v1.5.4-v1.8.0 cycles documented",
+      "limitations": "Prior archives preserved",
+      "checklistLine": 247
+    },
+    {
+      "id": "D07",
+      "requirement": "Automatic diagnostics and self-service recovery",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "bridge.diagnostics + recovery hints/error codes",
+      "evidence": "Live diagnostics/recovery by same request id after transient Editor reload latency",
+      "limitations": "No critical blocker",
+      "checklistLine": 248
+    },
+    {
+      "id": "D08",
+      "requirement": "Bounded Editor, CPU, memory, network and AI context overhead",
+      "status": "Verified complete",
+      "release": "v1.11.0",
+      "implementation": "~24k valid-JSON MCP result compaction, 12k progressive docs cap, bounded bridge/inspection item+evidence+sample cap",
+      "evidence": "benchmarks: MCP startup median 163.83ms, memory RSS 44,957,696B, live 12 calls median 470.49ms/max 827.16ms, responses max 23,751 chars, inspect.all 194 items/47 evidence compacted valid JSON; Editor working set delta -36,950,016B, CPU +3.44s; 0 external network calls; fresh onboarding 7/7 live transcript 14,459 chars/3,615 approx tokens; docs/tutor-benchmark-results.json + reusable benchmark.mjs/test-fresh-onboarding.mjs",
+      "limitations": "Point-in-time single Windows host measurement, not sustained profiling or all-platform guarantee; optional Node MCP adapter RSS separate",
+      "checklistLine": 249
+    },
+    {
+      "id": "D09",
+      "requirement": "Independent new-user acceptance testing without developer intervention",
+      "status": "Blocked by external acceptance",
+      "release": "v1.9.0",
+      "implementation": "Independent new-user test not performed",
+      "evidence": "Requires human unfamiliar learner acceptance",
+      "limitations": "Cannot self-certify",
+      "checklistLine": 250
+    },
+    {
+      "id": "D10",
+      "requirement": "Public-release security, licensing, documentation and package isolation audit",
+      "status": "Blocked by external acceptance",
+      "release": "v1.9.0",
+      "implementation": "Internal audit/docs/package guards only",
+      "evidence": "Independent security/licensing/isolation audit not performed; public release not authorized",
+      "limitations": "No public publication",
+      "checklistLine": 251
+    },
+    {
+      "id": "E01",
+      "requirement": "Actual component/property values",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence observations/values/report.checks record stamped actual runtime component and property (kind/component/property actual expected unit); RuntimeChecks.Complete infers Transform/Collider/NavMeshAgent/RuntimeMeasurements/etc. EditMode tests + standalone fixture asserts geometry component/property actual.",
+      "evidence": "EditMode StructuredDiagnosticEvidenceSeparatesMeasuredObservedInferredAndBlocked and RuntimeAssertionInspectionReportsStructuredEvidenceFields; v1.6.1 EditMode 109/109; standalone fixture asserts geometry component/property/actual.",
+      "limitations": "Component inference uses kind/target heuristics when caller does not supply component; values and observations bounded to 64; measurements snapshot only.",
+      "checklistLine": 77
+    },
+    {
+      "id": "E02",
+      "requirement": "Phase index/label/timestamps",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence.BeginPhase/EndPhase capture phase index/label/start/end frames/scaled+real timestamps; GameplayTakes ResetSequence/BeginPhase/EndPhase/CloseSequence lifecycle; standalone ApprovedVirtualSequence asserts 1 closed phase timestamps.",
+      "evidence": "Standalone ApprovedVirtualSequence asserts one closed phase with before/after and advancing timestamps; v1.6.1 standalone no-input 2/2, input 11/11; phase lifecycle code covered in GameplayTakes.",
+      "limitations": "At most 32 phases recorded; timeout/cancel closes open phase with current time; no continuous frame timestamp stream.",
+      "checklistLine": 78
+    },
+    {
+      "id": "E03",
+      "requirement": "Before/after positions/rotations",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence.Snapshot captures before/after target positions and Euler rotations for player and resolved assertion/until targets; GameplayTakes PhaseObjects/BeginPhase/EndPhase integrate; fixture asserts before/after entries.",
+      "evidence": "Standalone fixture asserts before/after snapshots for player/phase; EditMode evidence tests cover phase snapshots; v1.6.1 input 11/11.",
+      "limitations": "Snapshots cover at most 12 referenced objects per phase; positions are world space and Euler angles; not full transform matrices.",
+      "checklistLine": 79
+    },
+    {
+      "id": "E04",
+      "requirement": "Observation/measurement/explanation/hypothesis separation",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence separates measured explanations from inferred hypotheses via explanationBasis/likelyCause; observations/measurements/explanations/hypotheses collections; EditMode StructuredDiagnosticEvidenceSeparatesMeasuredObservedInferredAndBlocked.",
+      "evidence": "EditMode StructuredDiagnosticEvidenceSeparatesMeasuredObservedInferredAndBlocked verifies measured explanation vs inferred hypothesis separation and observations/measurements arrays; live 1.6.1 evidence.",
+      "limitations": "Inference classification relies on RuntimeChecks explanationBasis/likelyCause; unlabelled prose remains measured text, not semantic NLP.",
+      "checklistLine": 80
+    },
+    {
+      "id": "E05",
+      "requirement": "Result categories",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence.Category classifies measurement/navigation/physics/movement/transform/focus/input/camera/component-state/general; report.categories distinct sorted; EditMode category assertions.",
+      "evidence": "EditMode category assertions verify movement/navigation distinct categories and sorted categories; live reports list categories.",
+      "limitations": "Categories are a fixed finite classifier; unknown kinds map to runtime/general.",
+      "checklistLine": 81
+    },
+    {
+      "id": "E06",
+      "requirement": "Prerequisites",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence.BuildPrerequisites reports editor/scene/playmode/input-system/trusted-request with required/satisfied/detail; EditMode + fixture trusted-request/playmode assertions; live input.status reports prerequisites.",
+      "evidence": "EditMode asserts editor/scene satisfied and trusted-request unsatisfied; standalone asserts trusted-request/playmode satisfied; live input.status reports four prerequisites.",
+      "limitations": "Prerequisite set covers editor, scene, Play mode, Input System and trusted/approved request only.",
+      "checklistLine": 82
+    },
+    {
+      "id": "E07",
+      "requirement": "Dependent blocked results",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence.BuildBlocked emits dependent blocked results for unsatisfied prerequisites and missing runtime steps; live sandbox input.status produced 1 blocked dependent; EditMode asserts blocked output.",
+      "evidence": "EditMode verifies blocked dependent for unsatisfied trusted-request; live sandbox input.status reported 1 blocked dependent in Edit Mode.",
+      "limitations": "Blocked dependents are assembled from unsatisfied prerequisites and missing runtime steps; not a general dependency graph solver.",
+      "checklistLine": 83
+    },
+    {
+      "id": "E08",
+      "requirement": "Bounded follow-up checks",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence followUpChecks from failed checks, blocked prerequisites, capped MaxFollowUps=8; live input.status 1 follow-up; EditMode bounded checks.",
+      "evidence": "EditMode asserts follow-up caps at 8 and includes failed-check and prerequisite follow-ups; live input.status reported 1 follow-up.",
+      "limitations": "Follow-ups are suggested next labels, not automatically executed tests; bounded to 8.",
+      "checklistLine": 84
+    },
+    {
+      "id": "E09",
+      "requirement": "Bounded logs/traces",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence bounded rolling trace ring MaxLogs=24 with Application.logMessageReceived and sequence/evidence events; report.logs snapshot; fixture asserts 1..24 entries; EditMode bounds.",
+      "evidence": "EditMode asserts logs bounded to 24; standalone asserts 1..24 entries; live reports show growing ring 2..8 entries.",
+      "limitations": "Ring starts when TutorEvidence loads, truncates messages to 240 chars and retains only the latest 24 entries.",
+      "checklistLine": 85
+    },
+    {
+      "id": "E10",
+      "requirement": "Structured reports",
+      "status": "Verified complete",
+      "release": "v1.6.1",
+      "implementation": "TutorEvidence report schema tutor-evidence-1 embedded in LocalBridge.Response.evidence for state/inspect/input/automation; bounded values/observations/measurements/checks/phases/followups/logs/items; EditMode 109/109, standalone no-input2/2 input11/11 lifecycle/autonomy OK, live v1.6.1 evidence on inspect.input/camera/input.status.",
+      "evidence": "EditMode schema/embedding tests; v1.6.1 EditMode 109/109, standalone no-input 2/2, input 11/11, lifecycle/autonomy OK; live 1.6.1 inspect.input/camera/input.status evidence present.",
+      "limitations": "Report is bounded snapshots; fields omit raw stack traces and full logs.",
+      "checklistLine": 86
+    },
+    {
+      "id": "I01",
+      "requirement": "Cursor lock/visible assertions",
+      "status": "Verified complete",
+      "release": "v1.6.0-preview.1",
+      "implementation": "Assets/Editor/TutorStudy/RuntimeChecks.cs Kinds/Evaluate + FocusState (cursorLock/cursorVisible); TutorInspection.InputProbe cursor.lockState/visible evidence",
+      "evidence": "EditMode 105/105; live sandbox MCP execute_code RuntimeChecks cursor checks passed on dev package 1.6.0-preview.1 (lockState=Locked visible=False expected/actual matched); evidence input.focus",
+      "limitations": "OS/Editor cursor state is environment-controlled; assertions report actual and expected without forcing cursor state.",
+      "checklistLine": 58
+    },
+    {
+      "id": "I02",
+      "requirement": "Game/application focus",
+      "status": "Verified complete",
+      "release": "v1.6.0-preview.1",
+      "implementation": "Assets/Editor/TutorStudy/RuntimeChecks.cs FocusState (applicationFocus/gameViewFocus); TutorInspection.InputProbe focus/GameView evidence",
+      "evidence": "EditMode 105/105; live sandbox MCP applicationFocus passed (appFocused=True) and gameViewFocus passed (focusedWindow=ModalWindowContainer, actual=false); inspect.input live items/evidence",
+      "limitations": "Editor focus is externally controlled; gameViewFocus expected false when no GameView has focus.",
+      "checklistLine": 59
+    },
+    {
+      "id": "I03",
+      "requirement": "PlayerInput maps/schemes/devices",
+      "status": "Verified complete",
+      "release": "v1.6.0-preview.1",
+      "implementation": "Assets/Editor/TutorStudy/TutorInspection.cs InputProbe PlayerInput.all bounded <=16: scheme/defaultMap/active/pairedDevices",
+      "evidence": "EditMode 105/105; live inspect.input in sandbox Play Mode: playerInput.count=1, active=true;scheme=Keyboard&Mouse;defaultMap=Gameplay;pairedDevices=2, evidence PlayerInput observed; request b4a0ca2958854bd7873870577ca9e099",
+      "limitations": "Reflection-based read-only inspection bounded to 16 PlayerInputs; device list capped.",
+      "checklistLine": 60
+    },
+    {
+      "id": "I04",
+      "requirement": "InputAction values/controls",
+      "status": "Verified complete",
+      "release": "v1.6.0-preview.1 dev checkpoint",
+      "implementation": "TutorInspection.InputProbe reads player.actions maps/actions/controls/enabled and values; ReadValueAsObject plus typed ReadValue<T> fallback for released/unactuated enabled actions, read-only",
+      "evidence": "EditMode 105/105; standalone WithInput PlayMode 9/9 incl InspectionReportsPlayerInputActionsValuesAndControls via VirtualInput.Start W+Space: runtime Move/Jump/Walk pressed nonzero, Inspect.input action values non-null, released zeros and Inspect released values; dev archive SHA 29f5edfff7571696982deb783accf29016dcf20f9b2d17572377c4a67d520e09; sandbox cleanup fixture=False dirty=False",
+      "limitations": "Live sandbox raw hardware key actuation blocked by unfocused Editor InputSystem update routing; actuated values verified in standalone PlayMode test runner",
+      "checklistLine": 61
+    },
+    {
+      "id": "I05",
+      "requirement": "Mouse delta delivery vs consumption",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "TutorInspection.InputProbe reads Mouse current delta/position/scroll/left/right/middle and a consumption note; WithInput actuated virtual-mouse test asserts the observed mouse state and evidence while buttons and scroll are active",
+      "evidence": "Standalone v1.6.0 input PlayMode 11/11; live sandbox inspect.input 25 items/11 evidence; delivery is not proof gameplay consumed input - compare InputAction values and transforms",
+      "limitations": "Unfocused sandbox hardware-input caveat; actuated evidence uses the virtual-input pipeline",
+      "checklistLine": 62
+    },
+    {
+      "id": "I06",
+      "requirement": "Mouse displacement semantics",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "Reports per-frame pixel delta and scroll-vector semantics, actual scroll/delta values and read-only evidence",
+      "evidence": "Standalone actuated mouse inspection 11/11; live inspect.input includes displacement and scroll semantics",
+      "limitations": "Hardware pointer actuation caveat as I05",
+      "checklistLine": 63
+    },
+    {
+      "id": "I07",
+      "requirement": "Continuous mouse motion/patterns",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "Bounded MotionHistory up to 8 timestamped snapshots, active/idle/unobserved pattern and InputMotion evidence; history records observed mouse snapshots",
+      "evidence": "EditMode bounded-inspection test plus standalone actuated mouse test asserts motionPattern=active while moving; live inspect.input reports history count and pattern",
+      "limitations": "Rolling inspection sample history, not a continuous event log",
+      "checklistLine": 64
+    },
+    {
+      "id": "I08",
+      "requirement": "Asset vs runtime actions",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "InputProbe reports actionsSelection=runtime and actionsInstance asset name/hash from PlayerInput.actions; standalone test asserts the runtime action instance with Assert.AreSame and inspects live action values",
+      "evidence": "Standalone InspectionReportsPlayerInputActionsValuesAndControls 11/11; live inspect.input reports runtime actions selection",
+      "limitations": "None recorded",
+      "checklistLine": 65
+    },
+    {
+      "id": "I09",
+      "requirement": "Optional Cinemachine diagnostics",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "Reflection-only Cinemachine package availability, brain/virtual-camera counts, bounded entries and structured evidence; absent optional package reports limitations, never failures",
+      "evidence": "Live sandbox inspect.camera unavailable branch 6 items/1 evidence/1 limitation; WithInput fixture stubs exercise available branch and evidence; standalone 11/11",
+      "limitations": "Real Cinemachine package is not installed; available branch verified with fixture stub types, absent branch verified live",
+      "checklistLine": 66
+    },
+    {
+      "id": "I10",
+      "requirement": "Cinemachine fields",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "Reads brain enabled/blending/activeVirtualCamera and virtual-camera name/enabled/priority/fieldOfView/near/far via reflection (max 4 each) with read-only evidence",
+      "evidence": "WithInput Cinemachine fixture-stub test asserts brain and camera field lines and evidence; standalone 11/11; live absence limitation path inspected",
+      "limitations": "Field extraction verified against fixture types because real Cinemachine is absent",
+      "checklistLine": 67
+    },
+    {
+      "id": "I11",
+      "requirement": "Yaw/pitch/roll assertions",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "RuntimeChecks rotation modes yaw (Y), pitch (X), roll (Z) use wrapped Mathf.DeltaAngle and degree tolerance with structured expected/actual and likely cause",
+      "evidence": "EditMode 107/107 including yaw/pitch/roll pass/fail and numeric/vector input; standalone verification passed",
+      "limitations": "Wrap-around near 0/360 covered by wrapped-angle test",
+      "checklistLine": 68
+    },
+    {
+      "id": "I12",
+      "requirement": "Camera-relative movement assertions",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "RuntimeChecks cameraMovement kind resolves target/reference (Camera.main fallback), forward/back/backward/left/right/up/down axes, phase baseline or explicit start, distance/max/direction tolerance, unit m and likely cause",
+      "evidence": "EditMode 107/107 includes forward pass/right fail and invalid-mode rejection; standalone verification passed",
+      "limitations": "None recorded",
+      "checklistLine": 69
+    },
+    {
+      "id": "I13",
+      "requirement": "Bounded physical-input observation",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "Explicit bounds: 64 devices, 24 runtime action values, 8 motion samples; bounded device/action/evidence lists and observationBound item; read-only snapshots",
+      "evidence": "Live inspect.input reports observationBound=64 devices, 24 action values, 8 motion samples; EditMode and standalone bounded-evidence tests pass",
+      "limitations": "Raw hardware actuation requires a focused window; actuated values verified via virtual input and standalone runner",
+      "checklistLine": 70
+    },
+    {
+      "id": "I14",
+      "requirement": "Third-person camera fixture",
+      "status": "Verified complete",
+      "release": "v1.6.0",
+      "implementation": "EditMode third-person camera/player/rotation fixture verifies yaw/pitch/roll and camera-relative movement assertions; WithInput fixture verifies inspect.camera, Cinemachine stubs and actuated InputAction values with camera diagnostics",
+      "evidence": "EditMode 107/107; standalone no-input 2/2, input 11/11, lifecycle PlayExit/Reload and autonomy OK; live sandbox inspect.camera OK",
+      "limitations": "Fixture-level rig rather than a full game third-person controller integration",
+      "checklistLine": 71
+    },
+    {
+      "id": "M01",
+      "requirement": "Landing-time origin",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 43
+    },
+    {
+      "id": "M02",
+      "requirement": "Peak-speed correctness",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 44
+    },
+    {
+      "id": "M03",
+      "requirement": "Time domains",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 45
+    },
+    {
+      "id": "M04",
+      "requirement": "Actual duration",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 46
+    },
+    {
+      "id": "M05",
+      "requirement": "Rotation correctness",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 47
+    },
+    {
+      "id": "M06",
+      "requirement": "Measurement validity",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 48
+    },
+    {
+      "id": "M07",
+      "requirement": "Speed dimensions",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 49
+    },
+    {
+      "id": "M08",
+      "requirement": "Phase measurements",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 50
+    },
+    {
+      "id": "M09",
+      "requirement": "Numerical assertions",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 51
+    },
+    {
+      "id": "M10",
+      "requirement": "Deterministic fixtures",
+      "status": "Verified complete",
+      "release": "v1.5.3 / v1.5.4",
+      "implementation": "RuntimeMeasurements.cs, RuntimeChecks.cs, GameplayTakes.cs, VirtualInput.cs, LocalBridge.cs",
+      "evidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "limitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "checklistLine": 52
+    },
+    {
+      "id": "R01",
+      "requirement": "Reusable acceptance-test suite",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "TutorTools/verify-acceptance.mjs + release-audit.mjs",
+      "evidence": "Orchestrated audit/MCP/analyzer/standalone PASS; MCP offline 12/12, live 17/17",
+      "limitations": "Reusable milestone runner verified; optional --run-editmode path retained",
+      "checklistLine": 122
+    },
+    {
+      "id": "R02",
+      "requirement": "Clean install and upgrades",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "Standalone clean projects + sandbox upgrade v1.8.0->v1.9.0",
+      "evidence": "Standalone no-input 2/2, input 12/12, lifecycle/autonomy OK; sandbox bridge 1.9.0 edit trust=true",
+      "limitations": "Public registry not used",
+      "checklistLine": 123
+    },
+    {
+      "id": "R03",
+      "requirement": "Preserve validators/progress/config",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "Library/UserSettings separation + multi-release sandbox upgrades",
+      "evidence": "Trust/progress persisted across upgrades; temporary issue/profile cleanup proven",
+      "limitations": "Verified in sandbox upgrades",
+      "checklistLine": 124
+    },
+    {
+      "id": "R04",
+      "requirement": "Compatibility matrix",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "docs/tutor-compatibility.md",
+      "evidence": "Windows Unity 6000.3.28f1 verified; macOS/Linux/older Unity explicitly untested",
+      "limitations": "Honest matrix documented; external platform acceptance remains D03/D04",
+      "checklistLine": 125
+    },
+    {
+      "id": "R05",
+      "requirement": "Checksums and release commits",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "TutorTools/release-manifest.json + release-audit.mjs",
+      "evidence": "11 archives hash/size verified; reachable commits; 1.9.0 sha 166c3861457f...",
+      "limitations": "Archive 151,532 bytes 63 files; prior archives preserved",
+      "checklistLine": 126
+    },
+    {
+      "id": "R06",
+      "requirement": "Versioned bridge protocol",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "tutor-study-bridge-2 + MCP protocol negotiation",
+      "evidence": "Bridge status protocolVersion tutor-study-bridge-2; MCP initialize/protocol checks passed",
+      "limitations": "Protocol doc docs/tutor-protocol.md",
+      "checklistLine": 127
+    },
+    {
+      "id": "R07",
+      "requirement": "Document units/time/sampling/input semantics",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "docs/tutor-units-semantics.md + report units/time fields",
+      "evidence": "Units m/degrees/ms/bytes, time domains, sampling/evidence semantics documented and tested",
+      "limitations": "Input/mouse/camera/performance semantics covered",
+      "checklistLine": 128
+    },
+    {
+      "id": "R08",
+      "requirement": "Document known limitations",
+      "status": "Verified complete",
+      "release": "v1.9.0",
+      "implementation": "docs/tutor-known-limitations.md",
+      "evidence": "Documented unfocused input limitation, bounds, optional reflection, untested platforms, external acceptance",
+      "limitations": "No blocker",
+      "checklistLine": 129
+    },
+    {
+      "id": "S01",
+      "requirement": "Live Scene Fusion two-developer test",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.6.2",
+      "implementation": "Implemented collaboration probe/policy + simulated connected Scene Fusion guards and learner-Play preservation in EditMode and standalone WithInput tests; live external two-developer Scene Fusion acceptance not yet performed.",
+      "evidence": "Collaboration policy tests in EditMode 111/111 and standalone input 12/12 use simulated probe connected; live inspect.collaboration reports unavailable policy.",
+      "limitations": "External live Scene Fusion two-developer session not available; acceptance blocked pending real collaboration environment.",
+      "checklistLine": 92
+    },
+    {
+      "id": "S02",
+      "requirement": "Reject unsafe Play under collaboration",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "TutorCollaboration Guard rejects play.enter/play.exit/verify.run under connected Scene Fusion with COLLABORATION_BLOCKED before automation starts; TickDriver mid-flight guard and tests confirm rejection.",
+      "evidence": "EditMode collaboration policy + autonomous rejection tests; standalone collaboration fixture confirms blocked play.enter/exit/verify.run; v1.6.2 EditMode 111/111, input 12/12.",
+      "limitations": "Depends on reflection probe reporting connected; non-standard third-party status names may not be recognized.",
+      "checklistLine": 93
+    },
+    {
+      "id": "S03",
+      "requirement": "Safe read-only/runtime operations",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "Read-only inspection/runtime diagnostics remain available under connected policy: inspect.collaboration, runtime.assert in existing Play session, input.status, input.capture/cancel allowed; standalone collaboration test and inspect.collaboration safeOperations.",
+      "evidence": "Standalone fixture verifies inspect.collaboration and runtime.assert/input.status remain OK during simulated connected collaboration; live inspect.collaboration lists safe operations.",
+      "limitations": "Safe list is explicit allowlist; new actions must be added deliberately.",
+      "checklistLine": 94
+    },
+    {
+      "id": "S04",
+      "requirement": "No unintended synchronized changes",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "Blocked guarded actions prevent autonomous scene/input mutations while connected; leases/scopes/approval and tests verify blocked input.sequence/verify.run/play.* do not start automation or virtual devices.",
+      "evidence": "Collaboration guard blocks guarded automation/input before mutation; EditMode and standalone tests verify no automation/VirtualInput starts; v1.6.2 tests 111/111 and 12/12.",
+      "limitations": "Cannot guarantee absence of concurrent Scene Fusion sync from external tools; Tutor only constrains its own guarded operations.",
+      "checklistLine": 95
+    },
+    {
+      "id": "S05",
+      "requirement": "Preserve learner-started Play",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "Preserved learner-started Play: blocked play.exit/verify.run under connected collaboration leave EditorApplication.isPlaying true and OwnedPlay false; existing verify.run on learner session never exits external Play.",
+      "evidence": "Standalone fixture confirms blocked play.exit under connected collaboration keeps EditorApplication.isPlaying true and OwnedPlay false; lifecycle autonomy preserves existing Play session.",
+      "limitations": "Play Mode started by another process can still be stopped by that process; force exit remains restricted.",
+      "checklistLine": 96
+    },
+    {
+      "id": "S06",
+      "requirement": "Cancellation/timeout/compile/reload cleanup",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "Existing cancellation/timeout/compile/reload cleanup plus ownedPlay abortExit and scene cleanup; lifecycle PlayExit/Reload and autonomy tests passed; collaboration guard closes before start and mid-driver failure exits only owned Play.",
+      "evidence": "Standalone lifecycle PlayExit CANCELLED cleanup, Reload settings restore and autonomy verify.run exit OK; existing cancellation/timeout tests plus ownedPlay abortExit in TickDriver.",
+      "limitations": "Compile/domain reload cleanup relies on existing Editor reload handling; no recovery for external process crash.",
+      "checklistLine": 97
+    },
+    {
+      "id": "S07",
+      "requirement": "Independent input restoration verification",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "VirtualInput FinishSequence adds independentRestoration live-state cleanup item checking virtual devices absent, settings/hideFlags/background/PlayerInput restored; standalone ApprovedVirtualSequence fixture asserts full cleanup + independentRestoration; lifecycle confirms keyboards=1 mice=1 settings=1.",
+      "evidence": "Standalone ApprovedVirtualSequence asserts cleanup full plus independentRestoration item; lifecycle confirms keyboards=1 mice=1 settings=1 after cleanup.",
+      "limitations": "Independent check covers Tutor-created virtual devices/settings/background/PlayerInput pairing, not unrelated third-party input plugins.",
+      "checklistLine": 98
+    },
+    {
+      "id": "S08",
+      "requirement": "Full Editor process restart trust",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "Trust persists in UserSettings/TutorStudy/trust.json across full Editor process restarts without key leakage; earlier live restart trust evidence plus EditMode trust persistence and manifest secret-redaction tests, sandbox v1.6.2 live trusted after restart history.",
+      "evidence": "Earlier full sandbox Editor process restart retained trust and allowed trusted requests; EditMode TrustPersists... and live sandbox repeats across v1.6.2-v1.11 upgrades.",
+      "limitations": "Only one Windows Editor environment restarted; not a multi-user OS credential audit.",
+      "checklistLine": 99
+    },
+    {
+      "id": "S09",
+      "requirement": "Independent second developer environment",
+      "status": "Implemented, awaiting acceptance",
+      "release": "v1.6.2",
+      "implementation": "Independent developer credentials/scopes isolated: EditMode test verifies separate trust keys and project scopes do not authorize another environment/client; standalone verifier uses fresh disposable projects with no shared trust; external live two-developer Scene Fusion acceptance pending.",
+      "evidence": "EditMode IndependentSecondDeveloperCredentialsAndScopesAreIsolated checks distinct trust keys and scopes; standalone disposable projects isolate trust; v1.6.2 EditMode 111/111.",
+      "limitations": "Live second developer machine/session and Scene Fusion collaboration not exercised; awaiting external acceptance.",
+      "checklistLine": 100
+    },
+    {
+      "id": "S10",
+      "requirement": "Safe-operation capability reporting",
+      "status": "Verified complete",
+      "release": "v1.6.2",
+      "implementation": "Capabilities/reporting expose collaboration-safety, collaboration-safe-operations, input-restoration-independent; inspect.collaboration, diagnostics and bridge manifest report mode, playOwner, blockedActions, safeOperations; live sandbox v1.6.2 inspect.collaboration verified.",
+      "evidence": "Live v1.6.2 inspect.collaboration reports mode/playOwner/blockedActions/safeOperations/capabilities; bridge manifest adds collaboration fields; EditMode asserts capability names.",
+      "limitations": "Manifest reflects last heartbeat (0.5s) and reports status only; no external service monitoring.",
+      "checklistLine": 101
+    },
+    {
+      "id": "T01",
+      "requirement": "Audit/extend temporary diagnostic lessons",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "TutorTeaching.Audit/ValidatePortable + lesson.audit; EditMode 118/118; live lesson.audit OK 0 issues, hints redacted",
+      "evidence": "TutorV17Regression TemporaryDiagnosticLessonsAuditAndAssessWithoutAdvancingProgress + bad pack audit; EditMode 118/118; live lesson.audit OK 0 issues compiled.",
+      "limitations": "Portable audit covers bounded path/id/kind/hint-length rules, not semantic lesson quality or gameplay-specific validators.",
+      "checklistLine": 107
+    },
+    {
+      "id": "T02",
+      "requirement": "Implementation vs knowledge assessment",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "TutorTeaching.Assess + lesson.assessment; implementation vs knowledge, reviewCheckpoint external-review; live OK not-started 11 items; EditMode verified",
+      "evidence": "TutorV17Regression Assess checks ready-to-advance implementation verified/knowledge not-assessed and partial external-review/awaiting-review; live lesson.assessment 11 items.",
+      "limitations": "Knowledge assessment reflects reviewCheckpoint progress state; it cannot grade free-form explanations automatically.",
+      "checklistLine": 108
+    },
+    {
+      "id": "T03",
+      "requirement": "Partial lesson statuses",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "Assessment statuses partial/ready-to-advance/in-progress/complete/prerequisite-blocked; EditMode partial/external-review verified",
+      "evidence": "TutorV17Regression asserts partial/ready-to-advance statuses and prerequisite-blocked flow; live lesson.assessment not-started.",
+      "limitations": "Statuses derive from local progress index and prerequisite state; no cohort or analytics history.",
+      "checklistLine": 109
+    },
+    {
+      "id": "T04",
+      "requirement": "Separate deferred gameplay/Tutor issues",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "TutorTeaching deferred issue store UserSettings/TutorDeferredIssues-v1.json; lesson.issue.add/resolve/issues live OK add+resolve, progress unchanged",
+      "evidence": "EditMode deferred gameplay/tutor issue add/resolve + live sandbox approved lesson.issue.add/resolve OK progressMutation=false; issues listed; backups restored.",
+      "limitations": "Issue store is a local UserSettings JSON book capped at 100; not a bug tracker or sync service.",
+      "checklistLine": 110
+    },
+    {
+      "id": "T05",
+      "requirement": "Diagnostic tests without progress advance",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "TutorTeaching.Diagnose + lesson.diagnostic; progressMutation=false, no hint exposure; EditMode 1 pass/1 fail progress unchanged; live OK 0/3 passed progress unchanged",
+      "evidence": "TutorV17Regression Diagnose 1 pass/1 fail leaves progress unchanged with no hint leak; live lesson.diagnostic 0/3 passed progress unaffected.",
+      "limitations": "Diagnostic evaluation reads current scene; cannot evaluate absent objects as passes and does not persist results.",
+      "checklistLine": 111
+    },
+    {
+      "id": "T06",
+      "requirement": "Measured-runtime explanations",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "TutorTeaching.ExplainRuntime measured vs inferred basis/hypothesis; EditMode measured/inferred/verified verified",
+      "evidence": "TutorV17Regression MeasuredRuntimeExplanationsSeparateMeasuredBasisFromHypothesis verifies measured vs inferred basis/hypothesis and passed verified.",
+      "limitations": "Explanation is templated from RuntimeChecks fields; no claim of causal proof beyond measured data.",
+      "checklistLine": 112
+    },
+    {
+      "id": "T07",
+      "requirement": "Portable project-specific validators",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "ValidatePortable rejects unsafe escaping/asset targets and invalid ids; built-in project-specific validators preserved; EditMode bad pack issues verified",
+      "evidence": "TutorV17Regression ValidatePortable rejects ../Evil/Asset.asset and bad id, preserves built-in validators; live lesson.audit 0 issues.",
+      "limitations": "Portability rules are format/path allowlist checks; custom C# validators cannot be portable and remain unsupported.",
+      "checklistLine": 113
+    },
+    {
+      "id": "T08",
+      "requirement": "Multiple developer progress isolation",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "Lessons.UseDeveloper hashed per-developer progress files; EditMode A/B isolation verified; live lesson.developer isolated storage verified",
+      "evidence": "TutorV17Regression dev A/B isolated progress and selected lesson; live lesson.developer isolated file per clientId; legacy default retained.",
+      "limitations": "Isolation is per clientId hash on one machine/project; no cloud multi-user identity or key management.",
+      "checklistLine": 114
+    },
+    {
+      "id": "T09",
+      "requirement": "Protect unrevealed hints",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "Hints redacted in Audit/Current/StateItems/diagnostic; hidden hint assertions; live window.state hints only availability/revealed flags",
+      "evidence": "TutorV17Regression asserts unrevealed hints absent from Audit/Current/closed window state; live window.state includes hintAvailable/hintRevealed only; audit redacts.",
+      "limitations": "Learner-initiated Hint button reveals hint locally; clipboard/screenshot exfiltration outside Tutor scope.",
+      "checklistLine": 115
+    },
+    {
+      "id": "T10",
+      "requirement": "Remote lesson window/control verification",
+      "status": "Verified complete",
+      "release": "v1.7.0",
+      "implementation": "StudyWindow.StateItems/RemoteControl + window.state/window.control; live sandbox open/focus lessons+review+refresh/invalid rejected; closed cleanly",
+      "evidence": "Live sandbox approved window.control lessons/review/focus/refresh OK with open=true focused=true expected view; invalid next rejected; StateItems tests; windows closed cleanly.",
+      "limitations": "Remote control limited to view/focus/refresh and does not advance lesson progress; headless batch tests verify closed branch only.",
+      "checklistLine": 116
+    },
+    {
+      "id": "U01",
+      "requirement": "Project Settings unified interface",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Unified read-only project.* interface with up to 160 entries carrying key/value/kind/source/scope/active for Player, Editor, Application, build, Physics, Physics2D, Time, Quality, Graphics, tags/layers and packages",
+      "evidence": "inspect.settings live 89 entries, 175 items, 9 evidence; EditMode 112/112",
+      "limitations": "bounded and active-target focused",
+      "checklistLine": 135
+    },
+    {
+      "id": "U02",
+      "requirement": "Active/platform overrides",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Active platform/build target/target group plus bounded serialized platform and quality override summaries; non-active targets explicitly not evaluated",
+      "evidence": "inspect.settings platformOverrideCount=4 and active target StandaloneWindows64; limitations recorded",
+      "limitations": "target-specific assertions require active target",
+      "checklistLine": 136
+    },
+    {
+      "id": "U03",
+      "requirement": "Physics/Physics2D config",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Physics gravity/solver/velocity iterations/depenetration/bounce/contact/sleep and Physics2D gravity/iterations/bounce/sleep/queriesHitTriggers observed",
+      "evidence": "live project.physics.gravity=(0,-9.810,0), project.physics2d values; EditMode coverage",
+      "limitations": "read-only configuration snapshot",
+      "checklistLine": 137
+    },
+    {
+      "id": "U04",
+      "requirement": "Time settings",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Time configuration and live timing entries: timeScale, fixedDeltaTime, maximumDeltaTime, particle delta, frameCount, realtime, time, unscaledTime, fixedTime, captureFramerate",
+      "evidence": "live project.time.fixedDeltaTime=0.02000 and report entries; EditMode coverage",
+      "limitations": "live values are snapshot observations",
+      "checklistLine": 138
+    },
+    {
+      "id": "U05",
+      "requirement": "Quality/Graphics/render pipeline",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Quality names/levels/vSync/AA/shadows/distance/filtering/skin/queued frames plus Graphics current/default/quality render pipelines, color space, device name/type/version/memory",
+      "evidence": "live quality PC and pipeline PC_RPAsset; EditMode coverage",
+      "limitations": "Editor active pipeline/device view",
+      "checklistLine": 139
+    },
+    {
+      "id": "U06",
+      "requirement": "Player Settings/Build Profiles",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Player product/company/version/application id/color space/background/screen/gpu/skinning/unsafe-code, active build target/group/development/connect profiler/scenes, reflection-safe scripting backend/API compatibility and optional Build Profile metadata",
+      "evidence": "live entries and build scenes; EditMode coverage",
+      "limitations": "Build Profile optional; active target fallback",
+      "checklistLine": 140
+    },
+    {
+      "id": "U07",
+      "requirement": "Editor settings/reload options",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Editor serialization mode, enter-play-mode enabled/options, root namespace, line endings, compiling/updating/playing, scene path/dirty observed",
+      "evidence": "live ForceText and EnterPlayMode options; EditMode coverage",
+      "limitations": "no Editor setting modified",
+      "checklistLine": 141
+    },
+    {
+      "id": "U08",
+      "requirement": "Tags/layers/collision matrix",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Tags, layers, sorting layers and bounded serialized layer collision matrix rows plus counts",
+      "evidence": "live tags=7 layers=5 collision rows report; EditMode coverage",
+      "limitations": "matrix bounded to 32 rows",
+      "checklistLine": 142
+    },
+    {
+      "id": "U09",
+      "requirement": "Packages/dependencies/compatibility",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Registered package metadata up to 64 records with version/source/direct/dependencies plus counts and compatibility note; reflection API with Packages/packages-lock.json fallback",
+      "evidence": "live registeredCount=61 package[0] sample; EditMode coverage",
+      "limitations": "declared/installed metadata, not full target build compatibility",
+      "checklistLine": 143
+    },
+    {
+      "id": "U10",
+      "requirement": "Project configuration assertions",
+      "status": "Verified complete",
+      "release": "v1.6.3",
+      "implementation": "Runtime assertion kinds projectSetting equality (exact string or numeric tolerance), projectSettingAtLeast and projectSettingAtMost with ProjectSettings component/key stamping, structured expected/actual and likely causes",
+      "evidence": "EditMode coverage incl matching, at-least/at-most, missing key and failed threshold; live report inspected",
+      "limitations": "settings never modified",
+      "checklistLine": 144
+    },
+    {
+      "id": "U11",
+      "requirement": "FPS/frame time/frame count",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "tutor-performance-1 fps/frameTimeMs/frameCount plus smooth/unscaled deltas and target/capture frame rate",
+      "evidence": "live fps=23.39 frame=33815; EditMode 113/113",
+      "limitations": "point-in-time observation",
+      "checklistLine": 145
+    },
+    {
+      "id": "U12",
+      "requirement": "Scaled/unscaled/fixed delta time",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "scaled/unscaled/fixed/smooth/maximum delta milliseconds and timeScale/time/fixedTime/realtime",
+      "evidence": "live fixedDeltaMs=20.0000; EditMode coverage",
+      "limitations": "snapshot observation",
+      "checklistLine": 146
+    },
+    {
+      "id": "U13",
+      "requirement": "CPU/GPU frame timing",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "optional ProfilerRecorder internal markers Main Thread and Gfx.WaitForPresentOnGfxThread (present-wait note); unavailable explicit",
+      "evidence": "EditMode availability fields; live report limitations reflect platform markers",
+      "limitations": "not hardware GPU timer",
+      "checklistLine": 147
+    },
+    {
+      "id": "U14",
+      "requirement": "Managed/native memory",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "managed/mono used+heap/native/allocated/reserved/unused/workingSet/graphics memory bytes",
+      "evidence": "live managedBytes=49405952; EditMode coverage",
+      "limitations": "point-in-time bytes",
+      "checklistLine": 148
+    },
+    {
+      "id": "U15",
+      "requirement": "GC/allocation statistics",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "GC gen0/gen1/gen2 collection counts and optional GC Allocated In Frame marker",
+      "evidence": "EditMode gc fields; live report",
+      "limitations": "marker availability platform-dependent",
+      "checklistLine": 149
+    },
+    {
+      "id": "U16",
+      "requirement": "Render statistics",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "optional Render recorder draw calls/triangles/vertices and graphics device metadata; unavailable explicit",
+      "evidence": "EditMode report fields; live report",
+      "limitations": "platform-dependent recorder",
+      "checklistLine": 150
+    },
+    {
+      "id": "U17",
+      "requirement": "Physics/collision statistics",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "bounded loaded-scene Rigidbody/Collider/Rigidbody2D/Collider2D counts capped 4096 with limitation",
+      "evidence": "EditMode coverage; live report",
+      "limitations": "component counts not solver telemetry",
+      "checklistLine": 151
+    },
+    {
+      "id": "U18",
+      "requirement": "Bounded ProfilerRecorder sampling",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "rolling ring max 8 samples with timestamp/frame/fps/cpu/render/gcAlloc/managed and ResetHistory",
+      "evidence": "EditMode ring stays 8 after 14 captures; live sampleCount=1",
+      "limitations": "not continuous profiling",
+      "checklistLine": 152
+    },
+    {
+      "id": "U19",
+      "requirement": "Before/after performance comparison",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "prior capture baseline comparison with hasBaseline and fps/frame/memory/GC/CPU/render deltas summary",
+      "evidence": "EditMode second capture hasBaseline=true and deltas; live first false",
+      "limitations": "session-local point observations",
+      "checklistLine": 153
+    },
+    {
+      "id": "U20",
+      "requirement": "Performance thresholds in validators",
+      "status": "Verified complete",
+      "release": "v1.6.4",
+      "implementation": "performanceAtLeast/performanceAtMost/performanceEquals or comparison atLeast/atMost/equals over documented metrics with RuntimePerformance component/property/unit/likelyCause",
+      "evidence": "EditMode pass/fail/equal/missing metric/non-numeric; standalone 12/12; EditMode 113/113",
+      "limitations": "thresholds never alter runtime or project",
+      "checklistLine": 154
+    },
+    {
+      "id": "U21",
+      "requirement": "Console errors/warnings/exceptions",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "bounded 32-entry Editor console ring, totals, last level/time snapshot",
+      "evidence": "live console bound, EditMode 114/114",
+      "limitations": "snapshot not full log history",
+      "checklistLine": 155
+    },
+    {
+      "id": "U22",
+      "requirement": "Compilation diagnostics/state",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "EditorApplication.isCompiling/updating, assembly count, CompilationPipeline started/finished event counters/timestamps",
+      "evidence": "live bounded compilation fields; EditMode coverage",
+      "limitations": "event snapshot",
+      "checklistLine": 156
+    },
+    {
+      "id": "U23",
+      "requirement": "Game view resolution/aspect/focus",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "GameViewInfo via reflection reflection snapshot resolution, targetSize, targetAspect, focused, maximized, selectedSizeIndex",
+      "evidence": "live report fields; EditMode coverage",
+      "limitations": "Editor reflection fallback",
+      "checklistLine": 157
+    },
+    {
+      "id": "U24",
+      "requirement": "Scene view/active selection",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "SceneViewInfo pivot/rotation/size/orthographic/focus/count plus SelectionInfo active/names/types",
+      "evidence": "live report fields; EditMode scene dirty unchanged",
+      "limitations": "bounded snapshot",
+      "checklistLine": 158
+    },
+    {
+      "id": "U25",
+      "requirement": "Complete hierarchy",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "bounded DFS hierarchy up to 1000 objects with path/depth/children/active/components/layer/tag/static and truncation note",
+      "evidence": "live hierarchy=3; EditMode <=1000/count equality",
+      "limitations": "bounded collection",
+      "checklistLine": 159
+    },
+    {
+      "id": "U26",
+      "requirement": "Missing scripts/broken references",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "bounded missingScriptObjects and unresolved objectReferenceValue brokenReferenceObjects counters",
+      "evidence": "live fields; EditMode coverage",
+      "limitations": "heuristic reference scan",
+      "checklistLine": 160
+    },
+    {
+      "id": "U27",
+      "requirement": "Serialized vs runtime property comparison",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "up to 48 serialized property vs runtime field/property snapshots for selected/first component",
+      "evidence": "live properties=48; EditMode coverage",
+      "limitations": "approximate runtime resolved comparison",
+      "checklistLine": 161
+    },
+    {
+      "id": "U28",
+      "requirement": "Undo/unsaved state",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "dirty scenes, undo event count/time, current group/name, prefab stage in UndoInfo",
+      "evidence": "live dirty=False unchanged; EditMode coverage",
+      "limitations": "read-only observation",
+      "checklistLine": 162
+    },
+    {
+      "id": "U29",
+      "requirement": "Asset import settings/dependencies",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "bounded 12 assets with main type, importer type, reflected settings, labels, dependency count/list",
+      "evidence": "EditMode coverage; bounded report",
+      "limitations": "bounded metadata",
+      "checklistLine": 163
+    },
+    {
+      "id": "U30",
+      "requirement": "Prefab overrides/relationships",
+      "status": "Verified complete",
+      "release": "v1.6.5",
+      "implementation": "up to 64 prefab relations: status, nearest root, source asset path, overrides, added/removed objects/components",
+      "evidence": "EditMode coverage; bounded report",
+      "limitations": "bounded snapshot",
+      "checklistLine": 164
+    },
+    {
+      "id": "U31",
+      "requirement": "Input System diagnostics adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "devices, update mode, current keyboard/mouse and PlayerInput availability via tutor-subsystems-1; live InputSystem:observed",
+      "evidence": "live adapters=10, 47 items/18 evidence; EditMode 115/115",
+      "limitations": "bounded snapshot",
+      "checklistLine": 165
+    },
+    {
+      "id": "U32",
+      "requirement": "Cinemachine adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "optional brain/camera counts and assembly version via reflection; live Cinemachine:unavailable with explicit limitation",
+      "evidence": "live status=unavailable; EditMode coverage",
+      "limitations": "optional package absent in sandbox",
+      "checklistLine": 166
+    },
+    {
+      "id": "U33",
+      "requirement": "Animator adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "bounded Animator objects name/enabled/speed/controller/avatar/layers/root-motion plus controller asset count",
+      "evidence": "live Animator:available; EditMode fixture coverage",
+      "limitations": "bounded sample",
+      "checklistLine": 167
+    },
+    {
+      "id": "U34",
+      "requirement": "NavMesh adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "bounded NavMeshAgent state (placed guard) and NavMesh settings/surface counts; live NavMesh:observed",
+      "evidence": "live status observed; EditMode fixture coverage",
+      "limitations": "bounded sample",
+      "checklistLine": 168
+    },
+    {
+      "id": "U35",
+      "requirement": "Rigidbody/CharacterController adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "bounded Rigidbody/CharacterController properties and physics counts/gravity/contact offset; live PhysicsCharacter:observed",
+      "evidence": "live status observed; EditMode fixture coverage",
+      "limitations": "bounded sample",
+      "checklistLine": 169
+    },
+    {
+      "id": "U36",
+      "requirement": "UI/UI Toolkit adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "Canvas/EventSystem/Selectable/raycaster/UI Toolkit presence and screen/dpi/orientation without mandatory uGUI compile dependency; live UI:observed",
+      "evidence": "live status observed; standalone clean-project compilation 2/2 + input 12/12; EditMode coverage",
+      "limitations": "optional UI handled by reflection",
+      "checklistLine": 170
+    },
+    {
+      "id": "U37",
+      "requirement": "Audio adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "listeners/sources sampled clip/playing/volume/pitch/loop/mute/priority/spatialBlend and AudioSettings; live Audio:observed",
+      "evidence": "live status observed; EditMode fixture coverage",
+      "limitations": "bounded sample",
+      "checklistLine": 171
+    },
+    {
+      "id": "U38",
+      "requirement": "Terrain adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "active Terrain size/heightmap/alphamap/baseMap/layers plus TerrainCollider count; live Terrain:available",
+      "evidence": "live status available; EditMode fixture coverage",
+      "limitations": "bounded sample",
+      "checklistLine": 172
+    },
+    {
+      "id": "U39",
+      "requirement": "Scene Fusion adapter",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "Scene Fusion/collaboration status, connected/mode/playOwner/safe operations/blocked actions; live SceneFusion:available",
+      "evidence": "live status available; EditMode coverage",
+      "limitations": "status adapter not external acceptance",
+      "checklistLine": 173
+    },
+    {
+      "id": "U40",
+      "requirement": "Extensible subsystem adapters",
+      "status": "Verified complete",
+      "release": "v1.6.6",
+      "implementation": "process-local bounded RegisterAdapter/UnregisterAdapter contract up to 16 adapters with custom details; live Extensions:observed",
+      "evidence": "live adapter count 10; EditMode custom AuditAdapter observed",
+      "limitations": "process-local; not persisted",
+      "checklistLine": 174
+    },
+    {
+      "id": "UX01",
+      "requirement": "Consolidate the default Unity Tutor menu into Open Unity Tutor, AI Connection, Settings and Advanced Tools",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Default menu consolidated to Open Unity Tutor, AI Connection, Settings and Advanced Tools; legacy debug/authoring remain under Advanced Tools",
+      "evidence": "EditMode 120/120 menu prefix test; live v1.10.0 connection/settings/onboarding/study windows open and close; docs/tutor-user-interface.md",
+      "limitations": "No public registry/marketplace UI; local development release",
+      "checklistLine": 180
+    },
+    {
+      "id": "UX02",
+      "requirement": "Provide one primary learning interface integrating guided lessons, objectives, progress, relevant evidence and spaced review",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "StudyWindow is primary learning view with Guided Lessons/Spaced Review tabs, AI Connection/Guided Setup/Settings/Refresh controls and evidence guidance preference",
+      "evidence": "Live StudyWindow StateItems open=true; EditMode TutorV110Regression; standalone 1.10.0 input 12/12 no-input 2/2 lifecycle/autonomy OK",
+      "limitations": "Independent learner acceptance remains UX10",
+      "checklistLine": 181
+    },
+    {
+      "id": "UX03",
+      "requirement": "Expose diagnostic, inspection, verification and runtime capabilities through structured AI endpoints without requiring individual user-facing windows",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Diagnostics/inspection/verification/runtime capabilities exposed via inspect.* endpoints and 11-tool dedicated MCP server; learning menus require no diagnostic windows",
+      "evidence": "MCP packaged live 17/17 v1.10.0; test-mcp offline 12/12; EditMode 120/120; live windows and endpoints; docs/tutor-mcp.md",
+      "limitations": "Independent external AI-client tests remain A09",
+      "checklistLine": 182
+    },
+    {
+      "id": "UX04",
+      "requirement": "Preserve existing advanced tools for manual operation, debugging and lesson authoring, but remove them from the default learning workflow",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Legacy debugging/authoring/runtime/lab/trust menus preserved only under Tools/Unity Tutor/Advanced Tools; removed from primary learning flow",
+      "evidence": "EditMode 120/120 menu prefix/legacy path verification; live TutorHub snapshots; legacy functions preserved",
+      "limitations": "Legacy APIs remain documented advanced tools",
+      "checklistLine": 183
+    },
+    {
+      "id": "UX05",
+      "requirement": "Provide guided first-time installation, AI connection and authorization",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Guided onboarding window with 4 steps (package installed, local authorization, AI client config command, open Unity Tutor), Trust enable/revoke controls and Settings toggles",
+      "evidence": "Live v1.10.0 onboarding/settings/connection windows open, 4 steps, no trust secret leak; EditMode TutorV110Regression onboarding/snapshot tests",
+      "limitations": "Independent unfamiliar-learner installation acceptance remains UX10/D09",
+      "checklistLine": 184
+    },
+    {
+      "id": "UX06",
+      "requirement": "Enable routine read-only inspection, diagnostics, lesson checks and highlighting automatically after appropriate initial authorization",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Trusted local assistant read-only diagnostics run automatically after local authorization; inspect/lesson/status/MCP read-only tools; evidence guidance preference",
+      "evidence": "EditMode trust/read/inspection tests 120/120; standalone lifecycle/autonomy; live packaged MCP inspect.input 25 items/11 evidence; Connection snapshot shows trust/read state",
+      "limitations": "Focus/input hardware limits documented; no unrestricted mutation",
+      "checklistLine": 185
+    },
+    {
+      "id": "UX07",
+      "requirement": "Allow AI-managed, bounded task authorization for automated Play Mode and virtual input without repetitive manual session toggles",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Bounded task.begin/task.end scopes for playmode/input capabilities with TTL/client binding; MCP tutor_task requires approved=true; virtual automation covered",
+      "evidence": "EditMode trust/scope tests 120/120; live v1.6.2-v1.8.0 verify/automation evidence preserved; standalone autonomy verify.run Play exit/cleanup OK; test-mcp approval boundary",
+      "limitations": "Only playmode/input task capabilities; other mutations not exposed",
+      "checklistLine": 186
+    },
+    {
+      "id": "UX08",
+      "requirement": "Preserve explicit permission boundaries for project mutations, destructive actions, collaboration-sensitive operations and unexpected interruptions",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "Explicit approval/trust/task-scope/collaboration guard boundaries for mutating operations and interruptions; TutorConnectionWindow cancel/revoke feedback; MCP approved=true tool gating",
+      "evidence": "EditMode 120/120 incl collaboration/permission tests; live v1.6.2 COLLABORATION_BLOCKED evidence; standalone lifecycle/autonomy cleanup; test-mcp rejects unapproved state-changing calls",
+      "limitations": "External collaboration acceptance S01/S09 remains",
+      "checklistLine": 187
+    },
+    {
+      "id": "UX09",
+      "requirement": "Provide clear connection status, active automation indicators, cancellation, permission management and immediate trust revocation",
+      "status": "Verified complete",
+      "release": "v1.10.0",
+      "implementation": "AI Connection window/status shows version, trust configured/client, reads/actions, active automation/client, task scopes, collaboration mode, protocol; Cancel Active Automation, Revoke Trust and Task Scopes, Refresh",
+      "evidence": "Live v1.10.0 connection snapshot verified status/protocol/task scopes, leakedTrustKey=false; EditMode TutorV110Regression + trust revoke tests 120/120",
+      "limitations": "Trust secret never displayed",
+      "checklistLine": 188
+    },
+    {
+      "id": "UX10",
+      "requirement": "Verify that an unfamiliar learner can install, connect and complete a guided lesson without manually operating internal diagnostic utilities or requiring developer assistance",
+      "status": "Blocked by external acceptance",
+      "release": "public readiness",
+      "implementation": "No independent unfamiliar-learner acceptance run executed; local guided onboarding and MCP/fallback guides exist",
+      "evidence": "Local verification only (EditMode 120/120, standalone 1.10.0, MCP 17/17); independent new-user acceptance required",
+      "limitations": "Blocked on independent human acceptance without developer intervention",
+      "checklistLine": 189
+    }
+  ]
+}

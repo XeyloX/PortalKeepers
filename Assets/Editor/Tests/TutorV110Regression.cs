@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 
 namespace TutorStudy.Tests
 {
@@ -85,5 +86,86 @@ namespace TutorStudy.Tests
                 try { if(Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
             }
         }
+        [Test]
+        public void OnboardingShowsExistingFullMcpScriptPathAndAutoHighlightSettings()
+        {
+            var onboarding = TutorHub.OnboardingItems();
+            string connect = onboarding.First(l => l.Contains("--print-config"));
+            var match = System.Text.RegularExpressions.Regex.Match(connect, "node \"([^\"]+tutor-mcp\\.mjs)\"");
+            Assert.IsTrue(match.Success, connect);
+            string script = match.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar);
+            Assert.IsTrue(Path.IsPathRooted(script), "Onboarding must show a full script path: " + script);
+            Assert.IsTrue(File.Exists(script), "Onboarding MCP script path should exist: " + script);
+            StringAssert.Contains("--print-config", connect);
+            StringAssert.Contains("--project \"", connect);
+            bool originalAuto = TutorHub.AutoHighlight;
+            bool originalEvidence = TutorHub.ShowEvidenceSummary;
+            try
+            {
+                TutorHub.AutoHighlight = false;
+                Assert.IsFalse(TutorHub.TrustedHighlightAllowed);
+                StringAssert.Contains("autoHighlight=false", string.Join("\n", TutorHub.SettingsSnapshot()));
+                StringAssert.Contains("automaticHighlightRequiresTrust=true", string.Join("\n", TutorHub.SettingsSnapshot()));
+                TutorHub.AutoHighlight = true;
+                TutorHub.ShowEvidenceSummary = false;
+                Assert.IsFalse(TutorHub.TrustedHighlightAllowed);
+            }
+            finally { TutorHub.AutoHighlight = originalAuto; TutorHub.ShowEvidenceSummary = originalEvidence; }
+        }
+
+        [Test]
+        public void AutoHighlightRequiresTrustAndAuthorizationPreferencesAndDeduplicates()
+        {
+            string originalTrust = TutorAutomation.TrustPathOverride;
+            string dir = Path.Combine(Path.GetTempPath(), "TutorStudyAutoHighlight-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string trustPath = Path.Combine(dir, "trust.json");
+            string dev = "v110-auto-" + Guid.NewGuid().ToString("N");
+            var target = new GameObject("AutoHighlightAuditTarget");
+            bool originalAuto = TutorHub.AutoHighlight, originalEvidence = TutorHub.ShowEvidenceSummary;
+            try
+            {
+                TutorAutomation.TrustPathOverride = trustPath;
+                if(TutorAutomation.TrustConfigured) TutorAutomation.RevokeTrust();
+                Lessons.UseDeveloper(dev);
+                var pack = new Lessons.Pack {id = "auto-" + Guid.NewGuid().ToString("N").Substring(0, 8), title = "Auto highlight audit",
+                    steps = new[] {new Lessons.Step {text = "Check target", kind = "exists", target = target.name}}};
+                Lessons.SetTemporary(pack);
+                TutorHub.AutoHighlight = true;
+                TutorHub.ShowEvidenceSummary = true;
+                Assert.IsFalse(TutorHub.TrustedHighlightAllowed, "Untrusted sessions must not auto-highlight.");
+                Assert.IsFalse(Lessons.TryAutoHighlight(pack, 0));
+                TutorAutomation.EnableTrust();
+                Assert.IsTrue(TutorHub.TrustedHighlightAllowed);
+                var selection = Selection.activeObject;
+                Assert.IsTrue(Lessons.TryAutoHighlight(pack, 0), "Trusted authorized sessions should ping the unique target.");
+                Assert.IsFalse(Lessons.TryAutoHighlight(pack, 0), "The same step/target must not repeat PingObject.");
+                Assert.AreSame(selection, Selection.activeObject, "Auto-highlight must not change selection.");
+                Lessons.ResetAutoHighlight();
+                Assert.IsTrue(Lessons.TryAutoHighlight(pack, 0));
+                TutorHub.AutoHighlight = false;
+                Lessons.ResetAutoHighlight();
+                Assert.IsFalse(Lessons.TryAutoHighlight(pack, 0));
+                TutorHub.AutoHighlight = true;
+                TutorHub.ShowEvidenceSummary = false;
+                Lessons.ResetAutoHighlight();
+                Assert.IsFalse(Lessons.TryAutoHighlight(pack, 0));
+                TutorHub.ShowEvidenceSummary = true;
+                Assert.IsTrue(Lessons.TryAutoHighlight(pack, 0));
+            }
+            finally
+            {
+                TutorHub.AutoHighlight = originalAuto;
+                TutorHub.ShowEvidenceSummary = originalEvidence;
+                Lessons.ResetAutoHighlight();
+                Lessons.ClearTemporary();
+                Lessons.UseDeveloper("");
+                try { if(TutorAutomation.TrustConfigured) TutorAutomation.RevokeTrust(); } catch { }
+                TutorAutomation.TrustPathOverride = originalTrust;
+                UnityEngine.Object.DestroyImmediate(target);
+                try { if(Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+            }
+        }
+
     }
 }

@@ -20,7 +20,9 @@ if (has('--help') || has('-h')) {
   --unity <path>     Unity Editor executable for standalone verification
   --run-editmode     Also run the full Unity EditMode suite in batch mode for this project
   --keep             Keep standalone verifier projects
-  --skip-audit --skip-mcp --skip-analyzer --skip-standalone --skip-live --skip-editmode
+  --run-benchmarks   Run the bounded overhead benchmark against --project
+  --benchmark-out <path>  Benchmark JSON output path
+  --skip-audit --skip-requirements --skip-mcp --skip-analyzer --skip-standalone --skip-live --skip-editmode
   --report <path>    Write a JSON summary report`);
   process.exit(0);
 }
@@ -43,8 +45,22 @@ function run(name, command, commandArgs, timeout = 600000) {
   return ok;
 }
 if (!has('--skip-audit')) run('release audit', process.execPath, ['TutorTools/release-audit.mjs']);
-if (!has('--skip-mcp')) run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
-if (project && !has('--skip-mcp')) run('MCP live bridge suite', process.execPath, ['TutorTools/test-mcp.mjs', '--project', project]);
+if (!has('--skip-requirements')) run('requirements audit', process.execPath, ['TutorTools/requirements-audit.mjs']);
+if (!has('--skip-mcp')) {
+  run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
+  run('fresh-context onboarding offline', process.execPath, ['TutorTools/test-fresh-onboarding.mjs']);
+}
+if (project && !has('--skip-mcp')) {
+  run('MCP live bridge suite', process.execPath, ['TutorTools/test-mcp.mjs', '--project', project]);
+  run('fresh-context onboarding live', process.execPath, ['TutorTools/test-fresh-onboarding.mjs', '--project', project]);
+}
+if (has('--run-benchmarks')) {
+  if (!project) { results.push({name: 'bounded overhead benchmark', ok: false, skippedReason: 'no --project supplied'}); console.log('SKIP bounded overhead benchmark: no --project supplied'); }
+  else {
+    const out = option('--benchmark-out', evidence ? path.join(evidence, 'tutor-benchmark-results.json') : path.join(root, 'docs', 'tutor-benchmark-results.json'));
+    run('bounded overhead benchmark', process.execPath, ['TutorTools/benchmark.mjs', '--project', project, '--out', out]);
+  }
+}
 if (!has('--skip-analyzer')) run('Microsoft.Unity.Analyzers gate', process.execPath, ['TutorTools/check-analyzers.mjs']);
 if (!has('--skip-standalone')) {
   const sa = ['TutorTools/verify-standalone.mjs'];

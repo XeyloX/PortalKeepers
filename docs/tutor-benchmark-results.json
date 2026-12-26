@@ -1,0 +1,224 @@
+{
+  "schema": "tutor-benchmark-1",
+  "generatedUtc": "2026-12-26T03:11:05.388Z",
+  "host": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.15.1",
+    "unity": "6000.3.28f1"
+  },
+  "packageVersion": "1.11.0",
+  "project": "F:\\UnityProjects\\UnityTutorSandbox",
+  "bounds": {
+    "maxMcpResultChars": 24000,
+    "maxDocChars": 12000,
+    "maxInspectItems": 400,
+    "maxInspectEvidence": 200
+  },
+  "offline": {
+    "startupAndInitializeMs": {
+      "samples": [
+        240.77,
+        163.83,
+        158.64
+      ],
+      "median": 163.83,
+      "max": 240.77
+    },
+    "initializeChars": 1144,
+    "initializeBytes": 1144,
+    "toolCount": 11,
+    "toolsListChars": 6191,
+    "statusCallMs": 332.54,
+    "serverMemory": {
+      "rssBytes": 44957696,
+      "heapUsedBytes": 5982344,
+      "externalBytes": 2672392
+    },
+    "serverCpu": {
+      "userMs": 15,
+      "systemMs": 31
+    },
+    "instructionsChars": 873
+  },
+  "live": {
+    "calls": 12,
+    "ms": {
+      "min": 203.22,
+      "median": 470.49,
+      "p95": 812.79,
+      "max": 827.16
+    },
+    "responseChars": {
+      "min": 3117,
+      "median": 11829,
+      "max": 23751
+    },
+    "inspection": {
+      "input": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": false,
+        "items": 32,
+        "evidence": 11,
+        "limitations": 0,
+        "chars": 23703,
+        "bytes": 23703,
+        "mcpClipped": false
+      },
+      "camera": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": false,
+        "items": 6,
+        "evidence": 1,
+        "limitations": 1,
+        "chars": 11829,
+        "bytes": 11829,
+        "mcpClipped": false
+      },
+      "settings": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": true,
+        "items": 175,
+        "evidence": 9,
+        "limitations": 1,
+        "chars": 22157,
+        "bytes": 22157,
+        "mcpClipped": false
+      },
+      "performance": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": false,
+        "items": 58,
+        "evidence": 2,
+        "limitations": 0,
+        "chars": 23751,
+        "bytes": 23751,
+        "mcpClipped": false
+      },
+      "editor": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": true,
+        "items": 29,
+        "evidence": 2,
+        "limitations": 0,
+        "chars": 7240,
+        "bytes": 7240,
+        "mcpClipped": false
+      },
+      "subsystems": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": true,
+        "items": 47,
+        "evidence": 18,
+        "limitations": 3,
+        "chars": 23530,
+        "bytes": 23530,
+        "mcpClipped": false
+      },
+      "collaboration": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": false,
+        "items": 11,
+        "evidence": 2,
+        "limitations": 0,
+        "chars": 15090,
+        "bytes": 15090,
+        "mcpClipped": false
+      },
+      "all": {
+        "status": "OK",
+        "parsed": true,
+        "compacted": true,
+        "items": 194,
+        "evidence": 47,
+        "limitations": 5,
+        "chars": 21254,
+        "bytes": 21254,
+        "mcpClipped": false
+      }
+    },
+    "bridge": {
+      "version": "1.11.0",
+      "protocolVersion": "tutor-study-bridge-2",
+      "state": "edit",
+      "readsEnabled": false,
+      "actionsEnabled": false
+    }
+  },
+  "editorOverhead": {
+    "before": {
+      "pid": 37224,
+      "workingSetBytes": 1254547456,
+      "privateBytes": 2288545792,
+      "cpuSeconds": 10962.578125,
+      "responding": true,
+      "threadCount": 121
+    },
+    "after": {
+      "pid": 37224,
+      "workingSetBytes": 1217597440,
+      "privateBytes": 2240901120,
+      "cpuSeconds": 10966.015625,
+      "responding": true,
+      "threadCount": 121
+    },
+    "bridgeManifestBytes": 3443,
+    "workingSetDeltaBytes": -36950016,
+    "cpuDeltaSeconds": 3.44
+  },
+  "aiContext": {
+    "initializeChars": 1144,
+    "guideChars": {
+      "quickstart": {
+        "summaryChars": 312,
+        "fullChars": 1005
+      },
+      "overview": {
+        "summaryChars": 190,
+        "fullChars": 511
+      },
+      "fallback": {
+        "summaryChars": 267,
+        "fullChars": 1110
+      }
+    },
+    "toolsListChars": 6191,
+    "resourcesListChars": 4349,
+    "promptsListChars": 795,
+    "promptStartChars": 531,
+    "estimatedTokens": {
+      "initialize": 286,
+      "quickstartSummary": 10,
+      "toolsList": 1548
+    }
+  },
+  "network": {
+    "externalNetworkCalls": 0,
+    "design": "stdio MCP + local file bridge only"
+  },
+  "checks": [
+    {
+      "name": "MCP result caps",
+      "passed": true
+    },
+    {
+      "name": "Guide document caps",
+      "passed": true
+    },
+    {
+      "name": "Inspection item/evidence bounds",
+      "passed": true
+    },
+    {
+      "name": "Local-only transport (0 external calls)",
+      "passed": true
+    }
+  ]
+}
