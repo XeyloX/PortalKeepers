@@ -1,7 +1,7 @@
 {
   "schema": "tutor-acceptance-matrix-1",
-  "generatedUtc": "2026-12-26T10:17:46.702Z",
-  "version": "1.32.0",
+  "generatedUtc": "2026-12-26T19:43:04.298Z",
+  "version": "1.37.0",
   "evidenceDerived": true,
   "privateOnly": true,
   "publicReady": false,
@@ -940,13 +940,26 @@
     "externalNetworkCalls": 0
   },
   "releases": {
-    "count": 34,
+    "count": 39,
     "latest": {
-      "version": "1.32.0",
-      "bytes": 289430,
-      "sha256": "e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc",
-      "commit": "0fc770f436e6e196c7d5f7f58800d9357bee3742"
+      "version": "1.37.0",
+      "bytes": 465225,
+      "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
+      "commit": "9b22d54aa4c86714de421756fb9449dc8f6a760d"
     }
+  },
+  "mcpPlaymodeAcceptance": {
+    "schema": "tutor-mcp-playmode-acceptance-1",
+    "offlineSuite": "TutorTools/test-mcp-playmode.mjs",
+    "liveHarness": "TutorTools/verify-mcp-playmode.mjs",
+    "liveExplicitApprovalRequired": true,
+    "physicalObservationProcedure": "docs/tutor-physical-observation-procedure.md",
+    "acceptanceDoc": "docs/tutor-mcp-playmode-acceptance.md",
+    "lessonPacksDoc": "docs/tutor-lesson-packs.md",
+    "fixtureOnly": true,
+    "disposableProject": true,
+    "physicalHardwareAcceptance": false,
+    "sharedSandboxAuthorizationRequired": true
   },
   "rows": [
     {
@@ -988,8 +1001,8 @@
     {
       "id": "release",
       "area": "Private release archive manifest",
-      "total": 34,
-      "complete": 34,
+      "total": 39,
+      "complete": 39,
       "pending": 0,
       "status": "private-integrity-verified",
       "boundary": "No registry publication; LICENSE absent"

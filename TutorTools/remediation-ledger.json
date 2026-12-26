@@ -2,7 +2,7 @@
   "schema": "tutor-remediation-ledger-1",
   "baselineHead": "4f92c556bc179c7157fa613217346afe851fe04e",
   "auditWorkspace": "F:\\UnityProjects\\TutorAudit_4f92c556_778140",
-  "generatedUtc": "2026-12-26T13:32:31.6577900Z",
+  "generatedUtc": "2026-12-26T19:42:39.741Z",
   "authority": "Independent audit supersedes historical optimistic local acceptance classifications; historical records are preserved in historical fields/files.",
   "preservedHistoricalFiles": [
     "TutorTools/requirements.json",
@@ -1677,8 +1677,8 @@
       "title": "Gamepad, touch and physical input simulation/observation for gameplay verification",
       "section": "15",
       "status": "partial",
-      "evidence": "v1.34 virtual gamepad/touch and approved focused observation; v1.35 standalone packaged PlayMode 19/19 (2 no-input +17 input), lifecycle/autonomy OK; live hardware/PlayMode acceptance still pending.",
-      "nextAction": "Real hardware and live MCP-driven PlayMode acceptance remain pending."
+      "evidence": "v1.34 virtual gamepad/touch and approved focused observation; v1.35 standalone packaged PlayMode 19/19; v1.37 dedicated-MCP PlayMode live harness 16/16 in disposable fixture (virtual keyboard/mouse/gamepad/touch, runtime assert, cancellation, full cleanup/restoration); standalone v1.37 2/2 no-input + 17/17 input + lifecycle/autonomy OK; physical hardware/manual observation acceptance still pending.",
+      "nextAction": "Real physical hardware/manual observation acceptance and independent re-audit remain pending; sandbox trust migration/live tests require explicit user approval."
     },
     {
       "id": "M02",
@@ -1725,8 +1725,8 @@
       "title": "Lesson import/template breadth and project generation",
       "section": "19",
       "status": "partial",
-      "evidence": "LessonBuilder, starter lessons and sharing bundles exist; broad import/templates/generation incomplete.",
-      "nextAction": "Expand import/template library and validation fixtures."
+      "evidence": "v1.37 versioned tutor-lesson-pack-1 preview/apply, four functional templates and bounded project-aware in-memory drafts integrated through LocalBridge, MCP tutor_lesson_package and accessible Lesson Packs UI; preview/apply redaction, explicit approval + lessons scope, replacement backups/rollback and progress preservation verified by EditMode 212/212 and offline MCP suites; independent breadth/re-audit acceptance remains.",
+      "nextAction": "Independent acceptance/re-audit and broader template/real-project breadth remain; keep conservative partial status."
     },
     {
       "id": "M08",
@@ -2075,17 +2075,20 @@
     }
   ],
   "release": {
-    "version": "1.36.0",
-    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.36.0.tgz",
-    "bytes": 438845,
-    "sha256": "32e57417bd251372dc7c0f0de27197e6fb4020e82c771ef49fff278789504f60",
-    "editMode": "204/204",
+    "version": "1.37.0",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.0.tgz",
+    "bytes": 465225,
+    "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
+    "editMode": "212/212",
     "analyzer": "18 baseline UNT/0 new",
-    "mcpOffline": "21/21",
-    "mcpLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
-    "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK (headless; focused Game view live capture pixels deferred)",
+    "mcpOffline": "21/21 test-mcp + 4/4 lesson-packs + 26/26 mcp-playmode offline + trust 8/8 + attempt protections 4/4 + maintenance 161/161 + client setup 10/10 + compatibility 2/2 + fresh onboarding 8/8 + fixtures 5/5",
+    "mcpLive": "v1.37 dedicated-MCP Play Mode harness 16/16 passed in disposable fixture (keyboard/mouse, gamepad, touch, runtime assert, cancellation, cleanup/restoration; archive SHA matches); no physical hardware acceptance; sandbox live migration deferred",
+    "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK",
     "distributionOffline": "5/5",
-    "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests"
+    "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
+    "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
+    "sandboxPid": 31108,
+    "trustState": "legacy trust unchanged; no migration or sandbox live tests performed; explicit approval still required"
   },
   "releaseHistory": [
     {

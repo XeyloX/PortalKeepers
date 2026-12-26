@@ -307,6 +307,14 @@
       "bytes": 438845,
       "sha256": "32e57417bd251372dc7c0f0de27197e6fb4020e82c771ef49fff278789504f60",
       "milestone": "Accessible UI controls and explicitly approved bounded Game view capture"
+    },
+    {
+      "version": "1.37.0",
+      "commit": "9b22d54aa4c86714de421756fb9449dc8f6a760d",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.0.tgz",
+      "bytes": 465225,
+      "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
+      "milestone": "Versioned lesson packs, accessible package UI and dedicated-MCP Play Mode acceptance harness"
     }
   ]
 }
