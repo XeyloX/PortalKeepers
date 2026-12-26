@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace TutorStudy
 {
@@ -30,10 +31,15 @@ namespace TutorStudy
         private static InputDevice[] original;
         private static Keyboard virtualKeys;
         private static Mouse virtualMouse;
+        private static Gamepad virtualGamepad;
+        private static Touchscreen virtualTouchscreen;
+        private static List<InputDevice> ownedDevices;
+        private static Dictionary<int, TouchPoint> activeTouches;
+        private static int baselineKeyboards, baselineMice, baselineGamepads, baselineTouchscreens;
         private static KeyControl[] keys;
         private static Mouse sourceMouse;
         private static InputActionMap map;
-        private static string scheme, recordedScheme;
+        private static string scheme, recordedScheme, activeScheme;
         private static Guid recordedMap;
         private static bool autoDisabled, background, recording, started;
         private static Sample[] sequence;
@@ -172,6 +178,7 @@ namespace TutorStudy
             player = p;
             map = current;
             scheme = p.currentControlScheme;
+            activeScheme = scheme;
             original = devices;
             background = Application.runInBackground;
             autoDisabled = p.neverAutoSwitchControlSchemes;
@@ -212,7 +219,7 @@ namespace TutorStudy
             double timeout = sequenceMode ? SequenceTimeout : 18;
             bool interrupted = !EditorApplication.isPlaying || EditorApplication.isPaused || !player ||
                 !player.isActiveAndEnabled || player.currentActionMap != map ||
-                player.currentControlScheme != scheme || !player.inputIsActive;
+                player.currentControlScheme != activeScheme || !player.inputIsActive;
             bool timedOut = EditorApplication.timeSinceStartup - armed > timeout;
             if(interrupted || timedOut)
             {
@@ -301,7 +308,7 @@ namespace TutorStudy
             RuntimeMeasurements.Config[] configs)
         {
             if(!approved) throw new InvalidOperationException("Explicit approval required for virtual input.");
-            if(Busy) throw new InvalidOperationException("Another input operation is already active.");
+            if(Busy || PhysicalInput.Busy) throw new InvalidOperationException("Another input operation is already active.");
             if(!EditorApplication.isPlaying || EditorApplication.isPaused || !target || !target.scene.isLoaded)
                 throw new InvalidOperationException("Choose a live player in unpaused Play mode.");
             if(configs != null && configs.Length > 0) RuntimeMeasurements.Validate(configs);
@@ -312,11 +319,19 @@ namespace TutorStudy
             if(!p || !p.isActiveAndEnabled || !p.inputIsActive || p.currentActionMap == null ||
                string.IsNullOrEmpty(p.currentControlScheme) || PlayerInput.all.Count != 1)
                 throw new InvalidOperationException("Requires a single active PlayerInput with a paired control scheme.");
+            bool usesGamepad = VirtualInput.UsesGamepad(phases);
+            bool usesTouch = VirtualInput.UsesTouch(phases);
+            bool legacyDevices = !usesGamepad && !usesTouch;
             var devices = p.devices.ToArray();
-            var keyboard = devices.OfType<Keyboard>().SingleOrDefault();
-            var mouse = devices.OfType<Mouse>().SingleOrDefault();
-            if(devices.Length != 2 || keyboard == null || mouse == null)
-                throw new InvalidOperationException("Pair a keyboard and mouse first.");
+            if(legacyDevices)
+            {
+                var keyboard = devices.OfType<Keyboard>().SingleOrDefault();
+                var mouse = devices.OfType<Mouse>().SingleOrDefault();
+                if(devices.Length != 2 || keyboard == null || mouse == null)
+                    throw new InvalidOperationException("Pair a keyboard and mouse first.");
+            }
+            else if(devices.Length == 0)
+                throw new InvalidOperationException("PlayerInput has no paired devices to restore.");
             var parsed = new Key[phases.Length][];
             for(int i = 0; i < phases.Length; i++)
             {
@@ -360,6 +375,7 @@ namespace TutorStudy
             player = p;
             map = p.currentActionMap;
             scheme = p.currentControlScheme;
+            activeScheme = scheme;
             original = devices;
             background = Application.runInBackground;
             autoDisabled = p.neverAutoSwitchControlSchemes;
@@ -391,6 +407,14 @@ namespace TutorStudy
             keys = null;
             sourceMouse = null;
             sequence = null;
+            virtualGamepad = null;
+            virtualTouchscreen = null;
+            ownedDevices = new List<InputDevice>();
+            activeTouches = new Dictionary<int, TouchPoint>();
+            baselineKeyboards = InputSystem.devices.OfType<Keyboard>().Count();
+            baselineMice = InputSystem.devices.OfType<Mouse>().Count();
+            baselineGamepads = InputSystem.devices.OfType<Gamepad>().Count();
+            baselineTouchscreens = InputSystem.devices.OfType<Touchscreen>().Count();
             Status = "Starting virtual input.";
             try
             {
@@ -408,9 +432,59 @@ namespace TutorStudy
                 InputSystem.settings = temporarySettings;
                 Application.runInBackground = true;
                 p.neverAutoSwitchControlSchemes = true;
-                virtualKeys = InputSystem.AddDevice<Keyboard>();
-                virtualMouse = InputSystem.AddDevice<Mouse>();
-                p.SwitchCurrentControlScheme(scheme, virtualKeys, virtualMouse);
+                if(legacyDevices)
+                {
+                    virtualKeys = InputSystem.AddDevice<Keyboard>("TutorStudyVirtualKeyboard");
+                    virtualMouse = InputSystem.AddDevice<Mouse>("TutorStudyVirtualMouse");
+                    ownedDevices.Add(virtualKeys);
+                    ownedDevices.Add(virtualMouse);
+                    p.SwitchCurrentControlScheme(scheme, virtualKeys, virtualMouse);
+                }
+                else
+                {
+                    if(VirtualInput.UsesKeyboardMouse(phases))
+                    {
+                        virtualKeys = InputSystem.AddDevice<Keyboard>("TutorStudyVirtualKeyboard");
+                        virtualMouse = InputSystem.AddDevice<Mouse>("TutorStudyVirtualMouse");
+                        ownedDevices.Add(virtualKeys);
+                        ownedDevices.Add(virtualMouse);
+                    }
+                    if(usesGamepad)
+                    {
+                        virtualGamepad = InputSystem.AddDevice<Gamepad>("TutorStudyVirtualGamepad");
+                        ownedDevices.Add(virtualGamepad);
+                    }
+                    if(usesTouch)
+                    {
+                        virtualTouchscreen = InputSystem.AddDevice<Touchscreen>("TutorStudyVirtualTouchscreen");
+                        ownedDevices.Add(virtualTouchscreen);
+                    }
+                    var requestedDevices = ownedDevices.ToArray();
+                    if(p.actions == null || p.actions.controlSchemes.Count == 0)
+                        throw new InvalidOperationException("No control schemes are defined for the PlayerInput actions; cannot match requested virtual devices (" +
+                            RequestedDeviceNames(phases) + ").");
+                    if(!InputControlScheme.FindControlSchemeForDevices(requestedDevices, p.actions.controlSchemes,
+                        out var match, out var matchResult))
+                        throw new InvalidOperationException("No control scheme matches requested virtual devices (" +
+                            RequestedDeviceNames(phases) + ").");
+                    bool covered = true;
+                    try
+                    {
+                        foreach(var device in requestedDevices)
+                        {
+                            bool found = false;
+                            foreach(var matched in matchResult.devices)
+                                if(ReferenceEquals(matched, device)) { found = true; break; }
+                            if(!found) { covered = false; break; }
+                        }
+                    }
+                    finally { matchResult.Dispose(); }
+                    if(!covered)
+                        throw new InvalidOperationException("Requested virtual devices (" + RequestedDeviceNames(phases) +
+                            ") are not all covered by one control scheme; use separate device sequences.");
+                    activeScheme = match.name;
+                    p.SwitchCurrentControlScheme(match.name, requestedDevices);
+                }
                 if(measurementConfigs != null)
                 {
                     measurementSession = new RuntimeMeasurements.Session();
@@ -522,6 +596,90 @@ namespace TutorStudy
                 }
             return state;
         }
+        private static string RequestedDeviceNames(InputPhase[] phases)
+        {
+            var names = new List<string>();
+            if(VirtualInput.UsesKeyboardMouse(phases))
+            {
+                names.Add("keyboard");
+                names.Add("mouse");
+            }
+            if(VirtualInput.UsesGamepad(phases)) names.Add("gamepad");
+            if(VirtualInput.UsesTouch(phases)) names.Add("touchscreen");
+            return names.Count == 0 ? "none" : string.Join("+", names);
+        }
+
+        private static GamepadState GamepadStateFor(InputPhase phase)
+        {
+            var state = new GamepadState {
+                leftStick = new Vector2(phase.leftStickX, phase.leftStickY),
+                rightStick = new Vector2(phase.rightStickX, phase.rightStickY),
+                leftTrigger = phase.leftTrigger,
+                rightTrigger = phase.rightTrigger
+            };
+            if(phase.gamepadButtons != null)
+            {
+                foreach(var raw in phase.gamepadButtons)
+                {
+                    var name = (raw ?? "").Trim().ToLowerInvariant();
+                    GamepadButton button;
+                    switch(name)
+                    {
+                        case "dpadup": button = GamepadButton.DpadUp; break;
+                        case "dpaddown": button = GamepadButton.DpadDown; break;
+                        case "dpadleft": button = GamepadButton.DpadLeft; break;
+                        case "dpadright": button = GamepadButton.DpadRight; break;
+                        case "north": button = GamepadButton.North; break;
+                        case "east": button = GamepadButton.East; break;
+                        case "south": button = GamepadButton.South; break;
+                        case "west": button = GamepadButton.West; break;
+                        case "leftstick": button = GamepadButton.LeftStick; break;
+                        case "rightstick": button = GamepadButton.RightStick; break;
+                        case "leftshoulder": button = GamepadButton.LeftShoulder; break;
+                        case "rightshoulder": button = GamepadButton.RightShoulder; break;
+                        case "start": button = GamepadButton.Start; break;
+                        case "select": button = GamepadButton.Select; break;
+                        default: throw new ArgumentException("Unknown gamepad button " + raw);
+                    }
+                    state = state.WithButton(button, true);
+                }
+            }
+            return state;
+        }
+
+        private static Vector2 TouchPixels(float x, float y) =>
+            new Vector2(x * Mathf.Max(1, Screen.width), y * Mathf.Max(1, Screen.height));
+
+        private static void ApplyTouchPhase(InputPhase phase)
+        {
+            var current = new Dictionary<int, TouchPoint>();
+            if(phase.touches != null)
+                foreach(var touch in phase.touches)
+                    if(touch != null) current[touch.id] = new TouchPoint {id = touch.id, x = touch.x, y = touch.y};
+            if(activeTouches == null) activeTouches = new Dictionary<int, TouchPoint>();
+            foreach(var previous in activeTouches)
+            {
+                if(current.ContainsKey(previous.Key)) continue;
+                InputSystem.QueueStateEvent(virtualTouchscreen, new TouchState {
+                    touchId = previous.Key, phase = TouchPhase.Ended,
+                    position = TouchPixels(previous.Value.x, previous.Value.y)
+                });
+            }
+            foreach(var pair in current)
+            {
+                activeTouches.TryGetValue(pair.Key, out var previous);
+                bool existing = previous != null;
+                bool moved = existing && (Mathf.Abs(previous.x - pair.Value.x) > .0001f ||
+                    Mathf.Abs(previous.y - pair.Value.y) > .0001f);
+                InputSystem.QueueStateEvent(virtualTouchscreen, new TouchState {
+                    touchId = pair.Key,
+                    phase = !existing ? TouchPhase.Began : moved ? TouchPhase.Moved : TouchPhase.Stationary,
+                    position = TouchPixels(pair.Value.x, pair.Value.y)
+                });
+            }
+            activeTouches = current;
+        }
+
         private static void ApplySequencePhase()
         {
             var phase = inputPhases[phaseIndex];
@@ -530,12 +688,14 @@ namespace TutorStudy
             phaseBaseline = CapturePhasePositions(phase);
             phaseBaselineRotation = CapturePhaseRotations(phase);
             if(measurementSession != null) measurementSession.BeginPhase(phaseIndex + 1, phaseLabel, clock, phase.duration);
-            TutorEvidence.BeginPhase(phaseIndex + 1, phaseLabel, clock, PhaseObjects(phase));
+            TutorEvidence.BeginPhase(phaseIndex + 1, phaseLabel, clock, PhaseObjects(phase), VirtualInput.DescribePhase(phase));
             frame = Time.frameCount;
             sequenceNextPhase = EditorApplication.timeSinceStartup + phase.duration;
             sequenceNextUntil = 0;
-            InputSystem.QueueStateEvent(virtualKeys, new KeyboardState(inputKeys[phaseIndex]));
-            InputSystem.QueueStateEvent(virtualMouse, MouseStateFor(phase));
+            if(virtualKeys != null) InputSystem.QueueStateEvent(virtualKeys, new KeyboardState(inputKeys[phaseIndex]));
+            if(virtualMouse != null) InputSystem.QueueStateEvent(virtualMouse, MouseStateFor(phase));
+            if(virtualGamepad != null) InputSystem.QueueStateEvent(virtualGamepad, GamepadStateFor(phase));
+            if(virtualTouchscreen != null) ApplyTouchPhase(phase);
             Status = "Running virtual input phase " + (phaseIndex + 1) + "/" + inputPhases.Length + " " + phaseLabel;
         }
         private static void SequenceTick()
@@ -659,6 +819,10 @@ namespace TutorStudy
             var cleanupTemp = temporarySettings;
             var cleanupKeys = virtualKeys;
             var cleanupMouse = virtualMouse;
+            var cleanupGamepad = virtualGamepad;
+            var cleanupTouch = virtualTouchscreen;
+            var cleanupOwned = ownedDevices != null ? ownedDevices.ToArray() : Array.Empty<InputDevice>();
+            var cleanupTouches = activeTouches != null ? activeTouches.Values.ToArray() : Array.Empty<TouchPoint>();
             Attempt("devices", null,
                 () => cleanupOriginal != null && cleanupOriginal.Length > 0 && cleanupOriginal.All(d => d != null && d.added),
                 () => "Original paired devices are present.",
@@ -678,23 +842,30 @@ namespace TutorStudy
                     "Original devices unavailable or control scheme not restored.");
             Attempt("virtualDevices", () =>
             {
-                if(cleanupKeys != null && cleanupKeys.added)
+                foreach(var device in cleanupOwned)
                 {
-                    InputSystem.QueueStateEvent(cleanupKeys, new KeyboardState());
-                    InputSystem.RemoveDevice(cleanupKeys);
-                }
-                if(cleanupMouse != null && cleanupMouse.added)
-                {
-                    InputSystem.QueueStateEvent(cleanupMouse, new MouseState());
-                    InputSystem.RemoveDevice(cleanupMouse);
+                    if(device == null || !device.added) continue;
+                    if(device is Keyboard keyboard) InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    else if(device is Mouse mouse) InputSystem.QueueStateEvent(mouse, new MouseState());
+                    else if(device is Gamepad gamepad) InputSystem.QueueStateEvent(gamepad, new GamepadState());
+                    else if(device is Touchscreen touch)
+                        foreach(var point in cleanupTouches)
+                            if(point != null)
+                                InputSystem.QueueStateEvent(touch, new TouchState {
+                                    touchId = point.id, phase = TouchPhase.Ended,
+                                    position = TouchPixels(point.x, point.y)
+                                });
+                    InputSystem.RemoveDevice(device);
                 }
             },
-                () => (cleanupKeys == null || !cleanupKeys.added) && (cleanupMouse == null || !cleanupMouse.added),
-                () => "Virtual keyboard and mouse removed.",
-                () => "Virtual input devices still present.");
+                () => cleanupOwned.All(d => d == null || (!d.added && !InputSystem.devices.Contains(d))) &&
+                    (cleanupKeys == null || !cleanupKeys.added) && (cleanupMouse == null || !cleanupMouse.added) &&
+                    (cleanupGamepad == null || !cleanupGamepad.added) && (cleanupTouch == null || !cleanupTouch.added),
+                () => "Owned virtual input devices removed.",
+                () => "Owned virtual input devices still present.");
             Attempt("heldInput", null,
-                () => (cleanupKeys == null || !cleanupKeys.added) && (cleanupMouse == null || !cleanupMouse.added),
-                () => "Held virtual keys and buttons released; no temporary input devices remain.",
+                () => cleanupOwned.All(d => d == null || (!d.added && !InputSystem.devices.Contains(d))),
+                () => "Held virtual keys, mouse buttons, gamepad controls and touches released; no temporary input devices remain.",
                 () => "Held virtual input state or temporary devices remained.");
             Attempt("inputSettings", () =>
             {
@@ -727,9 +898,12 @@ namespace TutorStudy
             bool independentOk = false;
             try
             {
-                bool virtualAbsent = cleanupKeys != null && cleanupMouse != null &&
-                    !InputSystem.devices.Contains(cleanupKeys) && !InputSystem.devices.Contains(cleanupMouse) &&
-                    InputSystem.devices.OfType<Keyboard>().Count() >= 1 && InputSystem.devices.OfType<Mouse>().Count() >= 1;
+                bool ownedAbsent = cleanupOwned.All(d => d == null || (!d.added && !InputSystem.devices.Contains(d)));
+                bool countsRestored = InputSystem.devices.OfType<Keyboard>().Count() == baselineKeyboards &&
+                    InputSystem.devices.OfType<Mouse>().Count() == baselineMice &&
+                    InputSystem.devices.OfType<Gamepad>().Count() == baselineGamepads &&
+                    InputSystem.devices.OfType<Touchscreen>().Count() == baselineTouchscreens;
+                bool virtualAbsent = ownedAbsent && countsRestored;
                 bool settingsRestored = cleanupOriginalSettings != null &&
                     ReferenceEquals(InputSystem.settings, cleanupOriginalSettings) &&
                     cleanupOriginalSettings.hideFlags == cleanupFlags && cleanupTemp == null;
@@ -740,6 +914,7 @@ namespace TutorStudy
                 independentOk = virtualAbsent && settingsRestored && backgroundRestored && playerRestored;
                 AddItem("independentRestoration", independentOk,
                     "Independent live-state verification: virtualDevicesAbsent=" + virtualAbsent +
+                    ";deviceCountsRestored=" + countsRestored +
                     ";settingsRestored=" + settingsRestored + ";backgroundRestored=" + backgroundRestored +
                     ";playerRestored=" + playerRestored);
             }
@@ -759,6 +934,12 @@ namespace TutorStudy
             original = null;
             virtualKeys = null;
             virtualMouse = null;
+            virtualGamepad = null;
+            virtualTouchscreen = null;
+            ownedDevices = null;
+            activeTouches = null;
+            baselineKeyboards = baselineMice = baselineGamepads = baselineTouchscreens = 0;
+            activeScheme = null;
             originalSettings = null;
             temporarySettings = null;
             originalSettingsFlags = HideFlags.None;
@@ -833,6 +1014,7 @@ namespace TutorStudy
             map = null;
             sequence = null;
             mode = null;
+            activeScheme = null;
         }
     }
 

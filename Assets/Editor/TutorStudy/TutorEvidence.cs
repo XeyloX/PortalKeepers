@@ -44,7 +44,7 @@ namespace TutorStudy
         [Serializable] public class PhaseEvidence
         {
             public int index, startedFrame, endedFrame;
-            public string label;
+            public string label, input;
             public bool closed;
             public float startedScaled, startedReal, endedScaled, endedReal;
             public string[] before, after;
@@ -82,11 +82,16 @@ namespace TutorStudy
             AddTrace("sequence", "info", "Reset sequence evidence for " + Mathf.Max(0, phaseCount) + " phases.");
         }
 
-        public static void BeginPhase(int phaseNumber, string label, RuntimeMeasurements.Clock clock, GameObject[] objects)
+        public static void BeginPhase(int phaseNumber, string label, RuntimeMeasurements.Clock clock, GameObject[] objects) =>
+            BeginPhase(phaseNumber, label, clock, objects, "");
+        public static void BeginPhase(int phaseNumber, string label, RuntimeMeasurements.Clock clock, GameObject[] objects,
+            string inputSummary)
         {
             if(ActivePhases.Count >= MaxPhases) return;
+            string summary = inputSummary ?? "";
+            if(summary.Length > 240) summary = summary.Substring(0, 240);
             var phase = new PhaseEvidence {
-                index = phaseNumber, label = label ?? "",
+                index = phaseNumber, label = label ?? "", input = summary,
                 startedScaled = clock.scaled, startedReal = clock.real, startedFrame = clock.frame,
                 before = Snapshot(objects), closed = false
             };
@@ -302,9 +307,9 @@ namespace TutorStudy
         {
             string a = (action ?? "").ToLowerInvariant();
             bool runtime = a == "runtime.assert" || a == "verify.run" || a == "input.sequence" || a == "input.start" ||
-                a == "input.cancel" || a == "input.status" || a.StartsWith("play.", StringComparison.Ordinal);
+                a == "input.observe" || a == "input.cancel" || a == "input.status" || a.StartsWith("play.", StringComparison.Ordinal);
             bool input = a.StartsWith("input.", StringComparison.Ordinal);
-            bool gated = a == "input.sequence" || a == "input.start" || a == "input.cancel" ||
+            bool gated = a == "input.sequence" || a == "input.start" || a == "input.observe" || a == "input.cancel" ||
                 a == "play.enter" || a == "play.exit" || a == "verify.run";
             bool loaded = SceneManager.GetActiveScene().isLoaded;
             var list = new List<Prerequisite> {

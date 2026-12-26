@@ -1,6 +1,12 @@
 # Tutor Study changelog (private development)
 
-## v1.33.0 — private development candidate
+## v1.34.0 - private development candidate (M01 gamepad, touch and physical input)
+
+- Adds optional Input System gamepad/touch virtual input to the existing keyboard/mouse pipeline: validated phase schema (gamepad buttons/sticks/triggers, normalized touches), bounded per-sequence device ownership, matching control-scheme selection, cancellation, cleanup with independent device-count restoration, sanitized per-phase evidence and bridge/MCP `tutor_input` support. Keyboard/mouse compatibility and no-Input-System portability are preserved.
+- Adds explicitly authorized, focused, bounded physical input observation (`input.observe` / MCP `tutor_input observe`) that excludes Tutor virtual devices, stops on focus loss and never performs background capture, screenshots or progress mutation; reports distinguish observed device state from hardware identity, gameplay consumption and mastery.
+- `tutor_verification` catalog/plans include `gamepad-move`, `gamepad-jump` and `touch-drag-look`; MCP adds `tutor://docs/input-verification`. Verification evidence and limitations are recorded in the scoped M01 report; no public release, external acceptance or release-manifest registration is claimed.
+
+## v1.33.0 - private development candidate
 
 - Integrates bounded source indexing, installation maintenance, attempt identity and recovery hardening, and runtime evidence corrections. Unity acceptance and release verification pending.
 

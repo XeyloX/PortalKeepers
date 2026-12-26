@@ -20,7 +20,10 @@ contents. It never exposes the trust key or an absolute project path.
   store inventory entries 24, dependency entries 32, recovery actions 12.
 - Privacy and untrusted-content policies: secret redaction, untrusted
   temporary lesson validation, screenshot privacy (no automatic capture),
-  physical-input observation policy, export bounds, deletion prohibition
+  physical-input observation policy (explicit approval, focused unpaused Play
+  Mode only, bounded duration/samples, no background capture, no device
+  creation, excludes Tutor virtual devices; synthetic devices and hardware
+  identity are not verified), export bounds, deletion prohibition
   (never automatic deletion or repair), stale-request troubleshooting.
 - Store inventory: logical store names, existence, byte size, backup/temp
   presence and recoverability metadata only — never store contents.

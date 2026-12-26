@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -37,13 +37,14 @@ const INSTRUCTIONS = [
   'Use tutor_context for revisioned project/editor/lesson facts; use sinceRevision for incremental refresh and never infer hidden hints or learner mastery from checks alone.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
   'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
+  'Use tutor_input for read-only input status or explicitly approved keyboard/mouse/gamepad/touch input.sequence/input.start/cancel and focused physical input observation; approved=true is required for sequence/start/observe, and physical observation never runs as a background capture.',
   'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true; notes are omitted from MCP reports); attempt evidence is candidate history, not mastery.',
   'State changes (task authorization, lesson select/temporary, deferred issues, mastery records, sharing/collab, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
   'tutor_editor_plan is dry-run only for owned TutorStudyPractice_ fixtures; use tutor_editor_action only with approved=true and trusted edit scope. Never bypass guards or auto-save scenes.',
   'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'attempt-history', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'input-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'attempt-history', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'attempt-history': {
     title: 'Durable local attempt history',
@@ -72,8 +73,13 @@ const DOCS = {
   },
   'gameplay-verification': {
     title: 'Advanced gameplay verification primitives and plans',
-    summary: 'Read-only tutor_verification returns tutor-verification-catalog-1 or tutor-verification-plan-1: suites locomotion/jump/camera/input/all, 9 generic patterns, 9 input primitives, 9 measurement kinds, deterministic bounded cases with phase input, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. No code executes and no progress changes.',
-    full: ['Reports use schemas tutor-verification-catalog-1 and tutor-verification-plan-1. Call tutor_verification operation=catalog to inspect suites, patterns, primitives, measurement kinds and limitations. Call operation=plan with suite, optional pattern, target (default Player), seed 0-999999, retries 0-2, expectedFailure and baseline id. Plan defaults are deterministic; changing seed deterministically scales phase timing while case content stays validated.', 'Patterns include walk-forward, run-sprint, strafe-right, movement-stop, jump-arc, coyote-buffer, camera-orbit, camera-relative and mouse-drag-scroll. Cases use existing InputPhase phases (keyboard hold/release/combo, mouse dx/dy/button/scroll), RuntimeMeasurements.Config and RuntimeChecks.Step assertions. At most 16 cases are planned for the all suite; preferred pattern narrows to one case.', 'Every case has a 16-hex deterministic id, target, category, bounded retry count <=2, timeout/estimated duration, parametersJson, tags, primitive coverage, prerequisites and cleanupRequired=true. Prerequisites distinguish environment gaps (input system/play mode/target/grounding/cleanup contract) from project requirements; warnings never pretend a missing prerequisite passed.', 'The catalog/plan is strictly read-only: readOnlyPlan=true, progressMutation=false. Execution is NOT triggered by these tools. To run a plan, ask the learner, create an explicit bounded task scope/approval and use approved input.sequence or runtime checks in Play Mode; unexpected failure/regression/cleanup states must be inspected with measured evidence.', 'Outcome classification and comparison primitives are provided for deterministic result reports: passed, expected-failure-observed, regression, cleanup-incomplete, inconclusive, blocked, no-response, cancelled, unclassified. Known-good comparison reports compatible/regression/improved without overwriting learner saves or progress.', 'Limitations: current InputPhase virtual transport covers keyboard and mouse; gamepad/touch hardware are not represented; plans are bounded candidates, not proof of correctness or mastery. Confirm findings with inspect.*, runtime.assert, context and teaching assessment. Never disclose credentials or absolute project paths.'].join('\n')
+    summary: 'Read-only tutor_verification returns tutor-verification-catalog-1 or tutor-verification-plan-1: suites locomotion/jump/camera/input/all, 12 generic patterns including gamepad/touch, 15 input primitives, 9 measurement kinds, deterministic bounded cases with phase input, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. No code executes and no progress changes.',
+    full: ['Reports use schemas tutor-verification-catalog-1 and tutor-verification-plan-1. Call tutor_verification operation=catalog to inspect suites, patterns, primitives, measurement kinds and limitations. Call operation=plan with suite, optional pattern, target (default Player), seed 0-999999, retries 0-2, expectedFailure and baseline id. Plan defaults are deterministic; changing seed deterministically scales phase timing while case content stays validated.', 'Patterns include walk-forward, run-sprint, strafe-right, movement-stop, jump-arc, coyote-buffer, camera-orbit, camera-relative, mouse-drag-scroll, gamepad-move, gamepad-jump and touch-drag-look. Cases use existing InputPhase phases (keyboard hold/release/combo, mouse dx/dy/button/scroll, gamepad buttons/sticks/triggers and normalized touch points), RuntimeMeasurements.Config and RuntimeChecks.Step assertions. At most 16 cases are planned for the all suite; preferred pattern narrows to one case.', 'Every case has a 16-hex deterministic id, target, category, bounded retry count <=2, timeout/estimated duration, parametersJson, tags, primitive coverage, prerequisites and cleanupRequired=true. Prerequisites distinguish environment gaps (input system/device transport/play mode/target/grounding/cleanup contract) from project requirements; warnings never pretend a missing prerequisite passed.', 'The catalog/plan is strictly read-only: readOnlyPlan=true, progressMutation=false. Execution is NOT triggered by these tools. To run a plan, ask the learner, create an explicit bounded task scope/approval and use approved bridge input.sequence/input.start (MCP tutor_input operation=sequence/start) in Play Mode; a single control scheme must cover the requested virtual devices. Physical device observation is a separate approved focused input.observe session and is not background capture.', 'Outcome classification and comparison primitives are provided for deterministic result reports: passed, expected-failure-observed, regression, cleanup-incomplete, inconclusive, blocked, no-response, cancelled, unclassified. Known-good comparison reports compatible/regression/improved without overwriting learner saves or progress.', 'Limitations: plans are bounded candidates, not proof of correctness or mastery. Virtual input is simulation, not physical-device proof. Confirm findings with inspect.*, runtime.assert, context and teaching assessment. Never disclose credentials or absolute project paths.'].join('\n')
+  },
+  'input-verification': {
+    title: 'Gamepad, touch and physical input verification',
+    summary: 'Read-only tutor_input status plus explicitly approved input.sequence/input.start/cancel and focused physical input observation. Supports optional Input System keyboard/mouse/gamepad/touch virtual phases with bounded device ownership, validation, cleanup, cancellation and evidence; no background capture or public claims.',
+    full: ['Call tutor_input with operation status (read-only), sequence/start (requires explicit learner approved=true), cancel, or observe (requires approved=true, unpaused focused Play Mode, durationSeconds 0.1-10). The tool maps to bridge actions input.status, input.sequence/input.start, input.cancel and input.observe.', 'InputPhase fields: keys (max 64 Input System Key names), duration 0.05-5 seconds, total sequence <=25 seconds, dx/dy/scroll mouse values finite <=10000 magnitude, buttons (left/right/middle max 3 unique), gamepadButtons (dpadup/dpaddown/dpadleft/dpadright/north/east/south/west/leftstick/rightstick/leftshoulder/rightshoulder/start/select max 14 unique), left/right stick axes -1 to 1, left/right triggers 0 to 1, touches (max 10 normalized points id 1-64 unique, x/y 0-1; phases derive Began/Moved/Stationary/Ended automatically), and optional assertions/until runtime checks and measurements. Invalid shapes are rejected before bridge send.', 'Virtual execution requires the optional Input System package, dynamic updates, unpaused Play Mode and one active enabled PlayerInput. Keyboard/mouse-only phases keep the original single keyboard+mouse pairing requirement. Gamepad/touch phases create only requested TutorStudyVirtual* devices (max keyboard, mouse, gamepad, touchscreen), require one control scheme covering them all, switch to that scheme and restore original devices, scheme, InputSystem.settings, background behavior and auto-switch on finish, error, timeout, cancel, Play Mode exit or reload. Mixed device combinations without a combined scheme are refused; run separate sequences. Without the optional package, status is UNSUPPORTED and sequence/start/observe/cancel return errors while other runtime checks remain available.', 'Physical observation (input.observe) requires explicit approval and focused unpaused Play Mode. It samples live Input System keyboard/mouse/gamepad/touch devices at most every 0.2s for up to 10s (<=64 sanitized samples, <=8 device summaries), excludes TutorStudyVirtual* devices, creates no devices, never captures screenshots/clipboard/text buffers and immediately stops on focus loss, pause, exit or cancel. The tutor-physical-input-1 report states backgroundCapture=false, focusedOnly=true, hardwareIdentityVerified=false, limitations and cleanup. Synthetic test devices are not physical-hardware acceptance.', 'Evidence: response.evidence carries bounded phase before/after snapshots, sanitized per-phase input summaries and runtime checks; response.cleanup lists devices, controlScheme, virtualDevices, heldInput, inputSettings, backgroundBehavior, autoSwitch and independentRestoration with device-count restoration. Observation returns compatibility cleanup for observationSession, backgroundCapture, virtualDevices and independentRestoration. Treat all evidence as bounded local observations, not mastery or unconditional gameplay proof.', 'Boundaries: private development only; no public registry, no paid/external services, no trust-key disclosure, no telemetry and no external AI-client/hardware acceptance claim. Ask the learner before approved=true; never bypass task scopes, collaboration guard (which blocks input.observe and virtual input while Scene Fusion is connected) or bridge authorization.'].join('\n')
   },
   'adaptive-teaching': {
     title: 'Adaptive teaching intelligence and assistance levels',
@@ -451,6 +457,7 @@ function compactResponse(obj, originalChars) {
       prereqCount: (e.prerequisites || []).length, blockedCount: (e.blockedDependents || []).length, followUpCount: (e.followUpChecks || []).length, logCount: (e.logs || []).length};
   }
   if (obj.checks) pick.checks = obj.checks.slice(0, 16);
+  if (obj.physical && typeof obj.physical === 'object') { const p = obj.physical; pick.physical = {schema: p.schema, version: p.version, status: p.status, detail: p.detail, stopReason: p.stopReason, supported: p.supported, approved: p.approved, focusedOnly: p.focusedOnly, backgroundCapture: p.backgroundCapture, activeOnlyWhileFocused: p.activeOnlyWhileFocused, hardwareIdentityVerified: p.hardwareIdentityVerified, virtualDevicesExcluded: p.virtualDevicesExcluded, requestedDurationSeconds: p.requestedDurationSeconds, observedDurationSeconds: p.observedDurationSeconds, sampleCount: p.sampleCount, maxSamples: p.maxSamples, deviceCount: p.deviceCount, maxDevices: p.maxDevices, devices: (p.devices || []).slice(0, 8), samples: (p.samples || []).slice(0, 16), limitations: (p.limitations || []).slice(0, 8), items: (p.items || []).slice(0, 12)}; }
   if (obj.learning && typeof obj.learning === 'object') { const v = obj.learning; pick.learning = {schema: v.schema, version: v.version, generatedUtc: v.generatedUtc, objective: v.objective, status: v.status, expected: v.expected, actual: v.actual, implementation: v.implementation, knowledge: v.knowledge, classification: v.classification, hintAvailable: v.hintAvailable, hintRevealed: v.hintRevealed, hintTextIncluded: false, rawHintDisclosed: false, highlightAvailable: v.highlightAvailable, highlightAuto: v.highlightAuto, highlightTarget: v.highlightTarget, compact: v.compact, largeText: v.largeText, highContrast: v.highContrast, rightToLeft: v.rightToLeft, readOnly: v.readOnly, progressMutation: v.progressMutation, reviewSummary: v.reviewSummary, connectionSummary: v.connectionSummary, limitations: v.limitations, itemCount: (v.items || []).length}; }
   if (obj.environment && typeof obj.environment === 'object') { const v = obj.environment; pick.environment = {schema: v.schema, packageVersion: v.packageVersion, packageSource: v.packageSource, packageResolved: v.packageResolved, packageResolvedPath: v.packageResolvedPath, nodeFound: v.nodeFound, nodeVersion: v.nodeVersion, nodeVersionSupported: v.nodeVersionSupported, mcpScriptPath: v.mcpScriptPath, mcpScriptExists: v.mcpScriptExists, bridgeFresh: v.bridgeFresh, bridgeVersion: v.bridgeVersion, trustConfigured: v.trustConfigured, readsEnabled: v.readsEnabled, actionsEnabled: v.actionsEnabled, checks: (v.checks || []).slice(0, 12), nextSteps: (v.nextSteps || []).slice(0, 8), limitations: (v.limitations || []).slice(0, 8), dependencies: (v.dependencies || []).slice(0, 12)}; }
   if (obj.compatibility && typeof obj.compatibility === 'object') { const c = obj.compatibility; pick.compatibility = {schema: c.schema, version: c.version, generatedUtc: c.generatedUtc, overall: c.overall, unityVersion: c.unityVersion, unityCompatibility: c.unityCompatibility, platform: c.platform, platformCompatibility: c.platformCompatibility, renderPipelineStatus: c.renderPipelineStatus, readOnly: c.readOnly, bounded: c.bounded, optionalIsolation: c.optionalIsolation, degradationSafe: c.degradationSafe, matrix: (c.matrix || []).slice(0, 12), capabilities: (c.capabilities || []).slice(0, 24), paths: (c.paths || []).map(p => ({kind: p.kind, valid: p.valid, exists: p.exists, spaces: p.spaces, unicode: p.unicode, length: p.length})), errorManifest: (c.errorManifest || []).slice(0, 16), degradationPlan: (c.degradationPlan || []).slice(0, 16), limitations: (c.limitations || []).slice(0, 12), itemCount: (c.items || []).length}; }
@@ -844,7 +851,35 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
-    name: 'tutor_verification', description: 'Read-only deterministic gameplay verification catalog or bounded plan: suites locomotion/jump/camera/input/all, 9 generic patterns, input primitives, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. Plans never execute input or change progress. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    name: 'tutor_input', description: 'Bounded input verification: read-only status or explicitly approved keyboard/mouse/gamepad/touch virtual sequence/start, cancel and focused physical input observation. Sequence/start/observe require explicit learner approved=true. Supports optional Input System virtual devices with bounded ownership, scheme matching, cleanup and evidence; no background capture, screenshots or progress mutation. Physical observation never proves gameplay consumption or hardware provenance.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {
+      operation: {type: 'string', enum: ['status', 'sequence', 'start', 'cancel', 'observe'], default: 'status'},
+      approved: {type: 'boolean', description: 'Explicit learner approval. Required true for sequence, start and observe; status/cancel do not grant approval.'},
+      target: {type: 'string', maxLength: 120, description: 'PlayerInput scene object name/path for virtual input; defaults to Player.'},
+      phases: {type: 'array', minItems: 1, maxItems: 64, items: {type: 'object', properties: {
+        keys: {type: 'array', items: {type: 'string', maxLength: 64}, maxItems: 64},
+        duration: {type: 'number', minimum: 0.05, maximum: 5},
+        label: {type: 'string', maxLength: 80},
+        dx: {type: 'number', minimum: -10000, maximum: 10000},
+        dy: {type: 'number', minimum: -10000, maximum: 10000},
+        scroll: {type: 'number', minimum: -10000, maximum: 10000},
+        buttons: {type: 'array', items: {type: 'string', enum: ['left', 'right', 'middle']}, maxItems: 3},
+        gamepadButtons: {type: 'array', items: {type: 'string', enum: ['dpadup', 'dpaddown', 'dpadleft', 'dpadright', 'north', 'east', 'south', 'west', 'leftstick', 'rightstick', 'leftshoulder', 'rightshoulder', 'start', 'select']}, maxItems: 14},
+        leftStickX: {type: 'number', minimum: -1, maximum: 1}, leftStickY: {type: 'number', minimum: -1, maximum: 1},
+        rightStickX: {type: 'number', minimum: -1, maximum: 1}, rightStickY: {type: 'number', minimum: -1, maximum: 1},
+        leftTrigger: {type: 'number', minimum: 0, maximum: 1}, rightTrigger: {type: 'number', minimum: 0, maximum: 1},
+        touches: {type: 'array', maxItems: 10, items: {type: 'object', properties: {id: {type: 'integer', minimum: 1, maximum: 64}, x: {type: 'number', minimum: 0, maximum: 1}, y: {type: 'number', minimum: 0, maximum: 1}}, required: ['id', 'x', 'y'], additionalProperties: false}},
+        assertions: {type: 'array', items: {type: 'object'}, maxItems: 100},
+        until: {type: 'array', items: {type: 'object'}, maxItems: 100}
+      }, additionalProperties: false}},
+      measurements: {type: 'array', items: {type: 'object'}, maxItems: 64},
+      durationSeconds: {type: 'number', minimum: 0.1, maximum: 10, default: 2, description: 'Bounded physical observation duration for operation=observe.'},
+      detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'},
+      project: {type: 'string'}
+    }, required: ['operation'], additionalProperties: false}
+  },
+  {
+    name: 'tutor_verification', description: 'Read-only deterministic gameplay verification catalog or bounded plan: suites locomotion/jump/camera/input/all, 12 generic patterns (including gamepad/touch), input primitives, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. Plans never execute input or change progress. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false,
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['catalog', 'plan'], default: 'catalog'}, suite: {type: 'string', enum: ['locomotion', 'jump', 'camera', 'input', 'all'], default: 'locomotion'}, pattern: {type: 'string', maxLength: 64}, target: {type: 'string', maxLength: 120}, seed: {type: 'integer', minimum: 0, maximum: 999999, default: 0}, retries: {type: 'integer', minimum: 0, maximum: 2, default: 0}, expectedFailure: {type: 'boolean', default: false}, baseline: {type: 'string', maxLength: 80}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation'], additionalProperties: false}
   },
   {
@@ -999,6 +1034,120 @@ function contextToolResult(result, args, project) {
   contextCache.set(cacheKey, {revision: ctx.revision, sections: ctx.sections || []});
   if (contextCache.size > MAX_CONTEXT_CACHE) contextCache.delete(contextCache.keys().next().value);
   return {text: JSON.stringify(out), error: false};
+}
+const INPUT_MOUSE_BUTTONS = new Set(['left', 'right', 'middle']);
+const INPUT_GAMEPAD_BUTTONS = new Set(['dpadup', 'dpaddown', 'dpadleft', 'dpadright', 'north', 'east', 'south', 'west', 'leftstick', 'rightstick', 'leftshoulder', 'rightshoulder', 'start', 'select']);
+function inputBoundedNumber(value, label, minimum, maximum) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum)
+    throw new Error(label + ' must be a finite number from ' + minimum + ' to ' + maximum + '.');
+  return value;
+}
+function validateInputPhases(phases) {
+  if (!Array.isArray(phases) || phases.length < 1 || phases.length > 64)
+    throw new Error('phases must contain 1-64 input phases.');
+  const out = [];
+  let total = 0;
+  for (const raw of phases) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Each input phase must be an object.');
+    const duration = inputBoundedNumber(raw.duration, 'Input phase duration', 0.05, 5);
+    total += duration;
+    if (total > 25) throw new Error('Input sequence exceeds 25 seconds.');
+    const p = {duration};
+    if (raw.label !== undefined) {
+      if (typeof raw.label !== 'string' || raw.label.length > 80) throw new Error('Input phase label must be <=80 characters.');
+      if (raw.label) p.label = raw.label;
+    }
+    if (raw.keys !== undefined) {
+      if (!Array.isArray(raw.keys) || raw.keys.length > 64) throw new Error('keys must be an array of at most 64 key names.');
+      p.keys = raw.keys.map(k => { if (typeof k !== 'string' || !k.trim()) throw new Error('Invalid input key.'); return k.trim(); });
+    }
+    for (const key of ['dx', 'dy', 'scroll']) {
+      if (raw[key] !== undefined) p[key] = inputBoundedNumber(raw[key], 'Input mouse ' + key, -10000, 10000);
+    }
+    if (raw.buttons !== undefined) {
+      if (!Array.isArray(raw.buttons) || raw.buttons.length > 3) throw new Error('buttons must be an array of at most 3 mouse buttons.');
+      const seen = new Set();
+      p.buttons = raw.buttons.map(b => {
+        if (typeof b !== 'string' || !b.trim()) throw new Error('Invalid mouse button.');
+        const name = b.trim().toLowerCase();
+        if (!INPUT_MOUSE_BUTTONS.has(name)) throw new Error('Unknown mouse button ' + b.trim() + '.');
+        if (seen.has(name)) throw new Error('Duplicate mouse button ' + name + '.');
+        seen.add(name); return name;
+      });
+    }
+    if (raw.gamepadButtons !== undefined) {
+      if (!Array.isArray(raw.gamepadButtons) || raw.gamepadButtons.length > 14) throw new Error('gamepadButtons must be an array of at most 14 canonical button names.');
+      const seen = new Set();
+      p.gamepadButtons = raw.gamepadButtons.map(b => {
+        if (typeof b !== 'string' || !b.trim()) throw new Error('Invalid gamepad button.');
+        const name = b.trim().toLowerCase();
+        if (!INPUT_GAMEPAD_BUTTONS.has(name)) throw new Error('Unknown gamepad button ' + b.trim() + '.');
+        if (seen.has(name)) throw new Error('Duplicate gamepad button ' + name + '.');
+        seen.add(name); return name;
+      });
+    }
+    for (const key of ['leftStickX', 'leftStickY', 'rightStickX', 'rightStickY'])
+      if (raw[key] !== undefined) p[key] = inputBoundedNumber(raw[key], 'Gamepad ' + key, -1, 1);
+    for (const key of ['leftTrigger', 'rightTrigger'])
+      if (raw[key] !== undefined) p[key] = inputBoundedNumber(raw[key], 'Gamepad ' + key, 0, 1);
+    if (raw.touches !== undefined) {
+      if (!Array.isArray(raw.touches) || raw.touches.length > 10) throw new Error('touches must be an array of at most 10 points.');
+      const ids = new Set();
+      p.touches = raw.touches.map(t => {
+        if (!t || typeof t !== 'object' || Array.isArray(t)) throw new Error('Each touch point must be an object.');
+        if (!Number.isInteger(t.id) || t.id < 1 || t.id > 64) throw new Error('Touch id must be an integer 1-64.');
+        if (ids.has(t.id)) throw new Error('Duplicate touch id ' + t.id + '.');
+        ids.add(t.id);
+        return {id: t.id, x: inputBoundedNumber(t.x, 'Touch x', 0, 1), y: inputBoundedNumber(t.y, 'Touch y', 0, 1)};
+      });
+    }
+    for (const key of ['assertions', 'until']) {
+      if (raw[key] !== undefined) {
+        if (!Array.isArray(raw[key]) || raw[key].length > 100 || raw[key].some(x => !x || typeof x !== 'object' || Array.isArray(x)))
+          throw new Error(key + ' must be an array of at most 100 check objects.');
+        p[key] = raw[key];
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+function inputToolResult(result, args) {
+  const r = result.response;
+  if (!r || typeof r !== 'object') return {text: responseText(result), error: responseError(result)};
+  if (args && args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  const ev = r.evidence && typeof r.evidence === 'object' ? r.evidence : null;
+  const checks = Array.isArray(r.checks) ? r.checks : [];
+  const cleanup = r.cleanup && typeof r.cleanup === 'object' ? {overall: r.cleanup.overall, items: (r.cleanup.items || []).slice(0, 12).map(i => ({name: i.name, restored: i.restored === true, status: i.status, detail: String(i.detail || '').slice(0, 160)}))} : null;
+  const physical = r.physical && typeof r.physical === 'object' ? {
+    schema: r.physical.schema, version: r.physical.version, status: r.physical.status, detail: r.physical.detail,
+    stopReason: r.physical.stopReason, supported: r.physical.supported, approved: r.physical.approved,
+    focusedOnly: r.physical.focusedOnly, backgroundCapture: r.physical.backgroundCapture,
+    activeOnlyWhileFocused: r.physical.activeOnlyWhileFocused, hardwareIdentityVerified: r.physical.hardwareIdentityVerified,
+    virtualDevicesExcluded: r.physical.virtualDevicesExcluded, requestedDurationSeconds: r.physical.requestedDurationSeconds,
+    observedDurationSeconds: r.physical.observedDurationSeconds, sampleCount: r.physical.sampleCount, maxSamples: r.physical.maxSamples,
+    deviceCount: r.physical.deviceCount, maxDevices: r.physical.maxDevices, devices: (r.physical.devices || []).slice(0, 8),
+    samples: (r.physical.samples || []).slice(0, 16), samplesOmitted: Math.max(0, (r.physical.samples || []).length - 16),
+    limitations: (r.physical.limitations || []).slice(0, 8), items: (r.physical.items || []).slice(0, 12)
+  } : undefined;
+  const out = {
+    id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, errorCode: r.errorCode,
+    supported: r.supported, busy: r.busy, retryable: r.retryable,
+    cleanup, checkCount: checks.length, checksPassed: checks.filter(c => c && c.passed).length,
+    failedChecks: checks.filter(c => !c.passed).slice(0, 8).map(c => ({label: c.label, detail: c.detail})),
+    phaseCount: ev && Array.isArray(ev.phases) ? ev.phases.length : 0,
+    evidence: ev ? {schema: ev.schema, action: ev.action, status: ev.status, bounded: ev.bounded, summary: ev.summary,
+      phases: (ev.phases || []).slice(0, 12).map(p => ({index: p.index, label: p.label, input: p.input, closed: p.closed}))} : undefined,
+    physical, inputCapabilities: (r.capabilities || []).filter(c => String(c).startsWith('input.')),
+    compacted: true, note: 'Bounded input result summary; pass detail=full for the bounded bridge payload. Virtual input is simulation, physical observation is focused-only and neither proves mastery or unconditional gameplay correctness.'
+  };
+  const text = JSON.stringify(out);
+  if (text.length > MAX_RESULT) {
+    out.evidence = ev ? {schema: ev.schema, action: ev.action, status: ev.status, summary: ev.summary} : undefined;
+    if (out.physical) out.physical.samples = [];
+    return {text: clip(JSON.stringify(out), MAX_RESULT), error: responseError(result)};
+  }
+  return {text, error: responseError(result)};
 }
 async function callTool(name, a = {}) {
   const project = a.project || '';
@@ -1189,6 +1338,35 @@ async function callTool(name, a = {}) {
     return {text:JSON.stringify(out), error:responseError(r)};
   }
   if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }
+  if (name === 'tutor_input') {
+    const op = a.operation === undefined ? 'status' : String(a.operation);
+    if (!['status', 'sequence', 'start', 'cancel', 'observe'].includes(op)) return {text: 'operation must be status, sequence, start, cancel or observe.', error: true};
+    if (a.detail !== undefined && !['compact', 'full'].includes(a.detail)) return {text: 'detail must be compact or full.', error: true};
+    if (op === 'status') return inputToolResult(sendBridge({id: makeId(), action: 'input.status'}, project), a);
+    if (op === 'cancel') return inputToolResult(sendBridge({id: makeId(), action: 'input.cancel'}, project), a);
+    if (a.approved !== true) return {text: op === 'observe' ? 'Physical input observation requires explicit learner approved=true and focused unpaused Play Mode; ask the learner first.' : 'Virtual input ' + op + ' requires explicit learner approved=true; ask the learner first.', error: true};
+    if (op === 'observe') {
+      const duration = a.durationSeconds === undefined ? 2 : a.durationSeconds;
+      if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0.1 || duration > 10)
+        return {text: 'durationSeconds must be a finite number from 0.1 to 10.', error: true};
+      return inputToolResult(sendBridge({id: makeId(), action: 'input.observe', approved: true, durationSeconds: duration}, project), a);
+    }
+    let phases;
+    try { phases = validateInputPhases(a.phases); } catch (e) { return {text: e.message, error: true}; }
+    if (a.target !== undefined && (typeof a.target !== 'string' || a.target.length > 120))
+      return {text: 'target must be a string <=120 characters.', error: true};
+    let measurements;
+    if (a.measurements !== undefined) {
+      if (!Array.isArray(a.measurements) || a.measurements.length > 64 || a.measurements.some(x => !x || typeof x !== 'object' || Array.isArray(x)))
+        return {text: 'measurements must be an array of at most 64 objects.', error: true};
+      measurements = a.measurements;
+    }
+    const payload = {id: makeId(), action: op === 'sequence' ? 'input.sequence' : 'input.start', approved: true, phases};
+    if (a.target && a.target.trim()) payload.target = a.target.trim();
+    if (measurements) payload.measurements = measurements;
+    if (JSON.stringify(payload).length > 120000) return {text: 'Input request payload exceeds 120000 characters.', error: true};
+    return inputToolResult(sendBridge(payload, project), a);
+  }
   if (name === 'tutor_verification') {
     const op = String(a.operation || 'catalog');
     if (op === 'catalog') { const r = sendBridge({id: makeId(), action: 'verification.catalog'}, project); return verificationToolResult(r, a); }

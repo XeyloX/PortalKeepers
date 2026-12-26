@@ -22,6 +22,7 @@ public class TutorNoInputPlayTests
     public IEnumerator SetUp()
     {
         if(VirtualInput.Busy) VirtualInput.Cancel();
+        if(PhysicalInput.Busy) PhysicalInput.Cancel();
         SetBridge(false, false);
         yield return null;
         if(Directory.Exists(Root)) Directory.Delete(Root, true);
@@ -33,6 +34,7 @@ public class TutorNoInputPlayTests
     public IEnumerator TearDown()
     {
         if(VirtualInput.Busy) VirtualInput.Cancel();
+        if(PhysicalInput.Busy) PhysicalInput.Cancel();
         SetBridge(false, false);
         yield return null;
     }
@@ -73,6 +75,9 @@ public class TutorNoInputPlayTests
     {
         Assert.IsFalse(VirtualInput.Available, "The no-Input-System project must not load optional support.");
         Assert.IsFalse(InputSequence.Supported);
+        Assert.IsFalse(VirtualInput.GamepadSupported);
+        Assert.IsFalse(VirtualInput.TouchSupported);
+        Assert.IsFalse(PhysicalInput.Available);
         Assert.IsFalse(LocalBridge.ReadsEnabled);
         Assert.IsFalse(LocalBridge.ActionsEnabled);
 
@@ -114,6 +119,9 @@ public class TutorNoInputPlayTests
         CollectionAssert.Contains(response.capabilities, "lesson.current");
         CollectionAssert.Contains(response.capabilities, "input.unsupported");
         CollectionAssert.DoesNotContain(response.capabilities, "input.sequence");
+        CollectionAssert.DoesNotContain(response.capabilities, "input.gamepad");
+        CollectionAssert.DoesNotContain(response.capabilities, "input.touch");
+        CollectionAssert.DoesNotContain(response.capabilities, "input.observe");
 
         response = null;
         yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.current"},
@@ -226,6 +234,15 @@ public class TutorNoInputPlayTests
         StringAssert.Contains("optional Input System support is unavailable", response.detail);
         Assert.IsFalse(VirtualInput.Busy);
 
+        var observe = new LocalBridge.Request {id = NewId(), action = "input.observe", approved = true, durationSeconds = 1f};
+        response = null;
+        yield return Send(observe, r => true, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("optional Input System support is unavailable", response.detail);
+        var physical = Assert.Throws<InvalidOperationException>(() => PhysicalInput.Start(null, 1f, true));
+        StringAssert.Contains("optional Input System support is unavailable", physical.Message);
+        Assert.IsFalse(PhysicalInput.Busy);
+
         UnityEngine.Object.Destroy(player);
         UnityEngine.Object.Destroy(floor);
         UnityEngine.Object.Destroy(grounded);
@@ -272,7 +289,7 @@ public class TutorNoInputPlayTests
             tempTarget = new GameObject("TutorTempTarget");
             response = null;
             yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.temporary",
-                clientId = config.clientId, trustKey = config.trustKey,
+                clientId = config.clientId, trustKey = config.trustKey, approved = true,
                 lessonJson = "{\"id\":\"temp-standalone\",\"title\":\"Temp\",\"steps\":[{\"text\":\"Target exists\",\"kind\":\"exists\",\"target\":\"TutorTempTarget\"}]}"},
                 r => true, r => response = r);
             Assert.AreEqual("OK", response.status, response.detail);
@@ -291,7 +308,7 @@ public class TutorNoInputPlayTests
 
             response = null;
             yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.clearTemporary",
-                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+                clientId = config.clientId, trustKey = config.trustKey, approved = true}, r => true, r => response = r);
             Assert.AreEqual("OK", response.status, response.detail);
 
             response = null;
@@ -308,7 +325,7 @@ public class TutorNoInputPlayTests
 
             response = null;
             yield return Send(new LocalBridge.Request {id = NewId(), action = "task.begin",
-                clientId = config.clientId, trustKey = config.trustKey, capabilities = new[] {"input"}, ttlSeconds = 30},
+                clientId = config.clientId, trustKey = config.trustKey, approved = true, capabilities = new[] {"input"}, ttlSeconds = 30},
                 r => true, r => response = r);
             Assert.AreEqual("OK", response.status, response.detail);
             Assert.GreaterOrEqual(response.taskScopes.Length, 1);
@@ -321,14 +338,14 @@ public class TutorNoInputPlayTests
 
             response = null;
             yield return Send(new LocalBridge.Request {id = NewId(), action = "lesson.reload",
-                clientId = config.clientId, trustKey = config.trustKey}, r => true, r => response = r);
+                clientId = config.clientId, trustKey = config.trustKey, approved = true}, r => true, r => response = r);
             Assert.AreEqual("OK", response.status, response.detail);
 
             TutorAutomation.RevokeTrust();
             SetBridge(true, false);
             response = null;
             yield return Send(new LocalBridge.Request {id = NewId(), action = "task.begin",
-                clientId = config.clientId, trustKey = config.trustKey, capabilities = new[] {"input"}},
+                clientId = config.clientId, trustKey = config.trustKey, approved = true, capabilities = new[] {"input"}},
                 r => true, r => response = r);
             Assert.AreEqual("ERROR", response.status, response.detail);
             Assert.IsFalse(response.trusted);

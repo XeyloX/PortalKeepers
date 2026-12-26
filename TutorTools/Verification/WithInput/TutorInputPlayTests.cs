@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 public class TutorMoveDriver : MonoBehaviour
 {
@@ -56,6 +57,9 @@ public class TutorInputPlayTests
         public InputDevice[] Devices;
         public int KeyboardCount;
         public int MouseCount;
+        public int GamepadCount;
+        public int TouchscreenCount;
+        public int TutorVirtualDeviceCount;
         public int SettingsCount;
     }
 
@@ -70,6 +74,7 @@ public class TutorInputPlayTests
     public IEnumerator SetUp()
     {
         if(VirtualInput.Busy) VirtualInput.Cancel();
+        if(PhysicalInput.Busy) PhysicalInput.Cancel();
         SetBridge(false, false);
         yield return null;
         if(Directory.Exists(Root)) Directory.Delete(Root, true);
@@ -89,10 +94,22 @@ public class TutorInputPlayTests
             .With("Down", "<Keyboard>/s", "Keyboard&Mouse")
             .With("Left", "<Keyboard>/a", "Keyboard&Mouse")
             .With("Right", "<Keyboard>/d", "Keyboard&Mouse");
+        var gamepadMove = map.AddAction("GamepadMove", InputActionType.Value, "<Gamepad>/leftStick", groups: "Gamepad");
+        gamepadMove.expectedControlType = "Vector2";
+        map.AddAction("GamepadJump", InputActionType.Button, "<Gamepad>/buttonSouth", groups: "Gamepad");
+        var touchLook = map.AddAction("TouchLook", InputActionType.Value, "<Touchscreen>/primaryTouch/position", groups: "Touch");
+        touchLook.expectedControlType = "Vector2";
+        map.AddAction("TouchPress", InputActionType.Button, "<Touchscreen>/primaryTouch/press", groups: "Touch");
         actions.AddControlScheme("Keyboard&Mouse")
             .WithBindingGroup("Keyboard&Mouse")
             .WithRequiredDevice<Keyboard>()
             .WithRequiredDevice<Mouse>();
+        actions.AddControlScheme("Gamepad")
+            .WithBindingGroup("Gamepad")
+            .WithRequiredDevice<Gamepad>();
+        actions.AddControlScheme("Touch")
+            .WithBindingGroup("Touch")
+            .WithRequiredDevice<Touchscreen>();
 
         originalKeyboard = Keyboard.current;
         originalMouse = Mouse.current;
@@ -126,6 +143,7 @@ public class TutorInputPlayTests
     public IEnumerator TearDown()
     {
         if(VirtualInput.Busy) VirtualInput.Cancel();
+        if(PhysicalInput.Busy) PhysicalInput.Cancel();
         TutorAutomation.RegisterSceneFusionProbe(null);
         SetBridge(false, false);
         yield return null;
@@ -153,6 +171,9 @@ public class TutorInputPlayTests
             Devices = player.devices.ToArray(),
             KeyboardCount = InputSystem.devices.OfType<Keyboard>().Count(),
             MouseCount = InputSystem.devices.OfType<Mouse>().Count(),
+            GamepadCount = InputSystem.devices.OfType<Gamepad>().Count(),
+            TouchscreenCount = InputSystem.devices.OfType<Touchscreen>().Count(),
+            TutorVirtualDeviceCount = InputSystem.devices.Count(d => d != null && (d.name ?? "").StartsWith("TutorStudyVirtual", StringComparison.Ordinal)),
             SettingsCount = Resources.FindObjectsOfTypeAll<InputSettings>().Length
         };
     }
@@ -171,6 +192,9 @@ public class TutorInputPlayTests
         CollectionAssert.AreEquivalent(before.Devices, player.devices, context + ": paired devices");
         Assert.AreEqual(before.KeyboardCount, InputSystem.devices.OfType<Keyboard>().Count(), context + ": virtual keyboard was not removed");
         Assert.AreEqual(before.MouseCount, InputSystem.devices.OfType<Mouse>().Count(), context + ": virtual mouse was not removed");
+        Assert.AreEqual(before.GamepadCount, InputSystem.devices.OfType<Gamepad>().Count(), context + ": virtual gamepad was not removed");
+        Assert.AreEqual(before.TouchscreenCount, InputSystem.devices.OfType<Touchscreen>().Count(), context + ": virtual touchscreen was not removed");
+        Assert.AreEqual(before.TutorVirtualDeviceCount, InputSystem.devices.Count(d => d != null && (d.name ?? "").StartsWith("TutorStudyVirtual", StringComparison.Ordinal)), context + ": Tutor virtual device leaked");
         Assert.AreEqual(before.SettingsCount, Resources.FindObjectsOfTypeAll<InputSettings>().Length, context + ": temporary settings leaked");
     }
 
@@ -578,7 +602,7 @@ public class TutorInputPlayTests
             var begin = new LocalBridge.Request
             {
                 id = NewId(), action = "task.begin", clientId = config.clientId, trustKey = config.trustKey,
-                capabilities = new[] {"playmode"}, ttlSeconds = 30
+                approved = true, capabilities = new[] {"playmode"}, ttlSeconds = 30
             };
             yield return SendFinalRaw(begin, r => started = r);
             Assert.AreEqual("OK", started.status, started.detail);
@@ -700,19 +724,21 @@ public class TutorInputPlayTests
         Assert.AreEqual("OK", pressedResponse.status, pressedResponse.detail);
         string text = string.Join("\n", pressedResponse.inspection.items);
         var actionLines = text.Split('\n').Where(l => l.StartsWith("playerInput.action[", StringComparison.Ordinal)).ToArray();
-        Assert.AreEqual(3, actionLines.Length, text);
+        Assert.AreEqual(7, actionLines.Length, text);
         var moveLine = actionLines.FirstOrDefault(l => l.Contains("Gameplay.Move"));
         var jumpLine = actionLines.FirstOrDefault(l => l.Contains("Gameplay.Jump"));
         var walkLine = actionLines.FirstOrDefault(l => l.Contains("Gameplay.Walk"));
         Assert.IsNotNull(moveLine, text);
         Assert.IsNotNull(jumpLine, text);
         Assert.IsNotNull(walkLine, text);
+        Assert.IsTrue(actionLines.Any(l => l.Contains("Gameplay.GamepadMove")), text);
+        Assert.IsTrue(actionLines.Any(l => l.Contains("Gameplay.TouchLook")), text);
         StringAssert.Contains("playerInput.count=1", text);
         StringAssert.Contains("active=true", text);
         StringAssert.Contains("scheme=Keyboard&Mouse", text);
         StringAssert.Contains("defaultMap=Gameplay", text);
         StringAssert.Contains("pairedDevices=2", text);
-        StringAssert.Contains("playerInput.actionCount=3", text);
+        StringAssert.Contains("playerInput.actionCount=7", text);
         StringAssert.Contains("actionsSelection=runtime", text);
         StringAssert.Contains("playerInput.actionsInstance=", text);
         StringAssert.Contains("mouse.current=available", text);
@@ -743,7 +769,7 @@ public class TutorInputPlayTests
         var actionEvidence = pressedResponse.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "PlayerInputActions");
         Assert.IsNotNull(actionEvidence, "Expected structured PlayerInputActions evidence. Items:\n" + text);
         Assert.AreEqual("observed", actionEvidence.status, actionEvidence.detail);
-        StringAssert.Contains("3 actions", actionEvidence.actual);
+        StringAssert.Contains("7 actions", actionEvidence.actual);
         Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.source));
         Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.timestampUtc));
 
@@ -763,7 +789,7 @@ public class TutorInputPlayTests
         Assert.AreEqual("OK", releasedResponse.status, releasedResponse.detail);
         string releasedText = string.Join("\n", releasedResponse.inspection.items);
         var releasedLines = releasedText.Split('\n').Where(l => l.StartsWith("playerInput.action[", StringComparison.Ordinal)).ToArray();
-        Assert.AreEqual(3, releasedLines.Length, releasedText);
+        Assert.AreEqual(7, releasedLines.Length, releasedText);
         var rMove = releasedLines.FirstOrDefault(l => l.Contains("Gameplay.Move"));
         var rJump = releasedLines.FirstOrDefault(l => l.Contains("Gameplay.Jump"));
         var rWalk = releasedLines.FirstOrDefault(l => l.Contains("Gameplay.Walk"));
@@ -940,6 +966,377 @@ public class TutorInputPlayTests
         {
             TutorAutomation.RegisterSceneFusionProbe(null);
         }
+    }
+
+    [Serializable]
+    private sealed class PhysicalEnvelope { public PhysicalInputReport physical; }
+
+    private static PhysicalInputReport ReadPhysical(string id)
+    {
+        try
+        {
+            string path = Path.Combine(Root, id + ".json");
+            return File.Exists(path) ? JsonUtility.FromJson<PhysicalEnvelope>(File.ReadAllText(path))?.physical : null;
+        }
+        catch(IOException) { return null; }
+    }
+
+    private static IEnumerator WaitFinalResponse(string id, Action<LocalBridge.Response> found, float timeout = 5f)
+    {
+        string output = Path.Combine(Root, id + ".json");
+        float end = Time.realtimeSinceStartup + timeout;
+        while(Time.realtimeSinceStartup < end)
+        {
+            LocalBridge.Response final = null;
+            try { final = JsonUtility.FromJson<LocalBridge.Response>(File.ReadAllText(output)); }
+            catch(IOException) { }
+            if(final != null && final.status != "RUNNING")
+            {
+                found(final);
+                yield break;
+            }
+            yield return null;
+        }
+        Assert.Fail("Timed out waiting for final response " + id);
+    }
+
+    [UnityTest]
+    public IEnumerator GamepadVirtualSequenceMovesProbeMatchesSchemeAndRestoresDevices()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var probe = playerObject.AddComponent<TutorGamepadProbe>();
+        try
+        {
+            var request = new LocalBridge.Request
+            {
+                id = NewId(), action = "input.sequence", approved = true,
+                phases = new[]
+                {
+                    new InputPhase
+                    {
+                        duration = .4f, leftStickY = 1f, label = "stick forward",
+                        assertions = new[]
+                        {
+                            new RuntimeChecks.Step {label = "gamepad moved", kind = "movement", target = "Player",
+                                distance = .15f, maxDistance = 6f, tolerance = .02f}
+                        }
+                    },
+                    new InputPhase {duration = .3f, gamepadButtons = new[] {"south"}, leftTrigger = .8f, rightStickX = .6f, label = "button trigger"},
+                    new InputPhase {duration = .2f, gamepadButtons = Array.Empty<string>(), label = "release"}
+                }
+            };
+            LocalBridge.Response result = null;
+            yield return SendFinal(request, r => result = r);
+            Assert.AreEqual("OK", result.status, result.detail);
+            Assert.IsTrue(probe.sawLeftStick && probe.sawSouth && probe.sawLeftTrigger && probe.sawRightStick,
+                "Gamepad probe did not observe virtual controls.");
+            Assert.IsNotNull(result.checks);
+            Assert.AreEqual(1, result.checks.Length);
+            Assert.IsTrue(result.checks[0].passed, result.checks[0].detail);
+            Assert.Greater(playerObject.transform.position.z, .05f, "Gamepad stick should move the probe forward.");
+            Assert.IsNotNull(result.cleanup);
+            Assert.AreEqual("full", result.cleanup.overall, JsonUtility.ToJson(result.cleanup));
+            Assert.IsTrue(result.cleanup.items.Any(i => i.name == "virtualDevices" && i.restored), JsonUtility.ToJson(result.cleanup));
+            Assert.IsTrue(result.cleanup.items.Any(i => i.name == "independentRestoration" && i.restored), JsonUtility.ToJson(result.cleanup));
+            Assert.IsNotNull(result.evidence);
+            Assert.AreEqual(3, result.evidence.phases.Length, JsonUtility.ToJson(result.evidence));
+            Assert.IsTrue(result.evidence.phases.Any(p => !string.IsNullOrEmpty(p.input) && p.input.Contains("gamepad=")),
+                "Per-phase evidence should include sanitized gamepad input.");
+            Assert.AreEqual("Keyboard&Mouse", player.currentControlScheme, "Original control scheme should be restored.");
+            AssertRestored(before, "gamepad sequence");
+        }
+        finally
+        {
+            if(probe != null) UnityEngine.Object.Destroy(probe);
+        }
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator TouchVirtualSequenceTracksPhasesMatchesSchemeAndRestoresDevices()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var probe = playerObject.AddComponent<TutorTouchProbe>();
+        try
+        {
+            var request = new LocalBridge.Request
+            {
+                id = NewId(), action = "input.sequence", approved = true,
+                phases = new[]
+                {
+                    new InputPhase {duration = .3f, touches = new[] {new TouchPoint {id = 1, x = .25f, y = .5f}}, label = "touch began"},
+                    new InputPhase {duration = .3f, touches = new[] {new TouchPoint {id = 1, x = .75f, y = .5f}}, label = "touch drag"},
+                    new InputPhase {duration = .3f, touches = Array.Empty<TouchPoint>(), label = "touch release"}
+                }
+            };
+            LocalBridge.Response result = null;
+            yield return SendFinal(request, r => result = r);
+            Assert.AreEqual("OK", result.status, result.detail);
+            Assert.IsTrue(probe.sawBegan, "Touchscreen probe did not observe Began phase.");
+            Assert.IsTrue(probe.sawMoved, "Touchscreen probe did not observe Moved/Stationary phase.");
+            Assert.IsTrue(probe.sawEnded, "Touchscreen probe did not observe Ended phase.");
+            Assert.Greater(probe.movedX, probe.downX, "Touch drag should move the primary touch right.");
+            Assert.IsNotNull(result.cleanup);
+            Assert.AreEqual("full", result.cleanup.overall, JsonUtility.ToJson(result.cleanup));
+            Assert.IsNotNull(result.evidence);
+            Assert.AreEqual(3, result.evidence.phases.Length, JsonUtility.ToJson(result.evidence));
+            Assert.IsTrue(result.evidence.phases[0].input.Contains("touches=1@0.25,0.50"), result.evidence.phases[0].input);
+            Assert.IsTrue(result.evidence.phases[2].input.Contains("touches=release"), result.evidence.phases[2].input);
+            Assert.AreEqual("Keyboard&Mouse", player.currentControlScheme, "Original control scheme should be restored.");
+            AssertRestored(before, "touch sequence");
+        }
+        finally
+        {
+            if(probe != null) UnityEngine.Object.Destroy(probe);
+        }
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator GamepadAndTouchNegativeRequestsFailCleanlyWithoutLeaks()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        LocalBridge.Response response = null;
+        yield return SendFinal(new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = false,
+            phases = new[] {new InputPhase {duration = .1f, leftStickY = 1f}}
+        }, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Explicit approval", response.detail);
+        AssertRestored(before, "unapproved gamepad segment");
+
+        response = null;
+        yield return SendFinal(new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[] {new InputPhase {duration = .1f, gamepadButtons = new[] {"bogus"}}}
+        }, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Unknown gamepad button", response.detail);
+        AssertRestored(before, "invalid gamepad button");
+
+        response = null;
+        yield return SendFinal(new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[]
+            {
+                new InputPhase {duration = .2f, leftStickY = 1f, touches = new[] {new TouchPoint {id = 1, x = .5f, y = .5f}}}
+            }
+        }, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("control scheme", response.detail);
+        AssertRestored(before, "mixed device scheme refusal");
+
+        response = null;
+        yield return SendFinal(new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[]
+            {
+                new InputPhase {duration = .1f, touches = new[]
+                {
+                    new TouchPoint {id = 1, x = .5f, y = .5f}, new TouchPoint {id = 1, x = .2f, y = .2f}
+                }}
+            }
+        }, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Duplicate touch id", response.detail);
+        AssertRestored(before, "duplicate touch id");
+    }
+
+    [UnityTest]
+    public IEnumerator GamepadSequenceCancellationRestoresDevicesAndSettings()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        var run = new LocalBridge.Request
+        {
+            id = NewId(), action = "input.sequence", approved = true,
+            phases = new[] {new InputPhase {duration = 3f, leftStickY = 1f}}
+        };
+        bool running = false;
+        yield return WaitRequest(run, r => { if(r.status == "RUNNING") running = true; },
+            r => r.status == "RUNNING", r => { });
+        Assert.IsTrue(running, "Gamepad sequence should report RUNNING first.");
+        Assert.IsTrue(VirtualInput.Busy, "Sequence must be busy before cancellation.");
+        LocalBridge.Response cancelResponse = null;
+        yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "input.cancel"}, r => cancelResponse = r);
+        Assert.AreEqual("OK", cancelResponse.status, cancelResponse.detail);
+        Assert.AreEqual("Cancelled", cancelResponse.detail);
+        LocalBridge.Response final = null;
+        yield return WaitFinalResponse(run.id, r => final = r);
+        Assert.IsNotNull(final);
+        Assert.AreEqual("CANCELLED", final.status, final.detail);
+        StringAssert.Contains("Cancelled", final.detail);
+        Assert.IsNotNull(final.cleanup);
+        Assert.AreEqual("full", final.cleanup.overall, JsonUtility.ToJson(final.cleanup));
+        AssertRestored(before, "gamepad cancellation");
+    }
+
+    [UnityTest]
+    public IEnumerator PhysicalObservationRequiresApprovalFocusAndStopsWithoutBackgroundCapture()
+    {
+        SetBridge(true, true);
+        var before = CaptureState();
+        LocalBridge.Response response = null;
+        yield return SendFinal(new LocalBridge.Request
+        {
+            id = NewId(), action = "input.observe", approved = false, durationSeconds = .5f
+        }, r => response = r);
+        Assert.AreEqual("ERROR", response.status, response.detail);
+        StringAssert.Contains("Explicit approval", response.detail);
+        AssertRestored(before, "unapproved physical observation");
+
+        var focusField = typeof(PhysicalInputObserver).GetField("focusOverride", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.IsNotNull(focusField, "PhysicalInputObserver focus test seam should exist.");
+        Gamepad synthetic = null;
+        bool originalAutoSwitch = player.neverAutoSwitchControlSchemes;
+        try
+        {
+            player.neverAutoSwitchControlSchemes = true;
+            focusField.SetValue(null, (Func<bool>)(() => false));
+            response = null;
+            yield return SendFinal(new LocalBridge.Request
+            {
+                id = NewId(), action = "input.observe", approved = true, durationSeconds = .5f
+            }, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            StringAssert.Contains("focused Game view", response.detail);
+            Assert.IsFalse(PhysicalInput.Busy);
+
+            focusField.SetValue(null, (Func<bool>)(() => true));
+            synthetic = InputSystem.AddDevice<Gamepad>("TutorSyntheticTestGamepad");
+            InputSystem.QueueStateEvent(synthetic, new GamepadState {leftStick = new Vector2(0f, 1f), leftTrigger = .5f}.WithButton(GamepadButton.South));
+            InputSystem.Update();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(synthetic.buttonSouth.isPressed, "Synthetic gamepad button state was not applied.");
+            Assert.Greater(synthetic.leftStick.ReadValue().y, .5f, "Synthetic gamepad stick state was not applied.");
+            Assert.AreEqual(1, InputSystem.devices.OfType<Gamepad>().Count(),
+                "Unexpected extra gamepad devices: " + string.Join(",", InputSystem.devices.Select(d => d.name)));
+            var observe = new LocalBridge.Request
+            {
+                id = NewId(), action = "input.observe", approved = true, durationSeconds = 2f
+            };
+            LocalBridge.Response runningObserve = null;
+            yield return WaitRequest(observe, null, r => r.status == "RUNNING", r => runningObserve = r);
+            Assert.IsNotNull(runningObserve);
+            Assert.AreEqual("RUNNING", runningObserve.status, runningObserve.detail);
+            Assert.IsTrue(PhysicalInput.Busy);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.IsTrue(synthetic.buttonSouth.isPressed, "Synthetic state was lost before observation focus loss.");
+            focusField.SetValue(null, (Func<bool>)(() => false));
+            LocalBridge.Response result = null;
+            yield return WaitFinalResponse(observe.id, r => result = r);
+            Assert.IsNotNull(result);
+            Assert.AreEqual("CANCELLED", result.status, result.detail);
+            StringAssert.Contains("focus", result.detail.ToLowerInvariant());
+            var physical = ReadPhysical(observe.id);
+            Assert.IsNotNull(physical);
+            Assert.AreEqual(PhysicalInput.Schema, physical.schema);
+            Assert.AreEqual("focus-lost", physical.stopReason);
+            Assert.IsTrue(physical.approved && physical.focusedOnly && physical.activeOnlyWhileFocused && physical.virtualDevicesExcluded);
+            Assert.IsFalse(physical.backgroundCapture);
+            Assert.IsFalse(physical.hardwareIdentityVerified);
+            Assert.GreaterOrEqual(physical.sampleCount, 1);
+            Assert.LessOrEqual(physical.sampleCount, PhysicalInput.MaxSamples);
+            Assert.GreaterOrEqual(physical.deviceCount, 1);
+            Assert.IsTrue(physical.devices.Any(d => d.StartsWith("Gamepad#")), string.Join(",", physical.devices));
+            Assert.IsTrue(physical.samples.Any(s => s.Contains("gamepad(") && s.Contains("South")),
+                string.Join(" | ", physical.samples));
+            Assert.IsNotNull(result.cleanup);
+            Assert.AreEqual("full", result.cleanup.overall, JsonUtility.ToJson(result.cleanup));
+            Assert.IsFalse(PhysicalInput.Busy);
+            int capturedSamples = physical.sampleCount;
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.IsFalse(PhysicalInput.Busy, "Observation must stay stopped after focus loss.");
+            Assert.AreEqual("focus-lost", PhysicalInput.LastReport.stopReason);
+            Assert.AreEqual(capturedSamples, PhysicalInput.LastReport.sampleCount, "No background samples may be captured after stop.");
+
+            focusField.SetValue(null, (Func<bool>)(() => true));
+            var cancelObserve = new LocalBridge.Request
+            {
+                id = NewId(), action = "input.observe", approved = true, durationSeconds = 3f
+            };
+            LocalBridge.Response running = null;
+            yield return WaitRequest(cancelObserve, null, r => r.status == "RUNNING", r => running = r);
+            Assert.IsNotNull(running);
+            Assert.AreEqual("RUNNING", running.status, running.detail);
+            Assert.IsTrue(PhysicalInput.Busy);
+            LocalBridge.Response cancelResponse = null;
+            yield return SendFinal(new LocalBridge.Request {id = NewId(), action = "input.cancel"}, r => cancelResponse = r);
+            Assert.AreEqual("OK", cancelResponse.status, cancelResponse.detail);
+            Assert.AreEqual("Cancelled", cancelResponse.detail);
+            LocalBridge.Response final = null;
+            yield return WaitFinalResponse(cancelObserve.id, r => final = r);
+            Assert.IsNotNull(final);
+            Assert.AreEqual("CANCELLED", final.status, final.detail);
+            var cancelPhysical = ReadPhysical(cancelObserve.id);
+            Assert.IsNotNull(cancelPhysical);
+            Assert.AreEqual("cancelled", cancelPhysical.stopReason);
+            Assert.IsNotNull(final.cleanup);
+            Assert.AreEqual("full", final.cleanup.overall, JsonUtility.ToJson(final.cleanup));
+            Assert.IsFalse(PhysicalInput.Busy);
+            Assert.IsTrue(synthetic.added);
+        }
+        finally
+        {
+            focusField.SetValue(null, null);
+            if(synthetic != null && synthetic.added) InputSystem.RemoveDevice(synthetic);
+            player.neverAutoSwitchControlSchemes = originalAutoSwitch;
+            if(VirtualInput.Busy) VirtualInput.Cancel();
+            if(PhysicalInput.Busy) PhysicalInput.Cancel();
+        }
+        yield return null;
+        AssertRestored(before, "physical observation");
+    }
+}
+
+public class TutorGamepadProbe : MonoBehaviour
+{
+    public bool sawLeftStick, sawSouth, sawLeftTrigger, sawRightStick;
+    private void Update()
+    {
+        var g = Gamepad.current;
+        if(g == null) return;
+        if(g.leftStick.ReadValue().y > .5f)
+        {
+            sawLeftStick = true;
+            transform.position += Vector3.forward * 2f * Time.deltaTime;
+        }
+        if(g.buttonSouth.isPressed) sawSouth = true;
+        if(g.leftTrigger.ReadValue() > .5f) sawLeftTrigger = true;
+        if(g.rightStick.ReadValue().x > .25f) sawRightStick = true;
+    }
+}
+
+public class TutorTouchProbe : MonoBehaviour
+{
+    public bool sawBegan, sawMoved, sawEnded;
+    public float downX, movedX;
+    private void Update()
+    {
+        var t = Touchscreen.current;
+        if(t == null) return;
+        var touch = t.primaryTouch;
+        if(touch == null) return;
+        TouchPhase phase = touch.phase.ReadValue();
+        if(phase == TouchPhase.Began)
+        {
+            sawBegan = true;
+            downX = touch.position.ReadValue().x;
+        }
+        else if(phase == TouchPhase.Moved || phase == TouchPhase.Stationary)
+        {
+            if(sawBegan) sawMoved = true;
+            movedX = touch.position.ReadValue().x;
+        }
+        else if(phase == TouchPhase.Ended) sawEnded = true;
     }
 }
 

@@ -42,7 +42,7 @@ public static class TutorAutonomyVerify
             if(GameObject.Find("TutorAutoMarker") == null) new GameObject("TutorAutoMarker");
             string id = Guid.NewGuid().ToString("N");
             Send("task.begin", id, trust.clientId, trust.trustKey,
-                ",\"capabilities\":[\"playmode\"],\"ttlSeconds\":120");
+                ",\"approved\":true,\"capabilities\":[\"playmode\"],\"ttlSeconds\":120");
             Save(new State {phase = "waitTask", verifyId = id, deadline = Now() + 45d});
         }
         catch(Exception e) { Fail("Begin failed: " + e); }

@@ -17,6 +17,7 @@ namespace TutorStudy
         {
             public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight;
+            public float durationSeconds;
             public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
             public string[] capabilities;
@@ -59,6 +60,7 @@ namespace TutorStudy
             public TutorDistribution.Report distribution;
             public TutorAcceptanceMatrix.Report acceptance;
             public TutorAttemptLedger.Report attempts;
+            [System.NonSerialized] public PhysicalInputReport physical;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -82,10 +84,10 @@ namespace TutorStudy
             "mastery.evidence.add", "mastery.evidence.import"
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
-            "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run", "edit.apply", "edit.rollback"
+            "input.sequence", "input.start", "input.observe", "input.cancel", "play.enter", "play.exit", "verify.run", "edit.apply", "edit.rollback"
         };
         private static readonly HashSet<string> InputActions = new HashSet<string>(StringComparer.Ordinal) {
-            "input.sequence", "input.start", "input.cancel"
+            "input.sequence", "input.start", "input.observe", "input.cancel"
         };
         private static readonly HashSet<string> PlayActions = new HashSet<string>(StringComparer.Ordinal) {
             "play.enter", "play.exit", "verify.run"
@@ -100,6 +102,7 @@ namespace TutorStudy
         static LocalBridge()
         {
             VirtualInput.Finished += OnInputFinished;
+            PhysicalInput.Finished += OnInputFinished;
             EditorApplication.update -= Poll;
             EditorApplication.update += Poll;
             SyncSubscription();
@@ -143,8 +146,11 @@ namespace TutorStudy
                 capabilities.Add("input.sequence");
                 capabilities.Add("input.status");
                 capabilities.Add("input.cancel");
+                if(VirtualInput.GamepadSupported) capabilities.Add("input.gamepad");
+                if(VirtualInput.TouchSupported) capabilities.Add("input.touch");
             }
             else capabilities.Add("input.unsupported");
+            if(PhysicalInput.Available) capabilities.Add("input.observe");
             foreach(string capability in TutorCollaboration.CapabilityNames)
                 if(!capabilities.Contains(capability)) capabilities.Add(capability);
             return capabilities.ToArray();
@@ -172,7 +178,11 @@ namespace TutorStudy
         {
             bool enable = !ActionsEnabled;
             SessionState.SetBool(ActionKey, enable);
-            if(!enable && VirtualInput.Busy) VirtualInput.Cancel();
+            if(!enable && (VirtualInput.Busy || PhysicalInput.Busy))
+            {
+                VirtualInput.Cancel();
+                PhysicalInput.Cancel();
+            }
             SyncSubscription();
         }
         [MenuItem(ActionMenu, true)]
@@ -396,12 +406,17 @@ namespace TutorStudy
                     break;
                 case "input.status":
                     r.supported = VirtualInput.Available;
-                    r.busy = VirtualInput.Busy;
+                    r.busy = VirtualInput.Busy || PhysicalInput.Busy;
                     r.checks = VirtualInput.Evidence;
                     if(!VirtualInput.Available)
                     {
                         r.status = "UNSUPPORTED";
                         r.detail = "Unsupported: optional Input System support is unavailable.";
+                    }
+                    else if(PhysicalInput.Busy)
+                    {
+                        r.status = "RUNNING";
+                        r.detail = PhysicalInput.Status;
                     }
                     else
                     {
@@ -439,7 +454,7 @@ namespace TutorStudy
                 protocolVersion = ProtocolVersion,
                 requestHash = q?.id != null ? RememberedHash(q.id) : "",
                 playing = EditorApplication.isPlaying, dirty = TutorAutomation.AnySceneDirty(),
-                busy = VirtualInput.Busy, supported = VirtualInput.Available,
+                busy = VirtualInput.Busy || PhysicalInput.Busy, supported = VirtualInput.Available,
                 readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled,
                 trusted = TutorAutomation.IsTrustedRequest(q),
                 diagnostics = TutorAutomation.Diagnostics(),
@@ -559,11 +574,13 @@ namespace TutorStudy
             bool matchesAutomation = TutorAutomation.ActiveAutomationClientId.Length > 0 && TutorAutomation.ActiveAutomationClientId == request.clientId;
             if(!matchesInput && !matchesAutomation) return;
             if(matchesInput && VirtualInput.Busy) VirtualInput.Cancel();
+            if(matchesInput && PhysicalInput.Busy) PhysicalInput.Cancel();
             if(matchesAutomation) TutorAutomation.CancelActive("Authorization failed for this client; dependent operation cancelled.", request.clientId);
         }
         public static void StopDependentOperations(string detail)
         {
             if(VirtualInput.Busy) VirtualInput.Cancel();
+            if(PhysicalInput.Busy) PhysicalInput.Cancel();
             if(TutorAutomation.AutomationActive) TutorAutomation.CancelActive(detail);
         }
         private static void Poll()
@@ -671,7 +688,7 @@ namespace TutorStudy
                         return;
                     }
                     bool needsApproval = routine || request.action == "input.sequence" || request.action == "input.start" ||
-                        PlayActions.Contains(request.action);
+                        request.action == "input.observe" || PlayActions.Contains(request.action);
                     if(needsApproval && !request.approved)
                     {
                         string message = InputActions.Contains(request.action) ?
@@ -830,7 +847,7 @@ namespace TutorStudy
                             throw new InvalidOperationException("Unsupported: optional Input System support is unavailable.");
                         if(!TutorAutomation.IsTrustedWithCapability(q, "input") && !q.approved)
                             throw new InvalidOperationException("Explicit approval required for virtual input.");
-                        if(VirtualInput.Busy)
+                        if(VirtualInput.Busy || PhysicalInput.Busy)
                             throw new InvalidOperationException("Input sequence busy");
                         VirtualInput.Validate(q.phases, q.measurements);
                         var target = RuntimeChecks.Resolve(string.IsNullOrWhiteSpace(q.target) ? "Player" : q.target);
@@ -840,12 +857,27 @@ namespace TutorStudy
                         activeInputClientId = q.clientId ?? "";
                         WriteResponse(q.id, State(q, "RUNNING", VirtualInput.Status), false);
                         break;
+                    case "input.observe":
+                        if(!PhysicalInput.Available)
+                            throw new InvalidOperationException("Unsupported: optional Input System support is unavailable.");
+                        if(!q.approved)
+                            throw new InvalidOperationException("Explicit approval required for physical input observation.");
+                        if(VirtualInput.Busy || PhysicalInput.Busy)
+                            throw new InvalidOperationException("Input operation busy");
+                        PhysicalInput.Validate(q.durationSeconds);
+                        PhysicalInput.Start(null, q.durationSeconds, true);
+                        activeInputId = q.id;
+                        activeInputAction = q.action;
+                        activeInputClientId = q.clientId ?? "";
+                        WriteResponse(q.id, State(q, "RUNNING", PhysicalInput.Status), false);
+                        break;
                     case "input.cancel":
                         if(!VirtualInput.Available)
                             throw new InvalidOperationException("Unsupported: optional Input System support is unavailable.");
-                        bool wasBusy = VirtualInput.Busy;
+                        bool wasBusy = VirtualInput.Busy || PhysicalInput.Busy;
                         VirtualInput.Cancel();
-                        if(wasBusy && VirtualInput.Busy)
+                        PhysicalInput.Cancel();
+                        if(wasBusy && (VirtualInput.Busy || PhysicalInput.Busy))
                             throw new InvalidOperationException("Input operation is busy and is not a cancellable sequence.");
                         WriteResponse(q.id, State(q, "OK", wasBusy ? "Cancelled" : "Idle"), false);
                         break;
@@ -955,6 +987,12 @@ namespace TutorStudy
             {
                 var r = State(new Request {id = id}, result, detail);
                 r.checks = checks ?? Array.Empty<RuntimeChecks.Check>();
+                if(finishedAction == "input.observe")
+                {
+                    r.physical = PhysicalInput.LastReport;
+                    r.cleanup = PhysicalInput.Cleanup;
+                    if(r.physical != null) r.items = r.physical.items ?? Array.Empty<string>();
+                }
                 r.evidence = TutorEvidence.Build(finishedAction, r);
                 WriteResponse(id, r, true);
             }
@@ -994,6 +1032,8 @@ namespace TutorStudy
                     string json = JsonUtility.ToJson(response);
                     if(response.sourceIndex != null && json.EndsWith("}"))
                         json = json.Substring(0, json.Length - 1) + ",\"sourceIndex\":" + JsonUtility.ToJson(response.sourceIndex) + "}";
+                    if(response.physical != null && json.EndsWith("}"))
+                        json = json.Substring(0, json.Length - 1) + ",\"physical\":" + JsonUtility.ToJson(response.physical) + "}";
                     writer.Write(json);
                 }
                 if(File.Exists(output))

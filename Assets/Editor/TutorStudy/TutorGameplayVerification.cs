@@ -78,7 +78,8 @@ namespace TutorStudy
         private static readonly List<Outcome> History = new List<Outcome>();
         private static readonly string[] CoreInputs = {
             "keyboard-hold", "keyboard-combo", "keyboard-release", "mouse-delta", "mouse-button-hold",
-            "mouse-scroll", "sustained-phase", "impulse-phase", "recovery-phase"
+            "mouse-scroll", "gamepad-button-hold", "gamepad-stick", "gamepad-trigger", "touch-contact",
+            "touch-move", "touch-release", "sustained-phase", "impulse-phase", "recovery-phase"
         };
         private static readonly string[] MeasurementKinds = {
             "displacement", "speed", "velocity", "peakHeight", "jumpHeight", "grounding",
@@ -86,7 +87,8 @@ namespace TutorStudy
         };
         private static readonly string[] PatternIds = {
             "walk-forward", "run-sprint", "strafe-right", "movement-stop", "jump-arc",
-            "coyote-buffer", "camera-orbit", "camera-relative", "mouse-drag-scroll"
+            "coyote-buffer", "camera-orbit", "camera-relative", "mouse-drag-scroll",
+            "gamepad-move", "gamepad-jump", "touch-drag-look"
         };
 
         public static Catalog GetCatalog()
@@ -107,9 +109,9 @@ namespace TutorStudy
                 measurementKinds = MeasurementKinds,
                 limitations = new[]
                 {
-                    "Plans target the optional Input System virtual keyboard/mouse pipeline; gamepad/touch hardware primitives are not represented by the current InputPhase transport.",
+                    "Plans target the optional Input System virtual transport for keyboard/mouse, gamepad and touch when phases request them. Execution requires one active PlayerInput control scheme covering the requested virtual devices; a mixed device combination needs a combined scheme or separate sequences.",
                     "Assertions evaluate generic transforms, grounding, input/application focus and measurements; project-specific gameplay outcomes still need project validators or runtime assertions.",
-                    "A plan is not execution evidence. Submit its phases and measurements through the approved input.sequence/input.start bridge path and inspect the returned checks, measurements, cleanup and evidence."
+                    "A plan is not execution evidence. Submit its phases and measurements through the approved input.sequence/input.start bridge or tutor_input MCP path and inspect returned checks, measurements, cleanup and evidence. Physical observations require a separate approved focused input.observe session."
                 }
             };
             catalog.items = CatalogItems(catalog);
@@ -148,8 +150,8 @@ namespace TutorStudy
                 limitations = new[]
                 {
                     "Read-only plan: no input is started and no progress or scene object is modified.",
-                    "Execution must use the existing approved input.sequence/input.start path in Play Mode with the target's Input System setup; a passing plan is not a passing gameplay test.",
-                    "Plans are deterministic for the same suite, pattern, target, seed, retries and baseline; timestamps are excluded from case ids."
+                    "Execute only via approved input.sequence/input.start in Play Mode; a plan is not a test pass.",
+                    "Plans are deterministic for identical suite, pattern, target, seed, retries and baseline."
                 }
             };
             ValidatePlan(plan);
@@ -174,7 +176,7 @@ namespace TutorStudy
                 suite == "locomotion" ? new[] {"walk-forward", "run-sprint", "strafe-right", "movement-stop"} :
                 suite == "jump" ? new[] {"jump-arc", "coyote-buffer"} :
                 suite == "camera" ? new[] {"camera-orbit", "camera-relative"} :
-                suite == "input" ? new[] {"mouse-drag-scroll", "camera-orbit"} : new[] {"walk-forward"};
+                suite == "input" ? new[] {"mouse-drag-scroll", "camera-orbit", "gamepad-move", "gamepad-jump", "touch-drag-look"} : new[] {"walk-forward"};
             return ids.Select(id => BuildCase(id, target, seed, retries, expectedFailure, baseline)).ToArray();
         }
 
@@ -280,6 +282,38 @@ namespace TutorStudy
                     AddConfig("rotation"); AddConfig("displacement");
                     coverage.AddRange(new[] {"mouse-delta", "mouse-button-hold", "mouse-scroll", "sustained-phase"});
                     break;
+                case "gamepad-move":
+                    category = "input";
+                    phases.Add(new InputPhase {gamepadButtons = Array.Empty<string>(), leftStickY = 1f, duration = .85f,
+                        label = "gamepad forward stick"});
+                    AddAssertion(Move("Gamepad left stick moves forward", target, .12f * scale, 6f, Vector3.forward, .06f, 18f));
+                    AddConfig("displacement"); AddConfig("speed"); AddConfig("velocity");
+                    coverage.AddRange(new[] {"gamepad-stick", "sustained-phase"});
+                    break;
+                case "gamepad-jump":
+                    category = "input";
+                    phases.Add(new InputPhase {gamepadButtons = new[] {"south"}, leftTrigger = .5f, duration = .65f,
+                        label = "gamepad jump button"});
+                    phases.Add(new InputPhase {duration = .9f, label = "release and land"});
+                    AddAssertion(new RuntimeChecks.Step {label = "Airborne while gamepad South held", kind = "grounded",
+                        target = target, expected = "false", tolerance = .05f});
+                    AddAssertion(new RuntimeChecks.Step {label = "Grounded after gamepad landing", kind = "grounded",
+                        target = target, expected = "true", tolerance = .05f});
+                    AddConfig("peakHeight"); AddConfig("jumpHeight"); AddConfig("landingTime"); AddConfig("grounding");
+                    coverage.AddRange(new[] {"gamepad-button-hold", "gamepad-trigger", "impulse-phase", "recovery-phase"});
+                    break;
+                case "touch-drag-look":
+                    category = "input";
+                    phases.Add(new InputPhase {touches = new[] {new TouchPoint {id = 1, x = .35f, y = .5f}},
+                        duration = .4f, label = "touch began on look area"});
+                    phases.Add(new InputPhase {touches = new[] {new TouchPoint {id = 1, x = .65f, y = .5f}},
+                        duration = .4f, label = "touch drag"});
+                    phases.Add(new InputPhase {touches = Array.Empty<TouchPoint>(), duration = .25f, label = "touch release"});
+                    AddAssertion(new RuntimeChecks.Step {label = "Touch drag changes rotation", kind = "rotation", target = target,
+                        mode = "delta", expected = "changed", tolerance = .5f, baseline = "sequence"});
+                    AddConfig("rotation");
+                    coverage.AddRange(new[] {"touch-contact", "touch-move", "touch-release"});
+                    break;
                 default: throw new ArgumentException("Unknown verification pattern: " + pattern);
             }
             estimated = phases.Sum(p => p.duration);
@@ -299,6 +333,11 @@ namespace TutorStudy
                 phases[0].assertions = assertions.Where(a => a.label == "Approach moved forward" || a.label == "Approach remains grounded").ToArray();
                 phases[1].assertions = assertions.Where(a => a.label == "Buffered jump leaves ground").ToArray();
                 phases[2].assertions = assertions.Where(a => a.label == "Buffered jump grounding transition observed").ToArray();
+            }
+            else if(pattern == "gamepad-jump")
+            {
+                phases[0].assertions = new[] {assertions[0]};
+                phases[1].assertions = new[] {assertions[1]};
             }
             else if(assertions.Count > 0) phases[phases.Count - 1].assertions = assertions.ToArray();
             var caseId = Hash(pattern + "|" + target + "|" + seed + "|" + retries + "|" + expectedFailure + "|" + baseline).Substring(0, 16);
@@ -322,8 +361,8 @@ namespace TutorStudy
             };
             result.limitations = new[]
             {
-                "Generic primitive assertions may need project-specific calibration for actor speed, jump force, camera rig and colliders.",
-                "Plan requires Play Mode and an active paired PlayerInput with keyboard and mouse; capture returned evidence for actual verification."
+                "Calibrate generic assertions for actor speed, jump force, camera rig and colliders.",
+                "Play Mode and a matching PlayerInput scheme are required; capture returned evidence."
             };
             return result;
         }
@@ -356,7 +395,15 @@ namespace TutorStudy
             if(pattern == "jump-arc" || pattern == "coyote-buffer")
                 list.Add(new PrerequisiteCheck {id = "grounding", satisfied = found != null, environmentOnly = false,
                     detail = found != null ? "Grounding check will evaluate at runtime." : "Target missing."});
-            if(pattern == "jump-arc" || pattern == "coyote-buffer" || pattern == "movement-stop" || pattern == "camera-orbit" || pattern == "mouse-drag-scroll" || pattern == "camera-relative")
+            if(pattern == "gamepad-move" || pattern == "gamepad-jump")
+                list.Add(new PrerequisiteCheck {id = "gamepad-transport", satisfied = VirtualInput.GamepadSupported, environmentOnly = false,
+                    detail = VirtualInput.GamepadSupported ? "Optional Input System gamepad transport is available." : "Optional Input System gamepad support is unavailable."});
+            if(pattern == "touch-drag-look")
+                list.Add(new PrerequisiteCheck {id = "touch-transport", satisfied = VirtualInput.TouchSupported, environmentOnly = false,
+                    detail = VirtualInput.TouchSupported ? "Optional Input System touch transport is available." : "Optional Input System touch support is unavailable."});
+            if(pattern == "jump-arc" || pattern == "coyote-buffer" || pattern == "movement-stop" || pattern == "camera-orbit" ||
+               pattern == "mouse-drag-scroll" || pattern == "camera-relative" || pattern == "gamepad-move" ||
+               pattern == "gamepad-jump" || pattern == "touch-drag-look")
                 list.Add(new PrerequisiteCheck {id = "cleanup-contract", satisfied = true, environmentOnly = true,
                     detail = "The approved sequence runner restores devices, settings, background behavior and checks independentRestoration."});
             return list.ToArray();

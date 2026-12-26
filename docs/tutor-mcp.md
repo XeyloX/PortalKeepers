@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.33.0)
+# Tutor Study MCP (v1.34.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -29,7 +29,7 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (37). Read-only:
+- Tools (38). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
   `tutor_code_analysis`, `tutor_source_index`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
@@ -37,7 +37,8 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   `tutor_lesson_share_preview`, `tutor_mastery_assessment`, `tutor_attempts`,
   `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
   `tutor_window_state`, `tutor_runtime_assert`, `tutor_security_audit`, `tutor_distribution`, `tutor_acceptance_matrix`;
-  approved state-changing tools: `tutor_attempt_record`, `tutor_collab_action`,
+  approved state-changing tools: `tutor_input` (sequence/start/observe require
+  `approved=true`; status/cancel do not grant approval), `tutor_attempt_record`, `tutor_collab_action`,
   `tutor_lesson_share_export`, `tutor_mastery_record`,
   `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
@@ -50,9 +51,9 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 29 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 30 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
-  gameplay-verification, unity-adapters, visual-evidence, collab-learning,
+  gameplay-verification, input-verification, unity-adapters, visual-evidence, collab-learning,
   lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
   evidence, collaboration, troubleshooting, environment, fallback, client-config,
   handoff, bridge-protocol, security-recovery, distribution-maintenance, acceptance-matrix), summarized first and capped.
@@ -187,4 +188,28 @@ Client-side corrective protections in this checkpoint (see the scoped report for
 - Adds read-only `tutor_source_index` (37 tools total; `tutor://docs/code-analysis` topic extended, 29 resources total) calling bridge `code.index` with an optional <=128-character filter; returns a bounded compacted `tutor-source-index-1` summary with revision, counts, first 24 items and last 12 changes. See `docs/tutor-source-index.md`.
 - Bridge enforcement now matches the MCP contract: `LocalBridge.AuthenticatedLearner` binds attempt/mastery learner and student selectors to the trusted client profile (or `default`), rejects mismatches, and all `RoutineActions` require `approved=true` on trusted and untrusted branches. Attempt ledger validation, corruption quarantine/recovery and bounded note exposure are covered by `TutorV132SecurityRegression`; see `docs/tutor-attempt-history.md`.
 - `tutor_mastery_assessment`/`tutor_mastery_record` treat `student` as an authenticated-profile binding (supplied value must match; omitted selects the bound profile) and `tutor_mastery_record` requires `approved=true`. Live checks verify mismatch rejection without mutation.
-- `Tools/install-maintenance.mjs` is now included in the private package, and live MCP checks cover source index, security audit, runtime assert, attempt counts and mastery binding. Release manifest registration for 1.33.0 is intentionally pending prime review; offline distribution tests expect 4/5 until then.
+- `Tools/install-maintenance.mjs` is now included in the private package, and live MCP checks cover source index, security audit, runtime assert, attempt counts and mastery binding. Private release distribution requires 5/5 offline and 6/6 live checks after manifest registration.
+
+## v1.34.0 gamepad, touch and physical input verification
+
+- Adds approved `tutor_input` (`status`, `sequence`, `start`, `cancel`,
+  `observe`) as the 38th tool plus `tutor://docs/input-verification` as the 30th
+  docs resource. Sequence/start/observe require strict `approved=true`; the
+  adapter validates phase schema/bounds and payload size before any bridge send.
+  `status` is read-only; `cancel` stops a running sequence or observation.
+- `InputPhase` adds validated gamepad buttons/sticks/triggers and normalized
+  touch points with automatic Began/Moved/Stationary/Ended lifecycle. The
+  optional Input System runner owns at most one virtual keyboard/mouse/gamepad/
+  touchscreen per sequence, requires one matching PlayerInput control scheme,
+  preserves keyboard/mouse legacy pairing, and cleans up all owned devices plus
+  settings/background/auto-switch state with independent count verification.
+  `tutor_verification` catalog now exposes 12 patterns including `gamepad-move`,
+  `gamepad-jump` and `touch-drag-look` and new input primitives.
+- Physical observation (`input.observe`) requires explicit approval, unpaused
+  focused Play Mode, 0.1-10 seconds, and stops immediately on focus loss, pause,
+  Play Mode exit, cancel or timeout. It creates no devices, never enables
+  background capture, excludes `TutorStudyVirtual*` devices, samples up to 64
+  sanitized states/8 device summaries and reports `backgroundCapture=false`,
+  `hardwareIdentityVerified=false` and explicit limitations. Collaboration mode
+  blocks it. See `docs/tutor-input-verification.md`.
+- Verification: 179/179 EditMode, 18/18 offline MCP, 57/57 live MCP and 19/19 standalone PlayMode (worker evidence). Physical hardware acceptance and live MCP-driven PlayMode remain pending; no public release.

@@ -13,6 +13,13 @@ and destructive-operation safeguards are not relaxed.
   update types, so raw hardware-key actuation inside an unfocused sandbox Editor
   may not advance runtime `InputAction` values. Actuated values are verified in
   the standalone PlayMode test runner using the real virtual-input pipeline.
+- Virtual input is simulation, not physical hardware use. Gamepad/touch phases
+  require a matching PlayerInput control scheme; a mixed device combination
+  without a combined scheme is refused and should be run as separate sequences.
+  Physical observation requires explicit approval, unpaused focused Play Mode,
+  is bounded and focused-only, creates no devices, never performs background
+  capture, and excludes Tutor-owned `TutorStudyVirtual*` devices. Synthetic test
+  devices are not hardware acceptance and `hardwareIdentityVerified` is false.
 - Inspection probes are bounded (for example first 8 cameras, 64 devices, 24
   action values, 8 motion snapshots, 200 evidence items) and may intentionally
   omit entries beyond their bounds.

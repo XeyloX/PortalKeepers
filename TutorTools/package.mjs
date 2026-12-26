@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.33.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.34.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -27,7 +27,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexWatcher.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexWatcher.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -37,7 +37,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.33.0
+add('README.md',`# Tutor Study 1.34.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -47,14 +47,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.33.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.34.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.33.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.34.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -195,11 +195,15 @@ individual check rather than falling back to project code.
 
 ### Approved virtual input requests
 
-Mutating bridge actions are only input.sequence, its alias input.start, and
-input.cancel. They are rejected while local actions is disabled. Starting also
-requires approved true, a target naming one PlayerInput or default Player, and
-1-64 phases. Each phase has keys, duration 0.05-5 seconds, optional dx and dy
-mouse delta and optional assertions and until arrays. Total duration must not
+Mutating bridge actions are input.sequence, its alias input.start, input.cancel
+and input.observe. They are rejected while local actions is disabled. Starting a
+virtual sequence also requires approved true, a target naming one PlayerInput or
+default Player, and 1-64 phases. Each phase has keys, duration 0.05-5 seconds,
+optional dx and dy mouse delta, optional mouse buttons/scroll, optional
+gamepadButtons (14 canonical names, max 14), optional left/right stick axes
+(-1 to 1), optional left/right triggers (0 to 1), optional normalized touches
+(max 10 points, id 1-64, x/y 0-1, automatic Began/Moved/Stationary/Ended
+lifecycle), and optional assertions and until arrays. Total duration must not
 exceed 25 seconds. keys holds at most 64 Input System Key enum names other than
 None; an empty array releases keys. Mouse deltas must be finite and at most
 10000 in magnitude; they are sent once at phase start. Optional assertions are
@@ -210,27 +214,44 @@ for every movement target in assertions and until before phase one starts. Both
 lists are validated as 1-100 non-manual runtime checks when provided.
 
 The optional Input System integration requires package 1.7 or newer, dynamic
-input updates, an unpaused Play session and one active enabled PlayerInput
-paired with exactly one keyboard and one mouse. Without that integration,
-input.status reports UNSUPPORTED with supported false, while start and cancel
-return ERROR. Other runtime assertions remain available.
+input updates, an unpaused Play session and one active enabled PlayerInput.
+Keyboard/mouse-only phases preserve the original pairing requirement (one
+keyboard and one mouse). Gamepad and/or touch phases create only the bounded
+virtual devices the phases request (one keyboard, one mouse, one gamepad, one
+touchscreen at most), require a matching PlayerInput control scheme, switch to
+it for the sequence and restore the original scheme and paired devices during
+cleanup. A requested device combination that no single scheme covers is refused
+with an explicit error; run separate device sequences. Without the optional
+integration, input.status reports UNSUPPORTED with supported false, while start,
+observe and cancel return ERROR. Other runtime assertions remain available.
 
 A start writes RUNNING for its request id. The final OK, FAIL, CANCELLED or
 ERROR result overwrites that same id response and carries aggregate checks and
 detail. input.status reports supported, busy, the latest runner status and its
-latest evidence without starting input. input.cancel cancels a running
-sequence: the running id receives CANCELLED and the cancel id receives OK and
-Cancelled. Cancelling while idle returns OK and Idle. If another input operation
-is busy and cannot be cancelled, cancel returns ERROR. A busy or unapproved
-start returns ERROR. Inspect status before retrying any uncertain command.
+latest evidence without starting input. input.cancel cancels a running sequence
+or physical observation: the running id receives CANCELLED and the cancel id
+receives OK and Cancelled. Cancelling while idle returns OK and Idle. If another
+input operation is busy and cannot be cancelled, cancel returns ERROR. A busy or
+unapproved start returns ERROR. Inspect status before retrying any uncertain
+command.
+
+input.observe requires explicit approved true and unpaused Play Mode with the
+Game view focused. It observes live Input System keyboard/mouse/gamepad/touch
+device state for 0.1-10 seconds while focused, excludes Tutor-owned
+TutorStudyVirtual* devices, creates no devices, never enables background capture
+and stops immediately on focus loss, pause, Play Mode exit, cancellation or
+timeout. The bounded report (schema tutor-physical-input-1) includes at most 8
+device summaries and 64 sanitized samples with limitations; it does not verify
+hardware provenance or prove gameplay consumption.
 
 The runner clones InputSystem.settings instead of editing the persistent
 settings asset. On completion, assertion failure, condition timeout, error,
 cancellation, Play mode exit or assembly reload it unregisters callbacks,
 restores the original paired devices and control scheme when available,
-removes its virtual keyboard and mouse, restores the original Input System
-settings and hide flags, destroys the temporary clone, restores the background
-run setting and the PlayerInput auto-switch setting. Problems during cleanup
+removes its owned virtual keyboard/mouse/gamepad/touchscreen, restores the
+original Input System settings and hide flags, destroys the temporary clone,
+restores the background run setting and the PlayerInput auto-switch setting.
+Problems during cleanup
 are reported in the result and change error status where applicable. Held keys
 are never resumed after an interruption.
 
@@ -1350,6 +1371,10 @@ Bridge code.analyze items append concept/explanation/verification and MCP codeTo
 ## Corrective safety and evidence integrity (1.31.0)\n\nTutor Study 1.31.0 is the first corrective cycle release after the independent audit of v1.30.0. It fixes all 22 registered defects: destructive fixture rollback and stale controlled-edit plans; zero-evidence gameplay success; stale performance metrics; late visual events; implicit-private and expression-body lifecycle analysis; prefabInstance portability; config rollback overwrite; uncertain interrupted mutation retryability; revoke failure visibility and session invalidation; collaboration guard coverage for edit actions; measurement metric/kind mismatch; authenticated developer profile selection; 64-phase evidence; phase attribution isolation; speed/rotation statistics; adapter truncation/availability honesty; evidence-derived acceptance counts; internal-vs-external distribution readiness; coyote-buffer behavior assertions; and camera-relative diagonal checks.\n\nThe independent audit supersedes prior optimistic completion claims; historical records are preserved, while current reconciliation lives in docs/tutor-remediation-checklist.md and TutorTools/remediation-ledger.json (original prior verified rows conservatively downgraded pending re-audit and missing-scope completion). All public/external acceptance remains deferred; no LICENSE/public release.\n\n## Durable local attempt history (1.32.0)
 
 Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-history-1) per learner: practice/diagnostic/explanation/debugging/review attempts with passed/failed/blocked/cancelled outcomes, optional independent flag and bounded note. Reads report totals, recent entries and grouped failure patterns for teaching follow-up. Writes require explicit approved=true and reject credentials, absolute paths, control characters and injection text. Attempt history is candidate evidence only and never mutates lesson progress, mastery, scenes or network state; max 512 entries globally with oldest eviction. MCP exposes read-only tutor_attempts and approved tutor_attempt_record.
+
+## Gamepad, touch and physical input verification (1.34.0)
+
+Tutor Study 1.34.0 extends optional Input System virtual input with validated gamepad buttons/sticks/triggers and normalized touch points while preserving keyboard/mouse pairing and no-Input-System portability. The runner creates at most one virtual keyboard, mouse, gamepad and touchscreen for the requested phases, requires one matching PlayerInput control scheme, restores devices/settings/background behavior and reports sanitized per-phase input evidence plus independent device-count restoration. A single approved input.observe action (and MCP tutor_input observe) performs bounded focused-only physical device observation for 0.1-10 seconds with no device creation and no background capture; it stops on focus loss, pause, exit or cancel and reports hardwareIdentityVerified=false and explicit limitations. The verification catalog adds gamepad-move, gamepad-jump and touch-drag-look; MCP adds tutor_input and the input-verification docs topic. No public release or external acceptance is claimed.
 
 `);
 

@@ -16,14 +16,19 @@ namespace TutorStudy.Tests
             Assert.AreEqual(LocalBridge.Version, catalog.version);
             Assert.IsTrue(catalog.readOnly && catalog.deterministic && catalog.bounded);
             Assert.AreEqual(5, catalog.suites.Length);
-            Assert.AreEqual(9, catalog.patterns.Length);
+            Assert.AreEqual(12, catalog.patterns.Length);
             Assert.IsTrue(catalog.inputPrimitives.Contains("keyboard-hold"));
             Assert.IsTrue(catalog.inputPrimitives.Contains("mouse-delta"));
+            Assert.IsTrue(catalog.inputPrimitives.Contains("gamepad-stick"));
+            Assert.IsTrue(catalog.inputPrimitives.Contains("touch-contact"));
             Assert.IsTrue(catalog.measurementKinds.Contains("displacement"));
             Assert.IsTrue(catalog.measurementKinds.Contains("landingTime"));
             Assert.IsTrue(catalog.patterns.Any(p => p.id == "jump-arc" && p.category == "jump"));
             Assert.IsTrue(catalog.patterns.Any(p => p.id == "camera-orbit" && p.category == "camera"));
             Assert.IsTrue(catalog.patterns.Any(p => p.id == "mouse-drag-scroll" && p.category == "input"));
+            Assert.IsTrue(catalog.patterns.Any(p => p.id == "gamepad-move" && p.category == "input"));
+            Assert.IsTrue(catalog.patterns.Any(p => p.id == "gamepad-jump" && p.category == "input"));
+            Assert.IsTrue(catalog.patterns.Any(p => p.id == "touch-drag-look" && p.category == "input"));
             Assert.IsTrue(catalog.limitations.Any(l => l.Contains("not execution evidence")));
             Assert.IsTrue(catalog.items.Any(i => i.StartsWith("verificationCatalog.schema=", StringComparison.Ordinal)));
             Assert.IsTrue(catalog.items.Any(i => i.StartsWith("verificationCatalog.pattern[jump-arc]=", StringComparison.Ordinal)));
@@ -57,10 +62,12 @@ namespace TutorStudy.Tests
             Assert.IsTrue(jump.cases[0].prerequisites.Any(p => p.id == "cleanup-contract" && p.environmentOnly));
 
             var all = TutorGameplayVerification.CreatePlan("all", "", "Player", 7, 0, false, "none");
-            Assert.AreEqual(9, all.cases.Length);
+            Assert.AreEqual(12, all.cases.Length);
             Assert.IsTrue(all.cases.All(c => c.phases.Length > 0 && c.measurements.Length > 0 && c.assertions.Length > 0));
             Assert.IsTrue(all.cases.Any(c => c.phases.Any(p => p.buttons != null && p.buttons.Contains("left"))));
             Assert.IsTrue(all.cases.Any(c => c.phases.Any(p => p.dx != 0f && p.scroll != 0f)));
+            Assert.IsTrue(all.cases.Any(c => c.phases.Any(p => p.gamepadButtons != null && p.gamepadButtons.Contains("south"))));
+            Assert.IsTrue(all.cases.Any(c => c.phases.Any(p => p.touches != null && p.touches.Length > 0)));
             Assert.Throws<ArgumentException>(() => TutorGameplayVerification.CreatePlan("nope"));
             Assert.Throws<ArgumentException>(() => TutorGameplayVerification.CreatePlan("locomotion", "jump-arc"));
             Assert.Throws<ArgumentException>(() => TutorGameplayVerification.CreatePlan("locomotion", "", "Player", -1));
