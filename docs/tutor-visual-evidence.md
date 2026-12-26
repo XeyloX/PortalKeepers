@@ -34,3 +34,4 @@ and console/state correlation without generating screenshots or image files.
 - No absolute project paths, trust keys, raw client ids or image files are
   emitted. MCP default summary omits SVG bodies and item strings; `detail=full`
   includes bounded samples/items/SVG under the 24,000-character cap.
+\n## v1.31.0 sampling correction (F05)\n\nFrame sampling is uniform across the whole trace including first and final frame so late contact/events are not dropped by truncation.\n

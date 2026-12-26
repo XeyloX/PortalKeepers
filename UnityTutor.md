@@ -1441,3 +1441,4 @@ Tutor Study 1.29.0 adds the read-only acceptance matrix snapshot (tutor-acceptan
 ## Sharing Tutor Study 1.30.0
 
 Tutor Study 1.30.0 adds deterministic per-finding teaching fields (concept, explanation, verification) to the bounded structural/heuristic code analysis, plus the full original-prompt/X01-X18 reconciliation audit. No compiler/Roslyn dependency, runtime proof or public readiness is claimed. Install com.tutorstudy.editor-1.30.0.tgz or upgrade privately; external acceptance remains deferred.
+\n## Sharing Tutor Study 1.31.0 corrective cycle\n\nPrivate corrective release after independent audit of v1.30.0. Fixes all 22 registered F01-F22 safety/evidence defects and replaces optimistic completion totals with evidence-derived reconciliation. External acceptance, licensing and broader missing scope remain pending; no public release. Install com.tutorstudy.editor-1.31.0.tgz privately.\n

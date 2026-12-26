@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using TutorStudy;
@@ -13,10 +14,15 @@ namespace TutorStudy.Tests
         public void ContextSnapshotIsBoundedPrivateRevisionedAndIncremental()
         {
             string dev = "v114-context-" + Guid.NewGuid().ToString("N");
+            string oldTrust = TutorAutomation.TrustPathOverride;
+            string trustFile = Path.Combine(Path.GetTempPath(), "tutor-v114-trust-" + Guid.NewGuid().ToString("N") + ".json");
+            string trustKey = "";
             try
             {
+                TutorAutomation.TrustPathOverride = trustFile;
+                trustKey = TutorAutomation.EnableTrust(dev).trustKey;
                 Lessons.UseDeveloper(dev);
-                var request = new LocalBridge.Request {id = Guid.NewGuid().ToString("N"), action = "context.snapshot", clientId = dev};
+                var request = new LocalBridge.Request {id = Guid.NewGuid().ToString("N"), action = "context.snapshot", clientId = dev, trustKey = trustKey};
                 var response = LocalBridge.Inspect(request);
                 Assert.AreEqual("OK", response.status, response.detail);
                 Assert.IsNotNull(response.context);
@@ -48,7 +54,7 @@ namespace TutorStudy.Tests
                 Assert.IsTrue(c.facts("lesson").Any(f => f.StartsWith("current.hintRevealed=", StringComparison.Ordinal)));
 
                 var second = LocalBridge.Inspect(new LocalBridge.Request {id = Guid.NewGuid().ToString("N"), action = "context.snapshot",
-                    sinceRevision = c.revision, clientId = dev});
+                    sinceRevision = c.revision, clientId = dev, trustKey = trustKey});
                 Assert.AreEqual("OK", second.status, second.detail);
                 Assert.IsTrue(second.context.unchanged);
                 Assert.AreEqual(0, second.context.changedSections.Length);
@@ -59,7 +65,7 @@ namespace TutorStudy.Tests
                 try
                 {
                     var changed = LocalBridge.Inspect(new LocalBridge.Request {id = Guid.NewGuid().ToString("N"), action = "context.snapshot",
-                        clientId = dev});
+                        clientId = dev, trustKey = trustKey});
                     Assert.IsFalse(changed.context.unchanged);
                     Assert.AreNotEqual(c.revision, changed.context.revision);
                     Assert.IsTrue(changed.context.changedSections.Contains("project"));
@@ -69,6 +75,10 @@ namespace TutorStudy.Tests
             finally
             {
                 Lessons.UseDeveloper("");
+                TutorAutomation.ClearAllScopes();
+                TutorAutomation.TrustPathOverride = oldTrust;
+                try { if(File.Exists(trustFile)) File.Delete(trustFile); } catch { }
+                TutorAutomation.PublishDiscovery();
             }
         }
     }

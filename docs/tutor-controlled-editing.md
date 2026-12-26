@@ -57,3 +57,4 @@ inspect results and evidence after any approved apply.
 
 This is a private development capability. Independent human/new-user and
 external collaboration acceptance remain future milestones.
+\n## v1.31.0 corrective safety fixes (F01/F02/F12)\n\nPreview state tokens now include current fixture/scene state so stale plans cannot overwrite learner changes; rollback computes post-apply state fingerprints and refuses deletion/restoration when learner children/components/properties changed; collaboration mode blocks edit.apply/edit.rollback. Verified by TutorV131RemediationRegression.\n

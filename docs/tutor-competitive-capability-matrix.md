@@ -436,3 +436,10 @@ Archive com.tutorstudy.editor-1.6.2.tgz SHA-256 b64812252a4b369506e1e92cb8f08bdb
 
 - TutorCodeAnalysis findings add deterministic concept/explanation/verification teaching fields for all heuristic codes plus generic fallback; items and compact/full MCP payloads include them. No Roslyn/compiler/runtime proof or mutations added. docs/tutor-full-prompt-audit.md reconciles original 142 requirements (132 verified, 7 awaiting acceptance, 0 partial/notstarted, 3 external-blocked) and X01-X18 with audit findings for v1.17/v1.18/v1.20/v1.22; docs/tutor-code-analysis.md and CHANGELOG updated.
 - Verification: EditMode 146/146; analyzer gate baseline 18 UNT/0 new/0 resolved; requirements audit 142/142 clean; release audit and live/standalone verification recorded in final v1.30 report.
+
+
+## v1.31.0 Corrective safety and evidence integrity cycle
+
+- Fixed all 22 independent-audit defects F01-F22 with reproduction regressions: controlled-edit stale plans/destructive rollback; gameplay zero-evidence pass and coyote/camera-relative plans; fresh performance metrics; visual endpoint sampling; implicit/expression lifecycle parsing; prefabInstance validation; config rollback conflict; uncertain interruption non-retryable; trust revoke visibility/session invalidation; collaboration edit guard; metric-kind compatibility; authenticated profile identities; 64-phase evidence and stale-phase isolation; speed/rotation statistics; adapter truncation/terrain availability; evidence-derived acceptance counts; internal-vs-external readiness.
+- Archive 285,629 bytes SHA-256 cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef; EditMode 164/164; analyzer 18 baseline/0 new; live MCP 48/48; fresh live 11/11; compatibility live 5/5; distribution live 6/6; client setup 8/8; standalone 2/2+12/12/lifecycle/autonomy OK.
+- Independent audit supersedes prior optimistic completion statuses. Current corrective ledger conservatively classifies original rows and all expansions pending independent re-audit and missing scope M01-M10. Public release/external acceptance remain blocked.

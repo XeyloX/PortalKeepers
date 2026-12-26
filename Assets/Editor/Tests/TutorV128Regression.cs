@@ -32,6 +32,11 @@ namespace TutorStudy.Tests
             if(r.packageOnly) Assert.Greater(r.topLevelEntryCount, 0);
             Assert.LessOrEqual(r.items.Length, TutorDistribution.MaxItems);
             StringAssert.Contains("distribution.overall=", string.Join("\n", r.items));
+            Assert.IsTrue(r.internalCheckCount > 0 && r.internalPassedCount <= r.internalCheckCount);
+            Assert.IsTrue(r.externalBlockerCount >= 1);
+            Assert.IsTrue(r.internalReady == (r.internalCheckCount == r.internalPassedCount));
+            if(!r.internalReady) Assert.AreEqual("internal-blockers", r.overall, "Internal failures must not be reported as private-ready-external-blockers.");
+            else Assert.AreEqual("private-ready-external-blockers", r.overall);
             if(r.packageOnly)
             {
                 Assert.IsTrue(r.packageOnly, "Installed package root must be package-only: " + string.Join(",", r.unexpectedEntries));

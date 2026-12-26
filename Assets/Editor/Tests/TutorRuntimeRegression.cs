@@ -570,12 +570,14 @@ public sealed class TutorRuntimeRegression
             var actResponse = ReadBridgeResponse(root, actId);
             Assert.IsNotNull(actResponse);
             Assert.AreEqual("ERROR", actResponse.status);
-            Assert.AreEqual("INTERRUPTED_NOT_REPLAYED", actResponse.errorCode);
-            StringAssert.Contains("not replayed", actResponse.detail);
+            Assert.AreEqual("INTERRUPTED_OUTCOME_UNCERTAIN", actResponse.errorCode);
+            Assert.IsFalse(actResponse.retryable, "Uncertain mutating interruption must never be automatically retryable.");
+            StringAssert.Contains("uncertain", actResponse.detail);
             var claimResponse = ReadBridgeResponse(root, claimId);
             Assert.IsNotNull(claimResponse);
             Assert.AreEqual("ERROR", claimResponse.status);
             Assert.AreEqual("INTERRUPTED_NOT_REPLAYED", claimResponse.errorCode);
+            Assert.IsFalse(claimResponse.retryable);
             var response = ReadBridgeResponse(root, readId);
             Assert.IsNotNull(response);
             Assert.AreEqual("ERROR", response.status);

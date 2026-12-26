@@ -23,7 +23,8 @@ namespace TutorStudy
             public string schema = Schema, version, generatedUtc, packageName, packageVersion, packageSource, unityVersion, packageRootHash;
             public bool readOnly = true, bounded = true, packageOnly, privateFilesExcluded, readmePresent, toolsPresent, nodeAdapterPresent;
             public bool licenseFilePresent, publicRegistryPublished = false, privateDevelopment = true, publicReady = false;
-            public int topLevelEntryCount, checkCount, passedCheckCount, failedCheckCount;
+            public int topLevelEntryCount, checkCount, passedCheckCount, failedCheckCount, internalCheckCount, internalPassedCount, externalBlockerCount;
+            public bool internalReady, externalBlockersPresent;
             public string overall;
             public string[] topLevelEntries, unexpectedEntries, guidance, limitations, items;
             public CheckItem[] checks;
@@ -93,6 +94,13 @@ namespace TutorStudy
             Add(checks, "guidance-inventory", true, "Install/upgrade/changelog/quickstart/troubleshooting/AI/instructor/bug-template/offline/uninstall/readiness guidance lives in docs/tutor-distribution.md and repository docs.", "Keep docs synchronized with release-audit checks and package README.");
             Add(checks, "external-acceptance", false, "External independent new-user, non-Windows/older Unity, live AI client and two-developer acceptance remain deferred.", "Run prepared independent acceptance outside this runtime before any public readiness claim.");
             int passed = checks.Count(c => c.ok);
+            bool IsExternal(string id) => id == "license-inventory" || id == "external-acceptance";
+            int internalCount = checks.Count(c => !IsExternal(c.id));
+            int internalPassed = checks.Count(c => !IsExternal(c.id) && c.ok);
+            int externalBlockerCount = checks.Count(c => IsExternal(c.id) && !c.ok);
+            bool internalReady = internalCount == internalPassed;
+            bool externalBlockers = externalBlockerCount > 0;
+            string overall = !internalReady ? "internal-blockers" : externalBlockers ? "private-ready-external-blockers" : "private-ready";
             var report = new Report {
                 version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O"),
                 packageName = packageName, packageVersion = packageVersion, packageSource = source,
@@ -101,7 +109,9 @@ namespace TutorStudy
                 privateFilesExcluded = privateExcluded, readmePresent = readme, toolsPresent = tools,
                 nodeAdapterPresent = node, licenseFilePresent = license,
                 topLevelEntryCount = entries.Count, checkCount = checks.Count, passedCheckCount = passed,
-                failedCheckCount = checks.Count - passed, overall = passed == checks.Count ? "private-ready" : "private-ready-external-blockers",
+                failedCheckCount = checks.Count - passed, overall = overall,
+                internalCheckCount = internalCount, internalPassedCount = internalPassed, externalBlockerCount = externalBlockerCount,
+                internalReady = internalReady, externalBlockersPresent = externalBlockers,
                 topLevelEntries = entries.ToArray(), unexpectedEntries = unexpected.ToArray(),
                 guidance = new[] {
                     "Distribution mode: private local tarball; no public registry publication.",
@@ -127,7 +137,8 @@ namespace TutorStudy
                     "distribution.readmePresent=" + Bool(readme),
                     "distribution.toolsPresent=" + Bool(tools),
                     "distribution.licenseFilePresent=" + Bool(license),
-                    "distribution.overall=" + (passed == checks.Count ? "private-ready" : "private-ready-external-blockers"),
+                    "distribution.overall=" + overall + ";internalReady=" + Bool(internalReady) + ";externalBlockers=" + Bool(externalBlockers),
+                    "distribution.internalChecks=" + internalPassed + "/" + internalCount + ";externalBlockers=" + externalBlockerCount,
                     "distribution.checks=" + passed + "/" + checks.Count
                 }.Concat(checks.Select(c => "distribution.check." + c.id + "=" + c.status + ";" + c.detail)).Take(MaxItems).ToArray()
             };

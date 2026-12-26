@@ -243,7 +243,14 @@ namespace TutorStudy
                     phases.Add(Phase(new[] {"Space"}, .18f, "buffered jump press"));
                     phases.Add(Phase(Array.Empty<string>(), .6f, "airtime"));
                     phases.Add(Phase(new[] {"Space"}, .18f, "second jump input"));
-                    AddAssertion(Move("Approach moved forward", target, .05f, 4f, Vector3.forward, .06f, 25f));
+                    var approachMove = Move("Approach moved forward", target, .05f, 4f, Vector3.forward, .06f, 25f);
+                    AddAssertion(approachMove);
+                    AddAssertion(new RuntimeChecks.Step {label = "Approach remains grounded", kind = "grounded", target = target,
+                        expected = "true", tolerance = .05f});
+                    AddAssertion(new RuntimeChecks.Step {label = "Buffered jump leaves ground", kind = "grounded", target = target,
+                        expected = "false", tolerance = .05f});
+                    AddAssertion(new RuntimeChecks.Step {label = "Buffered jump grounding transition observed", kind = "measurement",
+                        target = target, measurement = "grounding", metric = "transitions", comparison = "ge", expected = "1"});
                     AddConfig("peakHeight"); AddConfig("landingTime"); AddConfig("grounding"); AddConfig("groundedTransitions");
                     coverage.AddRange(new[] {"keyboard-combo", "impulse-phase", "keyboard-release", "recovery-phase"});
                     break;
@@ -259,9 +266,8 @@ namespace TutorStudy
                 case "camera-relative":
                     category = "camera";
                     phases.Add(Phase(new[] {"W", "D"}, .85f, "diagonal camera-relative movement"));
-                    AddAssertion(new RuntimeChecks.Step {label = "Forward-right movement occurred", kind = "movement", target = target,
-                        distance = .12f * scale, maxDistance = 6f, tolerance = .06f, direction = (Vector3.forward + Vector3.right).normalized,
-                        directionTolerance = 35f});
+                    AddAssertion(new RuntimeChecks.Step {label = "Camera forward-right movement occurred", kind = "cameraMovement", target = target,
+                        mode = "forwardRight", distance = .12f * scale, maxDistance = 6f, tolerance = .06f, directionTolerance = 35f});
                     AddConfig("displacement"); AddConfig("velocity"); AddConfig("rotation");
                     coverage.AddRange(new[] {"keyboard-combo", "sustained-phase"});
                     break;
@@ -290,7 +296,9 @@ namespace TutorStudy
             }
             else if(pattern == "coyote-buffer")
             {
-                phases[1].assertions = assertions.Where(a => a.kind == "movement").ToArray();
+                phases[0].assertions = assertions.Where(a => a.label == "Approach moved forward" || a.label == "Approach remains grounded").ToArray();
+                phases[1].assertions = assertions.Where(a => a.label == "Buffered jump leaves ground").ToArray();
+                phases[2].assertions = assertions.Where(a => a.label == "Buffered jump grounding transition observed").ToArray();
             }
             else if(assertions.Count > 0) phases[phases.Count - 1].assertions = assertions.ToArray();
             var caseId = Hash(pattern + "|" + target + "|" + seed + "|" + retries + "|" + expectedFailure + "|" + baseline).Substring(0, 16);
@@ -384,8 +392,20 @@ namespace TutorStudy
             string status = "no-response";
             bool passedOverall = false, unexpected = false, retryable = false;
             string resp = response?.status ?? "";
+            int requiredAssertions = Math.Max(planCase.assertions?.Length ?? 0, (planCase.phases ?? Array.Empty<InputPhase>()).Sum(p => p?.assertions?.Length ?? 0));
+            int requiredMeasurements = planCase.measurements?.Length ?? 0;
             if(response == null) { status = "no-response"; retryable = planCase.boundedRetries > 0; }
-            else if(resp == "OK") { status = "passed"; passedOverall = true; }
+            else if(resp == "OK")
+            {
+                bool hasRequiredChecks = checks.Length > 0 && checks.Length >= requiredAssertions && passed == checks.Length;
+                bool hasRequiredMeasurements = requiredMeasurements == 0 || (invalid == 0 && valid >= requiredMeasurements);
+                if(!hasRequiredChecks || !hasRequiredMeasurements)
+                {
+                    status = "inconclusive";
+                    passedOverall = false;
+                }
+                else { status = "passed"; passedOverall = true; }
+            }
             else if(resp == "CANCELLED") status = "cancelled";
             else if(resp == "UNSUPPORTED" || resp == "ERROR") status = "blocked";
             else if(resp == "FAIL" || resp == "PENDING" || resp == "RUNNING")

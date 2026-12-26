@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.30.0';
+const VERSION = '1.31.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -349,7 +349,7 @@ function setupConfig(a) {
     const check = validationOf(client, text); if (!check.valid) throw new Error('Generated config failed validation: ' + check.issues.join('; '));
     const markerTemp = marker + '.tmp-' + process.pid;
     fs.mkdirSync(path.dirname(target), {recursive: true});
-    fs.writeFileSync(markerTemp, JSON.stringify({target, backupPath, hadOriginal, createdUtc: new Date().toISOString()}, null, 2) + '\n');
+    fs.writeFileSync(markerTemp, JSON.stringify({target, backupPath, hadOriginal, appliedSha256: crypto.createHash('sha256').update(text, 'utf8').digest('hex'), createdUtc: new Date().toISOString()}, null, 2) + '\n');
     try { atomicWrite(target, text); fs.renameSync(markerTemp, marker); }
     catch (e) { try { if (fs.existsSync(markerTemp)) fs.unlinkSync(markerTemp); } catch {} throw e; }
     return {schema: 'tutor-client-setup-1', operation: op, client, target, backupPath, created: !existed, validated: true, bytesWritten: Buffer.byteLength(text), message: 'Config updated atomically. Use rollback with approved=true to restore the original config.'};
@@ -361,8 +361,19 @@ function setupConfig(a) {
     const target = clientTarget(client, a.target); const marker = target + '.tutor-rollback.json'; const backup = target + '.tutor-backup';
     if (!fs.existsSync(marker)) throw new Error('No Tutor rollback marker exists for this target.');
     const info = JSON.parse(fs.readFileSync(marker, 'utf8'));
-    if (info.hadOriginal) { if (!info.backupPath || !fs.existsSync(info.backupPath)) throw new Error('Backup file is missing; original config cannot be restored automatically.'); const original = fs.readFileSync(info.backupPath, 'utf8'); atomicWrite(target, original); }
-    else if (fs.existsSync(target)) fs.unlinkSync(target);
+    const currentExists = fs.existsSync(target);
+    const currentText = currentExists ? fs.readFileSync(target, 'utf8') : null;
+    const sha = text => crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
+    if (info.appliedSha256) {
+      if (info.hadOriginal) {
+        if (!currentExists) throw new Error('Config was removed after Tutor apply; refusing rollback over a later deletion/change. Inspect manually.');
+        if (sha(currentText) !== info.appliedSha256) throw new Error('Config changed after Tutor apply; refusing rollback over later learner/client changes. Inspect and merge manually.');
+      } else if (currentExists && sha(currentText) !== info.appliedSha256) {
+        throw new Error('Config created by Tutor changed later; refusing rollback over subsequent changes. Inspect and merge manually.');
+      }
+    }
+    if (info.hadOriginal) { if (!info.backupPath || !fs.existsSync(info.backupPath)) throw new Error('Backup file is missing; original config cannot be restored automatically.'); const original = fs.readFileSync(info.backupPath, 'utf8'); if (currentExists || info.appliedSha256) atomicWrite(target, original); }
+    else if (currentExists) fs.unlinkSync(target);
     try { if (fs.existsSync(backup)) fs.unlinkSync(backup); } catch {}
     try { fs.unlinkSync(marker); } catch {}
     const v = validateExisting(client, a.target);
@@ -529,8 +540,9 @@ function acceptanceToolResult(result, args) {
   const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full.length,
     note: 'Bounded read-only acceptance/fixture matrix snapshot; detail=full returns raw bounded report when it fits. No tests executed, writes, publishing, secrets or public-readiness claim.',
     acceptance: {schema: a.schema, version: a.version, generatedUtc: a.generatedUtc, overall: a.overall, readOnly: a.readOnly, bounded: a.bounded, privateDevelopment: a.privateDevelopment, publicReady: a.publicReady, externalAcceptanceRequired: a.externalAcceptanceRequired,
+      evidenceMode: a.evidenceMode, requirementsSnapshotAvailable: a.requirementsSnapshotAvailable, expansionSnapshotAvailable: a.expansionSnapshotAvailable, benchmarkResultsAvailable: a.benchmarkResultsAvailable,
       originalRequirementCount: a.originalRequirementCount, verifiedCompleteCount: a.verifiedCompleteCount, awaitingAcceptanceCount: a.awaitingAcceptanceCount, partialOrNotStartedCount: a.partialOrNotStartedCount, externalBlockedCount: a.externalBlockedCount,
-      expansionVerifiedLocalCount: a.expansionVerifiedLocalCount, benchmarkTargetCount: a.benchmarkTargetCount, fixtureCategoryCount: a.fixtureCategoryCount, rowCount: a.rowCount, harnessCount: a.harnessCount, blockerCount: a.blockerCount,
+      expansionTotalCount: a.expansionTotalCount, expansionVerifiedLocalCount: a.expansionVerifiedLocalCount, benchmarkTargetCount: a.benchmarkTargetCount, benchmarkPassedCount: a.benchmarkPassedCount, fixtureCategoryCount: a.fixtureCategoryCount, rowCount: a.rowCount, harnessCount: a.harnessCount, blockerCount: a.blockerCount,
       fixtureCategories: (a.fixtureCategories || []).slice(0, 12), rows: (a.rows || []).slice(0, 8), harnesses: (a.harnesses || []).slice(0, 16), blockers: (a.blockers || []).slice(0, 8), limitations: (a.limitations || []).slice(0, 8), items: (a.items || []).slice(0, 24)}};
   const text = JSON.stringify(out);
   if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};

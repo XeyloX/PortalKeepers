@@ -34,14 +34,15 @@ namespace TutorStudy
         [Serializable] public class Plan
         {
             public string schema = PlanSchema, version, generatedUtc, planId, operation, target, component, property, value;
-            public string sceneName, requiresCapability = Capability, expectedChange, currentState, proposedState;
+            public string sceneName, stateSeal, requiresCapability = Capability, expectedChange, currentState, proposedState;
             public bool readOnly = true, dryRun = true, allowed, owned, requiresApproval = true, sceneDirty;
             public string[] issues, limitations, items;
         }
         [Serializable] public class Entry
         {
-            public string id, timestampUtc, operation, target, component, property, value, previousValue, planId, attribution = "tutor-controlled-edit", sceneName;
+            public string id, timestampUtc, operation, target, component, property, value, previousValue, planId, stateSeal, attribution = "tutor-controlled-edit", sceneName;
             public bool rolledBack, createdObject, ownedComponent;
+            public int ownedComponentId;
             public string[] items;
         }
         [Serializable] public class Result
@@ -142,8 +143,9 @@ namespace TutorStudy
             else { p.currentState = "unsupported"; p.proposedState = "rejected"; p.expectedChange = "none"; }
             p.issues = issues.Take(16).ToArray();
             p.allowed = issues.Count == 0;
+            p.stateSeal = existing != null ? StateFingerprint(existing) : "absent|" + SceneFingerprint(scene);
             p.planId = Hash(operation + "|" + target + "|" + component + "|" + property + "|" + value + "|" +
-                (scene.IsValid() ? scene.path : "") + "|" + (existing != null ? existing.GetInstanceID().ToString() : "none") + "|" + History.Count);
+                (scene.IsValid() ? scene.path : "") + "|" + (existing != null ? existing.GetInstanceID().ToString() : "none") + "|" + p.stateSeal + "|" + History.Count);
             p.items = new[] {
                 "plan.id=" + p.planId, "plan.operation=" + p.operation, "plan.target=" + p.target,
                 "plan.allowed=" + (p.allowed ? "true" : "false"), "plan.dryRun=true", "plan.readOnly=true",
@@ -164,7 +166,7 @@ namespace TutorStudy
                 sceneName = preview.sceneName ?? "", sceneDirtyBefore = preview.sceneDirty,
                 issues = Array.Empty<string>(), limitations = new[] {
                     "Applies only one bounded allowlisted transaction to TutorStudyPractice_* fixtures; never saves scenes, edits scripts/assets or changes learner progress.",
-                    "Rollback uses the session journal; restarting the Editor clears undo entries and owned fixtures may require manual cleanup."
+                    "Rollback uses the session journal and refuses when learner changes or children are detected; restarting the Editor clears undo entries and owned fixtures may require manual cleanup."
                 }
             };
             var issues = new List<string>();
@@ -187,9 +189,11 @@ namespace TutorStudy
             };
             try
             {
+                GameObject appliedGo = null;
                 if(preview.operation == "create-fixture")
                 {
                     var go = new GameObject(preview.target);
+                    appliedGo = go;
                     var marker = go.AddComponent<TutorStudyOwnedFixture>();
                     marker.fixtureId = entry.id;
                     entry.createdObject = true;
@@ -203,11 +207,13 @@ namespace TutorStudy
                 else
                 {
                     var go = FindFixture(preview.target);
+                    appliedGo = go;
                     if(preview.operation == "add-component")
                     {
                         var added = AddAllowed(go, preview.component);
                         if(added == null) throw new InvalidOperationException("Component could not be added: " + preview.component);
                         entry.ownedComponent = true;
+                        entry.ownedComponentId = added.GetInstanceID();
                     }
                     else if(preview.operation == "set-property")
                     {
@@ -216,6 +222,7 @@ namespace TutorStudy
                         if(!string.IsNullOrEmpty(error)) throw new InvalidOperationException(error);
                     }
                 }
+                entry.stateSeal = StateFingerprint(appliedGo);
                 entry.items = new[] {"entry.id=" + entry.id, "entry.operation=" + entry.operation, "entry.target=" + entry.target,
                     "entry.attribution=tutor-controlled-edit", "entry.applied=true"};
                 History.Add(entry);
@@ -261,18 +268,52 @@ namespace TutorStudy
                 result.items = new[] {"edit.rolledBack=false"}.Concat(issues.Select(i => "edit.issue=" + i)).ToArray();
                 return result;
             }
+            var rollbackGo = FindFixture(entry.target);
+            if(rollbackGo == null)
+            {
+                result.conflict = true;
+                result.rolledBack = false;
+                result.issues = new[] {"Owned fixture is missing; rollback cannot locate it."};
+                result.items = new[] {"edit.rolledBack=false", "edit.conflict=true", "edit.issue=" + result.issues[0]};
+                return result;
+            }
+            if(entry.operation == "create-fixture" || entry.operation == "add-component")
+            {
+                bool changed = rollbackGo.transform.childCount > 0 || (!string.IsNullOrEmpty(entry.stateSeal) && StateFingerprint(rollbackGo) != entry.stateSeal);
+                if(changed)
+                {
+                    result.conflict = true;
+                    result.rolledBack = false;
+                    result.issues = new[] {"Rollback refused: learner changes or additional children/components were detected after apply. No object or component was destroyed."};
+                    result.items = new[] {"edit.rolledBack=false", "edit.conflict=true", "edit.issue=" + result.issues[0]};
+                    return result;
+                }
+            }
+            if(entry.operation == "set-property")
+            {
+                string currentError;
+                string current = ReadCurrent(rollbackGo, entry.component, entry.property, out currentError);
+                if(!string.IsNullOrEmpty(currentError) || current != entry.value)
+                {
+                    result.conflict = true;
+                    result.rolledBack = false;
+                    result.issues = new[] {"Rollback refused: the property changed after apply and would overwrite learner state."};
+                    result.items = new[] {"edit.rolledBack=false", "edit.conflict=true", "edit.issue=" + result.issues[0]};
+                    return result;
+                }
+            }
             try
             {
-                var go = FindFixture(entry.target);
+                var go = rollbackGo;
                 if(entry.operation == "create-fixture")
                 {
-                    if(go != null) UnityEngine.Object.DestroyImmediate(go);
+                    UnityEngine.Object.DestroyImmediate(go);
                 }
-                else if(go == null) throw new InvalidOperationException("Owned fixture is missing; rollback cannot locate it.");
                 else if(entry.operation == "add-component")
                 {
-                    var c = FindComponent(go, entry.component);
-                    if(c != null) UnityEngine.Object.DestroyImmediate(c);
+                    var c = entry.ownedComponentId > 0 ? go.GetComponents<Component>().FirstOrDefault(x => x != null && x.GetInstanceID() == entry.ownedComponentId) : FindComponent(go, entry.component);
+                    if(c == null) throw new InvalidOperationException("Controlled component no longer exists; rollback cannot locate the owned component.");
+                    UnityEngine.Object.DestroyImmediate(c);
                 }
                 else if(entry.operation == "set-property")
                 {
@@ -299,6 +340,41 @@ namespace TutorStudy
             return result;
         }
 
+        private static string StateFingerprint(GameObject go)
+        {
+            if(go == null) return "missing";
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append(go.name).Append('|').Append(go.GetInstanceID());
+                sb.Append('|').Append(Fmt(go.transform.position)).Append('|').Append(Fmt(go.transform.eulerAngles)).Append('|').Append(Fmt(go.transform.localScale));
+                var transforms = go.GetComponentsInChildren<Transform>(true).OrderBy(t => t.GetInstanceID()).ToArray();
+                foreach(var t in transforms)
+                    sb.Append("|t:").Append(t == null ? "null" : (t.name + "#" + t.GetInstanceID() + "@" + (t.parent != null ? t.parent.GetInstanceID().ToString() : "0")));
+                var components = go.GetComponents<Component>().OrderBy(c => c == null ? 0 : c.GetInstanceID()).ToArray();
+                foreach(var c in components)
+                {
+                    if(c == null) { sb.Append("|null"); continue; }
+                    string json = "";
+                    try { json = EditorJsonUtility.ToJson(c); } catch { json = c.GetType().Name; }
+                    sb.Append('|').Append(c.GetType().Name).Append('#').Append(c.GetInstanceID()).Append(':').Append(Hash(json));
+                }
+                return Hash(sb.ToString());
+            }
+            catch { return "unavailable"; }
+        }
+        private static string SceneFingerprint(Scene scene)
+        {
+            if(!scene.IsValid() || !scene.isLoaded) return "none";
+            try
+            {
+                var sb = new StringBuilder(scene.name).Append('|').Append(scene.path).Append('|').Append(scene.rootCount);
+                foreach(var root in scene.GetRootGameObjects().OrderBy(g => g.GetInstanceID()).Take(256))
+                    sb.Append('|').Append(root.name).Append('#').Append(root.GetInstanceID());
+                return Hash(sb.ToString());
+            }
+            catch { return "unavailable"; }
+        }
         private static GameObject FindFixture(string name)
         {
             var scene = SceneManager.GetActiveScene();

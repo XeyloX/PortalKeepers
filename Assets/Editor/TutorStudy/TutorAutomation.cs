@@ -86,6 +86,9 @@ namespace TutorStudy
         private static string lastContactUtc = "";
         private static float lastResponseMs;
         private static string lastTimeoutCause = "";
+        private static bool trustRevokedInSession;
+        public static bool LastRevocationIncomplete {get; private set;}
+        public static string LastRevocationError {get; private set;} = "";
 
         static TutorAutomation()
         {
@@ -154,6 +157,7 @@ namespace TutorStudy
 
         public static TrustConfig LoadTrust()
         {
+            if(trustRevokedInSession) return null;
             try
             {
                 if(!File.Exists(TrustPath)) return null;
@@ -164,24 +168,56 @@ namespace TutorStudy
             catch { return null; }
         }
         public static bool TrustConfigured => LoadTrust() != null;
-        public static TrustConfig EnableTrust()
+        public static TrustConfig EnableTrust() => EnableTrust("local-assistant");
+        public static TrustConfig EnableTrust(string clientId)
         {
-            var config = new TrustConfig {enabled = true, clientId = "local-assistant", createdUtc = DateTime.UtcNow.ToString("o")};
+            string identity = (clientId ?? "").Trim();
+            if(identity.Length < 1 || identity.Length > 64 || !identity.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '-' || c == '@'))
+                throw new ArgumentException("Trust client identity must be 1-64 portable characters.");
+            var config = new TrustConfig {enabled = true, clientId = identity, createdUtc = DateTime.UtcNow.ToString("o")};
             var bytes = new byte[32];
             using(var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
             config.trustKey = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
             Directory.CreateDirectory(Path.GetDirectoryName(TrustPath));
             WriteAtomic(TrustPath, JsonUtility.ToJson(config, true));
+            trustRevokedInSession = false;
+            LastRevocationIncomplete = false;
+            LastRevocationError = "";
             ClearAllScopes();
             PublishDiscovery();
             return config;
         }
         public static void RevokeTrust()
         {
+            string failure = null;
             try { LocalBridge.StopDependentOperations("Trust revoked."); } catch { }
             ClearAllScopes();
-            try { if(File.Exists(TrustPath)) File.Delete(TrustPath); } catch { }
-            PublishDiscovery();
+            try
+            {
+                if(File.Exists(TrustPath))
+                {
+                    try { File.Delete(TrustPath); }
+                    catch(Exception e) { failure = e.GetType().Name; }
+                    if(File.Exists(TrustPath))
+                    {
+                        trustRevokedInSession = true;
+                        try
+                        {
+                            var disabled = new TrustConfig {enabled = false, clientId = "", trustKey = "", createdUtc = DateTime.UtcNow.ToString("o")};
+                            WriteAtomic(TrustPath, JsonUtility.ToJson(disabled, true));
+                        }
+                        catch(Exception e2) { failure = (failure ?? "delete-failed") + ";neutralize-" + e2.GetType().Name; }
+                    }
+                }
+            }
+            finally
+            {
+                ClearAllScopes();
+                LastRevocationError = failure ?? "";
+                LastRevocationIncomplete = failure != null;
+                if(failure == null) trustRevokedInSession = false;
+                PublishDiscovery();
+            }
         }
         [MenuItem("Tools/Unity Tutor/Advanced Tools/Assistant Trust/Enable trusted local assistant")]
         public static void EnableTrustMenu()
@@ -193,7 +229,8 @@ namespace TutorStudy
         public static void RevokeTrustMenu()
         {
             RevokeTrust();
-            Debug.Log("Tutor Study: trusted local assistant and task scopes revoked.");
+            if(LastRevocationIncomplete) Debug.LogWarning("Tutor Study: local trust revoked in-session, but trust file removal/neutralization requires attention: " + LastRevocationError + ". Restart-blocked trust is rejected until resolved.");
+            else Debug.Log("Tutor Study: trusted local assistant and task scopes revoked.");
         }
         public static bool IsTrustedRequest(LocalBridge.Request request)
         {

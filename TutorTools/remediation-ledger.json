@@ -1,0 +1,2089 @@
+{
+  "schema": "tutor-remediation-ledger-1",
+  "baselineHead": "4f92c556bc179c7157fa613217346afe851fe04e",
+  "auditWorkspace": "F:\\UnityProjects\\TutorAudit_4f92c556_778140",
+  "generatedUtc": "2026-12-26T10:05:14.531Z",
+  "authority": "Independent audit supersedes historical optimistic local acceptance classifications; historical records are preserved in historical fields/files.",
+  "preservedHistoricalFiles": [
+    "TutorTools/requirements.json",
+    "TutorTools/overnight-requirements.json",
+    "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor-next-checklist.md"
+  ],
+  "auditAggregate": {
+    "original": {
+      "verifiedWithinTestedScope": 63,
+      "partial": 58,
+      "additionalTesting": 9,
+      "acceptancePending": 11,
+      "incomplete": 1
+    },
+    "expansion": {
+      "partial": 18
+    },
+    "note": "Per-ID audit classifications were not present in the recovered handoff; current original rows are conservatively downgraded to avoid false Verified complete claims."
+  },
+  "counts": {
+    "Partially implemented": 132,
+    "Implemented, awaiting acceptance": 7,
+    "Blocked by external acceptance": 3
+  },
+  "originalRequirements": [
+    {
+      "id": "A01",
+      "requirement": "Dedicated Unity Tutor MCP using standard MCP interfaces",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp 17/17 offline + live packaged sandbox; protocol negotiation 2025-06-18/2025-03-26/2024-11-05/fallback verified; archive SHA 6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "historicalLimitations": "None for incremental milestone; independent AI-client acceptance tracked A09",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A02",
+      "requirement": "No dependency on Chat on Steroids, OpenCode or another Unity MCP package",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "Standalone archive includes Tools/tutor-mcp.mjs + Tools/bridge.mjs; test-mcp 17/17; no external service/network; SHA 6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "historicalLimitations": "None for adapter runtime; Node.js is required for optional MCP adapter only",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A03",
+      "requirement": "Automatic AI onboarding and discoverable teaching instructions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp verifies instructions mention tutor_status/approved=true; live packaged tutor_guide summary=259 full=1005; prompts/get verified",
+      "historicalLimitations": "Independent fresh-conversation acceptance tracked A10",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A04",
+      "requirement": "Structured tools, resources and reusable prompts",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp tools/list, resources/list/read/templates, prompts/list/get passed 17/17 packaged live",
+      "historicalLimitations": "Additional tool breadth intentionally allowlisted, no raw mutations",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A05",
+      "requirement": "Progressive documentation retrieval to minimize AI context consumption",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp summary=259 full=1005 <=12000; tool result clip; fallback bridge CLI guide",
+      "historicalLimitations": "None for incremental milestone",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A06",
+      "requirement": "Dynamic capability discovery and protocol compatibility negotiation",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "negotiation shell verified requested 2025-03-26->2025-03-26, 2024-11-05->2024-11-05, 1999-01-01->2025-06-18; live status version 1.8.0 capabilities",
+      "historicalLimitations": "None for incremental milestone",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A07",
+      "requirement": "Guided configuration for major supported AI clients",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp generated all six templates incl vscode .vscode/mcp.json and CLI config; packaged server live",
+      "historicalLimitations": "Live client restart acceptance tracked A09",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A08",
+      "requirement": "Fallback onboarding for clients with partial MCP support",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp fallback resource contains bridge.mjs and handoff prompt within cap; handoff prompt verified",
+      "historicalLimitations": "Independent human fallback acceptance tracked A09/A10",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "A09",
+      "requirement": "Live interoperability tests across supported AI clients",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "test-mcp 17/17 live packaged sandbox version 1.8.0; inspect.input 26 items/11 evidence; lesson current/window state/runtime assert error handling; SHA 6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "historicalLimitations": "Independent live tests across major AI clients (Claude Desktop/Code, Cursor, VS Code, Windsurf, OpenCode) not performed",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "A10",
+      "requirement": "Independent fresh-conversation tests without prior project or Tutor knowledge",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.8.0",
+      "historicalEvidence": "Handoff resource and initialize instructions verified bounded; live packaged tool calls exercised in fresh MCP harness session",
+      "historicalLimitations": "Independent fresh-conversation human/LLM acceptance not performed",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "B01",
+      "requirement": "Intermittent discovery",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B02",
+      "requirement": "Heartbeat reliability",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B03",
+      "requirement": "State classification",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B04",
+      "requirement": "Discovery retries",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B05",
+      "requirement": "Request integrity",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B06",
+      "requirement": "Request recovery",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B07",
+      "requirement": "Idempotency",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B08",
+      "requirement": "Authorization failure",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B09",
+      "requirement": "Cleanup guarantees",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "B10",
+      "requirement": "Regression tests",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "EditMode TutorV152Regression + TutorV153Regression; standalone v1.5.3/v1.5.4",
+      "historicalLimitations": "Verified in EditMode and standalone Play Mode; sandbox v1.5.4 live discovery/auth/autonomy verified.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "D01",
+      "requirement": "Simple Unity Package Manager installation",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Standalone clean projects install archive; sandbox resolves 1.9.0",
+      "historicalLimitations": "Public registry publication not authorized",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "D02",
+      "requirement": "Guided MCP installation and connection setup",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Six client templates generated; live MCP sandbox 17/17",
+      "historicalLimitations": "Guided docs/config templates; no public release",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "D03",
+      "requirement": "Supported Windows, macOS and Linux compatibility matrix",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Windows verified only; macOS/Linux untested",
+      "historicalLimitations": "External platform testing required",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "D04",
+      "requirement": "Supported Unity version compatibility matrix",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Unity 6000.3.28f1 verified; older versions untested",
+      "historicalLimitations": "External version matrix pending",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "D05",
+      "requirement": "Clean installation without project-specific fixes",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Clean standalone projects install 1.9.0 and pass no-input/input/lifecycle/autonomy",
+      "historicalLimitations": "Windows/Unity 6000.3.28f1 scope",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "D06",
+      "requirement": "Safe upgrades preserving configuration, authorization and learner progress",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "v1.8.0->1.9.0 preserved trust/progress; prior v1.5.4-v1.8.0 cycles documented",
+      "historicalLimitations": "Prior archives preserved",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "D07",
+      "requirement": "Automatic diagnostics and self-service recovery",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Live diagnostics/recovery by same request id after transient Editor reload latency",
+      "historicalLimitations": "No critical blocker",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "D08",
+      "requirement": "Bounded Editor, CPU, memory, network and AI context overhead",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.11.0",
+      "historicalEvidence": "benchmarks: MCP startup median 163.83ms, memory RSS 44,957,696B, live 12 calls median 470.49ms/max 827.16ms, responses max 23,751 chars, inspect.all 194 items/47 evidence compacted valid JSON; Editor working set delta -36,950,016B, CPU +3.44s; 0 external network calls; fresh onboarding 7/7 live transcript 14,459 chars/3,615 approx tokens; docs/tutor-benchmark-results.json + reusable benchmark.mjs/test-fresh-onboarding.mjs",
+      "historicalLimitations": "Point-in-time single Windows host measurement, not sustained profiling or all-platform guarantee; optional Node MCP adapter RSS separate",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "D09",
+      "requirement": "Independent new-user acceptance testing without developer intervention",
+      "historicalStatus": "Blocked by external acceptance",
+      "currentStatus": "Blocked by external acceptance",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Requires human unfamiliar learner acceptance",
+      "historicalLimitations": "Cannot self-certify",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "D10",
+      "requirement": "Public-release security, licensing, documentation and package isolation audit",
+      "historicalStatus": "Blocked by external acceptance",
+      "currentStatus": "Blocked by external acceptance",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Independent security/licensing/isolation audit not performed; public release not authorized",
+      "historicalLimitations": "No public publication",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "E01",
+      "requirement": "Actual component/property values",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode StructuredDiagnosticEvidenceSeparatesMeasuredObservedInferredAndBlocked and RuntimeAssertionInspectionReportsStructuredEvidenceFields; v1.6.1 EditMode 109/109; standalone fixture asserts geometry component/property/actual.",
+      "historicalLimitations": "Component inference uses kind/target heuristics when caller does not supply component; values and observations bounded to 64; measurements snapshot only.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E02",
+      "requirement": "Phase index/label/timestamps",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "Standalone ApprovedVirtualSequence asserts one closed phase with before/after and advancing timestamps; v1.6.1 standalone no-input 2/2, input 11/11; phase lifecycle code covered in GameplayTakes.",
+      "historicalLimitations": "At most 32 phases recorded; timeout/cancel closes open phase with current time; no continuous frame timestamp stream.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E03",
+      "requirement": "Before/after positions/rotations",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "Standalone fixture asserts before/after snapshots for player/phase; EditMode evidence tests cover phase snapshots; v1.6.1 input 11/11.",
+      "historicalLimitations": "Snapshots cover at most 12 referenced objects per phase; positions are world space and Euler angles; not full transform matrices.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E04",
+      "requirement": "Observation/measurement/explanation/hypothesis separation",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode StructuredDiagnosticEvidenceSeparatesMeasuredObservedInferredAndBlocked verifies measured explanation vs inferred hypothesis separation and observations/measurements arrays; live 1.6.1 evidence.",
+      "historicalLimitations": "Inference classification relies on RuntimeChecks explanationBasis/likelyCause; unlabelled prose remains measured text, not semantic NLP.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E05",
+      "requirement": "Result categories",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode category assertions verify movement/navigation distinct categories and sorted categories; live reports list categories.",
+      "historicalLimitations": "Categories are a fixed finite classifier; unknown kinds map to runtime/general.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E06",
+      "requirement": "Prerequisites",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode asserts editor/scene satisfied and trusted-request unsatisfied; standalone asserts trusted-request/playmode satisfied; live input.status reports four prerequisites.",
+      "historicalLimitations": "Prerequisite set covers editor, scene, Play mode, Input System and trusted/approved request only.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E07",
+      "requirement": "Dependent blocked results",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode verifies blocked dependent for unsatisfied trusted-request; live sandbox input.status reported 1 blocked dependent in Edit Mode.",
+      "historicalLimitations": "Blocked dependents are assembled from unsatisfied prerequisites and missing runtime steps; not a general dependency graph solver.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E08",
+      "requirement": "Bounded follow-up checks",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode asserts follow-up caps at 8 and includes failed-check and prerequisite follow-ups; live input.status reported 1 follow-up.",
+      "historicalLimitations": "Follow-ups are suggested next labels, not automatically executed tests; bounded to 8.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E09",
+      "requirement": "Bounded logs/traces",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode asserts logs bounded to 24; standalone asserts 1..24 entries; live reports show growing ring 2..8 entries.",
+      "historicalLimitations": "Ring starts when TutorEvidence loads, truncates messages to 240 chars and retains only the latest 24 entries.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "E10",
+      "requirement": "Structured reports",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.1",
+      "historicalEvidence": "EditMode schema/embedding tests; v1.6.1 EditMode 109/109, standalone no-input 2/2, input 11/11, lifecycle/autonomy OK; live 1.6.1 inspect.input/camera/input.status evidence present.",
+      "historicalLimitations": "Report is bounded snapshots; fields omit raw stack traces and full logs.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I01",
+      "requirement": "Cursor lock/visible assertions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0-preview.1",
+      "historicalEvidence": "EditMode 105/105; live sandbox MCP execute_code RuntimeChecks cursor checks passed on dev package 1.6.0-preview.1 (lockState=Locked visible=False expected/actual matched); evidence input.focus",
+      "historicalLimitations": "OS/Editor cursor state is environment-controlled; assertions report actual and expected without forcing cursor state.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I02",
+      "requirement": "Game/application focus",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0-preview.1",
+      "historicalEvidence": "EditMode 105/105; live sandbox MCP applicationFocus passed (appFocused=True) and gameViewFocus passed (focusedWindow=ModalWindowContainer, actual=false); inspect.input live items/evidence",
+      "historicalLimitations": "Editor focus is externally controlled; gameViewFocus expected false when no GameView has focus.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I03",
+      "requirement": "PlayerInput maps/schemes/devices",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0-preview.1",
+      "historicalEvidence": "EditMode 105/105; live inspect.input in sandbox Play Mode: playerInput.count=1, active=true;scheme=Keyboard&Mouse;defaultMap=Gameplay;pairedDevices=2, evidence PlayerInput observed; request b4a0ca2958854bd7873870577ca9e099",
+      "historicalLimitations": "Reflection-based read-only inspection bounded to 16 PlayerInputs; device list capped.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I04",
+      "requirement": "InputAction values/controls",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0-preview.1 dev checkpoint",
+      "historicalEvidence": "EditMode 105/105; standalone WithInput PlayMode 9/9 incl InspectionReportsPlayerInputActionsValuesAndControls via VirtualInput.Start W+Space: runtime Move/Jump/Walk pressed nonzero, Inspect.input action values non-null, released zeros and Inspect released values; dev archive SHA 29f5edfff7571696982deb783accf29016dcf20f9b2d17572377c4a67d520e09; sandbox cleanup fixture=False dirty=False",
+      "historicalLimitations": "Live sandbox raw hardware key actuation blocked by unfocused Editor InputSystem update routing; actuated values verified in standalone PlayMode test runner",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I05",
+      "requirement": "Mouse delta delivery vs consumption",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "Standalone v1.6.0 input PlayMode 11/11; live sandbox inspect.input 25 items/11 evidence; delivery is not proof gameplay consumed input - compare InputAction values and transforms",
+      "historicalLimitations": "Unfocused sandbox hardware-input caveat; actuated evidence uses the virtual-input pipeline",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I06",
+      "requirement": "Mouse displacement semantics",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "Standalone actuated mouse inspection 11/11; live inspect.input includes displacement and scroll semantics",
+      "historicalLimitations": "Hardware pointer actuation caveat as I05",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I07",
+      "requirement": "Continuous mouse motion/patterns",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "EditMode bounded-inspection test plus standalone actuated mouse test asserts motionPattern=active while moving; live inspect.input reports history count and pattern",
+      "historicalLimitations": "Rolling inspection sample history, not a continuous event log",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I08",
+      "requirement": "Asset vs runtime actions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "Standalone InspectionReportsPlayerInputActionsValuesAndControls 11/11; live inspect.input reports runtime actions selection",
+      "historicalLimitations": "None recorded",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I09",
+      "requirement": "Optional Cinemachine diagnostics",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "Live sandbox inspect.camera unavailable branch 6 items/1 evidence/1 limitation; WithInput fixture stubs exercise available branch and evidence; standalone 11/11",
+      "historicalLimitations": "Real Cinemachine package is not installed; available branch verified with fixture stub types, absent branch verified live",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I10",
+      "requirement": "Cinemachine fields",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "WithInput Cinemachine fixture-stub test asserts brain and camera field lines and evidence; standalone 11/11; live absence limitation path inspected",
+      "historicalLimitations": "Field extraction verified against fixture types because real Cinemachine is absent",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I11",
+      "requirement": "Yaw/pitch/roll assertions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "EditMode 107/107 including yaw/pitch/roll pass/fail and numeric/vector input; standalone verification passed",
+      "historicalLimitations": "Wrap-around near 0/360 covered by wrapped-angle test",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I12",
+      "requirement": "Camera-relative movement assertions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "EditMode 107/107 includes forward pass/right fail and invalid-mode rejection; standalone verification passed",
+      "historicalLimitations": "None recorded",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I13",
+      "requirement": "Bounded physical-input observation",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "Live inspect.input reports observationBound=64 devices, 24 action values, 8 motion samples; EditMode and standalone bounded-evidence tests pass",
+      "historicalLimitations": "Raw hardware actuation requires a focused window; actuated values verified via virtual input and standalone runner",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "I14",
+      "requirement": "Third-person camera fixture",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.0",
+      "historicalEvidence": "EditMode 107/107; standalone no-input 2/2, input 11/11, lifecycle PlayExit/Reload and autonomy OK; live sandbox inspect.camera OK",
+      "historicalLimitations": "Fixture-level rig rather than a full game third-person controller integration",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M01",
+      "requirement": "Landing-time origin",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M02",
+      "requirement": "Peak-speed correctness",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M03",
+      "requirement": "Time domains",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M04",
+      "requirement": "Actual duration",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M05",
+      "requirement": "Rotation correctness",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M06",
+      "requirement": "Measurement validity",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M07",
+      "requirement": "Speed dimensions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M08",
+      "requirement": "Phase measurements",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M09",
+      "requirement": "Numerical assertions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "M10",
+      "requirement": "Deterministic fixtures",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.5.3 / v1.5.4",
+      "historicalEvidence": "TutorV153Regression deterministic measurements/assertions; standalone WithInput fixture",
+      "historicalLimitations": "Deterministic reference behavior verified; live sandbox comparison against Unity MCP observations remains a recorded limitation.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R01",
+      "requirement": "Reusable acceptance-test suite",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Orchestrated audit/MCP/analyzer/standalone PASS; MCP offline 12/12, live 17/17",
+      "historicalLimitations": "Reusable milestone runner verified; optional --run-editmode path retained",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R02",
+      "requirement": "Clean install and upgrades",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Standalone no-input 2/2, input 12/12, lifecycle/autonomy OK; sandbox bridge 1.9.0 edit trust=true",
+      "historicalLimitations": "Public registry not used",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R03",
+      "requirement": "Preserve validators/progress/config",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Trust/progress persisted across upgrades; temporary issue/profile cleanup proven",
+      "historicalLimitations": "Verified in sandbox upgrades",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R04",
+      "requirement": "Compatibility matrix",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Windows Unity 6000.3.28f1 verified; macOS/Linux/older Unity explicitly untested",
+      "historicalLimitations": "Honest matrix documented; external platform acceptance remains D03/D04",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R05",
+      "requirement": "Checksums and release commits",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "11 archives hash/size verified; reachable commits; 1.9.0 sha 166c3861457f...",
+      "historicalLimitations": "Archive 151,532 bytes 63 files; prior archives preserved",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R06",
+      "requirement": "Versioned bridge protocol",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Bridge status protocolVersion tutor-study-bridge-2; MCP initialize/protocol checks passed",
+      "historicalLimitations": "Protocol doc docs/tutor-protocol.md",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R07",
+      "requirement": "Document units/time/sampling/input semantics",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Units m/degrees/ms/bytes, time domains, sampling/evidence semantics documented and tested",
+      "historicalLimitations": "Input/mouse/camera/performance semantics covered",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "R08",
+      "requirement": "Document known limitations",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.9.0",
+      "historicalEvidence": "Documented unfocused input limitation, bounds, optional reflection, untested platforms, external acceptance",
+      "historicalLimitations": "No blocker",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S01",
+      "requirement": "Live Scene Fusion two-developer test",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Collaboration policy tests in EditMode 111/111 and standalone input 12/12 use simulated probe connected; live inspect.collaboration reports unavailable policy.",
+      "historicalLimitations": "External live Scene Fusion two-developer session not available; acceptance blocked pending real collaboration environment.",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "S02",
+      "requirement": "Reject unsafe Play under collaboration",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "EditMode collaboration policy + autonomous rejection tests; standalone collaboration fixture confirms blocked play.enter/exit/verify.run; v1.6.2 EditMode 111/111, input 12/12.",
+      "historicalLimitations": "Depends on reflection probe reporting connected; non-standard third-party status names may not be recognized.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S03",
+      "requirement": "Safe read-only/runtime operations",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Standalone fixture verifies inspect.collaboration and runtime.assert/input.status remain OK during simulated connected collaboration; live inspect.collaboration lists safe operations.",
+      "historicalLimitations": "Safe list is explicit allowlist; new actions must be added deliberately.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S04",
+      "requirement": "No unintended synchronized changes",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Collaboration guard blocks guarded automation/input before mutation; EditMode and standalone tests verify no automation/VirtualInput starts; v1.6.2 tests 111/111 and 12/12.",
+      "historicalLimitations": "Cannot guarantee absence of concurrent Scene Fusion sync from external tools; Tutor only constrains its own guarded operations.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S05",
+      "requirement": "Preserve learner-started Play",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Standalone fixture confirms blocked play.exit under connected collaboration keeps EditorApplication.isPlaying true and OwnedPlay false; lifecycle autonomy preserves existing Play session.",
+      "historicalLimitations": "Play Mode started by another process can still be stopped by that process; force exit remains restricted.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S06",
+      "requirement": "Cancellation/timeout/compile/reload cleanup",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Standalone lifecycle PlayExit CANCELLED cleanup, Reload settings restore and autonomy verify.run exit OK; existing cancellation/timeout tests plus ownedPlay abortExit in TickDriver.",
+      "historicalLimitations": "Compile/domain reload cleanup relies on existing Editor reload handling; no recovery for external process crash.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S07",
+      "requirement": "Independent input restoration verification",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Standalone ApprovedVirtualSequence asserts cleanup full plus independentRestoration item; lifecycle confirms keyboards=1 mice=1 settings=1 after cleanup.",
+      "historicalLimitations": "Independent check covers Tutor-created virtual devices/settings/background/PlayerInput pairing, not unrelated third-party input plugins.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S08",
+      "requirement": "Full Editor process restart trust",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Earlier full sandbox Editor process restart retained trust and allowed trusted requests; EditMode TrustPersists... and live sandbox repeats across v1.6.2-v1.11 upgrades.",
+      "historicalLimitations": "Only one Windows Editor environment restarted; not a multi-user OS credential audit.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "S09",
+      "requirement": "Independent second developer environment",
+      "historicalStatus": "Implemented, awaiting acceptance",
+      "currentStatus": "Implemented, awaiting acceptance",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "EditMode IndependentSecondDeveloperCredentialsAndScopesAreIsolated checks distinct trust keys and scopes; standalone disposable projects isolate trust; v1.6.2 EditMode 111/111.",
+      "historicalLimitations": "Live second developer machine/session and Scene Fusion collaboration not exercised; awaiting external acceptance.",
+      "correctiveNote": "External/local audit status retained."
+    },
+    {
+      "id": "S10",
+      "requirement": "Safe-operation capability reporting",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.2",
+      "historicalEvidence": "Live v1.6.2 inspect.collaboration reports mode/playOwner/blockedActions/safeOperations/capabilities; bridge manifest adds collaboration fields; EditMode asserts capability names.",
+      "historicalLimitations": "Manifest reflects last heartbeat (0.5s) and reports status only; no external service monitoring.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T01",
+      "requirement": "Audit/extend temporary diagnostic lessons",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression TemporaryDiagnosticLessonsAuditAndAssessWithoutAdvancingProgress + bad pack audit; EditMode 118/118; live lesson.audit OK 0 issues compiled.",
+      "historicalLimitations": "Portable audit covers bounded path/id/kind/hint-length rules, not semantic lesson quality or gameplay-specific validators.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T02",
+      "requirement": "Implementation vs knowledge assessment",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression Assess checks ready-to-advance implementation verified/knowledge not-assessed and partial external-review/awaiting-review; live lesson.assessment 11 items.",
+      "historicalLimitations": "Knowledge assessment reflects reviewCheckpoint progress state; it cannot grade free-form explanations automatically.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T03",
+      "requirement": "Partial lesson statuses",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression asserts partial/ready-to-advance statuses and prerequisite-blocked flow; live lesson.assessment not-started.",
+      "historicalLimitations": "Statuses derive from local progress index and prerequisite state; no cohort or analytics history.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T04",
+      "requirement": "Separate deferred gameplay/Tutor issues",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "EditMode deferred gameplay/tutor issue add/resolve + live sandbox approved lesson.issue.add/resolve OK progressMutation=false; issues listed; backups restored.",
+      "historicalLimitations": "Issue store is a local UserSettings JSON book capped at 100; not a bug tracker or sync service.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T05",
+      "requirement": "Diagnostic tests without progress advance",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression Diagnose 1 pass/1 fail leaves progress unchanged with no hint leak; live lesson.diagnostic 0/3 passed progress unaffected.",
+      "historicalLimitations": "Diagnostic evaluation reads current scene; cannot evaluate absent objects as passes and does not persist results.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T06",
+      "requirement": "Measured-runtime explanations",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression MeasuredRuntimeExplanationsSeparateMeasuredBasisFromHypothesis verifies measured vs inferred basis/hypothesis and passed verified.",
+      "historicalLimitations": "Explanation is templated from RuntimeChecks fields; no claim of causal proof beyond measured data.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T07",
+      "requirement": "Portable project-specific validators",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression ValidatePortable rejects ../Evil/Asset.asset and bad id, preserves built-in validators; live lesson.audit 0 issues.",
+      "historicalLimitations": "Portability rules are format/path allowlist checks; custom C# validators cannot be portable and remain unsupported.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T08",
+      "requirement": "Multiple developer progress isolation",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression dev A/B isolated progress and selected lesson; live lesson.developer isolated file per clientId; legacy default retained.",
+      "historicalLimitations": "Isolation is per clientId hash on one machine/project; no cloud multi-user identity or key management.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T09",
+      "requirement": "Protect unrevealed hints",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "TutorV17Regression asserts unrevealed hints absent from Audit/Current/closed window state; live window.state includes hintAvailable/hintRevealed only; audit redacts.",
+      "historicalLimitations": "Learner-initiated Hint button reveals hint locally; clipboard/screenshot exfiltration outside Tutor scope.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "T10",
+      "requirement": "Remote lesson window/control verification",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.7.0",
+      "historicalEvidence": "Live sandbox approved window.control lessons/review/focus/refresh OK with open=true focused=true expected view; invalid next rejected; StateItems tests; windows closed cleanly.",
+      "historicalLimitations": "Remote control limited to view/focus/refresh and does not advance lesson progress; headless batch tests verify closed branch only.",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U01",
+      "requirement": "Project Settings unified interface",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "inspect.settings live 89 entries, 175 items, 9 evidence; EditMode 112/112",
+      "historicalLimitations": "bounded and active-target focused",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U02",
+      "requirement": "Active/platform overrides",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "inspect.settings platformOverrideCount=4 and active target StandaloneWindows64; limitations recorded",
+      "historicalLimitations": "target-specific assertions require active target",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U03",
+      "requirement": "Physics/Physics2D config",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live project.physics.gravity=(0,-9.810,0), project.physics2d values; EditMode coverage",
+      "historicalLimitations": "read-only configuration snapshot",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U04",
+      "requirement": "Time settings",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live project.time.fixedDeltaTime=0.02000 and report entries; EditMode coverage",
+      "historicalLimitations": "live values are snapshot observations",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U05",
+      "requirement": "Quality/Graphics/render pipeline",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live quality PC and pipeline PC_RPAsset; EditMode coverage",
+      "historicalLimitations": "Editor active pipeline/device view",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U06",
+      "requirement": "Player Settings/Build Profiles",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live entries and build scenes; EditMode coverage",
+      "historicalLimitations": "Build Profile optional; active target fallback",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U07",
+      "requirement": "Editor settings/reload options",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live ForceText and EnterPlayMode options; EditMode coverage",
+      "historicalLimitations": "no Editor setting modified",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U08",
+      "requirement": "Tags/layers/collision matrix",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live tags=7 layers=5 collision rows report; EditMode coverage",
+      "historicalLimitations": "matrix bounded to 32 rows",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U09",
+      "requirement": "Packages/dependencies/compatibility",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "live registeredCount=61 package[0] sample; EditMode coverage",
+      "historicalLimitations": "declared/installed metadata, not full target build compatibility",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U10",
+      "requirement": "Project configuration assertions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.3",
+      "historicalEvidence": "EditMode coverage incl matching, at-least/at-most, missing key and failed threshold; live report inspected",
+      "historicalLimitations": "settings never modified",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U11",
+      "requirement": "FPS/frame time/frame count",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "live fps=23.39 frame=33815; EditMode 113/113",
+      "historicalLimitations": "point-in-time observation",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U12",
+      "requirement": "Scaled/unscaled/fixed delta time",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "live fixedDeltaMs=20.0000; EditMode coverage",
+      "historicalLimitations": "snapshot observation",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U13",
+      "requirement": "CPU/GPU frame timing",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode availability fields; live report limitations reflect platform markers",
+      "historicalLimitations": "not hardware GPU timer",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U14",
+      "requirement": "Managed/native memory",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "live managedBytes=49405952; EditMode coverage",
+      "historicalLimitations": "point-in-time bytes",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U15",
+      "requirement": "GC/allocation statistics",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode gc fields; live report",
+      "historicalLimitations": "marker availability platform-dependent",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U16",
+      "requirement": "Render statistics",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode report fields; live report",
+      "historicalLimitations": "platform-dependent recorder",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U17",
+      "requirement": "Physics/collision statistics",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode coverage; live report",
+      "historicalLimitations": "component counts not solver telemetry",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U18",
+      "requirement": "Bounded ProfilerRecorder sampling",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode ring stays 8 after 14 captures; live sampleCount=1",
+      "historicalLimitations": "not continuous profiling",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U19",
+      "requirement": "Before/after performance comparison",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode second capture hasBaseline=true and deltas; live first false",
+      "historicalLimitations": "session-local point observations",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U20",
+      "requirement": "Performance thresholds in validators",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.4",
+      "historicalEvidence": "EditMode pass/fail/equal/missing metric/non-numeric; standalone 12/12; EditMode 113/113",
+      "historicalLimitations": "thresholds never alter runtime or project",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U21",
+      "requirement": "Console errors/warnings/exceptions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live console bound, EditMode 114/114",
+      "historicalLimitations": "snapshot not full log history",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U22",
+      "requirement": "Compilation diagnostics/state",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live bounded compilation fields; EditMode coverage",
+      "historicalLimitations": "event snapshot",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U23",
+      "requirement": "Game view resolution/aspect/focus",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live report fields; EditMode coverage",
+      "historicalLimitations": "Editor reflection fallback",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U24",
+      "requirement": "Scene view/active selection",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live report fields; EditMode scene dirty unchanged",
+      "historicalLimitations": "bounded snapshot",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U25",
+      "requirement": "Complete hierarchy",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live hierarchy=3; EditMode <=1000/count equality",
+      "historicalLimitations": "bounded collection",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U26",
+      "requirement": "Missing scripts/broken references",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live fields; EditMode coverage",
+      "historicalLimitations": "heuristic reference scan",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U27",
+      "requirement": "Serialized vs runtime property comparison",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live properties=48; EditMode coverage",
+      "historicalLimitations": "approximate runtime resolved comparison",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U28",
+      "requirement": "Undo/unsaved state",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "live dirty=False unchanged; EditMode coverage",
+      "historicalLimitations": "read-only observation",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U29",
+      "requirement": "Asset import settings/dependencies",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "EditMode coverage; bounded report",
+      "historicalLimitations": "bounded metadata",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U30",
+      "requirement": "Prefab overrides/relationships",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.5",
+      "historicalEvidence": "EditMode coverage; bounded report",
+      "historicalLimitations": "bounded snapshot",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U31",
+      "requirement": "Input System diagnostics adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live adapters=10, 47 items/18 evidence; EditMode 115/115",
+      "historicalLimitations": "bounded snapshot",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U32",
+      "requirement": "Cinemachine adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status=unavailable; EditMode coverage",
+      "historicalLimitations": "optional package absent in sandbox",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U33",
+      "requirement": "Animator adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live Animator:available; EditMode fixture coverage",
+      "historicalLimitations": "bounded sample",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U34",
+      "requirement": "NavMesh adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status observed; EditMode fixture coverage",
+      "historicalLimitations": "bounded sample",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U35",
+      "requirement": "Rigidbody/CharacterController adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status observed; EditMode fixture coverage",
+      "historicalLimitations": "bounded sample",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U36",
+      "requirement": "UI/UI Toolkit adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status observed; standalone clean-project compilation 2/2 + input 12/12; EditMode coverage",
+      "historicalLimitations": "optional UI handled by reflection",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U37",
+      "requirement": "Audio adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status observed; EditMode fixture coverage",
+      "historicalLimitations": "bounded sample",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U38",
+      "requirement": "Terrain adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status available; EditMode fixture coverage",
+      "historicalLimitations": "bounded sample",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U39",
+      "requirement": "Scene Fusion adapter",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live status available; EditMode coverage",
+      "historicalLimitations": "status adapter not external acceptance",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "U40",
+      "requirement": "Extensible subsystem adapters",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.6.6",
+      "historicalEvidence": "live adapter count 10; EditMode custom AuditAdapter observed",
+      "historicalLimitations": "process-local; not persisted",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX01",
+      "requirement": "Consolidate the default Unity Tutor menu into Open Unity Tutor, AI Connection, Settings and Advanced Tools",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "EditMode 120/120 menu prefix test; live v1.10.0 connection/settings/onboarding/study windows open and close; docs/tutor-user-interface.md",
+      "historicalLimitations": "No public registry/marketplace UI; local development release",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX02",
+      "requirement": "Provide one primary learning interface integrating guided lessons, objectives, progress, relevant evidence and spaced review",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "Live StudyWindow StateItems open=true; EditMode TutorV110Regression; standalone 1.10.0 input 12/12 no-input 2/2 lifecycle/autonomy OK",
+      "historicalLimitations": "Independent learner acceptance remains UX10",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX03",
+      "requirement": "Expose diagnostic, inspection, verification and runtime capabilities through structured AI endpoints without requiring individual user-facing windows",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "MCP packaged live 17/17 v1.10.0; test-mcp offline 12/12; EditMode 120/120; live windows and endpoints; docs/tutor-mcp.md",
+      "historicalLimitations": "Independent external AI-client tests remain A09",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX04",
+      "requirement": "Preserve existing advanced tools for manual operation, debugging and lesson authoring, but remove them from the default learning workflow",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "EditMode 120/120 menu prefix/legacy path verification; live TutorHub snapshots; legacy functions preserved",
+      "historicalLimitations": "Legacy APIs remain documented advanced tools",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX05",
+      "requirement": "Provide guided first-time installation, AI connection and authorization",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "Live v1.10.0 onboarding/settings/connection windows open, 4 steps, no trust secret leak; EditMode TutorV110Regression onboarding/snapshot tests",
+      "historicalLimitations": "Independent unfamiliar-learner installation acceptance remains UX10/D09",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX06",
+      "requirement": "Enable routine read-only inspection, diagnostics, lesson checks and highlighting automatically after appropriate initial authorization",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "EditMode trust/read/inspection tests 120/120; standalone lifecycle/autonomy; live packaged MCP inspect.input 25 items/11 evidence; Connection snapshot shows trust/read state",
+      "historicalLimitations": "Focus/input hardware limits documented; no unrestricted mutation",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX07",
+      "requirement": "Allow AI-managed, bounded task authorization for automated Play Mode and virtual input without repetitive manual session toggles",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "EditMode trust/scope tests 120/120; live v1.6.2-v1.8.0 verify/automation evidence preserved; standalone autonomy verify.run Play exit/cleanup OK; test-mcp approval boundary",
+      "historicalLimitations": "Only playmode/input task capabilities; other mutations not exposed",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX08",
+      "requirement": "Preserve explicit permission boundaries for project mutations, destructive actions, collaboration-sensitive operations and unexpected interruptions",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "EditMode 120/120 incl collaboration/permission tests; live v1.6.2 COLLABORATION_BLOCKED evidence; standalone lifecycle/autonomy cleanup; test-mcp rejects unapproved state-changing calls",
+      "historicalLimitations": "External collaboration acceptance S01/S09 remains",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX09",
+      "requirement": "Provide clear connection status, active automation indicators, cancellation, permission management and immediate trust revocation",
+      "historicalStatus": "Verified complete",
+      "currentStatus": "Partially implemented",
+      "historicalRelease": "v1.10.0",
+      "historicalEvidence": "Live v1.10.0 connection snapshot verified status/protocol/task scopes, leakedTrustKey=false; EditMode TutorV110Regression + trust revoke tests 120/120",
+      "historicalLimitations": "Trust secret never displayed",
+      "correctiveNote": "Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+    },
+    {
+      "id": "UX10",
+      "requirement": "Verify that an unfamiliar learner can install, connect and complete a guided lesson without manually operating internal diagnostic utilities or requiring developer assistance",
+      "historicalStatus": "Blocked by external acceptance",
+      "currentStatus": "Blocked by external acceptance",
+      "historicalRelease": "public readiness",
+      "historicalEvidence": "Local verification only (EditMode 120/120, standalone 1.10.0, MCP 17/17); independent new-user acceptance required",
+      "historicalLimitations": "Blocked on independent human acceptance without developer intervention",
+      "correctiveNote": "External/local audit status retained."
+    }
+  ],
+  "defects": [
+    {
+      "id": "F01",
+      "severity": "P0",
+      "title": "Rollback deletes learner child",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "TutorControlledEditing state fingerprint and child/component change refusal before rollback",
+      "regressionTest": "TutorV131RemediationRegression.F01_rollback_refuses_destructive_fixture_delete_when_learner_child_exists",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F02",
+      "severity": "P0",
+      "title": "Stale preview overwrites intervening learner change",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "PlanId includes stateToken fingerprint; Apply re-preview rejects conflict",
+      "regressionTest": "F02_stale_preview_conflicts_when_learner_changed_fixture_between_preview_and_apply",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F03",
+      "severity": "P0",
+      "title": "Gameplay OK with zero assertion evidence",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Classify requires required assertions, measurements, all checks passed; incomplete evidence not passed",
+      "regressionTest": "F03_gameplay_classification_never_passes_zero_check_or_missing_measurement_evidence",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F04",
+      "severity": "P0",
+      "title": "Stale cached performance metric",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "TryMetric reads fresh non-history snapshot",
+      "regressionTest": "F04_performance_metric_reads_fresh_state_not_stale_cached_latest",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F05",
+      "severity": "P1",
+      "title": "Visual sampling drops late event",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Uniform sampling includes first and final frame",
+      "regressionTest": "F05_visual_trace_samples_late_event_in_first_64_frame_window",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F06",
+      "severity": "P1",
+      "title": "Implicit private lifecycle missed",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Method parser accepts implicit access modifiers",
+      "regressionTest": "F06_F07_implicit_private_and_expression_bodied_lifecycle_attribution",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F07",
+      "severity": "P1",
+      "title": "Expression-body method borrows cold body",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Expression body ends at semicolon; block scanner separated",
+      "regressionTest": "F06_F07_implicit_private_and_expression_bodied_lifecycle_attribution",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F08",
+      "severity": "P1",
+      "title": "Valid prefabInstance scene target rejected",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Portable validation treats prefabInstance target as scene object and value as Assets source",
+      "regressionTest": "F08_validate_portable_accepts_prefab_instance_on_scene_target_with_asset_source",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F09",
+      "severity": "P0",
+      "title": "Config rollback overwrites subsequent changes",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Rollback marker stores applied SHA-256; conflicting current content refused",
+      "regressionTest": "test-client-setup.mjs rollback refuses overwriting later config changes",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F10",
+      "severity": "P0",
+      "title": "Interrupted mutation falsely retryable",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Abandoned act claim returns INTERRUPTED_OUTCOME_UNCERTAIN retryable=false",
+      "regressionTest": "TutorRuntimeRegression.InterruptedInputClaimsAreDeletedAndNeverReplayed",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F11",
+      "severity": "P0",
+      "title": "Trust revocation swallows deletion failure",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Revocation reports failure, attempts neutralization and blocks trust in session",
+      "regressionTest": "TutorV131RemediationRegression.F11_revoke_trust_reports_delete_failure_and_invalidates_trust_in_session",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F12",
+      "severity": "P0",
+      "title": "Collaboration guard omits controlled edit mutations",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "edit.apply/edit.rollback added to collaboration BlockedActions",
+      "regressionTest": "F12_collaboration_guard_blocks_controlled_edit_mutations",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F13",
+      "severity": "P0",
+      "title": "Incompatible measurement metrics read default values",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "RuntimeChecks measurement whitelist validates metric applicable to measurement kind",
+      "regressionTest": "F13_incompatible_measurement_metrics_are_rejected_not_default_zero",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F14",
+      "severity": "P1",
+      "title": "Unauthenticated caller identity/profile spoofing",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Developer profile derived only from authenticated trust identity; anonymous/default isolation",
+      "regressionTest": "F14_profile_identity_requires_authenticated_trust_and_ignores_spoofed_client_id",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F15",
+      "severity": "P1",
+      "title": "32-phase evidence limit vs 64 input phases",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "MaxPhases raised to 64 matching input phases",
+      "regressionTest": "F15_evidence_retains_all_64_input_phases",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F16",
+      "severity": "P1",
+      "title": "Stale phases attributed to unrelated actions",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Phases included only for input.sequence/input.start responses",
+      "regressionTest": "F16_phase_evidence_is_not_attributed_to_runtime_assert_or_unrelated_actions",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F17",
+      "severity": "P1",
+      "title": "Speed minimum/average and rotation average statistics wrong",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Per-sample selected speed min/sum/avg and mean angular speed computed",
+      "regressionTest": "F17_speed_min_average_and_rotation_average_use_measurement_samples",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F18",
+      "severity": "P1",
+      "title": "Capped adapter counts silent and terrain false unavailable",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Truncated lower-bound flag/limitations and terrain capability availability fixed",
+      "regressionTest": "F18_adapter_terrain_availability_and_capped_counts_are_truthful",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F19",
+      "severity": "P1",
+      "title": "Acceptance matrix hardcoded counts/version",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Acceptance generator/matrix derive counts/version from snapshots and refuse stale mismatches",
+      "regressionTest": "TutorV131RemediationRegression.F19_acceptance_matrix_derives_counts_and_overall_from_snapshots_not_constants; acceptance-matrix.mjs",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F20",
+      "severity": "P1",
+      "title": "Distribution internal failures classified as external blockers",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Separate internalReady vs externalBlockers classification",
+      "regressionTest": "F20_distribution_classifies_internal_failures_separately_from_external_blockers",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F21",
+      "severity": "P1",
+      "title": "Coyote-buffer only asserts forward movement",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "Grounded approach, airborne jump and grounding transition assertions added",
+      "regressionTest": "F21_F22_coyote_buffer_and_camera_relative_plans_assert_real_behavior",
+      "externalAcceptanceRequired": false
+    },
+    {
+      "id": "F22",
+      "severity": "P1",
+      "title": "Camera-relative assertion uses fixed world direction",
+      "implementationStatus": "implemented",
+      "verificationStatus": "fixed-local-verified",
+      "resolution": "cameraMovement forwardRight relative to reference camera; test with rotated camera",
+      "regressionTest": "F21_F22_coyote_buffer_and_camera_relative_plans_assert_real_behavior",
+      "externalAcceptanceRequired": false
+    }
+  ],
+  "missingMandatoryScope": [
+    {
+      "id": "M01",
+      "title": "Gamepad, touch and physical input simulation/observation for gameplay verification",
+      "section": "15",
+      "status": "open",
+      "evidence": "Keyboard/mouse virtual input only; gamepad/touch primitives explicitly unavailable.",
+      "nextAction": "Design optional Input System gamepad/touch virtual devices and physical-observation authorization tests."
+    },
+    {
+      "id": "M02",
+      "title": "Semantic C# type/symbol analysis and continuous change tracking",
+      "section": "14",
+      "status": "partial",
+      "evidence": "Heuristic structural analysis only (F06/F07 fixed); no Roslyn dependency; no continuous tracking.",
+      "nextAction": "Evaluate portable parser/compiler-free index architecture or explicitly bounded semantic subset."
+    },
+    {
+      "id": "M03",
+      "title": "Installation repair, migration and uninstall automation",
+      "section": "9",
+      "status": "open",
+      "evidence": "Diagnostics/environment checks exist; repair and automatic uninstall incomplete.",
+      "nextAction": "Add safe local repair/uninstall guidance or tooling with backup/confirmation."
+    },
+    {
+      "id": "M04",
+      "title": "Durable attempt history and finer context revision semantics",
+      "section": "11",
+      "status": "partial",
+      "evidence": "Revisioned bounded context exists; all-or-nothing section granularity and durable attempts incomplete.",
+      "nextAction": "Add per-step/attempt persistence and finer incremental invalidation."
+    },
+    {
+      "id": "M05",
+      "title": "Full accessibility, themes, keyboard navigation and RTL coverage",
+      "section": "13",
+      "status": "partial",
+      "evidence": "Compact/dockable panel and some preferences exist; full accessibility/RTL/theming unverified.",
+      "nextAction": "Audit all editor windows for keyboard/focus/RTL and add tests."
+    },
+    {
+      "id": "M06",
+      "title": "Authorized visual screenshot/recording/replay evidence",
+      "section": "17",
+      "status": "partial",
+      "evidence": "Bounded FrameTrace/SVG/text evidence (F05 fixed); recording/replay/screenshot capture missing.",
+      "nextAction": "Implement explicitly authorized bounded Editor capture/replay with privacy boundaries."
+    },
+    {
+      "id": "M07",
+      "title": "Lesson import/template breadth and project generation",
+      "section": "19",
+      "status": "partial",
+      "evidence": "LessonBuilder, starter lessons and sharing bundles exist; broad import/templates/generation incomplete.",
+      "nextAction": "Expand import/template library and validation fixtures."
+    },
+    {
+      "id": "M08",
+      "title": "Live Scene Fusion two-developer collaboration acceptance",
+      "section": "18",
+      "status": "external-blocked",
+      "evidence": "Local consent metadata and guard exist (F12 fixed); live remote sync/two-developer testing not available.",
+      "nextAction": "Independent external collaborative acceptance."
+    },
+    {
+      "id": "M09",
+      "title": "Non-Windows/older Unity, live AI clients, independent human and public licensing acceptance",
+      "section": "10,22,24,25,26",
+      "status": "external-blocked",
+      "evidence": "Windows Unity 6000.3.28f1 verified; no LICENSE; no live external clients or public publication.",
+      "nextAction": "External acceptance and owner licensing/security review."
+    },
+    {
+      "id": "M10",
+      "title": "Per-client trust tokens and least-privilege enforcement beyond single local trust config",
+      "section": "24",
+      "status": "partial",
+      "evidence": "F11/F14 fixed local trust/identity binding; single trust config and fixed local-assistant identity remain.",
+      "nextAction": "Consider per-client credential records with independent scope/revocation if required."
+    }
+  ],
+  "expansions": [
+    {
+      "id": "X01",
+      "release": "v1.12.0",
+      "title": "Installation and dependency self-service",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X02",
+      "release": "v1.13.0",
+      "title": "Universal AI connectivity and client setup",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X03",
+      "release": "v1.14.0",
+      "title": "AI onboarding and bounded project context",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X04",
+      "release": "v1.15.0",
+      "title": "Adaptive teaching intelligence",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X05",
+      "release": "v1.16.0",
+      "title": "Interactive learning UI and highlighting",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X06",
+      "release": "v1.17.0",
+      "title": "C# structural and semantic analysis",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X07",
+      "release": "v1.18.0",
+      "title": "Advanced gameplay verification primitives",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X08",
+      "release": "v1.19.0",
+      "title": "Comprehensive Unity-wide adapters",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X09",
+      "release": "v1.20.0",
+      "title": "Visual debugging evidence",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X10",
+      "release": "v1.21.0",
+      "title": "Collaborative learning and profiles",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X11",
+      "release": "v1.22.0",
+      "title": "Visual lesson authoring and sharing",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X12",
+      "release": "v1.23.0",
+      "title": "Knowledge and mastery assessment",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X13",
+      "release": "v1.24.0",
+      "title": "Permission-controlled Editor implementation",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X14",
+      "release": "v1.25.0",
+      "title": "Compatibility architecture",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X15",
+      "release": "v1.26.0",
+      "title": "Performance and context efficiency",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X16",
+      "release": "v1.27.0",
+      "title": "Security, privacy and recovery",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X17",
+      "release": "v1.28.0",
+      "title": "Distribution and maintenance",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    },
+    {
+      "id": "X18",
+      "release": "v1.29.0",
+      "title": "Benchmark fixtures and acceptance matrix",
+      "historicalStatus": "verified-local",
+      "currentStatus": "Partially implemented",
+      "correctiveNote": "Independent audit classified all 18 expansions partial under strict behavior/acceptance criteria; local corrective evidence remains, independent verification pending."
+    }
+  ],
+  "sections": [
+    {
+      "section": 0,
+      "title": "Autonomous work boundaries and private workflow",
+      "status": "locally-maintained"
+    },
+    {
+      "section": 1,
+      "title": "Scope and deliverable boundaries",
+      "status": "partial"
+    },
+    {
+      "section": 2,
+      "title": "Standalone/UPM/MCP constraints",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 3,
+      "title": "External acceptance boundaries",
+      "status": "external-pending"
+    },
+    {
+      "section": 4,
+      "title": "Private release policy",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 5,
+      "title": "Preservation and history",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 6,
+      "title": "Evidence and requirement integrity",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 7,
+      "title": "Test-quality and behavior gates",
+      "status": "partial"
+    },
+    {
+      "section": 8,
+      "title": "Safety and correctness defects",
+      "status": "remediated-local"
+    },
+    {
+      "section": 9,
+      "title": "Installation, compatibility and maintenance",
+      "status": "partial"
+    },
+    {
+      "section": 10,
+      "title": "AI connectivity across clients",
+      "status": "partial"
+    },
+    {
+      "section": 11,
+      "title": "Onboarding context and continuity",
+      "status": "partial"
+    },
+    {
+      "section": 12,
+      "title": "Adaptive teaching",
+      "status": "partial"
+    },
+    {
+      "section": 13,
+      "title": "Learning UI and accessibility",
+      "status": "partial"
+    },
+    {
+      "section": 14,
+      "title": "Project source intelligence",
+      "status": "partial"
+    },
+    {
+      "section": 15,
+      "title": "Gameplay verification and input",
+      "status": "partial"
+    },
+    {
+      "section": 16,
+      "title": "Unity-wide inspection adapters",
+      "status": "partial"
+    },
+    {
+      "section": 17,
+      "title": "Visual debugging evidence",
+      "status": "partial"
+    },
+    {
+      "section": 18,
+      "title": "Collaboration and remote safety",
+      "status": "partial-external"
+    },
+    {
+      "section": 19,
+      "title": "Lesson authoring/import/export",
+      "status": "partial"
+    },
+    {
+      "section": 20,
+      "title": "Knowledge and mastery assessment",
+      "status": "partial"
+    },
+    {
+      "section": 21,
+      "title": "Permission-controlled implementation",
+      "status": "remediated-local-scoped"
+    },
+    {
+      "section": 22,
+      "title": "Compatibility architecture",
+      "status": "partial"
+    },
+    {
+      "section": 23,
+      "title": "Performance and context efficiency",
+      "status": "partial-local-measured"
+    },
+    {
+      "section": 24,
+      "title": "Security, privacy and recovery",
+      "status": "partial-remediated-local"
+    },
+    {
+      "section": 25,
+      "title": "Distribution and licensing",
+      "status": "partial-external"
+    },
+    {
+      "section": 26,
+      "title": "Acceptance matrix and benchmarks",
+      "status": "partial-local-remediated"
+    },
+    {
+      "section": 27,
+      "title": "Conditional additional features",
+      "status": "partial"
+    },
+    {
+      "section": 28,
+      "title": "Repository discipline",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 29,
+      "title": "Archive integrity",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 30,
+      "title": "Evidence preservation",
+      "status": "local-verified-scoped"
+    },
+    {
+      "section": 31,
+      "title": "Final reporting and durable handoff",
+      "status": "local-maintained"
+    },
+    {
+      "section": 32,
+      "title": "Release authorization boundaries",
+      "status": "external-pending"
+    }
+  ],
+  "release": {
+    "version": "1.31.0",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.31.0.tgz",
+    "bytes": 285629,
+    "sha256": "cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef",
+    "editMode": "164/164",
+    "mcpOffline": "15/15",
+    "clientSetup": "8/8",
+    "freshOffline": "8/8",
+    "mcpLive": "48/48",
+    "freshLive": "11/11",
+    "compatibilityLive": "5/5",
+    "distributionOffline": "5/5",
+    "distributionLive": "6/6",
+    "fixtures": "5/5",
+    "standalone": "passed",
+    "sandboxPackageCache": "com.tutorstudy.editor@e4b7bd24e4a6",
+    "sandboxPid": 45472,
+    "userSettingsHashesPreserved": "5/5"
+  }
+}

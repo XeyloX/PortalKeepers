@@ -111,3 +111,4 @@ readiness is **not** claimed: owner licensing, independent security review,
 independent new-user acceptance (D09/UX10), non-Windows/older Unity validation
 (D03/D04), live AI-client/fresh-conversation acceptance (A09/A10) and
 two-developer Scene Fusion acceptance (S01/S09) remain external.
+\n## v1.31.0 readiness correction (F20)\n\nDistribution reports internalReady separately from external blockers: internal failures classify internal-blockers, external license/acceptance blockers classify private-ready-external-blockers.\n

@@ -94,7 +94,11 @@ namespace TutorStudy.Tests
         [Test]
         public void OutcomeClassificationComparisonAndBoundedHistoryWork()
         {
-            var planCase = new TutorGameplayVerification.PlanCase {id = "case-a", pattern = "walk-forward", boundedRetries = 1};
+            var planCase = new TutorGameplayVerification.PlanCase {
+                id = "case-a", pattern = "walk-forward", boundedRetries = 1,
+                assertions = new[] {new RuntimeChecks.Step {label = "evidence", kind = "position", target = "Player"}},
+                measurements = new[] {new RuntimeMeasurements.Config {kind = "displacement", target = "Player"}}
+            };
             var passed = new LocalBridge.Response {
                 status = "OK",
                 checks = new[] {new RuntimeChecks.Check {passed = true}, new RuntimeChecks.Check {passed = true}},

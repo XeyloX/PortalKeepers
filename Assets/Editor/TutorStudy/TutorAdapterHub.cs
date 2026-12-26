@@ -26,7 +26,7 @@ namespace TutorStudy
         [Serializable] public class AdapterInfo
         {
             public string id, title, domain, status, summary;
-            public bool available;
+            public bool available, truncated;
             public int itemCount, factCount, sampleCount;
             public Fact[] facts;
             public string[] samples, limitations;
@@ -40,8 +40,10 @@ namespace TutorStudy
             public AdapterInfo[] adapters;
         }
 
+        private static int countTruncationEvents;
         public static Report Query(string adapter = "", string category = "", int offset = 0, int limit = 0, string detail = "summary")
         {
+            countTruncationEvents = 0;
             string d = string.IsNullOrWhiteSpace(detail) ? "summary" : detail.Trim().ToLowerInvariant();
             if(d != "summary" && d != "full") throw new ArgumentException("detail must be summary or full.");
             if(offset < 0) throw new ArgumentException("offset must be >= 0.");
@@ -82,7 +84,7 @@ namespace TutorStudy
             foreach(var adapter in r.adapters ?? Array.Empty<AdapterInfo>())
             {
                 lines.Add("adapters." + adapter.id + "=domain=" + adapter.domain + ";status=" + adapter.status +
-                    ";available=" + (adapter.available ? "true" : "false") + ";objects=" + adapter.itemCount +
+                    ";available=" + (adapter.available ? "true" : "false") + ";truncated=" + (adapter.truncated ? "true" : "false") + ";objects=" + adapter.itemCount +
                     ";facts=" + (adapter.facts == null ? 0 : adapter.facts.Length) + ";samples=" + (adapter.samples == null ? 0 : adapter.samples.Length));
                 foreach(var fact in adapter.facts ?? Array.Empty<Fact>())
                     lines.Add("adapters." + adapter.id + "." + fact.key + "=" + fact.value + (string.IsNullOrEmpty(fact.unit) ? "" : " " + fact.unit));
@@ -111,7 +113,7 @@ namespace TutorStudy
             int maxSamples = detail == "full" ? MaxSamples : 6;
             var copy = new AdapterInfo {
                 id = source.id, title = source.title, domain = source.domain, status = source.status,
-                summary = source.summary, available = source.available, itemCount = source.itemCount,
+                summary = source.summary, available = source.available, truncated = source.truncated, itemCount = source.itemCount,
                 factCount = source.facts == null ? 0 : source.facts.Length, sampleCount = source.samples == null ? 0 : source.samples.Length,
                 facts = (source.facts ?? Array.Empty<Fact>()).Take(maxFacts).ToArray(),
                 samples = (source.samples ?? Array.Empty<string>()).Take(maxSamples).ToArray(),
@@ -129,7 +131,7 @@ namespace TutorStudy
             Add("adapters.totalObjects=" + r.totalObjects);
             foreach(var a in r.adapters)
             {
-                Add("adapters." + a.id + "=domain=" + a.domain + ";status=" + a.status + ";available=" + (a.available ? "true" : "false") + ";objects=" + a.itemCount + ";facts=" + a.facts.Length + ";samples=" + a.samples.Length);
+                Add("adapters." + a.id + "=domain=" + a.domain + ";status=" + a.status + ";available=" + (a.available ? "true" : "false") + ";truncated=" + (a.truncated ? "true" : "false") + ";objects=" + a.itemCount + ";facts=" + a.facts.Length + ";samples=" + a.samples.Length);
                 foreach(var f in a.facts) Add("adapters." + a.id + "." + f.key + "=" + f.value + (string.IsNullOrEmpty(f.unit) ? "" : " " + f.unit));
                 for(int i = 0; i < a.samples.Length; i++) Add("adapters." + a.id + ".sample[" + i + "]=" + a.samples[i]);
             }
@@ -163,8 +165,19 @@ namespace TutorStudy
             if(list.Count >= MaxAdapters) return;
             try
             {
+                int truncBefore = countTruncationEvents;
                 var a = build();
-                if(a != null) list.Add(a);
+                if(a != null)
+                {
+                    if(countTruncationEvents > truncBefore)
+                    {
+                        a.truncated = true;
+                        var limits = (a.limitations ?? Array.Empty<string>()).ToList();
+                        limits.Add("One or more object/resource counts reached the per-type cap; counts are bounded lower bounds, not exact totals.");
+                        a.limitations = limits.Distinct().Take(8).ToArray();
+                    }
+                    list.Add(a);
+                }
             }
             catch(Exception e)
             {
@@ -206,14 +219,16 @@ namespace TutorStudy
             try
             {
                 var found = UnityEngine.Object.FindObjectsByType(t, FindObjectsInactive.Include, FindObjectsSortMode.None);
-                return Mathf.Min(max, found == null ? 0 : found.Length);
+                int total = found == null ? 0 : found.Length;
+                if(total > max) countTruncationEvents++;
+                return Mathf.Min(max, total);
             }
             catch { return 0; }
         }
         private static int ResourceCount(Type t, int max = 128)
         {
             if(t == null) return 0;
-            try { return Mathf.Min(max, Resources.FindObjectsOfTypeAll(t).Length); } catch { return 0; }
+            try { int total = Resources.FindObjectsOfTypeAll(t).Length; if(total > max) countTruncationEvents++; return Mathf.Min(max, total); } catch { return 0; }
         }
 
         private static AdapterInfo Physics()
@@ -403,7 +418,7 @@ namespace TutorStudy
                     ";heightmap=" + (data != null ? data.heightmapResolution : 0) + ";alphamap=" + (data != null ? data.alphamapResolution : 0) +
                     ";layers=" + (data != null ? data.terrainLayers == null ? 0 : data.terrainLayers.Length : 0) + ";enabled=" + t.enabled);
             }
-            return Adapter("terrain", "Terrain blocks and colliders", "terrain", terrains.Length > 0, terrains.Length + CountType(typeof(TerrainCollider)),
+            return Adapter("terrain", "Terrain blocks and colliders", "terrain", AnyType("UnityEngine.Terrain") != null, terrains.Length + CountType(typeof(TerrainCollider)),
                 "Active Terrain blocks, data resolutions and terrain colliders.", facts, samples);
         }
 

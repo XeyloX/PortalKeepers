@@ -1,0 +1,131 @@
+# Tutor Study corrective remediation checklist
+
+Baseline audited HEAD: 4f92c556bc179c7157fa613217346afe851fe04e
+
+Authority: independent audit report/checkpoint in F:\UnityProjects\TutorAudit_4f92c556_778140 supersedes the historical local v1.30.0 acceptance claims. Historical files remain preserved; current original rows are conservatively downgraded because per-ID independent classifications were not in the recovered handoff.
+
+## Current original-142 classification
+
+- Partially implemented: 132
+- Implemented, awaiting acceptance: 7
+- Blocked by external acceptance: 3
+- Total: 142
+
+## Defect register (F01-F22)
+
+| ID | Severity | Defect | Implementation | Verification | Regression |
+| --- | --- | --- | --- | --- | --- |
+| F01 | P0 | Rollback deletes learner child | implemented | fixed-local-verified | TutorV131RemediationRegression.F01_rollback_refuses_destructive_fixture_delete_when_learner_child_exists |
+| F02 | P0 | Stale preview overwrites intervening learner change | implemented | fixed-local-verified | F02_stale_preview_conflicts_when_learner_changed_fixture_between_preview_and_apply |
+| F03 | P0 | Gameplay OK with zero assertion evidence | implemented | fixed-local-verified | F03_gameplay_classification_never_passes_zero_check_or_missing_measurement_evidence |
+| F04 | P0 | Stale cached performance metric | implemented | fixed-local-verified | F04_performance_metric_reads_fresh_state_not_stale_cached_latest |
+| F05 | P1 | Visual sampling drops late event | implemented | fixed-local-verified | F05_visual_trace_samples_late_event_in_first_64_frame_window |
+| F06 | P1 | Implicit private lifecycle missed | implemented | fixed-local-verified | F06_F07_implicit_private_and_expression_bodied_lifecycle_attribution |
+| F07 | P1 | Expression-body method borrows cold body | implemented | fixed-local-verified | F06_F07_implicit_private_and_expression_bodied_lifecycle_attribution |
+| F08 | P1 | Valid prefabInstance scene target rejected | implemented | fixed-local-verified | F08_validate_portable_accepts_prefab_instance_on_scene_target_with_asset_source |
+| F09 | P0 | Config rollback overwrites subsequent changes | implemented | fixed-local-verified | test-client-setup.mjs rollback refuses overwriting later config changes |
+| F10 | P0 | Interrupted mutation falsely retryable | implemented | fixed-local-verified | TutorRuntimeRegression.InterruptedInputClaimsAreDeletedAndNeverReplayed |
+| F11 | P0 | Trust revocation swallows deletion failure | implemented | fixed-local-verified | TutorV131RemediationRegression.F11_revoke_trust_reports_delete_failure_and_invalidates_trust_in_session |
+| F12 | P0 | Collaboration guard omits controlled edit mutations | implemented | fixed-local-verified | F12_collaboration_guard_blocks_controlled_edit_mutations |
+| F13 | P0 | Incompatible measurement metrics read default values | implemented | fixed-local-verified | F13_incompatible_measurement_metrics_are_rejected_not_default_zero |
+| F14 | P1 | Unauthenticated caller identity/profile spoofing | implemented | fixed-local-verified | F14_profile_identity_requires_authenticated_trust_and_ignores_spoofed_client_id |
+| F15 | P1 | 32-phase evidence limit vs 64 input phases | implemented | fixed-local-verified | F15_evidence_retains_all_64_input_phases |
+| F16 | P1 | Stale phases attributed to unrelated actions | implemented | fixed-local-verified | F16_phase_evidence_is_not_attributed_to_runtime_assert_or_unrelated_actions |
+| F17 | P1 | Speed minimum/average and rotation average statistics wrong | implemented | fixed-local-verified | F17_speed_min_average_and_rotation_average_use_measurement_samples |
+| F18 | P1 | Capped adapter counts silent and terrain false unavailable | implemented | fixed-local-verified | F18_adapter_terrain_availability_and_capped_counts_are_truthful |
+| F19 | P1 | Acceptance matrix hardcoded counts/version | implemented | fixed-local-verified | TutorV131RemediationRegression.F19_acceptance_matrix_derives_counts_and_overall_from_snapshots_not_constants; acceptance-matrix.mjs |
+| F20 | P1 | Distribution internal failures classified as external blockers | implemented | fixed-local-verified | F20_distribution_classifies_internal_failures_separately_from_external_blockers |
+| F21 | P1 | Coyote-buffer only asserts forward movement | implemented | fixed-local-verified | F21_F22_coyote_buffer_and_camera_relative_plans_assert_real_behavior |
+| F22 | P1 | Camera-relative assertion uses fixed world direction | implemented | fixed-local-verified | F21_F22_coyote_buffer_and_camera_relative_plans_assert_real_behavior |
+
+## Mandatory missing/partial scope (M01-M10)
+
+| ID | Section | Scope gap | Status | Evidence/limitation | Next action |
+| --- | --- | --- | --- | --- | --- |
+| M01 | 15 | Gamepad, touch and physical input simulation/observation for gameplay verification | open | Keyboard/mouse virtual input only; gamepad/touch primitives explicitly unavailable. | Design optional Input System gamepad/touch virtual devices and physical-observation authorization tests. |
+| M02 | 14 | Semantic C# type/symbol analysis and continuous change tracking | partial | Heuristic structural analysis only (F06/F07 fixed); no Roslyn dependency; no continuous tracking. | Evaluate portable parser/compiler-free index architecture or explicitly bounded semantic subset. |
+| M03 | 9 | Installation repair, migration and uninstall automation | open | Diagnostics/environment checks exist; repair and automatic uninstall incomplete. | Add safe local repair/uninstall guidance or tooling with backup/confirmation. |
+| M04 | 11 | Durable attempt history and finer context revision semantics | partial | Revisioned bounded context exists; all-or-nothing section granularity and durable attempts incomplete. | Add per-step/attempt persistence and finer incremental invalidation. |
+| M05 | 13 | Full accessibility, themes, keyboard navigation and RTL coverage | partial | Compact/dockable panel and some preferences exist; full accessibility/RTL/theming unverified. | Audit all editor windows for keyboard/focus/RTL and add tests. |
+| M06 | 17 | Authorized visual screenshot/recording/replay evidence | partial | Bounded FrameTrace/SVG/text evidence (F05 fixed); recording/replay/screenshot capture missing. | Implement explicitly authorized bounded Editor capture/replay with privacy boundaries. |
+| M07 | 19 | Lesson import/template breadth and project generation | partial | LessonBuilder, starter lessons and sharing bundles exist; broad import/templates/generation incomplete. | Expand import/template library and validation fixtures. |
+| M08 | 18 | Live Scene Fusion two-developer collaboration acceptance | external-blocked | Local consent metadata and guard exist (F12 fixed); live remote sync/two-developer testing not available. | Independent external collaborative acceptance. |
+| M09 | 10,22,24,25,26 | Non-Windows/older Unity, live AI clients, independent human and public licensing acceptance | external-blocked | Windows Unity 6000.3.28f1 verified; no LICENSE; no live external clients or public publication. | External acceptance and owner licensing/security review. |
+| M10 | 24 | Per-client trust tokens and least-privilege enforcement beyond single local trust config | partial | F11/F14 fixed local trust/identity binding; single trust config and fixed local-assistant identity remain. | Consider per-client credential records with independent scope/revocation if required. |
+
+## X01-X18 reconciliation
+
+| ID | Release | Title | Historical ledger | Current corrective status |
+| --- | --- | --- | --- | --- |
+| X01 | v1.12.0 | Installation and dependency self-service | verified-local | Partially implemented |
+| X02 | v1.13.0 | Universal AI connectivity and client setup | verified-local | Partially implemented |
+| X03 | v1.14.0 | AI onboarding and bounded project context | verified-local | Partially implemented |
+| X04 | v1.15.0 | Adaptive teaching intelligence | verified-local | Partially implemented |
+| X05 | v1.16.0 | Interactive learning UI and highlighting | verified-local | Partially implemented |
+| X06 | v1.17.0 | C# structural and semantic analysis | verified-local | Partially implemented |
+| X07 | v1.18.0 | Advanced gameplay verification primitives | verified-local | Partially implemented |
+| X08 | v1.19.0 | Comprehensive Unity-wide adapters | verified-local | Partially implemented |
+| X09 | v1.20.0 | Visual debugging evidence | verified-local | Partially implemented |
+| X10 | v1.21.0 | Collaborative learning and profiles | verified-local | Partially implemented |
+| X11 | v1.22.0 | Visual lesson authoring and sharing | verified-local | Partially implemented |
+| X12 | v1.23.0 | Knowledge and mastery assessment | verified-local | Partially implemented |
+| X13 | v1.24.0 | Permission-controlled Editor implementation | verified-local | Partially implemented |
+| X14 | v1.25.0 | Compatibility architecture | verified-local | Partially implemented |
+| X15 | v1.26.0 | Performance and context efficiency | verified-local | Partially implemented |
+| X16 | v1.27.0 | Security, privacy and recovery | verified-local | Partially implemented |
+| X17 | v1.28.0 | Distribution and maintenance | verified-local | Partially implemented |
+| X18 | v1.29.0 | Benchmark fixtures and acceptance matrix | verified-local | Partially implemented |
+
+## 33-section overnight specification reconciliation
+
+| Section | Topic | Corrective status |
+| --- | --- | --- |
+| 0 | Autonomous work boundaries and private workflow | locally-maintained |
+| 1 | Scope and deliverable boundaries | partial |
+| 2 | Standalone/UPM/MCP constraints | local-verified-scoped |
+| 3 | External acceptance boundaries | external-pending |
+| 4 | Private release policy | local-verified-scoped |
+| 5 | Preservation and history | local-verified-scoped |
+| 6 | Evidence and requirement integrity | local-verified-scoped |
+| 7 | Test-quality and behavior gates | partial |
+| 8 | Safety and correctness defects | remediated-local |
+| 9 | Installation, compatibility and maintenance | partial |
+| 10 | AI connectivity across clients | partial |
+| 11 | Onboarding context and continuity | partial |
+| 12 | Adaptive teaching | partial |
+| 13 | Learning UI and accessibility | partial |
+| 14 | Project source intelligence | partial |
+| 15 | Gameplay verification and input | partial |
+| 16 | Unity-wide inspection adapters | partial |
+| 17 | Visual debugging evidence | partial |
+| 18 | Collaboration and remote safety | partial-external |
+| 19 | Lesson authoring/import/export | partial |
+| 20 | Knowledge and mastery assessment | partial |
+| 21 | Permission-controlled implementation | remediated-local-scoped |
+| 22 | Compatibility architecture | partial |
+| 23 | Performance and context efficiency | partial-local-measured |
+| 24 | Security, privacy and recovery | partial-remediated-local |
+| 25 | Distribution and licensing | partial-external |
+| 26 | Acceptance matrix and benchmarks | partial-local-remediated |
+| 27 | Conditional additional features | partial |
+| 28 | Repository discipline | local-verified-scoped |
+| 29 | Archive integrity | local-verified-scoped |
+| 30 | Evidence preservation | local-verified-scoped |
+| 31 | Final reporting and durable handoff | local-maintained |
+| 32 | Release authorization boundaries | external-pending |
+
+## Durable workflow rules
+
+- Continue successive private corrective releases (proposed v1.31 safety corrections onward).
+- Never mark complete from schema/fixtures/docs alone; record behavior evidence and external boundaries separately.
+- Preserve .serena, trust/progress/config, all prior archives and unrelated projects. Never print trust keys.
+- Run focused regressions during implementation; comprehensive suites at release milestones.
+
+
+## v1.31.0 corrective release evidence
+
+- Archive com.tutorstudy.editor-1.31.0.tgz 285,629 bytes SHA-256 cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef.
+- EditMode 164/164 (F01-F22 regressions plus updated V114/V115/V118/V124/V128/V129/V153 suites); analyzer 18 baseline UNT/0 new; release audit 33 private archives.
+- Offline MCP 15/15; client setup 8/8; fresh offline 8/8; fixtures 5/5; distribution offline 5/5; acceptance matrix evidence-derived original=142/0/142 expansion=0/18 (historical snapshot superseded).
+- Packaged live sandbox MCP 48/48; fresh live 11/11 (34,456 chars/~8,614 tokens; minimal onboarding 3,200 chars/~800 tokens); compatibility live 5/5; distribution live 6/6; client setup 8/8; UserSettings/trust hashes preserved 5/5.
+- Standalone v1.31.0 archive: no-input 2/2, input 12/12, lifecycle PlayExit/Reload and autonomy OK.

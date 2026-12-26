@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.30.0)
+# Tutor Study MCP (v1.31.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -168,3 +168,4 @@ Adds read-only `tutor_acceptance_matrix` (schema `tutor-acceptance-matrix-1`; 34
 ## v1.30.0 code-analysis teaching guidance
 
 No tool/resource/prompt count change (34 tools/28 docs resources/5 prompts). Findings now include deterministic concept/explanation/verification teaching fields in full analysis output and compact/full MCP code analysis summaries. See docs/tutor-code-analysis.md and docs/tutor-full-prompt-audit.md (full original prompt/X01-X18 reconciliation).
+\n## v1.31.0 corrective safety and evidence integrity\n\nCorrective private release after independent audit. Fixes F01-F22 across controlled editing, gameplay classification/plans, performance metrics, visual sampling, code analysis lifecycle parsing, prefab portability, client config rollback, interruption recoverability, trust revocation visibility, collaboration edit guard, measurement metric compatibility, authenticated profile selection, phase bounds/attribution, statistics, adapter counts/availability, evidence-derived acceptance matrix and internal-vs-external distribution readiness. Tool/resource/prompt counts remain 34/28/5. Current statuses are maintained in docs/tutor-remediation-checklist.md; previous completion claims are historical and superseded.\n

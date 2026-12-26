@@ -259,6 +259,14 @@
       "bytes": 280115,
       "sha256": "68a7f216785e3ad95d906ce246801288785ba00c33e9b4f09cbc455748b49a2f",
       "milestone": "Code-analysis teaching guidance and full prompt audit"
+    },
+    {
+      "version": "1.31.0",
+      "commit": "4f92c556bc179c7157fa613217346afe851fe04e",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.31.0.tgz",
+      "bytes": 285629,
+      "sha256": "cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef",
+      "milestone": "Corrective safety and evidence integrity cycle"
     }
   ]
 }

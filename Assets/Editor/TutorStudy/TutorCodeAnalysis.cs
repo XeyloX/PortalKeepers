@@ -293,25 +293,30 @@ namespace TutorStudy
                 });
             }
 
-            // Methods and lifecycle hooks.
-            var methodMatches = Regex.Matches(sanitized, @"(?:\b(?:public|private|protected|internal|static|virtual|override|sealed|async|extern|unsafe|new|partial)\s+)+([A-Za-z_][\w<>,\[\]\?\.]*)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:\{|=>)");
+            // Methods and lifecycle hooks (explicit/implicit access modifiers and block/expression bodies).
+            var methodMatches = Regex.Matches(sanitized, @"(?:^|[\s;{}])(?:(?:public|private|protected|internal|static|virtual|override|sealed|async|extern|unsafe|new|partial|abstract)\s+)*(?<ret>[A-Za-z_][\w<>,\[\]\?\.]*)\s+(?<name>[A-Za-z_]\w*)\s*\((?<args>[^)]*)\)\s*(?<term>\{|=>)");
             scan.methods = methodMatches.Count;
             var hookSet = new HashSet<string>(StringComparer.Ordinal);
             foreach(Match m in methodMatches)
             {
-                string name = m.Groups[2].Value;
+                string name = m.Groups["name"].Value;
                 if(!LifecycleSet.Contains(name)) continue;
                 if(hookSet.Add(name)) scan.hooks.Add(name);
-                int line = LineAt(lineStarts, m.Index);
                 if(HotHooks.Contains(name))
                 {
-                    int open = sanitized.IndexOf('{', m.Index + m.Length - 1);
-                    int close = open >= 0 ? FindMatchingBrace(sanitized, open) : -1;
-                    if(open >= 0 && close > open)
+                    int termIndex = m.Groups["term"].Index;
+                    if(m.Groups["term"].Value == "{")
                     {
-                        string body = sanitized.Substring(open, close - open + 1);
-                        int bodyOffset = open;
-                        ScanHotBody(scan, lineStarts, body, bodyOffset, name);
+                        int open = termIndex;
+                        int close = open >= 0 ? FindMatchingBrace(sanitized, open) : -1;
+                        if(open >= 0 && close > open)
+                            ScanHotBody(scan, lineStarts, sanitized.Substring(open, close - open + 1), open, name);
+                    }
+                    else
+                    {
+                        int end = FindExpressionEnd(sanitized, termIndex + 2);
+                        if(end > termIndex)
+                            ScanHotBody(scan, lineStarts, sanitized.Substring(termIndex, end - termIndex + 1), termIndex, name);
                     }
                 }
             }
@@ -367,6 +372,23 @@ namespace TutorStudy
             // Source-level component/camera/null/async patterns.
             ScanPatterns(scan, sanitized, lineStarts, source ?? "");
             return scan;
+        }
+
+        private static int FindExpressionEnd(string text, int start)
+        {
+            int braces = 0, parens = 0, brackets = 0;
+            for(int i = Math.Max(0, start); i < text.Length; i++)
+            {
+                char c = text[i];
+                if(c == '{') braces++;
+                else if(c == '}' && braces > 0) braces--;
+                else if(c == '(') parens++;
+                else if(c == ')' && parens > 0) parens--;
+                else if(c == '[') brackets++;
+                else if(c == ']' && brackets > 0) brackets--;
+                else if(c == ';' && braces == 0 && parens == 0 && brackets == 0) return i;
+            }
+            return -1;
         }
 
         private static void ScanHotBody(FileScan scan, int[] lineStarts, string body, int bodyOffset, string hook)

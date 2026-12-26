@@ -93,7 +93,8 @@ namespace TutorStudy
 
         public static View Build(FrameTrace.Frame[] frames, string label = "", string[] signals = null)
         {
-            var all = (frames ?? Array.Empty<FrameTrace.Frame>()).Take(MaxSamples).ToArray();
+            var sourceFrames = frames ?? Array.Empty<FrameTrace.Frame>();
+            var all = SampleFrames(sourceFrames, MaxSamples);
             var report = new View {
                 version = LocalBridge.Version,
                 generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
@@ -104,7 +105,7 @@ namespace TutorStudy
                 progressMutation = false
             };
             var limits = new List<string>();
-            if(frames != null && frames.Length > MaxSamples) limits.Add("Frames sampled uniformly to " + MaxSamples + " points.");
+            if(sourceFrames.Length > MaxSamples) limits.Add("Frames sampled uniformly to " + MaxSamples + " points including first and last frame.");
             if(signals != null)
                 foreach(var signal in signals.Where(s => !string.IsNullOrEmpty(s)).Take(MaxSignalRows))
                     if(!string.IsNullOrEmpty(signal)) limits.Add("");
@@ -182,6 +183,23 @@ namespace TutorStudy
             return report;
         }
 
+        private static FrameTrace.Frame[] SampleFrames(FrameTrace.Frame[] source, int max)
+        {
+            if(source == null || source.Length == 0 || max <= 0) return Array.Empty<FrameTrace.Frame>();
+            if(source.Length <= max) return source.ToArray();
+            if(max == 1) return new[] {source[0]};
+            var result = new FrameTrace.Frame[max];
+            int previous = -1;
+            for(int i = 0; i < max; i++)
+            {
+                int index = (int)Math.Round((double)i * (source.Length - 1) / (max - 1));
+                index = Math.Max(index, previous + 1);
+                if(index > source.Length - 1) index = source.Length - 1;
+                result[i] = source[index];
+                previous = index;
+            }
+            return result;
+        }
         private static Graph EmptyGraph(string id, string title, string unit) =>
             new Graph {id = id, title = title, unit = unit, svg = "<svg width=\"320\" height=\"180\"><text x=\"8\" y=\"20\">No samples</text></svg>"};
 

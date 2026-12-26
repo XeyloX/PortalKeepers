@@ -56,3 +56,4 @@ filtered results report zero files and a matching limitation.
 ## v1.30.0 teaching guidance fields
 
 Each finding now carries concept, explanation and verification alongside the structural alternative. The mapping is deterministic by finding code (serialized wiring, async-void, hot-path lookup/camera/log/allocation, tag strings, LINQ, unused candidate, unchecked GetComponent, coroutine lifetime and instancing/destroy symmetry) with a generic heuristic fallback. Items include ;concept=;explanation=;verification= and compact/full MCP findings include the fields. These are teaching hints, not compiler proof or runtime verdicts; confirm with focused Play Mode/Unity checks.
+\n## v1.31.0 corrective parser fixes (F06/F07)\n\nImplicit-private lifecycle methods (void Update()) and expression-bodied lifecycle methods are parsed separately without borrowing later cold-method bodies. Per-finding concept/explanation/verification guidance remains.\n

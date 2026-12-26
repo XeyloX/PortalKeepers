@@ -259,13 +259,21 @@ async function main() {
       await check('live tutor_acceptance_matrix reports audited counts and external blockers without secrets', () => {
         const t = textOf(acc); assert(!acc.isError, t.slice(0, 500)); assert(t.length <= 24000); const r = JSON.parse(t); const a = r.acceptance;
         assert(r.status === 'OK' && a && a.schema === 'tutor-acceptance-matrix-1' && a.version === serverVersion && a.readOnly === true && a.bounded === true);
-        assert(a.privateDevelopment === true && a.publicReady === false && a.externalAcceptanceRequired === true && a.overall === 'local-verified-external-pending');
-        assert(a.originalRequirementCount === 142 && a.verifiedCompleteCount === 132 && a.awaitingAcceptanceCount === 7 && a.partialOrNotStartedCount === 0 && a.externalBlockedCount === 3);
-        assert(a.expansionVerifiedLocalCount === 18 && a.benchmarkTargetCount === 9 && a.fixtureCategoryCount === 9 && a.fixtureCategories.length === 9);
+        assert(a.privateDevelopment === true && a.publicReady === false && a.externalAcceptanceRequired === true);
+        if (a.requirementsSnapshotAvailable) {
+          assert(a.overall === 'evidence-derived-external-pending' || a.overall === 'partial-snapshot-external-pending');
+          assert(a.originalRequirementCount === a.verifiedCompleteCount + a.awaitingAcceptanceCount + a.partialOrNotStartedCount + a.externalBlockedCount);
+          assert(a.verifiedCompleteCount >= 0 && a.originalRequirementCount >= 1);
+        } else {
+          assert(a.overall === 'snapshot-unavailable-external-pending' && a.originalRequirementCount === 0, 'Installed package without snapshot must not claim hardcoded totals.');
+        }
+        assert(a.expansionVerifiedLocalCount >= 0 && a.expansionVerifiedLocalCount <= a.expansionTotalCount);
+        assert(a.benchmarkPassedCount >= 0 && a.benchmarkPassedCount <= a.benchmarkTargetCount);
+        assert(a.fixtureCategoryCount === 9 && a.fixtureCategories.length === 9);
         assert(Array.isArray(a.rows) && a.rows.length >= 5 && Array.isArray(a.blockers) && a.blockers.length >= 3 && a.limitations.length >= 3);
         assert(!/trustKey/.test(t) && !t.includes(project) && !t.includes('3D Object'));
         const ft = textOf(accFull); assert(!accFull.isError && ft.length <= 24000 && JSON.parse(ft).status === 'OK' && JSON.parse(ft).acceptance.schema === 'tutor-acceptance-matrix-1');
-        return 'counts=142/132/7/0/3 expansion=18 chars=' + t.length;
+        return 'snapshot=' + a.requirementsSnapshotAvailable + ' original=' + a.originalRequirementCount + ' overall=' + a.overall + ' chars=' + t.length;
       });
       const compat = await c.request('tools/call', {name: 'tutor_compatibility', arguments: {project}});
       await check('live tutor_compatibility reports verified/unverified matrix and portable paths without secrets', () => {

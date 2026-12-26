@@ -1,206 +1,892 @@
 {
   "schema": "tutor-acceptance-matrix-1",
-  "generatedUtc": "2026-12-26T07:51:43.738Z",
-  "version": "1.29.0",
+  "generatedUtc": "2026-12-26T10:08:34.475Z",
+  "version": "1.31.0",
+  "evidenceDerived": true,
   "privateOnly": true,
   "publicReady": false,
   "externalAcceptanceRequired": true,
   "original": {
     "total": 142,
+    "source": "TutorTools/remediation-ledger.json",
+    "authoritativeAudit": {
+      "original": {
+        "verifiedWithinTestedScope": 63,
+        "partial": 58,
+        "additionalTesting": 9,
+        "acceptancePending": 11,
+        "incomplete": 1
+      },
+      "expansion": {
+        "partial": 18
+      },
+      "note": "Per-ID audit classifications were not present in the recovered handoff; current original rows are conservatively downgraded to avoid false Verified complete claims."
+    },
     "counts": {
-      "Partially implemented": 0,
-      "Not started": 0,
-      "Verified complete": 132,
+      "Verified complete": 0,
       "Implemented, awaiting acceptance": 7,
+      "Partially implemented": 132,
+      "Not started": 0,
       "Blocked by external acceptance": 3
     },
     "nonVerified": [
       {
+        "id": "A01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "A08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
         "id": "A09",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "Independent live tests across major AI clients (Claude Desktop/Code, Cursor, VS Code, Windsurf, OpenCode) not performed"
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
       },
       {
         "id": "A10",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "Independent fresh-conversation human/LLM acceptance not performed"
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
+      },
+      {
+        "id": "B01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "B10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
       },
       {
         "id": "D01",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "Public registry publication not authorized"
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
+      },
+      {
+        "id": "D02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
       },
       {
         "id": "D03",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "External platform testing required"
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
       },
       {
         "id": "D04",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "External version matrix pending"
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
+      },
+      {
+        "id": "D05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "D06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "D07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "D08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
       },
       {
         "id": "D09",
         "status": "Blocked by external acceptance",
-        "limitations": "Cannot self-certify"
+        "limitations": "Blocked by external acceptance — External/local audit status retained."
       },
       {
         "id": "D10",
         "status": "Blocked by external acceptance",
-        "limitations": "No public publication"
+        "limitations": "Blocked by external acceptance — External/local audit status retained."
+      },
+      {
+        "id": "E01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "E10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I11",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I12",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I13",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "I14",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "M10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "R08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
       },
       {
         "id": "S01",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "External live Scene Fusion two-developer session not available; acceptance blocked pending real collaboration environment."
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
+      },
+      {
+        "id": "S02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "S03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "S04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "S05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "S06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "S07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "S08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
       },
       {
         "id": "S09",
         "status": "Implemented, awaiting acceptance",
-        "limitations": "Live second developer machine/session and Scene Fusion collaboration not exercised; awaiting external acceptance."
+        "limitations": "Implemented, awaiting acceptance — External/local audit status retained."
+      },
+      {
+        "id": "S10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "T10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U10",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U11",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U12",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U13",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U14",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U15",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U16",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U17",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U18",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U19",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U20",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U21",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U22",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U23",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U24",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U25",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U26",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U27",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U28",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U29",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U30",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U31",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U32",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U33",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U34",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U35",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U36",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U37",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U38",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U39",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "U40",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX01",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX02",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX03",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX04",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX05",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX06",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX07",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX08",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
+      },
+      {
+        "id": "UX09",
+        "status": "Partially implemented",
+        "limitations": "Partially implemented — Prior local snapshot verification superseded by independent audit; downgraded conservatively pending per-ID re-audit and mandatory missing-scope completion."
       },
       {
         "id": "UX10",
         "status": "Blocked by external acceptance",
-        "limitations": "Blocked on independent human acceptance without developer intervention"
+        "limitations": "Blocked by external acceptance — External/local audit status retained."
       }
     ]
   },
   "expansion": {
     "total": 18,
-    "verifiedLocal": 18,
+    "verifiedLocal": 0,
     "items": [
       {
         "id": "X01",
         "release": "v1.12.0",
         "title": "Installation and dependency self-service",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X02",
         "release": "v1.13.0",
         "title": "Universal AI connectivity and client setup",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X03",
         "release": "v1.14.0",
         "title": "AI onboarding and bounded project context",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X04",
         "release": "v1.15.0",
         "title": "Adaptive teaching intelligence",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X05",
         "release": "v1.16.0",
         "title": "Interactive learning UI and highlighting",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X06",
         "release": "v1.17.0",
         "title": "C# structural and semantic analysis",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X07",
         "release": "v1.18.0",
         "title": "Advanced gameplay verification primitives",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X08",
         "release": "v1.19.0",
         "title": "Comprehensive Unity-wide adapters",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X09",
         "release": "v1.20.0",
         "title": "Visual debugging evidence",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X10",
         "release": "v1.21.0",
         "title": "Collaborative learning and profiles",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X11",
         "release": "v1.22.0",
         "title": "Visual lesson authoring and sharing",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X12",
         "release": "v1.23.0",
         "title": "Knowledge and mastery assessment",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X13",
         "release": "v1.24.0",
         "title": "Permission-controlled Editor implementation",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X14",
         "release": "v1.25.0",
         "title": "Compatibility architecture",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X15",
         "release": "v1.26.0",
         "title": "Performance and context efficiency",
-        "status": "verified-local",
+        "status": "Partially implemented",
         "sha256": ""
       },
       {
         "id": "X16",
         "release": "v1.27.0",
         "title": "Security, privacy and recovery",
-        "status": "verified-local",
-        "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92"
+        "status": "Partially implemented",
+        "sha256": ""
       },
       {
         "id": "X17",
         "release": "v1.28.0",
         "title": "Distribution and maintenance",
-        "status": "verified-local",
-        "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8"
+        "status": "Partially implemented",
+        "sha256": ""
       },
       {
         "id": "X18",
         "release": "v1.29.0",
         "title": "Benchmark fixtures and acceptance matrix",
-        "status": "verified-local",
-        "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283"
+        "status": "Partially implemented",
+        "sha256": ""
       }
     ]
   },
   "fixtures": {
     "categories": 9,
+    "categoryNames": [
+      "clean-script",
+      "compile-error-script",
+      "large-project-60-sources",
+      "unicode-space-path",
+      "lesson-valid",
+      "lesson-injected",
+      "lesson-credential",
+      "corrupt-json",
+      "optional-package-stubs"
+    ],
     "generator": "TutorTools/test-fixtures.mjs",
     "corpusSchema": "tutor-fixture-corpus-1"
   },
@@ -244,6 +930,7 @@
         "passed": true
       }
     ],
+    "passed": 9,
     "startupMedianMs": 91.9,
     "minimalOnboardingChars": 3133,
     "compactStatusChars": 1994,
@@ -253,32 +940,32 @@
     "externalNetworkCalls": 0
   },
   "releases": {
-    "count": 31,
+    "count": 33,
     "latest": {
-      "version": "1.29.0",
-      "bytes": 278369,
-      "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283",
-      "commit": "8ee0c840c08d41c06004b58ac4da8729af296694"
+      "version": "1.31.0",
+      "bytes": 285629,
+      "sha256": "cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef",
+      "commit": "4f92c556bc179c7157fa613217346afe851fe04e"
     }
   },
   "rows": [
     {
       "id": "original",
-      "area": "Original 142 requirements",
+      "area": "Original requirements reconciliation",
       "total": 142,
-      "complete": 132,
-      "pending": 10,
-      "status": "local-audited-external-pending",
-      "boundary": "External acceptance/testing and public-release decisions remain external"
+      "complete": 0,
+      "pending": 142,
+      "status": "corrective-ledger-external-pending",
+      "boundary": "Independent audit supersedes historical optimistic counts; external acceptance/testing decisions remain external"
     },
     {
       "id": "expansion",
-      "area": "X01-X18 expansion",
+      "area": "X01-X18 corrective reconciliation",
       "total": 18,
-      "complete": 18,
-      "pending": 0,
-      "status": "verified-local",
-      "boundary": "Per-milestone external boundaries documented"
+      "complete": 0,
+      "pending": 18,
+      "status": "corrective-ledger-external-pending",
+      "boundary": "Milestone status is derived from corrective roadmap/remediation ledger; independent acceptance remains external"
     },
     {
       "id": "fixtures",
@@ -301,8 +988,8 @@
     {
       "id": "release",
       "area": "Private release archive manifest",
-      "total": 31,
-      "complete": 31,
+      "total": 33,
+      "complete": 33,
       "pending": 0,
       "status": "private-integrity-verified",
       "boundary": "No registry publication; LICENSE absent"
@@ -314,7 +1001,7 @@
       "complete": 0,
       "pending": 4,
       "status": "blocked-external",
-      "boundary": "Independent new-user/UX10, live AI clients/A09/A10, Scene Fusion/S01/S09, cross-platform/public/legal review"
+      "boundary": "Independent fresh-human/new-user and live AI-client acceptance (A09/A10/UX10/D09); Two-developer Scene Fusion collaborative acceptance (S01/S09); Non-Windows, older/other Unity versions and public registry distribution audits (D01/D03/D04/D10); Owner LICENSE selection and independent security review before public release"
     }
   ],
   "checks": []

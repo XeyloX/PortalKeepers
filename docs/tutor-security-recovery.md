@@ -48,3 +48,4 @@ review. No automatic backup deletion, repair or recovery occurs. Public
 release, licensing, external independent new-user testing, non-Windows/older
 Unity compatibility and live collaboration/AI-client acceptance remain
 external and are not claimed here.
+\n## v1.31.0 corrective security changes (F09-F14)\n\nConfig rollback hashes applied content and refuses later changes; interrupted act markers are non-retryable uncertain outcomes; trust revoke reports deletion failure and invalidates in-session trust; collaboration blocks edit mutations; measurement metrics validate kind compatibility; developer profile selection derives only from authenticated trust identity.\n

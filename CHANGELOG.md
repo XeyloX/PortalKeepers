@@ -35,5 +35,5 @@ All releases are private local tarballs; no public registry publication.
 - v1.30.0 Code-analysis teaching guidance and full-prompt reconciliation audit.
 - v1.29.0 Benchmark fixture corpus, acceptance matrix snapshot and validation harness.
 
-Compatibility/known limitations: WindowsEditor + Unity 6000.3.28f1 verified;
+- v1.31.0 Corrective audit cycle: all F01-F22 safety/evidence defects fixed with regressions; evidence-derived acceptance/distribution readiness; remediation ledger and honest re-audit status.\n\nCompatibility/known limitations: WindowsEditor + Unity 6000.3.28f1 verified;
 other OS/Unity versions untested; no LICENSE file; external acceptance pending.

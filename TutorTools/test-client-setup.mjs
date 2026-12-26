@@ -61,6 +61,19 @@ async function main() {
       assert(secondRollback.isError === true);
       return 'exact original restored';
     });
+    await check('rollback refuses overwriting later config changes', async () => {
+      const target = 'subsequent-cursor.json';
+      const original = JSON.stringify({keep: true}, null, 2) + '\n';
+      fs.writeFileSync(path.join(root, target), original);
+      const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target, project: 'X:/Tutor', approved: true});
+      assert(!applied.isError, textOf(applied));
+      const modified = JSON.stringify({keep: true, learnerSubsequentChange: 42}, null, 2) + '\n';
+      fs.writeFileSync(path.join(root, target), modified);
+      const rollback = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target, approved: true});
+      assert(rollback.isError === true && /changed after Tutor apply/i.test(textOf(rollback)), textOf(rollback));
+      assert(fs.readFileSync(path.join(root, target), 'utf8') === modified, 'rollback must not overwrite subsequent changes');
+      return 'subsequent config change preserved';
+    });
     await check('new vscode config apply creates stdio entry and rollback removes created file', async () => {
       const target = '.vscode/mcp.json';
       const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'vscode', target, approved: true});

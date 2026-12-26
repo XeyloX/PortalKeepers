@@ -226,7 +226,8 @@ namespace TutorStudy
         private class SpeedAdapter : TimedAdapter
         {
             protected Vector3 lastPosition;
-            protected float elapsedSamples, sumSpeed, maxSpeed, maxHorizontal, maxVertical, maxTotal;
+            protected float elapsedSamples, sumSpeed, sumSelected, maxSpeed, maxHorizontal, maxVertical, maxTotal;
+            protected float minSelected = float.MaxValue;
             protected int samples;
             protected Vector3 lastVelocity, peakVelocity;
             protected bool initialized;
@@ -259,14 +260,16 @@ namespace TutorStudy
                 result.peakVelocity = peakVelocity;
                 result.vector = lastVelocity;
                 string dimension = NormalizeDimension(config.dimension);
+                float currentSample = dimension == "horizontal" ? horizontal : dimension == "vertical" ? vertical : total;
                 float selected = dimension == "horizontal" ? maxHorizontal : dimension == "vertical" ? maxVertical : maxTotal;
+                sumSelected += currentSample;
+                minSelected = Mathf.Min(minSelected, currentSample);
                 result.dimension = dimension;
                 result.maximum = selected;
-                result.minimum = Mathf.Min(result.minimum, selected);
-                result.average = samples > 0 ? sumSpeed / samples : 0f;
-                result.first = result.average;
-                result.last = dimension == "horizontal" ? (lastVelocity - Vector3.Project(lastVelocity, up)).magnitude :
-                    dimension == "vertical" ? Mathf.Abs(Vector3.Dot(lastVelocity, up)) : lastVelocity.magnitude;
+                result.minimum = minSelected;
+                result.average = samples > 0 ? sumSelected / samples : 0f;
+                if(samples == 1) result.first = currentSample;
+                result.last = currentSample;
                 result.detail = dimension + " peak speed " + selected.ToString("F3", CultureInfo.InvariantCulture) + " m/s";
                 elapsed = time - startTime;
             }
@@ -449,7 +452,8 @@ namespace TutorStudy
         private sealed class RotationAdapter : TimedAdapter
         {
             private Quaternion startRotation, lastRotation;
-            private float cumulative, maxNet, angularSpeedMaximum;
+            private float cumulative, maxNet, angularSpeedMaximum, angularSpeedSum, minAngularSpeed = float.MaxValue;
+            private int angularSpeedSamples;
             private bool initialized;
             public override void Start(GameObject go, Config c, float t)
             {
@@ -466,14 +470,21 @@ namespace TutorStudy
                 cumulative += stepAngle;
                 float net = Quaternion.Angle(startRotation, current);
                 maxNet = Mathf.Max(maxNet, net);
-                if(dt > 1e-6f) angularSpeedMaximum = Mathf.Max(angularSpeedMaximum, stepAngle / dt);
+                if(dt > 1e-6f)
+                {
+                    float speedDegPerSec = stepAngle / dt;
+                    angularSpeedMaximum = Mathf.Max(angularSpeedMaximum, speedDegPerSec);
+                    angularSpeedSum += speedDegPerSec;
+                    angularSpeedSamples++;
+                    minAngularSpeed = Mathf.Min(minAngularSpeed, speedDegPerSec);
+                    result.average = angularSpeedSum / angularSpeedSamples;
+                    result.minimum = minAngularSpeed;
+                }
                 lastRotation = current;
                 result.cumulativeRotation = cumulative;
                 result.netRotation = net;
                 result.maximum = cumulative;
                 result.last = net;
-                result.average = angularSpeedMaximum;
-                result.minimum = 0f;
                 result.first = 0f;
                 result.detail = "Cumulative " + cumulative.ToString("F2", CultureInfo.InvariantCulture) +
                     " deg; net " + net.ToString("F2", CultureInfo.InvariantCulture) + " deg";

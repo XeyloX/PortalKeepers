@@ -64,7 +64,9 @@ namespace TutorStudy
             latest = null;
         }
 
-        public static Report Capture()
+        public static Report Capture() => CaptureInternal(true);
+
+        private static Report CaptureInternal(bool recordHistory)
         {
             var limits = new List<string>();
             var r = new Report {version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)};
@@ -128,17 +130,26 @@ namespace TutorStudy
                 renderMs = r.gpuTimingAvailable ? r.gpuFrameMs : -1,
                 gcAllocBytes = r.gcAllocAvailable ? r.gcAllocBytes : -1, managedBytes = r.managedBytes
             };
-            if(SampleRing.Count >= MaxSamples) SampleRing.RemoveAt(0);
-            SampleRing.Add(sample);
-            r.sampleCount = SampleRing.Count;
-            r.samples = SampleRing.ToArray();
-
-            r.comparison = previous == null ? new Comparison {hasBaseline = false, baselineFrame = 0, currentFrame = r.frame, currentUtc = r.generatedUtc,
-                summary = "No earlier performance snapshot in this Editor session."} : Compare(previous, r);
-            previous = Clone(r);
+            if(recordHistory)
+            {
+                if(SampleRing.Count >= MaxSamples) SampleRing.RemoveAt(0);
+                SampleRing.Add(sample);
+                r.sampleCount = SampleRing.Count;
+                r.samples = SampleRing.ToArray();
+                r.comparison = previous == null ? new Comparison {hasBaseline = false, baselineFrame = 0, currentFrame = r.frame, currentUtc = r.generatedUtc,
+                    summary = "No earlier performance snapshot in this Editor session."} : Compare(previous, r);
+                previous = Clone(r);
+                latest = r;
+            }
+            else
+            {
+                r.sampleCount = SampleRing.Count;
+                r.samples = SampleRing.ToArray();
+                r.comparison = previous == null ? new Comparison {hasBaseline = false, baselineFrame = 0, currentFrame = r.frame, currentUtc = r.generatedUtc,
+                    summary = "Read-only metric probe; no new baseline recorded."} : Compare(previous, r);
+            }
             r.limitations = limits.ToArray();
             r.items = BuildItems(r);
-            latest = r;
             return r;
         }
 
@@ -251,7 +262,7 @@ namespace TutorStudy
         {
             string key = (metric ?? "").Trim();
             string k = key.ToLowerInvariant();
-            var r = latest ?? Capture();
+            var r = CaptureInternal(false);
             switch(k)
             {
                 case "fps": value = r.fps; unit = "fps"; detail = "Frames per second from current frame time."; return true;

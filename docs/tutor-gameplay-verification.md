@@ -52,3 +52,4 @@ absolute project paths. Gamepad, touch and physical-device timing are not
 represented in this first primitive catalog and are reported as limitations;
 actual execution, cleanup and measurement evidence require Play Mode tests and
 the existing virtual/physical input pipelines.
+\n## v1.31.0 evidence and plan corrections (F03/F21/F22)\n\nClassification requires declared checks and measurement evidence; zero checks/missing measurements cannot pass. Coyote-buffer plans assert grounded approach, airborne jump and grounding transition. Camera-relative plans use cameraMovement forwardRight relative to the reference camera instead of a fixed world diagonal.\n

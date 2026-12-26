@@ -187,11 +187,20 @@ namespace TutorStudy
             try { return JsonUtility.FromJson<Lessons.Pack>(json); }
             catch(Exception e) { throw new ArgumentException("Invalid lesson JSON: " + e.Message); }
         }
+        // Developer progress profiles are selected only from locally authenticated trust identity.
+        // Untrusted/anonymous callers cannot spoof another profile by supplying clientId.
+        public static string AuthenticatedProfile(Request q)
+        {
+            if(q == null) return "default";
+            if(!TutorAutomation.IsTrustedRequest(q)) return "default";
+            var config = TutorAutomation.LoadTrust();
+            return config != null && !string.IsNullOrWhiteSpace(config.clientId) ? config.clientId : "default";
+        }
         public static Response Inspect(Request q)
         {
             var scene = SceneManager.GetActiveScene();
             if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action == "context.snapshot" || q.action == "teaching.plan" || q.action == "learning.view"))
-                Lessons.UseDeveloper(q.clientId);
+                Lessons.UseDeveloper(AuthenticatedProfile(q));
             var r = State(q, "OK", scene.isLoaded ? "Scene loaded" : "Waiting for scene");
             switch(q.action)
             {
@@ -497,11 +506,12 @@ namespace TutorStudy
                         if(!File.Exists(output))
                         {
                             RememberHash(request.id, RequestHash(request));
-                            var response = State(request, "ERROR", name.StartsWith("act-", StringComparison.Ordinal) ?
-                                "Interrupted before execution; request was not replayed. Submit a new request with a fresh id and explicit approval." :
-                                "Interrupted claim was abandoned and not executed. Submit a new request.");
-                            response.errorCode = "INTERRUPTED_NOT_REPLAYED";
-                            response.retryable = true;
+                            bool uncertainMutation = name.StartsWith("act-", StringComparison.Ordinal);
+                            var response = State(request, "ERROR", uncertainMutation ?
+                                "Interrupted after mutating execution may have started; outcome is uncertain and was not retried automatically. Inspect scene/config/evidence before submitting a new request with fresh explicit approval." :
+                                "Interrupted claim was abandoned before execution and was not replayed. Submit a new request with a fresh id and explicit approval.");
+                            response.errorCode = uncertainMutation ? "INTERRUPTED_OUTCOME_UNCERTAIN" : "INTERRUPTED_NOT_REPLAYED";
+                            response.retryable = false;
                             WriteResponseFile(output, response);
                         }
                     }
@@ -687,7 +697,7 @@ namespace TutorStudy
             try
             {
                 if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action=="catalog" || q.action=="check" || q.action == "context.snapshot"))
-                    Lessons.UseDeveloper(q.clientId);
+                    Lessons.UseDeveloper(AuthenticatedProfile(q));
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)
                 {

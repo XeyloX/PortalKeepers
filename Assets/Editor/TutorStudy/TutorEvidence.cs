@@ -15,7 +15,7 @@ namespace TutorStudy
     {
         public const string Schema = "tutor-evidence-1";
         public const int MaxValues = 64, MaxObservations = 64, MaxMeasurements = 32;
-        public const int MaxChecks = 64, MaxPhases = 32, MaxFollowUps = 8, MaxLogs = 24;
+        public const int MaxChecks = 64, MaxPhases = 64, MaxFollowUps = 8, MaxLogs = 24;
         public const int MaxPrerequisites = 12, MaxItems = 80;
 
         [Serializable] public class Prerequisite
@@ -237,7 +237,8 @@ namespace TutorStudy
                     });
             }
 
-            var phases = (ActivePhases.Count > 0 ? ActivePhases : lastPhases.ToList()).Take(MaxPhases).ToArray();
+            bool phaseAction = string.Equals(action, "input.sequence", StringComparison.OrdinalIgnoreCase) || string.Equals(action, "input.start", StringComparison.OrdinalIgnoreCase);
+            var phases = phaseAction ? (ActivePhases.Count > 0 ? ActivePhases : lastPhases.ToList()).Take(MaxPhases).ToArray() : Array.Empty<PhaseEvidence>();
             var prerequisites = BuildPrerequisites(action, r);
             var blocked = BuildBlocked(action, r, prerequisites, checks.Length);
             foreach(var p in blocked)

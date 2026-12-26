@@ -11,7 +11,7 @@ namespace TutorStudy
     {
         public const string BlockedCode = "COLLABORATION_BLOCKED";
         public static readonly string[] BlockedActions = {
-            "play.enter", "play.exit", "verify.run", "input.sequence", "input.start"
+            "play.enter", "play.exit", "verify.run", "input.sequence", "input.start", "edit.apply", "edit.rollback"
         };
         public static readonly string[] SafeOperations = {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",

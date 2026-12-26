@@ -1430,5 +1430,8 @@
       "limitations": "Blocked on independent human acceptance without developer intervention",
       "checklistLine": 189
     }
-  ]
+  ],
+  "historicalRecord": true,
+  "supersededBy": "TutorTools/remediation-ledger.json",
+  "correctiveNote": "Independent audit supersedes historical optimistic local classifications; see remediation ledger for current rows."
 }

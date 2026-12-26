@@ -141,3 +141,11 @@ Baseline v1.11.0 (`1f2d894`). Machine-readable roadmap: `TutorTools/overnight-re
 - X01-X18 all verified-local. Full audit docs/tutor-full-prompt-audit.md reconciles original 142 counts unchanged and expansion scope. Concrete improvement: per-finding concept/explanation/verification added to TutorCodeAnalysis without Roslyn/proof/runtime mutation; EditMode 146/146, analyzer 18 baseline/0 new, requirements audit 142/142 clean.
 
 - v1.30.0 final evidence: archive 280,115 bytes SHA 68a7f216785e3ad95d906ce246801288785ba00c33e9b4f09cbc455748b49a2f; EditMode 146/146; analyzer 18 baseline/0 new; release audit 32 archives; requirements audit 142/142 clean; MCP offline 15/15 live 48/48; fresh offline 8/8 live 11/11 (34,141 chars/~8,536 tokens; minimal onboarding 3,200 chars/~800 tokens); client setup 7/7; compatibility live 5/5; distribution offline 5/5 live 6/6; fixtures 5/5; standalone no-input 2/2 input 12/12 lifecycle/autonomy OK. Sandbox PackageCache com.tutorstudy.editor@4ba29a32f16f PID41104; UserSettings/trust hashes preserved 5/5.
+
+
+## v1.31.0 corrective audit cycle (private local)
+
+- Independent audit at baseline 4f92c55 superseded prior optimistic completion classifications. Preserved historical records; current reconciliation in docs/tutor-remediation-checklist.md and TutorTools/remediation-ledger.json (F01-F22 fixed locally; M01-M10 missing scope tracked; 33 sections mapped; original rows conservatively downgraded pending re-audit).
+- Release archive 285,629 bytes SHA-256 cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef; EditMode 164/164; analyzer 18/0 new; offline MCP 15/15; client setup 8/8; fresh offline 8/8; distribution offline 5/5; fixtures 5/5; release audit 33 archives.
+- Sandbox v1.31.0 PackageCache com.tutorstudy.editor@e4b7bd24e4a6 PID45472; packaged live MCP 48/48; fresh live 11/11; compatibility 5/5; distribution 6/6; standalone 2/2+12/12/lifecycle/autonomy OK; UserSettings hashes preserved 5/5.
+- Next: mandatory missing scope M01-M10 (gamepad/touch, semantic analysis, repair/uninstall, durable attempts/context granularity, accessibility/RTL, visual recording/replay, lesson import breadth, per-client trust) in subsequent private corrective releases; external acceptance/licensing remains deferred.

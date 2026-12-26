@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -85,12 +86,16 @@ namespace TutorStudy.Tests
                 Assert.IsTrue(blocked.practiceExercise.Contains("prerequisite"));
                 Assert.AreEqual(blockedBefore, Lessons.ProgressFor(Lessons.FindPack("trigger-zone")).index);
 
+                string oldTrust115 = TutorAutomation.TrustPathOverride;
+                string trustFile115 = Path.Combine(Path.GetTempPath(), "tutor-v115-trust-" + Guid.NewGuid().ToString("N") + ".json");
+                TutorAutomation.TrustPathOverride = trustFile115;
+                string trustKey115 = TutorAutomation.EnableTrust(dev).trustKey;
                 Lessons.UseDeveloper(dev);
                 Lessons.SetTemporary(pack);
                 Assert.IsTrue(LocalBridge.IsReadOnly("teaching.plan"));
                 var response = LocalBridge.Inspect(new LocalBridge.Request {
                     id = "v115-plan", action = "teaching.plan", lesson = pack.id, index = 0,
-                    mode = "practice", assistanceLevel = 2, independent = true, clientId = dev,
+                    mode = "practice", assistanceLevel = 2, independent = true, clientId = dev, trustKey = trustKey115,
                     history = new[] {"forgot jump", "forgot jump"}
                 });
                 Assert.AreEqual("OK", response.status, response.detail);
@@ -106,6 +111,10 @@ namespace TutorStudy.Tests
                 Assert.IsTrue(response.items.Any(x => x.StartsWith("classification=", StringComparison.Ordinal)));
                 Assert.IsTrue(response.evidence != null && response.evidence.schema == TutorEvidence.Schema);
                 Assert.AreEqual(before, Lessons.ProgressFor(pack).index);
+                TutorAutomation.ClearAllScopes();
+                TutorAutomation.TrustPathOverride = oldTrust115;
+                try { if(File.Exists(trustFile115)) File.Delete(trustFile115); } catch { }
+                TutorAutomation.PublishDiscovery();
             }
             finally
             {

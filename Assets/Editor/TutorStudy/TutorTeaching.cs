@@ -102,7 +102,7 @@ namespace TutorStudy
                 if(s == null) continue;
                 if(s.target != null && (s.target.IndexOf('\\') >= 0 || s.target.Contains("..") || Path.IsPathRooted(s.target)))
                     issues.Add(new PortableIssue {step = i, code = "unsafe-target", detail = "Targets must be project-relative names or Assets/ paths."});
-                if(new[] {"asset", "folder", "scriptAsset", "prefabInstance"}.Contains(s.kind) &&
+                if(new[] {"asset", "folder", "scriptAsset"}.Contains(s.kind) &&
                    (string.IsNullOrWhiteSpace(s.target) || !s.target.StartsWith("Assets/", StringComparison.Ordinal)))
                     issues.Add(new PortableIssue {step = i, code = "asset-path", detail = "Asset checks require an Assets/ project path."});
                 if(s.kind == "prefabInstance" && !string.IsNullOrEmpty(s.value) && !s.value.StartsWith("Assets/", StringComparison.Ordinal))

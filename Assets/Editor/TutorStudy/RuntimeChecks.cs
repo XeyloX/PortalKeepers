@@ -104,7 +104,9 @@ namespace TutorStudy
                 {
                     string cameraMode = string.IsNullOrWhiteSpace(s.mode) ? "forward" : s.mode.Trim().ToLowerInvariant();
                     if(cameraMode != "forward" && cameraMode != "back" && cameraMode != "backward" && cameraMode != "right" &&
-                       cameraMode != "left" && cameraMode != "up" && cameraMode != "down")
+                       cameraMode != "left" && cameraMode != "up" && cameraMode != "down" &&
+                       cameraMode != "forwardright" && cameraMode != "forwardleft" && cameraMode != "backright" && cameraMode != "backleft" &&
+                       cameraMode != "backwardright" && cameraMode != "backwardleft")
                         throw new ArgumentException("Invalid runtime camera movement mode");
                 }
             }
@@ -826,8 +828,16 @@ namespace TutorStudy
         }
         private static bool TryMetric(RuntimeMeasurements.Result r, string metric, out float value, out string unit)
         {
+            string key = (metric ?? "").Trim().ToLowerInvariant();
+            string kind = (r.kind ?? "").Trim().ToLowerInvariant();
+            bool groundAware = kind == "landingtime" || kind == "peakheight" || kind == "jumpheight" || kind == "grounding" || kind == "groundedtransitions";
+            if((key == "landingtime" || key == "airtime" || key == "takeofftime") && !groundAware) { value = 0f; unit = ""; return false; }
+            if((key == "transitions" || key == "transitioncount") && !(kind == "grounding" || kind == "groundedtransitions")) { value = 0f; unit = ""; return false; }
+            if((key == "cumulativerotation" || key == "cumulative" || key == "netrotation" || key == "net") && kind != "rotation") { value = 0f; unit = ""; return false; }
+            if((key == "speedhorizontalmaximum" || key == "horizontal" || key == "speedverticalmaximum" || key == "vertical" || key == "speedtotalmaximum" || key == "total") && !(kind == "speed" || kind == "velocity")) { value = 0f; unit = ""; return false; }
+
             unit = string.IsNullOrEmpty(r.unit) ? "" : r.unit;
-            switch((metric ?? "").Trim().ToLowerInvariant())
+            switch(key)
             {
                 case "minimum": value = r.minimum; return true;
                 case "maximum":
@@ -838,7 +848,7 @@ namespace TutorStudy
                 case "last":
                 case "final": value = r.last; return true;
                 case "landingtime":
-                case "airtime": unit = "s"; value = metric.Equals("airtime", StringComparison.OrdinalIgnoreCase) ? r.airTime : r.landingTime; return true;
+                case "airtime": unit = "s"; value = key == "airtime" ? r.airTime : r.landingTime; return true;
                 case "takeofftime": unit = "s"; value = r.takeoffTime; return true;
                 case "transitions":
                 case "transitioncount": unit = "transitions"; value = r.transitions; return true;
@@ -920,11 +930,15 @@ namespace TutorStudy
             else if(Camera.main != null) reference = Camera.main.gameObject;
             if(reference == null) return Result(label, false, "Camera-relative movement requires a reference camera/transform.", go.name);
             string mode = string.IsNullOrWhiteSpace(s.mode) ? "forward" : s.mode.Trim().ToLowerInvariant();
-            Vector3 axis = mode == "forward" ? reference.transform.forward :
-                mode == "back" || mode == "backward" ? -reference.transform.forward :
-                mode == "right" ? reference.transform.right :
-                mode == "left" ? -reference.transform.right :
-                mode == "up" ? reference.transform.up : -reference.transform.up;
+            Vector3 forward = reference.transform.forward, right = reference.transform.right;
+            Vector3 axis = mode == "forward" ? forward :
+                mode == "back" || mode == "backward" ? -forward :
+                mode == "right" ? right :
+                mode == "left" ? -right :
+                mode == "up" ? reference.transform.up : mode == "down" ? -reference.transform.up :
+                mode == "forwardright" ? (forward + right).normalized :
+                mode == "forwardleft" ? (forward - right).normalized :
+                mode == "backright" || mode == "backwardright" ? (-forward + right).normalized : (-forward - right).normalized;
             float minimum = s.distance > 0f ? s.distance : 0.1f;
             float parsed;
             if(float.TryParse(s.expected, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out parsed) && parsed > 0f) minimum = parsed;
