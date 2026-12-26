@@ -283,6 +283,14 @@
       "bytes": 343963,
       "sha256": "b9e5da5c0b169a85dd739c4addac37d5b91135cbaf8f614ea22cec2e4d2e255f",
       "milestone": "Source-only code index, safe installation maintenance, attempt security and runtime verification"
+    },
+    {
+      "version": "1.34.0",
+      "commit": "e29bffbd03b70c5f7a5280ad9f79cee068d0c32c",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.34.0.tgz",
+      "bytes": 357696,
+      "sha256": "a4867bf94e87b7df8ecdff21425328c9e0f51d0f502c0069bb7a5bc17041d5fd",
+      "milestone": "Bounded gamepad, touch and approved focused input observation"
     }
   ]
 }

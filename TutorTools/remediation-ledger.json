@@ -1676,9 +1676,9 @@
       "id": "M01",
       "title": "Gamepad, touch and physical input simulation/observation for gameplay verification",
       "section": "15",
-      "status": "open",
-      "evidence": "Keyboard/mouse virtual input only; gamepad/touch primitives explicitly unavailable.",
-      "nextAction": "Design optional Input System gamepad/touch virtual devices and physical-observation authorization tests."
+      "status": "partial",
+      "evidence": "v1.34 virtual gamepad/touch and approved focused observation; worker reports 179 EditMode, 19 standalone PlayMode and 57 live MCP.",
+      "nextAction": "Real hardware and live MCP-driven PlayMode acceptance remain pending."
     },
     {
       "id": "M02",
@@ -2075,25 +2075,16 @@
     }
   ],
   "release": {
-    "version": "1.32.0",
-    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.32.0.tgz",
-    "bytes": 289430,
-    "sha256": "e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc",
-    "editMode": "166/166",
-    "analyzer": "18 baseline UNT/0 new",
-    "mcpOffline": "17/17",
-    "clientSetup": "8/8",
-    "freshOffline": "8/8",
-    "fixtures": "5/5",
+    "version": "1.34.0",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.34.0.tgz",
+    "bytes": 357696,
+    "sha256": "a4867bf94e87b7df8ecdff21425328c9e0f51d0f502c0069bb7a5bc17041d5fd",
+    "editMode": "179/179 reported",
+    "mcpOffline": "18/18",
+    "mcpLive": "57/57 reported",
+    "standalone": "19/19 reported",
     "distributionOffline": "5/5",
-    "mcpLive": "51/51",
-    "freshLive": "11/11",
-    "compatibilityLive": "5/5",
-    "distributionLive": "6/6",
-    "standalone": "passed",
-    "sandboxPackageCache": "com.tutorstudy.editor@132e500b707c",
-    "sandboxPid": 29364,
-    "userSettingsHashesPreserved": "5/5"
+    "distributionLive": "5/6 before registration; final pending"
   },
   "releaseHistory": [
     {
@@ -2136,6 +2127,28 @@
       "sandboxPackageCache": "com.tutorstudy.editor@132e500b707c",
       "sandboxPid": 29364,
       "userSettingsHashesPreserved": "5/5"
+    },
+    {
+      "version": "1.33.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.33.0.tgz",
+      "bytes": 343963,
+      "sha256": "b9e5da5c0b169a85dd739c4addac37d5b91135cbaf8f614ea22cec2e4d2e255f",
+      "editMode": "175/175 reported",
+      "mcpLive": "54/54 reported",
+      "distributionOffline": "5/5",
+      "distributionLive": "not rerun after registration"
+    },
+    {
+      "version": "1.34.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.34.0.tgz",
+      "bytes": 357696,
+      "sha256": "a4867bf94e87b7df8ecdff21425328c9e0f51d0f502c0069bb7a5bc17041d5fd",
+      "editMode": "179/179 reported",
+      "mcpOffline": "18/18",
+      "mcpLive": "57/57 reported",
+      "standalone": "19/19 reported",
+      "distributionOffline": "5/5",
+      "distributionLive": "5/6 before registration; final pending"
     }
   ]
 }
