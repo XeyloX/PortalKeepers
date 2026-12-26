@@ -620,6 +620,68 @@ namespace TutorStudy
             }
             return Mathf.Max(1, hi + 1);
         }
+
+        // Additive M02 semantic/source-index surface. Existing Capture/Report
+        // schema ("tutor-code-analysis-1") and heuristic behavior are unchanged.
+        public const string SourceIndexSchema = TutorSourceIndex.Schema;
+        private static readonly object SourceIndexGate = new object();
+        private static TutorSourceChangeTracker _sourceIndexTracker;
+        private static string _sourceIndexRoot;
+
+        public static SourceIndexReport AnalyzeSourceIndex(string relativePath, string source)
+        {
+            string path = string.IsNullOrEmpty(relativePath) ? "Source.cs" : relativePath.Replace('\\', '/');
+            var parsed = TutorSourceSyntax.Parse(path, source ?? "");
+            var entries = new List<SourceTrackedEntry> {
+                new SourceTrackedEntry {
+                    Path = path, FullPath = path, Sha256 = parsed.Sha256, Bytes = parsed.Bytes,
+                    Lines = parsed.Lines, Parse = parsed
+                }
+            };
+            var report = TutorSourceIndexBuilder.Build(entries, 1, new List<SourceIndexChange>(), 0, new List<string>());
+            report.version = LocalBridge.Version;
+            return report;
+        }
+
+        public static SourceIndexReport CaptureSourceIndex(string filter = "", bool refresh = true)
+        {
+            lock(SourceIndexGate)
+            {
+                var tracker = EnsureSourceIndexTracker();
+                if(refresh) tracker.Refresh();
+                return tracker.Capture(filter, LocalBridge.Version);
+            }
+        }
+
+        public static SourceIndexChangeBatch RefreshSourceIndex()
+        {
+            lock(SourceIndexGate)
+            {
+                return EnsureSourceIndexTracker().Refresh();
+            }
+        }
+
+        public static void ResetSourceIndex()
+        {
+            lock(SourceIndexGate)
+            {
+                if(_sourceIndexTracker != null) _sourceIndexTracker.Reset();
+                _sourceIndexTracker = null;
+                _sourceIndexRoot = null;
+            }
+        }
+
+        private static TutorSourceChangeTracker EnsureSourceIndexTracker()
+        {
+            string root = Application.dataPath;
+            string normalized = string.IsNullOrEmpty(root) ? "" : root.Replace('\\', '/').TrimEnd('/');
+            if(_sourceIndexTracker == null || !string.Equals(_sourceIndexRoot, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                _sourceIndexTracker = new TutorSourceChangeTracker(root, "Assets");
+                _sourceIndexRoot = normalized;
+            }
+            return _sourceIndexTracker;
+        }
         private static string[] BuildItems(Report r)
         {
             var items = new List<string> {

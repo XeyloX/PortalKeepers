@@ -56,4 +56,24 @@ filtered results report zero files and a matching limitation.
 ## v1.30.0 teaching guidance fields
 
 Each finding now carries concept, explanation and verification alongside the structural alternative. The mapping is deterministic by finding code (serialized wiring, async-void, hot-path lookup/camera/log/allocation, tag strings, LINQ, unused candidate, unchecked GetComponent, coroutine lifetime and instancing/destroy symmetry) with a generic heuristic fallback. Items include ;concept=;explanation=;verification= and compact/full MCP findings include the fields. These are teaching hints, not compiler proof or runtime verdicts; confirm with focused Play Mode/Unity checks.
-\n## v1.31.0 corrective parser fixes (F06/F07)\n\nImplicit-private lifecycle methods (void Update()) and expression-bodied lifecycle methods are parsed separately without borrowing later cold-method bodies. Per-finding concept/explanation/verification guidance remains.\n
+\n## v1.31.0 corrective parser fixes (F06/F07)\n\nImplicit-private lifecycle methods (void Update()) and expression-bodied lifecycle methods are parsed separately without borrowing later cold-method bodies. Per-finding concept/explanation/verification guidance remains.
+
+## M02 additive source-index surface (tutor-source-index-1)
+
+`TutorCodeAnalysis` now also wraps a portable, source-only semantic index in
+new dedicated files (`TutorSourceLexer.cs`, `TutorSourceSyntax.cs`,
+`TutorSourceIndexModels.cs`, `TutorSourceIndexResolver.cs`,
+`TutorSourceIndexReferences.cs`, `TutorSourceIndexTracker.cs`,
+`TutorSourceIndexWatcher.cs`). The existing `Capture(filter)` report above
+(schema `tutor-code-analysis-1`, mode `heuristic-structural`) is unchanged.
+
+Additive public entry points on `TutorCodeAnalysis`:
+`AnalyzeSourceIndex(relativePath, source)`,
+`CaptureSourceIndex(filter = "", refresh = true)`,
+`RefreshSourceIndex()`, `ResetSourceIndex()` and
+`SourceIndexSchema = "tutor-source-index-1"`. A separate
+`TutorSourceChangeTracker(rootPath, displayPrefix)` can fingerprint and
+reparse files directly without Unity. See `docs/tutor-source-index.md` for
+the report schema, bounded semantic rules, lifecycle/serialization rules,
+change-tracking notes, limitations, tests and required package/bridge/MCP
+wiring owned by prime.\n
