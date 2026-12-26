@@ -62,6 +62,17 @@ try {
     const t = text(fallback); if (fallback.isError || !t.includes('bridge.mjs') || !/fallback/i.test(t)) throw new Error('fallback guide incomplete');
     return 'chars=' + t.length;
   });
+  let environment=null;
+  if (project) {
+    environment = await c.req('tools/call', {name: 'tutor_environment', arguments: {project}});
+    transcriptChars += text(environment).length;
+    check('fresh session can read environment diagnostics without secrets', () => {
+      const t = text(environment); if (environment.isError) throw new Error(t.slice(0, 300));
+      const j = JSON.parse(t); if (!j.environment || j.environment.schema !== 'tutor-environment-1') throw new Error('environment schema missing');
+      if (!Array.isArray(j.environment.checks) || !j.environment.checks.length) throw new Error('checks missing');
+      return 'checks=' + j.environment.checks.length + ' bridgeFresh=' + j.environment.bridgeFresh;
+    });
+  }
   const lesson = await c.req('tools/call', {name: 'tutor_lesson_info', arguments: {operation: 'current', project}});
   transcriptChars += text(lesson).length;
   check('fresh session can read current lesson state or structured error', () => {
@@ -69,7 +80,7 @@ try {
     if (!lesson.isError) { const j = JSON.parse(t); if (j.status !== 'OK') throw new Error('unexpected status ' + j.status); return (j.items || []).slice(0, 4).join('; '); }
     return 'structuredError';
   });
-  const secrets = JSON.stringify([init, status, guide, fallback, lesson]);
+  const secrets = JSON.stringify([init, status, guide, fallback, lesson, environment]);
   check('onboarding transcript never exposes a trust key', () => {
     if (/"trustKey"\s*:\s*"[A-Za-z0-9+/=_-]{8,}"/.test(secrets)) throw new Error('trustKey field with value in onboarding output');
     if (/\btrustKey\s*[:=]\s*[0-9a-f]{32,}/i.test(secrets)) throw new Error('trustKey assignment in onboarding output');

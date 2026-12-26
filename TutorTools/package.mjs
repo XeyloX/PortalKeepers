@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.11.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.12.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,7 +26,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorHub.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorHub.cs','TutorEnvironment.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.11.0
+add('README.md',`# Tutor Study 1.12.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.11.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.12.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.11.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.12.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.11.0 in my local Unity project at
+    You are helping me use Tutor Study 1.12.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -946,6 +946,23 @@ security/release audit procedures plus measured MCP/context bounds in
 own bounded process memory and CPU counters for overhead measurement. Existing
 safeguards, archives and learner data stay in place; independent external
 acceptance remains required before any public release.
+
+## Environment diagnostics and self-service setup (1.12.0)
+
+Tutor Study 1.12.0 adds read-only environment diagnostics through bridge
+action environment.status and MCP tool tutor_environment. The bounded
+tutor-environment-1 report checks package resolution/source/version and
+manifest/lock consistency, optional dependency presence (Input System,
+Cinemachine, uGUI, Test Framework, URP, Pipeline), optional Node.js 18+ runtime
+discovery, the resolved Tools/tutor-mcp.mjs path, bridge manifest freshness and
+state, local trust/read/action status and progress storage. It reports eight
+checks with actionable nextStep guidance and never displays trust keys.
+
+MCP adds the environment progressive guide topic and tutor_environment
+read-only tool. Guided onboarding and diagnostics can point the learner to the
+resolved packaged MCP script or Node/bootstrap issues without modifying files,
+packages, lock files or Editor settings. Diagnostics are point-in-time and do
+not download, repair, import, publish or reconfigure anything.
 
 This is an incremental private development release. Later milestones cover
 remaining distribution, final acceptance and public-readiness requirements.

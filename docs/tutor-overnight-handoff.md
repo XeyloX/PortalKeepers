@@ -1,0 +1,13 @@
+# Tutor Study expansion handoff
+
+Baseline v1.11.0 (`1f2d894`). Machine-readable roadmap: `TutorTools/overnight-requirements.json`. Expansion requirements are private-development scope and are distinguished as implemented, locally verified, or externally blocked.
+
+## v1.12.0 — X01 installation and dependency self-service (verified local, private)
+
+- Commit/release: see `TutorTools/release-manifest.json` v1.12.0; archive `TutorTools/Releases/com.tutorstudy.editor-1.12.0.tgz`, 163,637 bytes, SHA-256 `b7710b02ef63730abcfa0c5f23483179e55424d09675c18e04573ae9048a9e22`.
+- Added read-only `tutor-environment-1` report in `Assets/Editor/TutorStudy/TutorEnvironment.cs`, exposed as `LocalBridge` action `environment.status` and MCP tool `tutor_environment`. Reports package resolution/version/source, manifest and lock consistency, Node 18+ discovery, resolved packaged MCP path, bridge freshness/version/protocol, trust/read/action readiness booleans, dependency inventory (Input System, Cinemachine, uGUI, Test Framework, URP, Pipeline), eight checks with actionable next steps, and explicit limitations. Never outputs credentials.
+- Hardened `TutorAutomation` with `IsAssetImportWorker` guard so background asset-import workers cannot overwrite the primary Editor bridge manifest; added parsers and EditMode regression tests.
+- MCP server v1.12.0: 12 tools, 13 progressive docs resources, 3 prompts. `tutor_status` and default `tutor_environment` return compact bounded summaries; `detail=full` returns bounded detailed diagnostics. Fresh-context onboarding stays within the 16,000-char budget live (15,631).
+- Verification: EditMode 124/124; analyzer gate 18 baseline/0 new; MCP offline 12/12 and live packaged bridge 19/19 (8/7 environment checks, Node v26.15.1, package 1.12.0); fresh onboarding offline 7/7, live 8/8; standalone v1.12.0 no-input 2/2, input 12/12, lifecycle PlayExit/Reload OK, autonomy OK; release audit 14 private archives; original 142 requirement audit clean; `verify-acceptance.mjs` steps=9 failed=0 (report `C:\Users\itays\AppData\Local\Temp\opencode\tutor1120b-acceptance.json`).
+- Upgrade preservation: sandbox `F:\UnityProjects\UnityTutorSandbox` upgraded to v1.12.0; UserSettings/trust hashes unchanged; generated project settings noise restored; prior archives v1.5.4–v1.11.0 preserved.
+- Limitations/next: local sandbox/package upgrade was upgraded to v1.12.0; final archive differs from the first live-installed build only by the worker manifest guard and MCP compaction, verified in EditMode/standalone plus final MCP server live against the sandbox. External live AI clients, fresh human acceptance, public registry/licensing remain pending. Next expansion: X02 v1.13.0 universal AI connectivity/client setup.

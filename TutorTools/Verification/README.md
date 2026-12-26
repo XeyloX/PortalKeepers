@@ -153,3 +153,7 @@ Documentation: `docs/tutor-protocol.md`, `docs/tutor-units-semantics.md`,
 ## v1.10.0 interface consolidation coverage
 
 EditMode regression `TutorV110Regression` checks consolidated primary menu paths, Advanced Tools compatibility, connection/settings/onboarding snapshots and that trust keys are never exposed. Headless tests validate data boundaries; live sandbox checks open bounds-safe windows and verify key redaction. Existing standalone, analyzer and MCP suites remain milestone gates.
+
+## v1.12.0 environment self-service coverage
+
+EditMode 124/124 includes TutorV112Regression: environment.status report schema/version/checks/dependencies/parsers and no trust-key leakage. MCP offline 12/12 includes the 12th readOnly tool tutor_environment, environment docs topic and resource; fresh onboarding offline 7/7. Release audit validates the additional layered TutorEnvironment.cs file and docs/tutor-environment.md. Standalone and live sandbox checks verify packaged environment diagnostics and credential redaction. Final v1.12.0 verification also covered live packaged MCP 19/19, fresh onboarding offline 7/7 and live 8/8 (15,631-char bounded transcript), standalone no-input 2/2 + input 12/12 + lifecycle/autonomy, and the acceptance orchestrator (9 steps passed). The asset-import worker guard prevents stale source-version bridge manifests.

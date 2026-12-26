@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -26,15 +26,20 @@ const state = {protocolVersion: PROTOCOLS[0], initialized: false, requests: 0};
 
 const INSTRUCTIONS = [
   'Tutor Study is a local, read-only-first Unity teaching and diagnostics companion.',
-  'Start with tutor_status, then tutor_guide with topic=quickstart and depth=summary.',
+  'Start with tutor_status, then tutor_guide with topic=quickstart and depth=summary. Use tutor_environment for read-only package, Node runtime, MCP script, bridge and dependency diagnostics and self-service next steps.',
   'Use tutor_lesson_info catalog/current/assessment before suggesting a lesson step; never bypass hidden hints or claim a learner completed a step without evidence.',
   'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration).',
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
+  environment: {
+    title: 'Environment, dependency and self-service diagnostics',
+    summary: 'tutor_environment reports the installed package path/version, manifest/lock consistency, Node runtime, MCP script path, bridge freshness/state/protocol, trust/read/action configuration flags, dependency inventory and read-only checks with next steps. No secrets are printed.',
+    full: ['Use tutor_environment when onboarding, troubleshooting startup, connection, stale bridge or missing optional dependencies.', 'Report package version/path, Node runtime version/support, MCP script presence and bridge state/freshness. Never ask the learner to paste credentials or trust keys.', 'Explain each failed check with its nextStep. Config templates and client setup remain learner-controlled; no MCP tool here edits project manifests, trust files or client configuration.', 'Dependency entries report listed version and runtime/reflection availability separately. Optional dependency absence is a documented limitation, not proof of a broken project.', 'Suggested next steps are self-service guidance only: inspect/confirm before any approved=true state-changing action. No network service is contacted.'].join('\n')
+  },
   overview: {
     title: 'Tutor Study overview',
     summary: 'Local Unity teaching companion: guided lessons, read-only Unity inspection, structured evidence, collaboration-safe automation. Package requires no external service.',
@@ -159,7 +164,23 @@ function compactResponse(obj, originalChars) {
       prereqCount: (e.prerequisites || []).length, blockedCount: (e.blockedDependents || []).length, followUpCount: (e.followUpChecks || []).length, logCount: (e.logs || []).length};
   }
   if (obj.checks) pick.checks = obj.checks.slice(0, 16);
+  if (obj.environment && typeof obj.environment === 'object') { const v = obj.environment; pick.environment = {schema: v.schema, packageVersion: v.packageVersion, packageSource: v.packageSource, packageResolved: v.packageResolved, packageResolvedPath: v.packageResolvedPath, nodeFound: v.nodeFound, nodeVersion: v.nodeVersion, nodeVersionSupported: v.nodeVersionSupported, mcpScriptPath: v.mcpScriptPath, mcpScriptExists: v.mcpScriptExists, bridgeFresh: v.bridgeFresh, bridgeVersion: v.bridgeVersion, trustConfigured: v.trustConfigured, readsEnabled: v.readsEnabled, actionsEnabled: v.actionsEnabled, checks: (v.checks || []).slice(0, 12), nextSteps: (v.nextSteps || []).slice(0, 8), limitations: (v.limitations || []).slice(0, 8), dependencies: (v.dependencies || []).slice(0, 12)}; }
   return pick;
+}
+function environmentText(result) {
+  if (!result.response) return responseText(result);
+  const r = result.response, e = r.environment;
+  if (!e || typeof e !== 'object') return responseText(result);
+  const full = JSON.stringify(r);
+  const compact = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full.length,
+    note: 'Environment summary; call tutor_environment detail=full for checks, dependencies and next steps.',
+    environment: {schema: e.schema, packageVersion: e.packageVersion, packageSource: e.packageSource, packageResolved: e.packageResolved,
+      nodeFound: e.nodeFound, nodeVersion: e.nodeVersion, nodeVersionSupported: e.nodeVersionSupported,
+      mcpScriptPath: e.mcpScriptPath, mcpScriptExists: e.mcpScriptExists, bridgeFresh: e.bridgeFresh, bridgeVersion: e.bridgeVersion,
+      trustConfigured: e.trustConfigured, readsEnabled: e.readsEnabled, actionsEnabled: e.actionsEnabled,
+      checkCount: (e.checks || []).length, passedChecks: (e.checks || []).filter(c => c.ok).length,
+      checks: (e.checks || []).slice(0, 12).map(c => ({id: c.id, ok: c.ok, status: c.status}))}};
+  return JSON.stringify(compact);
 }
 function responseText(result) {
   if (!result.response) return 'Bridge returned no JSON response. ' + (result.stderr || '').trim() + '\n' + (result.exitCode === 0 ? '' : 'Check Unity Editor connection with tutor_status.');
@@ -194,6 +215,10 @@ function responseError(result) {
 
 const scopes = ['all', 'capabilities', 'input', 'camera', 'settings', 'performance', 'editor', 'assets', 'subsystems', 'collaboration'];
 const TOOLS = [
+  {
+    name: 'tutor_environment', description: 'Read-only package, dependency, Node/MCP runtime, bridge freshness and self-service diagnostics with actionable next steps. Never returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {project: {type: 'string'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}}, additionalProperties: false}
+  },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {project: {type: 'string', description: 'Optional Unity project path when multiple Editors are live.'}}, additionalProperties: false}
@@ -267,9 +292,11 @@ async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_status') {
     const st = bridgeStatus(project);
+    const bridge = {health: st.health, error: st.error, version: st.version, protocolVersion: st.protocolVersion, state: st.state, projectPath: st.projectPath, projectName: st.projectName, editorPid: st.editorPid, heartbeatAgeSeconds: st.heartbeatAgeSeconds, readsEnabled: st.readsEnabled, actionsEnabled: st.actionsEnabled, capabilities: st.capabilities, optionalDependencies: st.optionalDependencies, pendingRequestCount: (st.pendingRequests || []).length, trusted: st.auth ? !!st.auth.localTrustFile : undefined};
     const mem = process.memoryUsage(); const cpu = process.cpuUsage();
-    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized, requests: state.requests, memory: {rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, externalBytes: mem.external}, cpu: {userMs: Math.round(cpu.user / 1000), systemMs: Math.round(cpu.system / 1000)}}, bridge: st, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}, null, 2), error: false};
+    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized, requests: state.requests, memory: {rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, externalBytes: mem.external}, cpu: {userMs: Math.round(cpu.user / 1000), systemMs: Math.round(cpu.system / 1000)}}, bridge, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}), error: false};
   }
+  if (name === 'tutor_environment') { const r = sendBridge({id: makeId(), action: 'environment.status'}, project); return {text: a.detail === 'full' ? responseText(r) : environmentText(r), error: responseError(r)}; }
   if (name === 'tutor_guide') {
     const topic = String(a.topic || 'quickstart'); if (!DOCS[topic]) throw new Error('Unknown topic. Choose: ' + TOPICS.join(', '));
     const depth = a.depth === 'full' ? 'full' : 'summary';

@@ -36,6 +36,7 @@ namespace TutorStudy
             public TutorInspection.Report inspection;
             public TutorAutomation.ScopeView[] taskScopes;
             public TutorEvidence.Report evidence;
+            public TutorEnvironment.Report environment;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -47,7 +48,8 @@ namespace TutorStudy
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
-            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
+            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
+            "environment.status"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
             "task.begin", "task.end", "window.open", "window.focus", "window.control",
@@ -106,7 +108,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "environment.status",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -223,6 +225,11 @@ namespace TutorStudy
                 case "window.state":
                     r.items = StudyWindow.StateItems();
                     r.detail = "Tutor Study window state";
+                    break;
+                case "environment.status":
+                    r.environment = TutorEnvironment.Capture();
+                    r.items = r.environment.items;
+                    r.detail = "Tutor environment " + r.environment.schema + ": " + r.environment.checks.Count(c => c.ok) + "/" + r.environment.checks.Length + " checks OK";
                     break;
                 case "navigation":
                     var agent = Selection.activeGameObject ?

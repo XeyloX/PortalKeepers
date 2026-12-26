@@ -65,6 +65,20 @@ namespace TutorStudy
         private const string EditorIdKey = "TutorStudy.EditorId.1";
         private const double AutomationTimeoutMs = 30000d;
         private static readonly long ProcessStartTicks = DateTime.UtcNow.Ticks;
+        public static bool IsAssetImportWorker
+        {
+            get
+            {
+                var args = Environment.GetCommandLineArgs();
+                for(int i = 0; i < args.Length; i++)
+                {
+                    string a = args[i] ?? "";
+                    if(string.Equals(a, "-adb2", StringComparison.OrdinalIgnoreCase) ||
+                       a.IndexOf("AssetImportWorker", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                }
+                return false;
+            }
+        }
         private static Driver driver;
         private static double nextHeartbeat;
         private static Func<string> sceneFusionProbe;
@@ -75,6 +89,7 @@ namespace TutorStudy
 
         static TutorAutomation()
         {
+            if(IsAssetImportWorker) return;
             driver = LoadDriver();
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
@@ -448,6 +463,7 @@ namespace TutorStudy
 
         public static void PublishDiscovery()
         {
+            if(IsAssetImportWorker) return;
             try
             {
                 heartbeatUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

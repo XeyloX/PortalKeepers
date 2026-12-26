@@ -121,7 +121,8 @@ if (manifest) {
         ['1.6.5', 'package/Editor/TutorEditorInspection.cs'],
         ['1.6.6', 'package/Editor/TutorSubsystemInspection.cs'],
         ['1.7.0', 'package/Editor/TutorTeaching.cs'],
-        ['1.8.0', 'package/Tools/tutor-mcp.mjs']
+        ['1.8.0', 'package/Tools/tutor-mcp.mjs'],
+        ['1.12.0', 'package/Editor/TutorEnvironment.cs']
       ];
       for (const [minVersion, file] of layered)
         if (versionAtLeast(rel.version, minVersion)) need(entries.has(file), label + ': expected packaged file ' + file);
@@ -138,7 +139,7 @@ if (manifest) {
   need(currentInManifest, 'current version ' + currentVersion + ' is not in release manifest');
 }
 for (const doc of ['tutor-mcp.md', 'tutor-protocol.md', 'tutor-units-semantics.md', 'tutor-compatibility.md',
-  'tutor-known-limitations.md', 'tutor-release-checklist.md'])
+  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md'])
   need(fs.existsSync(path.join(root, 'docs', doc)), 'missing documentation: docs/' + doc);
 
 for (const row of rows) console.log(row);

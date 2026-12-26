@@ -1,0 +1,199 @@
+{
+  "schema": "tutor-overnight-roadmap-1",
+  "baseline": "1.11.0",
+  "startCommit": "1f2d894389efa34f0de7b6035681f35d561379f5",
+  "policy": {
+    "privateOnly": true,
+    "publicRelease": false,
+    "noNewTools": true,
+    "noPaidServices": true,
+    "preserveOriginal142": true
+  },
+  "requirements": [
+    {
+      "id": "X01",
+      "release": "v1.12.0",
+      "title": "Installation and dependency self-service",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorEnvironment.cs read-only tutor-environment-1 report via LocalBridge environment.status + MCP tutor_environment tool",
+        "Node 18+ discovery, package/manifest/lock/MCP/bridge/dependency checks, 8 actionable checks, parsers, no secret output",
+        "Asset import worker manifest-write guard in TutorAutomation.cs",
+        "docs/tutor-environment.md, package README v1.12.0, MCP environment topic/resource and bounded summary/full detail"
+      ],
+      "verification": [
+        "EditMode 124/124 (TutorV112Regression + existing)",
+        "analyzer gate 18 baseline UNT/0 new",
+        "MCP offline 12/12; live packaged bridge 19/19 (environment checks=8/7, node v26.15.1, package 1.12.0)",
+        "fresh onboarding offline 7/7; live 8/8 transcript 15631 chars under 16000 budget",
+        "standalone verifier v1.12.0 no-input 2/2, input 12/12, lifecycle PlayExit/Reload OK, autonomy OK",
+        "release audit 14 private archives OK; original 142 requirements audit OK",
+        "verify-acceptance v1.12.0 steps=9 failed=0"
+      ],
+      "remaining": "Independent live external AI clients/fresh human onboarding remain under A09/A10/UX10 external acceptance; no public release.",
+      "evidence": {
+        "archive": "TutorTools/Releases/com.tutorstudy.editor-1.12.0.tgz",
+        "bytes": 163637,
+        "sha256": "b7710b02ef63730abcfa0c5f23483179e55424d09675c18e04573ae9048a9e22",
+        "acceptanceReport": "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor1120b-acceptance.json",
+        "standaloneEvidence": "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor1120b-evidence"
+      }
+    },
+    {
+      "id": "X02",
+      "release": "v1.13.0",
+      "title": "Universal AI connectivity and client setup",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X03",
+      "release": "v1.14.0",
+      "title": "AI onboarding and bounded project context",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X04",
+      "release": "v1.15.0",
+      "title": "Adaptive teaching intelligence",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X05",
+      "release": "v1.16.0",
+      "title": "Interactive learning UI and highlighting",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X06",
+      "release": "v1.17.0",
+      "title": "C# structural and semantic analysis",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X07",
+      "release": "v1.18.0",
+      "title": "Advanced gameplay verification primitives",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X08",
+      "release": "v1.19.0",
+      "title": "Comprehensive Unity-wide adapters",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X09",
+      "release": "v1.20.0",
+      "title": "Visual debugging evidence",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X10",
+      "release": "v1.21.0",
+      "title": "Collaborative learning and profiles",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X11",
+      "release": "v1.22.0",
+      "title": "Visual lesson authoring and sharing",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X12",
+      "release": "v1.23.0",
+      "title": "Knowledge and mastery assessment",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X13",
+      "release": "v1.24.0",
+      "title": "Permission-controlled Editor implementation",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X14",
+      "release": "v1.25.0",
+      "title": "Compatibility architecture",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X15",
+      "release": "v1.26.0",
+      "title": "Performance and context efficiency",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X16",
+      "release": "v1.27.0",
+      "title": "Security, privacy and recovery",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X17",
+      "release": "v1.28.0",
+      "title": "Distribution and maintenance",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    },
+    {
+      "id": "X18",
+      "release": "v1.29.0",
+      "title": "Benchmark fixtures and acceptance matrix",
+      "status": "planned",
+      "implemented": false,
+      "verified": false,
+      "externalBlocked": false
+    }
+  ]
+}
