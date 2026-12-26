@@ -1,5 +1,12 @@
 # Tutor Study changelog (private development)
 
+## v1.36.0 - private development candidate (accessibility and explicitly approved visual capture)
+
+- Adds persisted text-scale preferences (100/125/150/175%, legacy Large text maps to 125%), WCAG contrast palettes, RTL/bidi layout with isolated LTR identifiers, narrow-width wrapping, keyboard focus rings/navigation and non-mutating cancel/confirmation controls across lesson, review and learning panels; the read-only learning view exposes additive `textScale`.
+- Adds explicitly approved, focused, unpaused Play Mode Game view PNG capture through `VisualCapture`, bridge `visual.capture.*` actions, MCP `tutor_visual_capture` and the trusted `visual` task capability. Sessions are bounded, local-only under `Library/TutorStudy/VisualCaptures`, stop on focus loss/pause/cancel/reload and report independent cleanup. No automatic, background, desktop, OS-window or clipboard capture exists, and capture is blocked while Scene Fusion is connected.
+- `frame` returns a verified bounded MCP image content block plus compact metadata; base64 frame data is excluded from text summaries/errors/logs. Response files are bounded by `MaxResponseFileChars` (4,000,000) and bounded reads in bridge/MCP. Legacy single-client trust still requires explicit migration.
+- Private development candidate only; no public release, external acceptance or independent security certification is claimed.
+
 ## v1.35.0 - private development candidate (context expectations, attempt continuity, compiler provenance, per-client trust)
 
 - Adds bounded per-attribute context revisions, incremental diff baselines, forwarded revision/attribute/attempt/TTL expectations, stale conflict reporting and safe-resume guidance in TutorContextRevision/TutorContext/LocalBridge/MCP tutor_context; attempt continuity is read-only for the authenticated developer and surfaced in context and teaching plans without notes or hidden hints.

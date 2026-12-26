@@ -17,7 +17,11 @@ namespace TutorStudy
         {
             public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
             public string expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, observedUtc;
+            public string visualLabel, visualSessionId, visualBeforeSessionId, visualAfterSessionId;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight, maxAgeSeconds;
+            public int visualFrameCount = 1, visualMaxDimension = 640, visualFrameIndex;
+            public int visualBeforeFrameIndex, visualAfterFrameIndex, visualTolerance;
+            public float visualIntervalSeconds = .25f;
             public float durationSeconds;
             public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
@@ -50,6 +54,11 @@ namespace TutorStudy
             public TutorGameplayVerification.Plan verification;
             public TutorAdapterHub.Report adapters;
             public TutorVisualEvidence.View visual;
+            public VisualCaptureReport visualCapture;
+            public VisualCaptureReplay visualReplay;
+            public VisualCaptureComparison visualCompare;
+            public VisualCaptureFrameResult visualFrame;
+            public VisualCaptureSessionSummary[] visualSessions;
             public TutorCollaborationLearning.Report collab;
             public TutorLessonSharing.Preview share;
             public TutorMasteryAssessment.Report mastery;
@@ -77,6 +86,7 @@ namespace TutorStudy
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration", "visual.evidence", "collab.learning", "lesson.share.preview",
+            "visual.capture.status", "visual.capture.list", "visual.capture.replay", "visual.capture.frame", "visual.capture.compare",
             "environment.status", "attempt.list"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
@@ -86,7 +96,11 @@ namespace TutorStudy
             "mastery.evidence.add", "mastery.evidence.import"
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
-            "input.sequence", "input.start", "input.observe", "input.cancel", "play.enter", "play.exit", "verify.run", "edit.apply", "edit.rollback"
+            "input.sequence", "input.start", "input.observe", "input.cancel", "play.enter", "play.exit", "verify.run", "edit.apply", "edit.rollback",
+            "visual.capture.start", "visual.capture.cancel"
+        };
+        private static readonly HashSet<string> VisualCaptureActions = new HashSet<string>(StringComparer.Ordinal) {
+            "visual.capture.start", "visual.capture.cancel"
         };
         private static readonly HashSet<string> InputActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.observe", "input.cancel"
@@ -96,15 +110,19 @@ namespace TutorStudy
         };
         private static double next;
         private static string activeInputId, activeInputAction;
+        private static string activeVisualId, activeVisualAction, activeVisualClientId = "";
         private static string currentProcessingId;
         public static string CurrentProcessingId => currentProcessingId ?? "";
         private static string activeInputClientId = "";
         private const string HashPrefix = "TutorStudy.RequestHash.";
+        private const int VisualItemsCap = 64;
+        public const int MaxResponseFileChars = 4000000;
 
         static LocalBridge()
         {
             VirtualInput.Finished += OnInputFinished;
             PhysicalInput.Finished += OnInputFinished;
+            VisualCapture.Finished += OnVisualCaptureFinished;
             EditorApplication.update -= Poll;
             EditorApplication.update += Poll;
             SyncSubscription();
@@ -112,6 +130,7 @@ namespace TutorStudy
         public static bool ReadsEnabled => SessionState.GetBool(Key, false);
         public static bool ActionsEnabled => SessionState.GetBool(ActionKey, false);
         public static string ActiveInputIdValue => activeInputId ?? "";
+        public static string ActiveVisualIdValue => activeVisualId ?? "";
         public static string Version
         {
             get
@@ -141,7 +160,9 @@ namespace TutorStudy
                 "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "code.index", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
-                "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
+                "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
+                "visual.capture.status", "visual.capture.start", "visual.capture.cancel", "visual.capture.list",
+                "visual.capture.replay", "visual.capture.frame", "visual.capture.compare"
             };
             if(VirtualInput.Available)
             {
@@ -180,10 +201,14 @@ namespace TutorStudy
         {
             bool enable = !ActionsEnabled;
             SessionState.SetBool(ActionKey, enable);
-            if(!enable && (VirtualInput.Busy || PhysicalInput.Busy))
+            if(!enable)
             {
-                VirtualInput.Cancel();
-                PhysicalInput.Cancel();
+                if(VirtualInput.Busy || PhysicalInput.Busy)
+                {
+                    VirtualInput.Cancel();
+                    PhysicalInput.Cancel();
+                }
+                if(VisualCapture.Busy) VisualCapture.Cancel();
             }
             SyncSubscription();
         }
@@ -363,6 +388,34 @@ namespace TutorStudy
                     r.items = r.visual.items;
                     r.detail = "Visual evidence " + r.visual.schema + ": " + r.visual.sampleCount + "/" + r.visual.totalFrames + " samples; verdict=" + r.visual.verdict;
                     break;
+                case "visual.capture.status":
+                    r.visualCapture = VisualCapture.CurrentReport;
+                    r.items = r.visualCapture != null && r.visualCapture.items != null ? r.visualCapture.items : Array.Empty<string>();
+                    r.detail = VisualCapture.Status;
+                    break;
+                case "visual.capture.list":
+                    r.visualSessions = VisualCapture.ListSessions();
+                    var visualListItems = new List<string>();
+                    foreach(var s in r.visualSessions)
+                        if(s != null) visualListItems.Add("visual.session=" + s.sessionId + ";label=" + s.label + ";frames=" + s.frameCount + ";width=" + s.width + ";height=" + s.height + ";bytes=" + s.totalBytes);
+                    r.items = visualListItems.Take(VisualItemsCap).ToArray();
+                    r.detail = "Visual capture sessions: " + r.visualSessions.Length;
+                    break;
+                case "visual.capture.replay":
+                    r.visualReplay = VisualCapture.Replay(q.visualSessionId);
+                    r.items = r.visualReplay != null && r.visualReplay.items != null ? r.visualReplay.items : Array.Empty<string>();
+                    r.detail = "Visual capture replay " + (r.visualReplay != null ? r.visualReplay.status + ": " + r.visualReplay.sessionId + "; frames=" + r.visualReplay.frameCount : "unavailable");
+                    break;
+                case "visual.capture.frame":
+                    r.visualFrame = VisualCapture.GetFrame(q.visualSessionId, q.visualFrameIndex);
+                    r.items = r.visualFrame != null && r.visualFrame.items != null ? r.visualFrame.items : Array.Empty<string>();
+                    r.detail = "Visual capture frame " + (r.visualFrame != null ? r.visualFrame.sessionId + "#" + r.visualFrame.frameIndex + "; bytes=" + r.visualFrame.bytes : "unavailable");
+                    break;
+                case "visual.capture.compare":
+                    r.visualCompare = VisualCapture.Compare(q.visualBeforeSessionId, q.visualBeforeFrameIndex, q.visualAfterSessionId, q.visualAfterFrameIndex, q.visualTolerance);
+                    r.items = r.visualCompare != null && r.visualCompare.items != null ? r.visualCompare.items : Array.Empty<string>();
+                    r.detail = "Visual capture compare " + (r.visualCompare != null ? r.visualCompare.classification + "; before=" + r.visualCompare.beforeSessionId + "; after=" + r.visualCompare.afterSessionId : "unavailable");
+                    break;
                 case "adapters.query":
                     r.adapters = TutorAdapterHub.Query(q.adapter, q.category, q.offset, q.limit, string.IsNullOrWhiteSpace(q.detail) ? "summary" : q.detail);
                     r.items = r.adapters.items;
@@ -484,7 +537,7 @@ namespace TutorStudy
                 protocolVersion = ProtocolVersion,
                 requestHash = q?.id != null ? RememberedHash(q.id) : "",
                 playing = EditorApplication.isPlaying, dirty = TutorAutomation.AnySceneDirty(),
-                busy = VirtualInput.Busy || PhysicalInput.Busy, supported = VirtualInput.Available,
+                busy = VirtualInput.Busy || PhysicalInput.Busy || VisualCapture.Busy, supported = VirtualInput.Available,
                 readsEnabled = ReadsEnabled, actionsEnabled = ActionsEnabled,
                 trusted = TutorAutomation.IsTrustedRequest(q),
                 trustedClientHash = TrustedClientHash(q),
@@ -571,7 +624,7 @@ namespace TutorStudy
                 try
                 {
                     string name = Path.GetFileName(path);
-                    string text = File.ReadAllText(path);
+                    if(!TryReadBoundedText(path, 131072, out string text)) continue;
                     Request request = null;
                     try { request = JsonUtility.FromJson<Request>(text); } catch { }
                     if(request != null && !string.IsNullOrEmpty(request.id) && Guid.TryParseExact(request.id, "N", out _))
@@ -603,6 +656,20 @@ namespace TutorStudy
                 try { if(File.GetLastWriteTimeUtc(path) < cutoff) File.Delete(path); } catch { }
             }
         }
+        private static bool TryReadBoundedText(string path, int maxChars, out string text)
+        {
+            text = null;
+            try
+            {
+                var info = new FileInfo(path);
+                if(!info.Exists || info.Length > maxChars) return false;
+                string value = File.ReadAllText(path);
+                if(value.Length > maxChars) return false;
+                text = value;
+                return true;
+            }
+            catch { return false; }
+        }
         private static void StopDependentOnAuthFailure(string authenticatedClientId)
         {
             // Only a caller that actually authenticated as this client may cancel
@@ -611,9 +678,11 @@ namespace TutorStudy
             if(string.IsNullOrEmpty(authenticatedClientId)) return;
             bool matchesInput = activeInputClientId.Length > 0 && string.Equals(activeInputClientId, authenticatedClientId, StringComparison.Ordinal);
             bool matchesAutomation = TutorAutomation.ActiveAutomationClientId.Length > 0 && string.Equals(TutorAutomation.ActiveAutomationClientId, authenticatedClientId, StringComparison.Ordinal);
-            if(!matchesInput && !matchesAutomation) return;
+            bool matchesVisual = activeVisualClientId.Length > 0 && string.Equals(activeVisualClientId, authenticatedClientId, StringComparison.Ordinal);
+            if(!matchesInput && !matchesAutomation && !matchesVisual) return;
             if(matchesInput && VirtualInput.Busy) VirtualInput.Cancel();
             if(matchesInput && PhysicalInput.Busy) PhysicalInput.Cancel();
+            if(matchesVisual && VisualCapture.Busy) VisualCapture.Cancel();
             if(matchesAutomation) TutorAutomation.CancelActive("Authorization failed for this client; dependent operation cancelled.", authenticatedClientId);
         }
         private static void WriteDenied(Request request, string message, string errorCode)
@@ -639,6 +708,8 @@ namespace TutorStudy
                 if(VirtualInput.Busy) VirtualInput.Cancel();
                 if(PhysicalInput.Busy) PhysicalInput.Cancel();
             }
+            bool cancelVisual = all || (activeVisualClientId.Length > 0 && string.Equals(activeVisualClientId, clientId, StringComparison.Ordinal));
+            if(cancelVisual && VisualCapture.Busy) VisualCapture.Cancel();
             if(TutorAutomation.AutomationActive && (all || string.Equals(TutorAutomation.ActiveAutomationClientId, clientId, StringComparison.Ordinal)))
                 TutorAutomation.CancelActive(detail, clientId);
         }
@@ -647,6 +718,7 @@ namespace TutorStudy
             if(EditorApplication.timeSinceStartup < next || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
             next = EditorApplication.timeSinceStartup + .4;
             if(!ReadsEnabled && !ActionsEnabled && !TutorAutomation.TrustConfigured) return;
+            if(VisualCapture.Busy && activeVisualClientId.Length > 0 && TutorCollaboration.Connected) VisualCapture.Cancel();
             string processing = null;
             DateTime started = DateTime.UtcNow;
             bool handled = false;
@@ -715,7 +787,8 @@ namespace TutorStudy
                     if(!trusted)
                     {
                         bool inputStatus = request.action == "input.status";
-                        bool allowed = inputStatus ? (ReadsEnabled || ActionsEnabled) : ReadsEnabled;
+                        bool visualStatus = request.action == "visual.capture.status";
+                        bool allowed = (inputStatus || visualStatus) ? (ReadsEnabled || ActionsEnabled) : ReadsEnabled;
                         if(!allowed)
                         {
                             WriteDenied(request, "Local checks this session is disabled.", "UNAUTHORIZED");
@@ -731,9 +804,16 @@ namespace TutorStudy
                         WriteDenied(request, "Explicit approval is required for this action.", "APPROVAL_REQUIRED");
                         return;
                     }
+                    if(request.action == "visual.capture.start" && !request.approved)
+                    {
+                        StopDependentOnAuthFailure(authenticatedClientId);
+                        WriteDenied(request, "Explicit approval required for Game view capture.", "APPROVAL_REQUIRED");
+                        return;
+                    }
                     if(gated)
                     {
-                        string capability = request.action == "edit.apply" || request.action == "edit.rollback" ? "edit" :
+                        string capability = VisualCaptureActions.Contains(request.action) ? "visual" :
+                            request.action == "edit.apply" || request.action == "edit.rollback" ? "edit" :
                             InputActions.Contains(request.action) ? "input" : "playmode";
                         if(!TutorAutomation.HasScope(authenticatedClientId, capability))
                         {
@@ -751,10 +831,11 @@ namespace TutorStudy
                         return;
                     }
                     bool needsApproval = routine || request.action == "input.sequence" || request.action == "input.start" ||
-                        request.action == "input.observe" || PlayActions.Contains(request.action);
+                        request.action == "input.observe" || request.action == "visual.capture.start" || PlayActions.Contains(request.action);
                     if(needsApproval && !request.approved)
                     {
-                        string message = InputActions.Contains(request.action) ?
+                        string message = request.action == "visual.capture.start" ? "Explicit approval required for Game view capture." :
+                            InputActions.Contains(request.action) ?
                             "Explicit approval required for virtual input." : "Explicit approval is required for this action.";
                         StopDependentOnAuthFailure(authenticatedClientId);
                         WriteDenied(request, message, "APPROVAL_REQUIRED");
@@ -771,8 +852,9 @@ namespace TutorStudy
                 if(File.Exists(outputPath))
                 {
                     Response existing = null;
-                    try { existing = JsonUtility.FromJson<Response>(File.ReadAllText(outputPath)); } catch { }
-                    if(existing != null && !string.IsNullOrEmpty(existing.requestHash) && existing.requestHash != requestHash)
+                    if(TryReadBoundedText(outputPath, MaxResponseFileChars, out string existingText))
+                        try { existing = JsonUtility.FromJson<Response>(existingText); } catch { }
+                    if(existing == null || (!string.IsNullOrEmpty(existing.requestHash) && existing.requestHash != requestHash))
                     {
                         var conflict = Error(request, new InvalidOperationException("Request id was already used with different content. Use a fresh id."), "ID_CONFLICT", false);
                         conflict.requestHash = requestHash;
@@ -944,6 +1026,35 @@ namespace TutorStudy
                             throw new InvalidOperationException("Input operation is busy and is not a cancellable sequence.");
                         WriteResponse(q.id, State(q, "OK", wasBusy ? "Cancelled" : "Idle"), false);
                         break;
+                    case "visual.capture.start":
+                        if(!q.approved)
+                            throw new InvalidOperationException("Explicit approval required for Game view capture.");
+                        if(VirtualInput.Busy || PhysicalInput.Busy || VisualCapture.Busy)
+                            throw new InvalidOperationException("Visual capture session busy");
+                        var visualRequest = VisualCapture.Validate(new VisualCaptureRequest {
+                            label = q.visualLabel,
+                            frameCount = q.visualFrameCount,
+                            intervalSeconds = q.visualIntervalSeconds,
+                            maxDimension = q.visualMaxDimension
+                        });
+                        VisualCapture.Start(visualRequest, true);
+                        activeVisualId = q.id;
+                        activeVisualAction = q.action;
+                        activeVisualClientId = TutorAutomation.AuthenticatedClientId(q) ?? "";
+                        var visualStartResponse = State(q, "RUNNING", VisualCapture.Status);
+                        visualStartResponse.visualCapture = VisualCapture.CurrentReport;
+                        visualStartResponse.cleanup = VisualCapture.Cleanup;
+                        WriteResponse(q.id, visualStartResponse, false);
+                        break;
+                    case "visual.capture.cancel":
+                        bool visualWasBusy = VisualCapture.Busy;
+                        VisualCapture.Cancel();
+                        if(visualWasBusy && VisualCapture.Busy)
+                            throw new InvalidOperationException("Visual capture session is busy and could not be cancelled.");
+                        var visualCancelResponse = State(q, "OK", visualWasBusy ? "Cancelled" : "Idle");
+                        visualCancelResponse.cleanup = VisualCapture.Cleanup;
+                        WriteResponse(q.id, visualCancelResponse, false);
+                        break;
                     case "task.begin":
                         if(!TutorAutomation.IsTrustedRequest(q))
                             throw new InvalidOperationException("Trusted local assistant credentials are required for task.begin.");
@@ -1061,6 +1172,25 @@ namespace TutorStudy
             }
             catch(Exception e) {Debug.LogWarning("Tutor local input result failed: " + e.GetType().Name);}
         }
+        private static void OnVisualCaptureFinished(string status, string detail, VisualCaptureReport report)
+        {
+            if(string.IsNullOrEmpty(activeVisualId)) return;
+            var id = activeVisualId;
+            activeVisualId = null;
+            string finishedAction = string.IsNullOrWhiteSpace(activeVisualAction) ? "visual.capture.start" : activeVisualAction;
+            activeVisualAction = null;
+            activeVisualClientId = "";
+            try
+            {
+                var r = State(new Request {id = id}, status, detail);
+                r.visualCapture = report ?? VisualCapture.LastReport;
+                r.cleanup = VisualCapture.Cleanup;
+                r.items = r.visualCapture != null && r.visualCapture.items != null ? r.visualCapture.items : Array.Empty<string>();
+                r.evidence = TutorEvidence.Build(finishedAction, r);
+                WriteResponse(id, r, true);
+            }
+            catch(Exception e) {Debug.LogWarning("Tutor local visual capture result failed: " + e.GetType().Name);}
+        }
         public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null, bool trusted = false)
         {
             var started = DateTime.UtcNow;
@@ -1083,20 +1213,44 @@ namespace TutorStudy
             if(File.Exists(output) && !overwrite) return;
             WriteResponseFile(output, response);
         }
+        [Serializable]
+        private class BoundedErrorResponse
+        {
+            public string id,status,detail,errorCode,unity,tutorVersion,projectPath,protocolVersion,requestHash;
+            public bool retryable,readsEnabled,actionsEnabled;
+        }
         private static void WriteResponseFile(string output, Response response)
         {
             Directory.CreateDirectory(Root);
             string temp = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".reply");
             try
             {
+                string json = JsonUtility.ToJson(response);
+                if(response.sourceIndex != null && json.EndsWith("}"))
+                    json = json.Substring(0, json.Length - 1) + ",\"sourceIndex\":" + JsonUtility.ToJson(response.sourceIndex) + "}";
+                if(response.physical != null && json.EndsWith("}"))
+                    json = json.Substring(0, json.Length - 1) + ",\"physical\":" + JsonUtility.ToJson(response.physical) + "}";
+                if(json.Length > MaxResponseFileChars)
+                {
+                    var bounded = new BoundedErrorResponse {
+                        id = response.id,
+                        status = "ERROR",
+                        detail = "Response exceeded the bounded local response-file size. Request a narrower scope.",
+                        errorCode = "RESPONSE_TOO_LARGE",
+                        unity = response.unity,
+                        tutorVersion = response.tutorVersion,
+                        projectPath = response.projectPath,
+                        protocolVersion = response.protocolVersion,
+                        requestHash = response.requestHash,
+                        retryable = false,
+                        readsEnabled = response.readsEnabled,
+                        actionsEnabled = response.actionsEnabled
+                    };
+                    json = JsonUtility.ToJson(bounded);
+                }
                 using(var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
                 using(var writer = new StreamWriter(stream))
                 {
-                    string json = JsonUtility.ToJson(response);
-                    if(response.sourceIndex != null && json.EndsWith("}"))
-                        json = json.Substring(0, json.Length - 1) + ",\"sourceIndex\":" + JsonUtility.ToJson(response.sourceIndex) + "}";
-                    if(response.physical != null && json.EndsWith("}"))
-                        json = json.Substring(0, json.Length - 1) + ",\"physical\":" + JsonUtility.ToJson(response.physical) + "}";
                     writer.Write(json);
                 }
                 if(File.Exists(output))

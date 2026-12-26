@@ -49,6 +49,9 @@ namespace TutorStudy
         [MenuItem("Tools/Unity Tutor/Advanced Tools/Spaced Review")]
         private static void Open() => ShowView(false);
         [SerializeField] private bool lessons;
+        [NonSerialized] private TutorAccessibilitySession accessibility;
+        private TutorAccessibilitySession Accessibility => accessibility ??= new TutorAccessibilitySession();
+        private void OnEnable() { accessibility = new TutorAccessibilitySession(); }
         [MenuItem(TutorHub.OpenMenu, false, -100)]
         private static void Guided() => ShowView(true);
         public static string[] StateItems()
@@ -108,20 +111,43 @@ namespace TutorStudy
         private void OnInspectorUpdate() => Repaint();
         private void OnGUI()
         {
-            using(new EditorGUILayout.HorizontalScope())
+            var session = Accessibility;
+            TutorAccessibilityUI.Begin(session, position.width);
+            try
             {
-                if(GUILayout.Button("AI Connection")) TutorConnectionWindow.Open();
-                if(GUILayout.Button("Guided Setup")) TutorOnboardingWindow.Open();
-                if(GUILayout.Button("Settings")) TutorSettingsWindow.Open();
-                if(GUILayout.Button("Refresh")) Repaint();
+                if(session.ConsumeCancel() && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation();
+                TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton>
+                {
+                    new TutorAccessibilityButton {Id = "study.nav.connection", Label = "AI Connection", Toolbar = true, OnClick = () => TutorConnectionWindow.Open()},
+                    new TutorAccessibilityButton {Id = "study.nav.setup", Label = "Guided Setup", Toolbar = true, OnClick = () => TutorOnboardingWindow.Open()},
+                    new TutorAccessibilityButton {Id = "study.nav.settings", Label = "Settings", Toolbar = true, OnClick = () => TutorSettingsWindow.Open()},
+                    new TutorAccessibilityButton {Id = "study.nav.refresh", Label = "Refresh", Toolbar = true, OnClick = Repaint}
+                });
+                TutorLearningPanel.DrawPreferences();
+                TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton>
+                {
+                    new TutorAccessibilityButton
+                    {
+                        Id = "study.tab.lessons", Label = "Guided Lessons" + (lessons ? " (selected)" : ""), Selected = lessons, Toolbar = true,
+                        OnClick = () => { if(!lessons && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation(); lessons = true; }
+                    },
+                    new TutorAccessibilityButton
+                    {
+                        Id = "study.tab.review", Label = "Spaced Review" + (!lessons ? " (selected)" : ""), Selected = !lessons, Toolbar = true,
+                        OnClick = () => { if(lessons && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation(); lessons = false; }
+                    }
+                });
+                var learningView=TutorLearningPanel.Capture();
+                TutorLearningPanel.DrawSummary(learningView,lessons);
+                if(TutorHub.ShowEvidenceSummary && !TutorLearningPanel.CompactMode)
+                    TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Info,
+                        "Primary learning view: objectives, live expected/actual validation, progress, evidence boundaries and spaced review together. Hidden hints and trust secrets are never shown here."));
+                if(lessons) Lessons.Draw(); else Review.Draw();
             }
-            TutorLearningPanel.DrawPreferences();
-            lessons=GUILayout.Toolbar(lessons?0:1,new[]{"Guided Lessons","Spaced Review"})==0;
-            var learningView=TutorLearningPanel.Capture();
-            TutorLearningPanel.DrawSummary(learningView,lessons);
-            if(TutorHub.ShowEvidenceSummary && !TutorLearningPanel.CompactMode)
-                EditorGUILayout.HelpBox("Primary learning view: objectives, live expected/actual validation, progress, evidence boundaries and spaced review together. Hidden hints and trust secrets are never shown here.", MessageType.None);
-            if(lessons) Lessons.Draw(); else Review.Draw();
+            finally
+            {
+                TutorAccessibilityUI.End(session);
+            }
         }
 
         public static Review.Card[] Starter() => new[]{

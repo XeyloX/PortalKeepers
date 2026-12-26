@@ -11,7 +11,8 @@ namespace TutorStudy
     {
         public const string BlockedCode = "COLLABORATION_BLOCKED";
         public static readonly string[] BlockedActions = {
-            "play.enter", "play.exit", "verify.run", "input.sequence", "input.start", "input.observe", "edit.apply", "edit.rollback"
+            "play.enter", "play.exit", "verify.run", "input.sequence", "input.start", "input.observe", "edit.apply", "edit.rollback",
+            "visual.capture.start"
         };
         public static readonly string[] SafeOperations = {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
@@ -20,7 +21,8 @@ namespace TutorStudy
             "inspect.settings", "inspect.performance", "inspect.editor", "inspect.assets",
             "inspect.subsystems", "inspect.collaboration", "task.begin", "task.end",
             "window.open", "window.focus", "lesson.select", "lesson.reload",
-            "lesson.temporary", "lesson.clearTemporary", "input.cancel"
+            "lesson.temporary", "lesson.clearTemporary", "input.cancel",
+            "visual.capture.status", "visual.capture.list", "visual.capture.replay", "visual.capture.frame", "visual.capture.compare", "visual.capture.cancel"
         };
 
         [Serializable] public class BlockedException : InvalidOperationException
@@ -68,7 +70,7 @@ namespace TutorStudy
 
         public static string Guideline =>
             "Collaboration mode permits read-only inspection, runtime diagnostics and local task/window/lesson management; " +
-            "autonomous Play entry/exit, verification and virtual input remain blocked while connected.";
+            "autonomous Play entry/exit, verification, virtual input and starting visual capture remain blocked while connected; cancelling and reading local visual capture sessions remain safe.";
 
         public static string PolicySummary() =>
             "mode=" + Mode + ";playOwner=" + PlayOwner + ";connected=" + (Connected ? "true" : "false") +

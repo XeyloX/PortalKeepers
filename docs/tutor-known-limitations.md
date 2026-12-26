@@ -38,7 +38,23 @@ and destructive-operation safeguards are not relaxed.
   approval boundaries instead.
 - Task scopes are bounded and expire; mutating or privileged requests still
   require explicit authorization. Collaboration mode intentionally blocks
-  unsafe Play/input/verification actions.
+  unsafe Play/input/visual-capture-start/verification actions while keeping
+  local reads and cancel safe.
+- Explicit visual capture is limited to a focused, unpaused Play Mode Game view
+  on Windows Editor and requires `approved=true`, a `visual` task scope for
+  trusted clients and enabled actions for untrusted clients. No automatic,
+  background, desktop, OS-window or clipboard capture exists. Captures are
+  bounded (1-8 frames, 0.1-5s interval, <=10s span, 128-1024px, 1.5MB/frame,
+  6MB/session, 12MB store, 4 sessions) and local under
+  `Library/TutorStudy/VisualCaptures`; replay/compare report stored pixel
+  evidence only and never replay input or prove gameplay correctness.
+- Accessibility improvements cover Tutor Study's own IMGUI lesson, review and
+  learning panels (keyboard focus rings/navigation, text scale, contrast
+  palettes, RTL/bidi isolation and wrapped narrow layouts). They do not replace
+  the host Unity Editor's accessibility support or provide screen-reader
+  narration. Visual capture live pixel/orientation and focus/cancel behavior
+  require a focused interactive Editor and are not verified in headless or
+  unfocused runners.
 - Independent new-user acceptance, multi-client interoperability acceptance and
   live external Scene Fusion acceptance are not complete; those items remain
   pending acceptance rather than silently verified.

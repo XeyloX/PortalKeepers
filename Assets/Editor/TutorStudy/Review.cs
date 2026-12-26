@@ -135,52 +135,64 @@ namespace TutorStudy
         }
         public static void Draw()
         {
-            if(!string.IsNullOrEmpty(ProgressStore.Notice)) EditorGUILayout.HelpBox(ProgressStore.Notice,MessageType.Info);
+            var session=TutorAccessibilityUI.Active;
+            if(session!=null) session.ConsumeCancel();
+            if(!string.IsNullOrEmpty(ProgressStore.Notice))
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,ProgressStore.Notice));
             if(cards==null && error==null) Reload();
-            if(GUILayout.Button("Reload review decks")) Reload();
-            if(error!=null){EditorGUILayout.HelpBox(error,MessageType.Warning);return;}
-            if(cards.Length==0){GUILayout.Label("Add JSON decks under TutorialPacks/Practice.");return;}
+            if(TutorAccessibilityUI.Button(session,"review.reload","Reload review decks",toolbar:true)) Reload();
+            if(error!=null){
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,error));
+                return;
+            }
+            if(cards.Length==0){
+                TutorAccessibilityUI.Label(session,"Add JSON decks under TutorialPacks/Practice.");
+                return;
+            }
             var now=DateTime.UtcNow;
             var c=Select(cards,history,now);
             scroll=EditorGUILayout.BeginScrollView(scroll);
             try {
-                GUILayout.Label("Concepts",EditorStyles.boldLabel);
+                TutorAccessibilityUI.Label(session,"Concepts",bold:true);
                 foreach(var group in cards.GroupBy(x=>x.concept)){
                     var records=group.Select(history.For).ToArray();
-                    GUILayout.Label($"{group.Key}   •   {records.Count(x=>x.streak>=2)}/{records.Length} recalled twice • {records.Sum(x=>x.demonstrations)} self-reported exercises",EditorStyles.wordWrappedMiniLabel);
+                    TutorAccessibilityUI.Label(session,$"{group.Key}   •   {records.Count(x=>x.streak>=2)}/{records.Length} recalled twice • {records.Sum(x=>x.demonstrations)} self-reported exercises",mini:true);
                 }
                 if(c==null){
                     long due=cards.Min(x=>history.For(x).due);
-                    GUILayout.Label("Next review "+new DateTime(due,DateTimeKind.Utc).ToLocalTime().ToString("g"));
+                    TutorAccessibilityUI.Label(session,"Next review "+new DateTime(due,DateTimeKind.Utc).ToLocalTime().ToString("g"));
                     return;
                 }
                 var r=history.For(c);
                 GUILayout.Space(10);
-                GUILayout.Label(c.concept,EditorStyles.boldLabel);
-                GUILayout.Label(c.prompt,EditorStyles.wordWrappedLabel);
+                TutorAccessibilityUI.Label(session,c.concept,bold:true);
+                TutorAccessibilityUI.Label(session,c.prompt);
                 GUILayout.Space(8);
-                var button=new GUIStyle(GUI.skin.button){wordWrap=true,alignment=TextAnchor.MiddleLeft};
                 if(!r.solved){
                     for(int i=0;i<c.options.Length;i++)
-                        if(GUILayout.Button(c.options[i],button)){
+                        if(TutorAccessibilityUI.Button(session,"review.option."+i,c.options[i],fullWidth:true)){
                             history.selected=c.id; Answer(c,r,i,now); Save();
                         }
-                    if(!r.solved && r.last>=0 && r.last<c.feedback.Length) EditorGUILayout.HelpBox(c.feedback[r.last],MessageType.Info);
-                    for(int i=0;i<r.hints;i++) EditorGUILayout.HelpBox(c.hints[i],MessageType.None);
-                    if(!r.solved && r.hints<2 && GUILayout.Button("Reveal hint "+(r.hints+1))){
+                    if(!r.solved && r.last>=0 && r.last<c.feedback.Length)
+                        TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(r.last==c.answer?AccessibilityTone.Success:AccessibilityTone.Warning,c.feedback[r.last]));
+                    for(int i=0;i<r.hints;i++)
+                        TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"Hint: "+c.hints[i]));
+                    if(!r.solved && r.hints<2 && TutorAccessibilityUI.Button(session,"review.reveal-hint","Reveal hint "+(r.hints+1))){
                         history.selected=c.id; r.hints++; Save();
                     }
                 }else{
-                    EditorGUILayout.HelpBox(c.explanation,MessageType.Info);
-                    GUILayout.Label("Try it",EditorStyles.boldLabel);
-                    GUILayout.Label(c.exercise,EditorStyles.wordWrappedLabel);
-                    if(r.streak==0) GUILayout.Label("Walk through one example with a hint, then repeat without it.",EditorStyles.wordWrappedMiniLabel);
-                    if(r.streak>=2) GUILayout.Label("Challenge: change one assumption and predict the outcome before testing.",EditorStyles.wordWrappedMiniLabel);
-                    if(r.markedReview<r.reviews && GUILayout.Button("I tested this exercise")){
+                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,c.explanation));
+                    TutorAccessibilityUI.Label(session,"Try it",bold:true);
+                    TutorAccessibilityUI.Label(session,c.exercise);
+                    if(r.streak==0) TutorAccessibilityUI.Label(session,"Walk through one example with a hint, then repeat without it.",mini:true);
+                    if(r.streak>=2) TutorAccessibilityUI.Label(session,"Challenge: change one assumption and predict the outcome before testing.",mini:true);
+                    if(r.markedReview<r.reviews && TutorAccessibilityUI.Button(session,"review.tested","I tested this exercise")){
                         r.markedReview=r.reviews; r.demonstrations++;
                         Save();
                     }
-                    if(GUILayout.Button("Continue")){Advance(history,r);Save();scroll=Vector2.zero;}
+                    if(TutorAccessibilityUI.Button(session,"review.continue","Continue")){
+                        Advance(history,r);Save();scroll=Vector2.zero;
+                    }
                 }
             } finally { EditorGUILayout.EndScrollView(); }
         }

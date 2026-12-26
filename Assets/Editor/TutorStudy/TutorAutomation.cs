@@ -300,7 +300,7 @@ namespace TutorStudy
             foreach(var raw in capabilities)
             {
                 string cap = (raw ?? "").Trim().ToLowerInvariant();
-                if(cap != "playmode" && cap != "input" && cap != "edit") throw new ArgumentException("Unsupported capability: " + raw);
+                if(cap != "playmode" && cap != "input" && cap != "edit" && cap != "visual") throw new ArgumentException("Unsupported capability: " + raw);
                 if(!requested.Contains(cap)) requested.Add(cap);
             }
             int ttl = ttlSeconds <= 0 ? 300 : ttlSeconds;
@@ -405,6 +405,7 @@ namespace TutorStudy
             catch { }
             if(driver != null && driver.active) list.Add("automation:" + driver.id);
             if(LocalBridge.ActiveInputIdValue.Length > 0) list.Add("input:" + LocalBridge.ActiveInputIdValue);
+            if(LocalBridge.ActiveVisualIdValue.Length > 0) list.Add("visual:" + LocalBridge.ActiveVisualIdValue);
             return list.ToArray();
         }
         public static string[] Diagnostics()
@@ -448,7 +449,7 @@ namespace TutorStudy
             var trustStatus = TutorTrust.GetStatus(TrustPath);
             if(trustStatus.migrationRequired) return "Legacy single-client trust requires explicit migration before credentials are accepted.";
             if(!trustStatus.configured) return "Enable Tools > Unity Tutor > Enable trusted local assistant once, or use session toggles.";
-            if(ScopeViews().Length == 0) return "Send task.begin with required capabilities before Play or input actions.";
+            if(ScopeViews().Length == 0) return "Send task.begin with required capabilities before Play, input or visual capture actions.";
             return "Ready";
         }
 

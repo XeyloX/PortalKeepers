@@ -6,6 +6,10 @@ exposed through the `visual.evidence` bridge action and the dedicated MCP
 sample ring into deterministic textual metrics, lightweight SVG graph markup
 and console/state correlation without generating screenshots or image files.
 
+Opt-in Game view frame evidence is a separate, explicitly approved component
+documented in `docs/tutor-visual-capture.md`; `visual.evidence` remains
+read-only text/SVG and never triggers image capture.
+
 ## Contents
 
 - Up to 64 uniformly sampled frames from FrameTrace (frame, time, ms, position,

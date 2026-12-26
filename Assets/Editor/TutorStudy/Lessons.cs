@@ -83,6 +83,10 @@ namespace TutorStudy
         private static Book book;
         private static string problem;
         private static Vector2 scroll;
+        private static readonly ConfirmationModel confirmation = new ConfirmationModel();
+        private static Pack pendingPack;
+        private static int pendingIndex=-1;
+        private static string confirmationNotice;
         public static Pack[] Starter() => new[]{
             new Pack{id="first-object",title="Build a checkpoint",steps=new[]{
                 new Step{text="In a practice scene, create a cube and name it Checkpoint.",kind="exists",target="Checkpoint",hint="Use GameObject > 3D Object > Cube and rename the object in the Hierarchy."},
@@ -371,63 +375,158 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(index<0 || index>=pack.steps.Length) throw new ArgumentException("Invalid step");
             return Evaluate(pack.steps[index]);
         }
+        public static bool ConfirmationPending => confirmation.Pending;
+        public static string ConfirmationNotice => confirmationNotice ?? "";
+        public static bool RequestReviewCheckpointConfirmation()
+        {
+            if(!TryCurrentStep(out var pack,out var progress)) return false;
+            return RequestReviewCheckpointConfirmation(pack,progress.index);
+        }
+        public static bool RequestReviewCheckpointConfirmation(Pack pack,int index)
+        {
+            if(pack==null || pack.steps==null || index<0 || index>=pack.steps.Length) return false;
+            var step=pack.steps[index];
+            if(step==null || step.kind!="reviewCheckpoint" || EditorApplication.isPlayingOrWillChangePlaymode) return false;
+            string key=pack.id+"|"+index;
+            if(!confirmation.Request(key,"Confirm that your tutor reviewed your work. This is a learner attestation, not automated verification.")) return false;
+            pendingPack=pack;
+            pendingIndex=index;
+            confirmationNotice=null;
+            return true;
+        }
+        public static bool CancelPendingConfirmation()
+        {
+            bool cancelled=confirmation.Cancel();
+            pendingPack=null;
+            pendingIndex=-1;
+            if(cancelled) confirmationNotice=confirmation.LastNotice;
+            return cancelled;
+        }
+        public static bool ConfirmPendingReview()
+        {
+            if(!confirmation.Pending || pendingPack==null || pendingIndex<0 || pendingIndex>=pendingPack.steps.Length) return false;
+            var step=pendingPack.steps[pendingIndex];
+            if(step==null || step.kind!="reviewCheckpoint" || EditorApplication.isPlayingOrWillChangePlaymode) return false;
+            var progress=book?.For(pendingPack);
+            if(progress==null || progress.index!=pendingIndex)
+            {
+                ClearPendingConfirmation();
+                return false;
+            }
+            string key=pendingPack.id+"|"+pendingIndex;
+            if(!confirmation.Confirm(key)) return false;
+            progress.index++;
+            progress.hint=false;
+            Save();
+            pendingPack=null;
+            pendingIndex=-1;
+            confirmationNotice=confirmation.LastNotice;
+            return true;
+        }
+        private static bool TryCurrentStep(out Pack pack,out Progress progress)
+        {
+            pack=null; progress=null;
+            try { Catalog(); } catch { return false; }
+            if(packs==null || packs.Length==0 || book==null) return false;
+            if(!string.IsNullOrEmpty(book.selected)) pack=packs.FirstOrDefault(p=>p.id==book.selected);
+            if(pack==null) pack=packs.FirstOrDefault(p=>book.For(p).index<p.steps.Length)??packs[0];
+            progress=book.For(pack);
+            return progress.index>=0 && progress.index<pack.steps.Length && pack.steps[progress.index]!=null;
+        }
+        private static void ClearPendingConfirmation()
+        {
+            if(confirmation.Pending) confirmation.Invalidate();
+            pendingPack=null;
+            pendingIndex=-1;
+            confirmationNotice=null;
+        }
         public static void Draw()
         {
-            if(!string.IsNullOrEmpty(ProgressStore.Notice)) EditorGUILayout.HelpBox(ProgressStore.Notice,MessageType.Info);
+            var session=TutorAccessibilityUI.Active;
+            if(session!=null && session.ConsumeCancel() && confirmation.Pending) CancelPendingConfirmation();
+            if(!string.IsNullOrEmpty(ProgressStore.Notice))
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,ProgressStore.Notice));
+            if(!string.IsNullOrEmpty(confirmationNotice))
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmationNotice));
             if(packs==null && problem==null) Reload();
-            if(GUILayout.Button("Reload lessons")) Reload();
-            if(problem!=null){EditorGUILayout.HelpBox(problem,MessageType.Warning);return;}
+            if(TutorAccessibilityUI.Button(session,"lessons.reload","Reload lessons",toolbar:true)){Reload();ClearPendingConfirmation();}
+            if(problem!=null){
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,problem));
+                return;
+            }
             scroll=EditorGUILayout.BeginScrollView(scroll);
             try{
                 int current=Math.Max(0,Array.FindIndex(packs,p=>p.id==book.selected));
-                int selected=EditorGUILayout.Popup(current,packs.Select(x=>x.title).ToArray());
-                if(selected!=current){book.selected=packs[selected].id;Save();}
+                int selected=current;
+                TutorAccessibilityUI.Label(session,$"Lesson {current+1} of {packs.Length}: {packs[current].title}",bold:true);
+                TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                    new TutorAccessibilityButton{Id="lessons.pack.previous",Label="Previous lesson",Toolbar=true,Enabled=current>0,OnClick=()=>{
+                        if(current>0){selected=current-1;book.selected=packs[selected].id;Save();ClearPendingConfirmation();}
+                    }},
+                    new TutorAccessibilityButton{Id="lessons.pack.next",Label="Next lesson",Toolbar=true,Enabled=current<packs.Length-1,OnClick=()=>{
+                        if(current<packs.Length-1){selected=current+1;book.selected=packs[selected].id;Save();ClearPendingConfirmation();}
+                    }}
+                });
                 var pack=packs[selected];
                 var pre=packs.FirstOrDefault(p=>p.id==pack.requires);
                 if(pre!=null && book.For(pre).index<pre.steps.Length){
-                    EditorGUILayout.HelpBox("Complete "+pre.title+" first.",MessageType.Info);return;
+                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"Complete "+pre.title+" first."));
+                    return;
                 }
                 var progress=book.For(pack);
                 progress.index=Mathf.Clamp(progress.index,0,pack.steps.Length);
                 if(progress.index==pack.steps.Length){
-                    GUILayout.Label(pack.steps.Any(s=>s.kind=="reviewCheckpoint")?"All steps completed (includes learner-confirmed reviews)":"All steps verified",EditorStyles.boldLabel);
-                    if(GUILayout.Button("Practice again")){progress.index=0;progress.hint=false;Save();}
+                    TutorAccessibilityUI.Label(session,pack.steps.Any(s=>s.kind=="reviewCheckpoint")?"All steps completed (includes learner-confirmed reviews)":"All steps verified",bold:true);
+                    if(TutorAccessibilityUI.Button(session,"lessons.practice-again","Practice again")){
+                        progress.index=0;progress.hint=false;Save();ClearPendingConfirmation();
+                    }
                     return;
                 }
                 var step=pack.steps[progress.index];
-                GUILayout.Label($"Step {progress.index+1} of {pack.steps.Length}",EditorStyles.boldLabel);
+                TutorAccessibilityUI.Label(session,$"Step {progress.index+1} of {pack.steps.Length}",bold:true);
                 GUILayout.Space(8);
-                GUILayout.Label(step.text,EditorStyles.wordWrappedLabel);
+                TutorAccessibilityUI.Label(session,step.text);
                 GUILayout.Space(8);
                 var result=Evaluate(step);
-                EditorGUILayout.HelpBox(result.detail,result.passed?MessageType.Info:MessageType.None);
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.detail));
                 var expectedActual=TutorLearningPanel.Describe(step,result);
-                GUILayout.Label(expectedActual[0],EditorStyles.wordWrappedLabel);
-                GUILayout.Label(expectedActual[1],EditorStyles.wordWrappedLabel);
+                TutorAccessibilityUI.Label(session,expectedActual[0]);
+                TutorAccessibilityUI.Label(session,expectedActual[1]);
                 TryAutoHighlight(pack,progress.index);
                 if(!string.IsNullOrEmpty(step.hint)){
-                    if(progress.hint) GUILayout.Label(step.hint,EditorStyles.wordWrappedLabel);
-                    else if(GUILayout.Button("Hint")){progress.hint=true;Save();}
+                    if(progress.hint) TutorAccessibilityUI.Label(session,"Hint: "+step.hint);
+                    else if(TutorAccessibilityUI.Button(session,"lessons.hint","Hint")){progress.hint=true;Save();}
                 }
                 if(new[]{"asset","folder","scriptAsset","inputAction","inputBinding","inputComposite"}.Contains(step.kind)){
-                    if(GUILayout.Button("Highlight asset")){
+                    if(TutorAccessibilityUI.Button(session,"lessons.highlight-asset","Highlight asset")){
                         var asset=AssetDatabase.LoadMainAssetAtPath(step.target);
                         if(asset) EditorGUIUtility.PingObject(asset);
                     }
                 }
-                else if(!new[]{"saved","package","inputSystem","sceneOpen","reviewCheckpoint"}.Contains(step.kind) && GUILayout.Button("Highlight object")){
+                else if(!new[]{"saved","package","inputSystem","sceneOpen","reviewCheckpoint"}.Contains(step.kind) && TutorAccessibilityUI.Button(session,"lessons.highlight-object","Highlight object")){
                     var objects=Matches(step.target);
                     if(objects.Length==1) EditorGUIUtility.PingObject(objects[0]);
                 }
-                using(new EditorGUILayout.HorizontalScope()){
-                    using(new EditorGUI.DisabledScope(progress.index==0))
-                        if(GUILayout.Button("Back")){progress.index--;progress.hint=false;Save();}
-                    using(new EditorGUI.DisabledScope(!result.passed || EditorApplication.isPlayingOrWillChangePlaymode))
-                        if(GUILayout.Button(progress.index==pack.steps.Length-1?"Finish":"Next")){progress.index++;progress.hint=false;Save();}
-                }
-                if(step.kind=="reviewCheckpoint" && !EditorApplication.isPlayingOrWillChangePlaymode && GUILayout.Button("Confirm external review completed")){
-                    if(EditorUtility.DisplayDialog("External review","Confirm that your tutor reviewed your work. This is a learner attestation, not automated verification.","Confirm","Cancel")){
-                        progress.index++;progress.hint=false;Save();
+                TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                    new TutorAccessibilityButton{Id="lessons.back",Label="Back",Enabled=progress.index>0,OnClick=()=>{
+                        if(progress.index>0){progress.index--;progress.hint=false;Save();ClearPendingConfirmation();}
+                    }},
+                    new TutorAccessibilityButton{Id="lessons.next",Label=progress.index==pack.steps.Length-1?"Finish":"Next",Enabled=result.passed && !EditorApplication.isPlayingOrWillChangePlaymode,OnClick=()=>{
+                        if(result.passed && !EditorApplication.isPlayingOrWillChangePlaymode){progress.index++;progress.hint=false;Save();ClearPendingConfirmation();}
+                    }}
+                });
+                if(step.kind=="reviewCheckpoint" && !EditorApplication.isPlayingOrWillChangePlaymode){
+                    string key=pack.id+"|"+progress.index;
+                    if(confirmation.Pending && pendingPack!=null && pendingPack.id==pack.id && pendingIndex==progress.index && confirmation.Key==key){
+                        TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Warning,
+                            "Confirm external review: This is a learner attestation, not automated verification. Confirm or cancel. Escape cancels."));
+                        TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                            new TutorAccessibilityButton{Id="lessons.confirm-review",Label="Confirm review",OnClick=()=>ConfirmPendingReview()},
+                            new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",Toolbar=true,OnClick=()=>CancelPendingConfirmation()}
+                        });
+                    }
+                    else if(TutorAccessibilityUI.Button(session,"lessons.request-review","Confirm external review completed")){
+                        RequestReviewCheckpointConfirmation(pack,progress.index);
                     }
                 }
             }finally{EditorGUILayout.EndScrollView();}

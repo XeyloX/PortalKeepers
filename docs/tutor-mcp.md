@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.35.0)
+# Tutor Study MCP (v1.36.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -29,7 +29,7 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (38). Read-only:
+- Tools (39). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
   `tutor_code_analysis`, `tutor_source_index`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
@@ -43,7 +43,11 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
   `tutor_client_setup` (apply/rollback additionally requires
-  `--allow-config-write`).
+  `--allow-config-write`), and `tutor_visual_capture` (status/list/replay/frame/compare
+  are read-only; start requires explicit `approved=true`, focused unpaused Play Mode
+  and trusted capability `visual`; cancel is always safe without approval).
+  The frame result returns a verified bounded MCP image content block plus compact
+  metadata and never base64 in text/errors/logs.
 - `tutor_editor_plan` dry-runs controlled fixture edits or reads history;
   `tutor_editor_action` applies/rolls back only with approved=true and a local
   trusted task scope of capability `edit`.
@@ -51,9 +55,9 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 30 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 31 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
-  gameplay-verification, input-verification, unity-adapters, visual-evidence, collab-learning,
+  gameplay-verification, input-verification, unity-adapters, visual-evidence, visual-capture, collab-learning,
   lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
   evidence, collaboration, troubleshooting, environment, fallback, client-config,
   handoff, bridge-protocol, security-recovery, distribution-maintenance, acceptance-matrix), summarized first and capped.
@@ -213,6 +217,13 @@ Client-side corrective protections in this checkpoint (see the scoped report for
   `hardwareIdentityVerified=false` and explicit limitations. Collaboration mode
   blocks it. See `docs/tutor-input-verification.md`.
 - Verification: 179/179 EditMode, 18/18 offline MCP, 57/57 live MCP and 19/19 standalone PlayMode (worker evidence). Physical hardware acceptance and live MCP-driven PlayMode remain pending; no public release.
+
+## v1.36.0 accessibility and approved visual capture
+
+- `tutor_visual_capture` maps status/start/cancel/list/replay/frame/compare to bounded `visual.capture.*` bridge actions and validates operation, label, frame count (1-8), interval (0.1-5s), total span (<=10s), maxDimension (128-1024), session IDs, frame indexes and tolerance (0-255) before bridge send. Start requires strict `approved=true` and never infers approval; trusted clients also need a `visual` task scope and unpaused focused Play Mode. No background, desktop, OS-window or clipboard capture exists; capture is blocked while Scene Fusion is connected, while cancel/read operations remain safe.
+- Frame responses are validated (PNG signature, SHA-256, byte bounds <=1,500,000, base64 <=2,000,000 chars) and returned as one MCP image content block plus compact metadata; base64 is omitted from all text summaries, compact responses, errors and logs. `tutor_task` accepts capability `visual`; `tutor://docs/visual-capture` documents bounds, approval, privacy, locality and limitations. `tutor_visual_evidence` remains read-only text/SVG.
+- Learning view summaries carry additive `textScale`; UI accessibility docs/resources describe 100/125/150/175% text scale, legacy Large text alias, contrast palettes, RTL/bidi isolation, keyboard focus and non-mutating cancellation.
+- Bridge response files are capped at 4,000,000 characters (`RESPONSE_TOO_LARGE`) and bridge/MCP response reads reject oversized/unreadable/symlinked files without reading payloads or logging base64.
 
 ## v1.35.0 context expectations, attempt continuity, compiler provenance and per-client trust
 

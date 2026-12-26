@@ -29,6 +29,33 @@ MCP tool and `learning.view` local bridge action.
   Study Settings; `Reset UI layout` clears them. Study window toolbar exposes
   the same toggles.
 
+## Accessibility and keyboard use
+
+- The Study window uses a per-window focus model for visible keyboard focus.
+  Tab and Shift+Tab move forward/back (wrapping, skipping disabled controls);
+  arrow keys move, Home/End jump to the first/last control, Enter/Space
+  activates the focused control, and Escape cancels a pending review
+  confirmation. Focusable controls expose explicit On/Off or selected state
+  text so state is not communicated by color alone.
+- Text scaling cycles through 100%, 125%, 150% and 175% from the learning
+  toolbar and persists in `TutorStudy.UI.TextScale`. The older Large text
+  preference and Settings toggle remain compatible and map to 125%.
+- Light/dark palettes follow the Unity Editor skin and High contrast raises
+  text, status, border and focus-ring contrast. Status banners combine a
+  symbol and semantic label with message text.
+- RTL Hebrew content is right-aligned and isolates embedded LTR identifiers,
+  paths and backtick code spans with Unicode directional isolates. Pure
+  code/path lines remain LTR-aligned. Toolbar, preference, tab, lesson
+  navigation and action buttons wrap or stack for narrow docked widths.
+- Review checkpoints use an inline Confirm/Cancel panel instead of a modal
+  dialog. Requesting confirmation does not change progress or hints;
+  cancelling or pressing Escape leaves progress and hints unchanged, and only
+  the explicit Confirm action advances the step. Lesson viewing and navigation
+  do not reveal hidden hints.
+- These behaviors have deterministic model coverage and offline checks;
+  visual rendering, font/bidi shaping and docked layout still require live
+  Unity Editor acceptance during integration.
+
 ## Safety and limitations
 
 The view is a presentation snapshot only: `readOnly=true` and

@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 const PACKAGE_VERSION='1.5.3';
 const EXPECTED_PROTOCOL='tutor-study-bridge-2';
 const STALE_HEARTBEAT_SECONDS=120;
+const MAX_RESPONSE_FILE_BYTES=4000000;
 
 function arg(name,fallback=undefined){
   const prefix='--'+name+'=';
@@ -30,6 +31,20 @@ function registryDir(){
   return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(),'.local','share'),'UnityTutor','editors');
 }
 function readJson(file){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return null;}}
+function readBoundedResponse(file){
+  try{
+    const stat=fs.lstatSync(file);
+    if(stat.isSymbolicLink() || !stat.isFile()) return {state:'unreadable',value:null};
+    if(stat.size>MAX_RESPONSE_FILE_BYTES) return {state:'too-large',value:null};
+    if(stat.size<=0) return {state:'empty',value:null};
+    const text=fs.readFileSync(file,'utf8');
+    if(text.length>MAX_RESPONSE_FILE_BYTES) return {state:'too-large',value:null};
+    try{return {state:'ok',value:JSON.parse(text)};}catch{return {state:'invalid',value:null};}
+  }catch(error){
+    if(error && error.code==='ENOENT') return {state:'missing',value:null};
+    return {state:'unreadable',value:null};
+  }
+}
 function projectManifest(project){return readJson(path.join(path.resolve(project),'Library','TutorStudy','bridge.json'));}
 function pidAlive(pid){
   const p=Number(pid); if(!Number.isInteger(p) || p<=0) return false;
@@ -192,9 +207,11 @@ function trustFor(projectPath,requestedClient){
 }
 function existingResponse(projectPath,id){
   const folder=path.join(projectPath,'Library','TutorStudy');
-  const conflict=readJson(path.join(folder,id+'.conflict.json'));
-  if(conflict) return conflict;
-  return readJson(path.join(folder,id+'.json'));
+  const conflict=readBoundedResponse(path.join(folder,id+'.conflict.json'));
+  if(conflict.state==='ok') return {state:'conflict',response:conflict.value};
+  if(conflict.state!=='missing') return {state:conflict.state,response:null};
+  const output=readBoundedResponse(path.join(folder,id+'.json'));
+  return output.state==='ok'?{state:'terminal',response:output.value}:{state:output.state,response:null};
 }
 function waitResponse(editor,id,timeoutMs){
   const deadline=Date.now()+timeoutMs;
@@ -202,12 +219,18 @@ function waitResponse(editor,id,timeoutMs){
   const conflict=output.replace(/\.json$/,'.conflict.json');
   let last=null;
   while(Date.now()<deadline){
-    const conflictData=readJson(conflict);
-    if(conflictData) return {state:'conflict',response:conflictData};
-    const response=readJson(output);
-    if(response){
-      last=response;
-      if(response.status!=='RUNNING') return {state:'terminal',response};
+    const conflictData=readBoundedResponse(conflict);
+    if(conflictData.state==='ok') return {state:'conflict',response:conflictData.value,id};
+    if(conflictData.state==='too-large' || conflictData.state==='invalid' || conflictData.state==='unreadable')
+      return {state:conflictData.state,response:null,id,error:'RESPONSE_FILE_UNREADABLE'};
+    const response=readBoundedResponse(output);
+    if(response.state==='too-large')
+      return {state:'too-large',response:null,id,error:'RESPONSE_TOO_LARGE'};
+    if(response.state==='invalid' || response.state==='unreadable')
+      return {state:response.state,response:null,id,error:'RESPONSE_FILE_UNREADABLE'};
+    if(response.state==='ok'){
+      last=response.value;
+      if(last.status!=='RUNNING') return {state:'terminal',response:last,id};
     }
     const current=projectManifest(editor.projectPath);
     if(current) editor={...editor,...current};
@@ -357,7 +380,8 @@ async function main(){
     const result=sendRequest(editor,request,timeoutMs);
     const response=result.response;
     if(!response){
-      const value={id:result.id,state:'no-response',recover:'node TutorTools/bridge.mjs recover '+result.id+(project?' --project '+JSON.stringify(project):''),message:'Request was sent but no terminal response arrived. Do not resend with a new id; recover by id.'};
+      const blocked=result.state==='too-large' || result.state==='invalid' || result.state==='unreadable';
+      const value={id:result.id,state:'no-response',reason:result.state,error:result.error,recover:'node TutorTools/bridge.mjs recover '+result.id+(project?' --project '+JSON.stringify(project):''),message:blocked?'The local response file could not be read within the bounded response limit; no response payload was exposed. Inspect bridge diagnostics and request a narrower scope if needed.':'Request was sent but no terminal response arrived. Do not resend with a new id; recover by id.'};
       print(value,flag('json'));
       process.exitCode=2;return;
     }
@@ -379,7 +403,8 @@ async function main(){
     const result=waitResponse(editor,id,timeoutMs);
     const response=result.response;
     if(!response){
-      print({id,state:'missing',message:'No response found for this id. The request may not have been published, or it was interrupted before durable evidence. Inspect diagnostics; do not resend a mutating request without fresh approval.',recovery:'node TutorTools/bridge.mjs status --json'},flag('json'));
+      const blocked=result.state==='too-large' || result.state==='invalid' || result.state==='unreadable';
+      print({id,state:blocked?result.state:'missing',error:result.error,message:blocked?'The local response file could not be read within the bounded response limit; no response payload was exposed. Inspect bridge diagnostics.':'No response found for this id. The request may not have been published, or it was interrupted before durable evidence. Inspect diagnostics; do not resend a mutating request without fresh approval.',recovery:'node TutorTools/bridge.mjs status --json'},flag('json'));
       process.exitCode=1;return;
     }
     if(response.trusted===true){

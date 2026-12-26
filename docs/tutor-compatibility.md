@@ -23,6 +23,10 @@ unverified compatibility targets until tested. The bridge protocol version
 (`tutor-study-bridge-2`) and MCP negotiation versions are documented in
 `docs/tutor-protocol.md`.
 
+## v1.36.0 compatibility notes
+
+Accessibility layout preferences operate inside the existing IMGUI windows and require no new packages. Visual capture uses the built-in `com.unity.modules.screencapture` and `com.unity.modules.imageconversion` dependencies already declared by the package; the API still degrades with explicit unsupported/error reports if ScreenCapture is unavailable and does not add a package dependency. Capture is verified only for Windows Editor with Unity `6000.3.28f1` when a focused Play Mode Game view is available; other hosts remain unverified. Node tooling remains required only for the optional MCP adapter.
+
 ## v1.25.0 compatibility diagnostics
 
 compatibility.report / MCP tutor_compatibility expose the read-only tutor-compatibility-1 matrix described in docs/tutor-compatibility-architecture.md. It classifies Unity versions (verified 6000.3.28f1, compatible-unverified 6000.3.x, outside-declared-range others), platforms (WindowsEditor verified, others unverified), render pipelines, optional capability availability and degradation plans, portable Unicode/space path checks and a 10-code recovery manifest. Diagnostics never create directories or claim unverified hosts.

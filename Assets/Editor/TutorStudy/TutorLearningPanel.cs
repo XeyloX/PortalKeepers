@@ -17,6 +17,7 @@ namespace TutorStudy
         public const string Schema = "tutor-learning-view-1";
         private const string CompactPref = "TutorStudy.UI.Compact";
         private const string LargeTextPref = "TutorStudy.UI.LargeText";
+        private const string TextScalePref = "TutorStudy.UI.TextScale";
         private const string HighContrastPref = "TutorStudy.UI.HighContrast";
         private const string RightToLeftPref = "TutorStudy.UI.RightToLeft";
 
@@ -29,17 +30,46 @@ namespace TutorStudy
             public bool readOnly = true, progressMutation = false, complete, partial, blocked, checkPassed;
             public bool hintAvailable, hintRevealed, hintTextIncluded = false, rawHintDisclosed = false;
             public bool highlightAvailable, highlightAuto, compact, largeText, highContrast, rightToLeft;
-            public int index, total;
+            public int index, total, textScale = 100;
         }
 
         public static bool CompactMode { get => EditorPrefs.GetBool(CompactPref, false); set => EditorPrefs.SetBool(CompactPref, value); }
-        public static bool LargeText { get => EditorPrefs.GetBool(LargeTextPref, false); set => EditorPrefs.SetBool(LargeTextPref, value); }
         public static bool HighContrast { get => EditorPrefs.GetBool(HighContrastPref, false); set => EditorPrefs.SetBool(HighContrastPref, value); }
         public static bool RightToLeft { get => EditorPrefs.GetBool(RightToLeftPref, false); set => EditorPrefs.SetBool(RightToLeftPref, value); }
+
+        // TextScalePercent is the current preference. LargeText remains a
+        // backward-compatible alias for older Settings toggles and snapshots.
+        public static int TextScalePercent
+        {
+            get
+            {
+                int stored = EditorPrefs.GetInt(TextScalePref, 0);
+                if(stored > 0) return AccessibilityScale.Normalize(stored);
+                return AccessibilityScale.FromLegacyLargeText(EditorPrefs.GetBool(LargeTextPref, false));
+            }
+            set
+            {
+                int normalized = AccessibilityScale.Normalize(value);
+                EditorPrefs.SetInt(TextScalePref, normalized);
+                EditorPrefs.SetBool(LargeTextPref, normalized > 100);
+            }
+        }
+
+        public static bool LargeText
+        {
+            get => TextScalePercent > 100;
+            set
+            {
+                int current = TextScalePercent;
+                if(value) TextScalePercent = current > 100 ? current : AccessibilityScale.FromLegacyLargeText(true);
+                else TextScalePercent = AccessibilityScale.Steps[0];
+            }
+        }
 
         public static void ResetUiPreferences()
         {
             EditorPrefs.DeleteKey(CompactPref); EditorPrefs.DeleteKey(LargeTextPref);
+            EditorPrefs.DeleteKey(TextScalePref);
             EditorPrefs.DeleteKey(HighContrastPref); EditorPrefs.DeleteKey(RightToLeftPref);
         }
 
@@ -47,7 +77,8 @@ namespace TutorStudy
         {
             var view = new View {
                 version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-                compact = CompactMode, largeText = LargeText, highContrast = HighContrast, rightToLeft = RightToLeft
+                compact = CompactMode, largeText = LargeText, highContrast = HighContrast, rightToLeft = RightToLeft,
+                textScale = TextScalePercent
             };
             var items = new List<string>();
             try
@@ -107,7 +138,7 @@ namespace TutorStudy
             view.connectionSummary = TutorHub.ConnectionSnapshot();
             foreach(var line in view.reviewSummary ?? Array.Empty<string>()) Append(items, "view." + line);
             foreach(var line in view.connectionSummary ?? Array.Empty<string>()) Append(items, "view.connection." + line);
-            Append(items, "view.preferences=compact:" + view.compact + ";largeText:" + view.largeText + ";highContrast:" + view.highContrast + ";rightToLeft:" + view.rightToLeft);
+            Append(items, "view.preferences=compact:" + view.compact + ";largeText:" + view.largeText + ";highContrast:" + view.highContrast + ";rightToLeft:" + view.rightToLeft + ";textScale:" + view.textScale);
             view.items = items.Take(48).ToArray();
             view.limitations = (view.limitations ?? Array.Empty<string>()).Concat(new[] {
                 "Read-only presentation snapshot; it does not advance lesson progress, reveal hints or change selection.",
@@ -123,40 +154,59 @@ namespace TutorStudy
 
         public static void DrawPreferences()
         {
-            using(new EditorGUILayout.HorizontalScope())
+            var session = TutorAccessibilityUI.Active;
+            int scale = TextScalePercent;
+            var buttons = new List<TutorAccessibilityButton>
             {
-                bool compact = GUILayout.Toggle(CompactMode, "Compact", EditorStyles.toolbarButton);
-                if(compact != CompactMode) CompactMode = compact;
-                bool large = GUILayout.Toggle(LargeText, "Large text", EditorStyles.toolbarButton);
-                if(large != LargeText) LargeText = large;
-                bool contrast = GUILayout.Toggle(HighContrast, "High contrast", EditorStyles.toolbarButton);
-                if(contrast != HighContrast) HighContrast = contrast;
-                bool rtl = GUILayout.Toggle(RightToLeft, "RTL labels", EditorStyles.toolbarButton);
-                if(rtl != RightToLeft) RightToLeft = rtl;
-            }
+                new TutorAccessibilityButton
+                {
+                    Id = "prefs.compact", Toolbar = true, Label = "Compact: " + (CompactMode ? "On" : "Off"), Selected = CompactMode,
+                    OnClick = () => CompactMode = !CompactMode
+                },
+                new TutorAccessibilityButton
+                {
+                    Id = "prefs.textScale", Toolbar = true, Label = "Text size: " + scale + "%",
+                    OnClick = () => TextScalePercent = AccessibilityScale.Next(TextScalePercent)
+                },
+                new TutorAccessibilityButton
+                {
+                    Id = "prefs.highContrast", Toolbar = true, Label = "High contrast: " + (HighContrast ? "On" : "Off"), Selected = HighContrast,
+                    OnClick = () => HighContrast = !HighContrast
+                },
+                new TutorAccessibilityButton
+                {
+                    Id = "prefs.rtl", Toolbar = true, Label = "RTL labels: " + (RightToLeft ? "On" : "Off"), Selected = RightToLeft,
+                    OnClick = () => RightToLeft = !RightToLeft
+                }
+            };
+            TutorAccessibilityUI.ButtonRow(session, buttons);
         }
 
         public static void DrawSummary(View view, bool lessonsView)
         {
             if(view == null) return;
-            var style = new GUIStyle(EditorStyles.helpBox) {wordWrap = true};
-            if(LargeText) style.fontSize = Mathf.Max(12, EditorStyles.label.fontSize + 3);
-            if(RightToLeft) style.alignment = TextAnchor.MiddleRight;
+            var session = TutorAccessibilityUI.Active;
             string summary = lessonsView
                 ? view.status + " | " + (string.IsNullOrEmpty(view.objective) ? "No lesson" : view.objective) +
                   (string.IsNullOrEmpty(view.kind) ? "" : " | step " + (view.index + 1) + "/" + view.total + " " + view.kind) +
                   " | implementation=" + (string.IsNullOrEmpty(view.implementation) ? "n/a" : view.implementation) +
                   " | knowledge=" + (string.IsNullOrEmpty(view.knowledge) ? "n/a" : view.knowledge)
                 : ReviewSummaryLine(view.reviewSummary);
-            if(CompactMode) GUILayout.Label(summary, style);
+            if(CompactMode) TutorAccessibilityUI.Label(session, summary);
             else
             {
-                EditorGUILayout.HelpBox(summary, MessageType.None);
+                AccessibilityTone tone = AccessibilityTone.Neutral;
+                if(!lessonsView) tone = AccessibilityTone.Info;
+                else if(view.status == "verified" || view.status == "complete") tone = AccessibilityTone.Success;
+                else if(view.status == "blocked" || view.status == "unavailable" || view.status == "needs-work") tone = AccessibilityTone.Warning;
+                else if(view.status == "verified-hint-available") tone = AccessibilityTone.Info;
+                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(tone, summary));
                 if(lessonsView && !string.IsNullOrEmpty(view.expected))
                 {
-                    GUILayout.Label("Expected: " + view.expected, style);
-                    GUILayout.Label("Actual: " + view.actual, style);
-                    if(view.highlightAvailable) GUILayout.Label("Highlight target: " + view.highlightTarget + (view.highlightAuto ? " (automatic when trusted)" : " (manual)"), style);
+                    TutorAccessibilityUI.Label(session, "Expected: " + view.expected);
+                    TutorAccessibilityUI.Label(session, "Actual: " + view.actual);
+                    if(view.highlightAvailable)
+                        TutorAccessibilityUI.Label(session, "Highlight target: " + view.highlightTarget + (view.highlightAuto ? " (automatic when trusted)" : " (manual)"));
                 }
             }
         }
