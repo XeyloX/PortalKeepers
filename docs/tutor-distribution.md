@@ -26,6 +26,13 @@ files (`.serena/`, `TutorTools/`, docs, temporary reports) are excluded.
   and `Packages/packages-lock.json`. Resolve/reopen Unity after replacing the
   tarball. For automated uninstall, preserve `UserSettings/` unless the learner
   explicitly exports/deletes safe data.
+- Dedicated maintenance tooling: `TutorTools/install-maintenance.mjs`
+  (`inspect`, `repair`, `migrate`, `uninstall`, `history`, `rollback`) uses
+  explicit roots, dry-run plans unless `--approved`, journaled backups, and
+  refuses to overwrite locally modified client configs. It never edits
+  `packages-lock.json` or deletes archives/trust data. See
+  `docs/tutor-installation.md` and run `node TutorTools/test-install-maintenance.mjs`;
+  public readiness is not claimed by this local tooling.
 - A failed resolve or Editor restart leaves the previous archive available. In
   the disposable sandbox, `unity close <project> --force` then `unity open` was
   used only as a recovery procedure; normal projects should use the Editor UI.
@@ -88,6 +95,12 @@ MCP adapter usage.
   explicit safe export. No cloud account/data deletion occurs.
 - No automatic update notification or registry polling is performed; releases
   are manual local archives.
+- `node TutorTools/install-maintenance.mjs uninstall ...` previews and (with
+  `--approved`) removes Tutor manifest dependencies and restores/removes managed
+  client configs, with rollback journal; `--keep-package` leaves the package in
+  the manifest. `UserSettings/`, trust files and all release archives are kept.
+  Lockfile/cache refreshes remain a Unity resolve step (manual `claude-code`
+  configs and any client config changed after Tutor apply stay manual).
 
 ## Dependency and license inventory
 
