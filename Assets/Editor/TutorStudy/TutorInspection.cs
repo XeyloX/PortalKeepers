@@ -24,6 +24,7 @@ namespace TutorStudy
             public EvidenceItem[] evidence;
             public TutorPerformanceInspection.Report performance;
             public TutorEditorInspection.Report editorDetails;
+        public TutorSubsystemInspection.Report subsystems;
         }
         public const int MaxAdapters = 32, MaxEvidence = 200, MaxItems = 400, MaxLimitations = 64;
 
@@ -77,6 +78,7 @@ namespace TutorStudy
             var limits = new List<string>();
             TutorPerformanceInspection.Report performance = null;
             TutorEditorInspection.Report editorDetails = null;
+            TutorSubsystemInspection.Report subsystemReport = null;
             try
             {
                 bool all = scope == "inspect.all";
@@ -87,7 +89,7 @@ namespace TutorStudy
                 if(scope == "inspect.performance" || all) performance = PerformanceProbe(items, evidence, limits);
                 if(scope == "inspect.editor" || all) editorDetails = EditorProbe(items, evidence);
                 if(scope == "inspect.assets" || all) AssetProbe(items, evidence, limits);
-                if(scope == "inspect.subsystems" || all) SubsystemProbe(items, evidence, limits);
+                if(scope == "inspect.subsystems" || all) subsystemReport = SubsystemProbe(items, evidence, limits, scope == "inspect.subsystems");
                 if(scope == "inspect.collaboration" || all) CollaborationProbe(items, evidence, limits);
                 if(all) ExtensionProbe(items, evidence, limits);
             }
@@ -102,6 +104,7 @@ namespace TutorStudy
             report.blockedDependents = new string[0];
             report.performance = performance;
             report.editorDetails = editorDetails;
+            report.subsystems = subsystemReport;
             return report;
         }
 
@@ -489,7 +492,7 @@ namespace TutorStudy
             AddEvidence(evidence, "assets", "Assets", "bounded asset inventory captured", "filesScanned=" + Math.Min(scanned, max), "bounded " + max, "files", "observed", "Counts are limited and may be incomplete on large projects; no assets are imported or modified.", "System.IO/Application.dataPath");
         }
 
-        private static void SubsystemProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
+        private static TutorSubsystemInspection.Report SubsystemProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits, bool detailed)
         {
             EvidenceCount(items, evidence, "Animator", typeof(Animator), 200);
             EvidenceCount(items, evidence, "NavMeshAgent", typeof(UnityEngine.AI.NavMeshAgent), 200);
@@ -502,6 +505,18 @@ namespace TutorStudy
             EvidenceTypeName(items, evidence, limits, "CinemachineBrain", "Cinemachine.CinemachineBrain");
             EvidenceTypeName(items, evidence, limits, "SceneFusion", "KS.SceneFusion.Client.Unity.Editor.SceneFusion");
             items.Add("subsystems.note=counts are bounded observations; component presence does not assert project gameplay behavior.");
+            var report = TutorSubsystemInspection.Capture();
+            foreach(var line in TutorSubsystemInspection.Describe(report)) { if(detailed || line.StartsWith("subsystems.") && line.Count(ch => ch == '.') == 1) items.Add(line); }
+            foreach(var adapter in report.adapters)
+            {
+                AddEvidence(evidence, "subsystems", adapter.name, "bounded read-only subsystem adapter observation",
+                    adapter.status + "; objects=" + adapter.objectCount + "; " + adapter.summary, "bounded adapter", "objects", 
+                    adapter.status == "unavailable" ? "unavailable" : adapter.status == "partial" ? "partial" : "observed",
+                    string.Join(" | ", adapter.details ?? Array.Empty<string>()), "TutorSubsystemInspection:" + adapter.name);
+            }
+            foreach(var limitation in report.limitations) limits.Add(limitation);
+            limits.Add("Subsystem adapters are bounded read-only snapshots; presence does not prove gameplay behavior, and optional packages are reflected when loaded.");
+            return report;
         }
         private static void EvidenceCount(List<string> items, List<EvidenceItem> evidence, string label, Type type, int max)
         {

@@ -106,3 +106,11 @@ scripts/references, property snapshots, undo/dirty state, asset metadata and
 dependencies, prefab overrides/status, and structured EditorDiagnostics
 evidence. The verifier header continues to derive the package version from the
 tested archive.
+
+
+## v1.6.6 subsystem adapters coverage
+
+v1.6.6 adds EditMode coverage for tutor-subsystems-1 and all ten adapters,
+bounded details/objects, safe optional-package handling, process-local
+extension adapter registration and read-only fixture inventory. Standalone
+and live inspect.subsystems checks verify the packaged adapters.

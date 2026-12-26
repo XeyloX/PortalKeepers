@@ -1254,3 +1254,16 @@ and prefab overrides through inspect.editor. Reports are read-only snapshots
 with fixed bounds and explicit partial limitations. Install
 com.tutorstudy.editor-1.6.5.tgz or upgrade from 1.6.4; existing lesson progress
 and prior archives are preserved. This remains a private development release.
+
+
+## Sharing Tutor Study 1.6.6
+
+Tutor Study 1.6.6 completes the initial Stage B Unity-wide inspection slices
+with bounded subsystem adapters for Input System, optional Cinemachine,
+Animator, NavMesh, Rigidbody/CharacterController, UI/UI Toolkit, Audio,
+Terrain, Scene Fusion and process-local extensions, exposed through
+inspect.subsystems and in compact form through inspect.all. Adapter reports
+are read-only, bounded to ten details each and report unavailable optional
+packages explicitly. Install com.tutorstudy.editor-1.6.6.tgz or upgrade from
+1.6.5; existing artifacts are preserved. This remains a private development
+release.

@@ -460,4 +460,66 @@ public sealed class TutorV16Regression
             StringAssert.Contains("editor.details.schema=tutor-editor-inspection-1", string.Join("\n", described));
         }
 
+        [Test]
+        public void SubsystemAdaptersReportBoundedReadOnlyInventoryAndExtensions()
+        {
+            var root = new GameObject("SubsystemAuditRoot");
+            var child = new GameObject("SubsystemAuditChild");
+            child.transform.SetParent(root.transform, false);
+            var rb = child.AddComponent<Rigidbody>();
+            var cc = child.AddComponent<CharacterController>();
+            var anim = child.AddComponent<Animator>();
+            var agent = child.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            var audio = child.AddComponent<AudioSource>();
+            var canvasGo = new GameObject("SubsystemAuditCanvas");
+            canvasGo.AddComponent<Canvas>();
+            TutorInspection.RegisterAdapter("AuditAdapter", () => new[] {"value=42"});
+            try
+            {
+                var response = LocalBridge.Inspect(new LocalBridge.Request {id = "v166-subsystems", action = "inspect.subsystems"});
+                Assert.AreEqual("OK", response.status, response.detail);
+                var report = response.inspection.subsystems;
+                Assert.IsNotNull(report);
+                Assert.AreEqual("tutor-subsystems-1", report.schema);
+                Assert.IsTrue(report.readOnly && report.bounded);
+                Assert.GreaterOrEqual(report.adapters.Length, 10);
+                Assert.LessOrEqual(report.adapters.Length, TutorSubsystemInspection.MaxAdapters);
+                foreach(var name in new[] {"InputSystem", "Cinemachine", "Animator", "NavMesh", "PhysicsCharacter", "UI", "Audio", "Terrain", "SceneFusion", "Extensions"})
+                    Assert.IsTrue(report.adapters.Any(a => a.name == name), "Missing subsystem adapter " + name);
+                foreach(var adapter in report.adapters)
+                {
+                    Assert.IsFalse(string.IsNullOrEmpty(adapter.status), adapter.name);
+                    Assert.LessOrEqual(adapter.details.Length, TutorSubsystemInspection.MaxDetails, adapter.name);
+                }
+                var physics = report.adapters.First(a => a.name == "PhysicsCharacter");
+                Assert.GreaterOrEqual(physics.objectCount, 2);
+                StringAssert.Contains("rigidbody=SubsystemAuditChild", string.Join("\n", physics.details));
+                StringAssert.Contains("character=SubsystemAuditChild", string.Join("\n", physics.details));
+                var animator = report.adapters.First(a => a.name == "Animator");
+                StringAssert.Contains("object=SubsystemAuditChild", string.Join("\n", animator.details));
+                var nav = report.adapters.First(a => a.name == "NavMesh");
+                StringAssert.Contains("agent=SubsystemAuditChild", string.Join("\n", nav.details));
+                var audioAdapter = report.adapters.First(a => a.name == "Audio");
+                StringAssert.Contains("sources=1", audioAdapter.summary);
+                var ui = report.adapters.First(a => a.name == "UI");
+                StringAssert.Contains("canvases=1", ui.summary);
+                var extensions = report.adapters.First(a => a.name == "Extensions");
+                Assert.AreEqual(1, extensions.objectCount);
+                StringAssert.Contains("AuditAdapter", string.Join("\n", extensions.details));
+                string text = string.Join("\n", response.inspection.items);
+                StringAssert.Contains("subsystems.PhysicsCharacter=observed", text);
+                StringAssert.Contains("subsystems.InputSystem=", text);
+                StringAssert.Contains("subsystems.Extensions=observed;objects=1", text);
+                Assert.IsTrue(response.inspection.evidence.Any(e => e.category == "subsystems" && e.subject == "PhysicsCharacter"));
+                Assert.IsTrue(response.inspection.evidence.Any(e => e.category == "subsystems" && e.subject == "InputSystem"));
+                Assert.LessOrEqual(response.inspection.items.Length, TutorInspection.MaxItems);
+            }
+            finally
+            {
+                TutorInspection.UnregisterAdapter("AuditAdapter");
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(canvasGo);
+            }
+        }
+
 }
