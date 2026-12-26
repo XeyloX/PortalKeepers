@@ -252,6 +252,26 @@ v1.29.0 EditMode coverage (TutorV129Regression, 145/145 total) verifies read-onl
 
 TutorV130Regression verifies deterministic concept/explanation/verification mapping, generic fallback and every structural finding carrying non-empty teaching fields; EditMode total 146/146. docs/tutor-full-prompt-audit.md reconciles original 142 requirements and X01-X18. MCP counts unchanged (34 tools/28 resources/5 prompts).
 \n## v1.31.0 corrective audit regression coverage\n\nTutorV131RemediationRegression adds negative/reproduction regressions for F01-F22 plus updated V114/V115 identity auth, V118 evidence-aware classification, V128 internal readiness, V129 evidence-derived matrix, V124 rollback compatibility, V153 metrics, and client-setup config rollback conflicts. Current authoritative classifications are docs/tutor-remediation-checklist.md and TutorTools/remediation-ledger.json; no prior optimistic completion counts remain authoritative.\n
+## v1.37.0 lesson packages and dedicated-MCP Play Mode acceptance coverage
+
+- EditMode regression `TutorV137LessonsRegression` (service) and `TutorV137IntegrationRegression`
+  (LocalBridge/UI gates, redaction, scope/approval, replacement/backup and progress preservation)
+  cover versioned lesson packages and drafts; MCP offline `test-lesson-packs.mjs` covers tool
+  mapping, approval, redaction and separate reload/lessons scope.
+- Dedicated-MCP Play Mode harness: offline `node TutorTools/test-mcp-playmode.mjs` (26 checks)
+  and explicitly approved live `node TutorTools/verify-mcp-playmode.mjs --approved` in a disposable
+  fixture project from the release archive. It drives real virtual keyboard/mouse, gamepad and
+  touch sequences, runtime assertions, cancellation and full cleanup through `tutor-mcp.mjs` and
+  writes sanitized `summary.json`/`tutor-mcp-playmode-acceptance-1` evidence. Manual physical
+  observation remains separate (`verify-physical-observation.mjs` / `docs/tutor-physical-observation-procedure.md`);
+  no physical-hardware acceptance is claimed. `verify-acceptance.mjs` includes the offline suite
+  and requires both `--run-mcp-playmode` and `--approve-mcp-playmode` for the live stage.
+- Lesson-pack docs: `docs/tutor-lesson-packs.md`, `docs/tutor-mcp-playmode-acceptance.md`,
+  `docs/tutor-physical-observation-procedure.md`; package/README/MCP version 1.37.0 and packaged
+  `TutorLessonPacks.cs`/`TutorLessonDrafts.cs`/`TutorLessonPackUI.cs`. Run the complete EditMode
+  suite, analyzer gate, targeted offline MCP/lesson/acceptance suites, deterministic package,
+  standalone archive checks and release audit before sharing.
+
 ## v1.32.0 durable attempt history coverage
 
 TutorV132Regression verifies atomic per-learner attempt record/read, outcome totals, grouped mistakes, isolated learners, bounded validation, credential/control rejection, bridge read-only list/routine record classification and redacted evidence. MCP offline/live suites verify 36 tools/29 resources including tutor_attempts and approval-gated tutor_attempt_record. Corrective status M04 remains partial for finer context invalidation; durable attempts gap closed.

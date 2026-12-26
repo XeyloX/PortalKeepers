@@ -24,7 +24,10 @@ export const GAMEPAD_BUTTONS = new Set([
 ]);
 
 export function sha256Hex(value) {
-  return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex');
+  const hash = crypto.createHash('sha256');
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) hash.update(value);
+  else hash.update(String(value ?? ''), 'utf8');
+  return hash.digest('hex');
 }
 
 export function isPlainObject(value) {

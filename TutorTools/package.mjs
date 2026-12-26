@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.36.0',
-  description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.37.0',
+  description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
 const entries=new Map();
@@ -27,8 +27,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorAccessibilityModel.cs','TutorAccessibilityUI.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorVisualCaptureCodec.cs','TutorVisualCaptureStore.cs','TutorVisualCapture.cs','TutorVisualCaptureRunner.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef',
-  'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorAccessibilityModel.cs','TutorAccessibilityUI.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorVisualCaptureCodec.cs','TutorVisualCaptureStore.cs','TutorVisualCapture.cs','TutorVisualCaptureRunner.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorLessonPacks.cs','TutorLessonDrafts.cs','TutorLessonPackUI.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef','Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b12\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -37,7 +36,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.36.0
+add('README.md',`# Tutor Study 1.37.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -47,14 +46,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.36.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.37.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.36.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.37.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -107,6 +106,28 @@ checks require the optional Input System integration. Example:
     {"id":"practice","title":"Practice","steps":[{"kind":"component","target":"Marker","component":"BoxCollider","alternatives":["SphereCollider"],"text":"Add a collider to Marker.","hint":"Use Add Component."}]}
 
 UserSettings holds lesson and review progress. Share only the original archive.
+
+## Versioned lesson packages, drafts and preview/apply
+
+Tools > Unity Tutor > Open panel > Lesson Packs (or Advanced Tools > Lesson
+Packs) opens a preview-first import and template surface. Package JSON is
+untrusted data: validation uses the real lesson and runtime-check validators,
+reports bounded issues, conflicts and missing prerequisites, and redacts hints,
+step text and raw package content from preview results. Templates generate
+validated in-memory drafts with bounded relative-only project facts; drafts are
+not written, imported or executed.
+
+Applying a package requires an explicit button/approved=true action after a
+fresh preview; conflicting local or foreign lesson files require a separate
+replacement confirmation. Apply writes only lesson pack files, an ownership
+manifest and backups under TutorialPacks, and rolls back staged failures. It
+never edits UserSettings progress, Assets, selection or runtime lesson state.
+After a successful apply, explicitly reload lessons before selecting or
+displaying them; selection remains a separate learner action. The optional
+dedicated MCP server exposes the same bounded flow through tutor_lesson_package
+and requires trusted task scope lessons for trusted clients; the bridge caps
+packageJson at 24000 characters while the editor UI/service accepts up to
+240000 characters.
 
 ## Local bridge menus and file protocol
 
@@ -1375,6 +1396,20 @@ Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-hi
 ## Gamepad, touch and physical input verification (1.34.0)
 
 Tutor Study 1.34.0 extends optional Input System virtual input with validated gamepad buttons/sticks/triggers and normalized touch points while preserving keyboard/mouse pairing and no-Input-System portability. The runner creates at most one virtual keyboard, mouse, gamepad and touchscreen for the requested phases, requires one matching PlayerInput control scheme, restores devices/settings/background behavior and reports sanitized per-phase input evidence plus independent device-count restoration. A single approved input.observe action (and MCP tutor_input observe) performs bounded focused-only physical device observation for 0.1-10 seconds with no device creation and no background capture; it stops on focus loss, pause, exit or cancel and reports hardwareIdentityVerified=false and explicit limitations. The verification catalog adds gamepad-move, gamepad-jump and touch-drag-look; MCP adds tutor_input and the input-verification docs topic. No public release or external acceptance is claimed.
+
+## Versioned lesson packages and templates (1.37.0)
+
+Tutor Study 1.37.0 adds preview-first lesson package import/apply and in-memory
+drafts through Tools > Unity Tutor > Open panel > Lesson Packs, bridge
+lesson.package.templates/preview/draft/apply and MCP tutor_lesson_package.
+Preview validates schema, portability, prerequisites and ownership conflicts
+without echoing hints, step text, raw package JSON or absolute paths. Apply
+requires explicit approval plus trusted task scope lessons for trusted clients,
+confirms replacements separately, backs up replaced files and rolls back failed
+staging/commit. It never edits progress, Assets, selection or runtime lesson
+state. After a successful apply, reload lessons explicitly before selecting or
+displaying them. The bridge caps packageJson at 24,000 characters; the Editor
+UI/service accepts packages up to 240,000 characters.
 
 ## Accessibility preferences and keyboard controls (1.36.0)
 

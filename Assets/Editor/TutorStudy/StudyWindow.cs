@@ -121,6 +121,7 @@ namespace TutorStudy
                     new TutorAccessibilityButton {Id = "study.nav.connection", Label = "AI Connection", Toolbar = true, OnClick = () => TutorConnectionWindow.Open()},
                     new TutorAccessibilityButton {Id = "study.nav.setup", Label = "Guided Setup", Toolbar = true, OnClick = () => TutorOnboardingWindow.Open()},
                     new TutorAccessibilityButton {Id = "study.nav.settings", Label = "Settings", Toolbar = true, OnClick = () => TutorSettingsWindow.Open()},
+                    new TutorAccessibilityButton {Id = "study.nav.packs", Label = "Lesson Packs", Toolbar = true, OnClick = () => TutorLessonPackWindow.Open()},
                     new TutorAccessibilityButton {Id = "study.nav.refresh", Label = "Refresh", Toolbar = true, OnClick = Repaint}
                 });
                 TutorLearningPanel.DrawPreferences();

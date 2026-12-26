@@ -52,6 +52,23 @@ release, licensing, external independent new-user testing, non-Windows/older
 Unity compatibility and live collaboration/AI-client acceptance remain
 external and are not claimed here.
 \n## v1.31.0 corrective security changes (F09-F14)\n\nConfig rollback hashes applied content and refuses later changes; interrupted act markers are non-retryable uncertain outcomes; trust revoke reports deletion failure and invalidates in-session trust; collaboration blocks edit mutations; measurement metrics validate kind compatibility; developer profile selection derives only from authenticated trust identity.\n
+## v1.37.0 lesson pack ownership, preview redaction and explicit apply
+
+- `lesson.package.templates`/`preview`/`draft` are bounded read-only actions;
+  `packageJson` is untrusted data and package preview redacts hidden hints, step
+  text, raw package JSON and absolute paths. Drafts are in-memory only.
+  `lesson.package.apply` is gated and requires `approved=true` plus trusted
+  per-client task scope `lessons` (untrusted local callers need actions enabled
+  and approval); it is blocked while Scene Fusion is connected, writes only
+  TutorialPacks lesson/manifest/backup files, rolls back staged/commit failures
+  and never changes progress, Assets, selection or runtime lesson state.
+- The security audit adds metadata-only `lesson-packs` and
+  `lesson-pack-backups` store entries plus `security.lessonPackages` flags.
+  Bridge/MCP transport caps package JSON at 24,000 characters (UI/service up to
+  240,000); credential-like/unsafe content is rejected/redacted and no network
+  or code execution is introduced. After successful apply, reload is a separate
+  explicit action and lesson selection remains separate.
+
 ## v1.36.0 approved visual capture, accessibility and response bounds
 
 - Privacy policy updated: no automatic, background, desktop, OS-window or clipboard capture exists. Optional explicitly approved, focused, unpaused Play Mode Game view PNG capture requires `approved=true`, a trusted `visual` task scope (or untrusted enabled actions plus approval), and is blocked while Scene Fusion is connected. Frames are bounded and stored locally under `Library/TutorStudy/VisualCaptures`, never uploaded, never mutate progress/scenes/assets, and base64 frame data is excluded from MCP text summaries/errors/logs. Frame MCP output uses a verified bounded image content block plus compact metadata; replay/compare are local read-only pixel analysis, not input replay.

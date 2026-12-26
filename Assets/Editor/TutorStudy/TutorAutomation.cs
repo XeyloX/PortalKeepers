@@ -300,7 +300,7 @@ namespace TutorStudy
             foreach(var raw in capabilities)
             {
                 string cap = (raw ?? "").Trim().ToLowerInvariant();
-                if(cap != "playmode" && cap != "input" && cap != "edit" && cap != "visual") throw new ArgumentException("Unsupported capability: " + raw);
+                if(cap != "playmode" && cap != "input" && cap != "edit" && cap != "visual" && cap != "lessons") throw new ArgumentException("Unsupported capability: " + raw);
                 if(!requested.Contains(cap)) requested.Add(cap);
             }
             int ttl = ttlSeconds <= 0 ? 300 : ttlSeconds;

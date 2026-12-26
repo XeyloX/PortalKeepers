@@ -58,3 +58,11 @@ and destructive-operation safeguards are not relaxed.
 - Independent new-user acceptance, multi-client interoperability acceptance and
   live external Scene Fusion acceptance are not complete; those items remain
   pending acceptance rather than silently verified.
+- v1.37.0 lesson packages require preview and explicit approval plus trusted
+  task scope `lessons` for trusted MCP clients; bridge transport limits
+  `packageJson` to 24,000 characters while the Editor UI/service validates up to
+  240,000. Imported/generated lesson content is untrusted data and is never
+  executed; progress, selection and Assets are untouched, and after apply the
+  caller must explicitly reload lessons (selection stays separate). Dedicated-MCP
+  Play Mode acceptance runs only in explicitly approved disposable fixture
+  projects and virtual input is not physical hardware acceptance.

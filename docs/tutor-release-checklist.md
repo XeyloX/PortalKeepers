@@ -24,10 +24,14 @@ private development archives.
    - `node TutorTools/release-audit.mjs` (manifest, hashes, commits, archive
      safety, docs, version agreement)
    - `node TutorTools/test-mcp.mjs` (offline) and with live sandbox project
+   - `node TutorTools/test-lesson-packs.mjs` (offline MCP lesson package mapping/approval/redaction)
+   - `node TutorTools/test-mcp-playmode.mjs` (offline dedicated-MCP Play Mode harness checks)
    - `node TutorTools/check-analyzers.mjs` (18-baseline UNT gate, 0 new)
    - `node TutorTools/verify-standalone.mjs --work <temp> --evidence <temp> --keep`
    - `node TutorTools/verify-acceptance.mjs` orchestrates these and optionally
-     EditMode/live checks; use focused flags where appropriate.
+     EditMode/live checks; use focused flags where appropriate. The live dedicated-MCP
+     Play Mode stage requires both `--run-mcp-playmode` and `--approve-mcp-playmode`
+     and writes sanitized `summary.json` evidence; it never auto-approves.
 7. **Upgrade the sandbox** by copying the archive to a stable temp directory,
    backing up `Packages/manifest.json`, switching the local package path, then
    `UnityEditor.PackageManager.Client.Resolve()`. Verify the live bridge version,

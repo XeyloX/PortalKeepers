@@ -1,5 +1,11 @@
 # Tutor Study changelog (private development)
 
+## v1.37.0 - private development candidate (versioned lesson packages and dedicated-MCP Play Mode acceptance)
+
+- Adds versioned `tutor-lesson-pack-1` preview/apply service and templates with bounded project facts, redacted preview, stable lesson/objective IDs, missing-prerequisite detection, ownership manifests, backups and staged rollback. Integrated into LocalBridge (`lesson.package.templates/preview/draft` read-only; `lesson.package.apply` gated by explicit `approved=true` and trusted task scope `lessons`), MCP `tutor_lesson_package`, explicit `tutor_lesson_action reload`, and an accessible Lesson Packs window with preview-first/confirm-replacement flow; no progress overwrite, auto-reload, auto-selection or untrusted instruction execution.
+- Adds the explicit-approval disposable dedicated-MCP Play Mode acceptance harness (`TutorTools/verify-mcp-playmode.mjs --approved`, offline `test-mcp-playmode.mjs`) and manual physical observation procedure; exercises virtual keyboard/mouse, gamepad and touch reports, runtime assertions, cancellation, cleanup/restoration, and explicitly reports no physical-hardware acceptance.
+- Private development candidate only; external acceptance and sandbox legacy trust migration remain deferred, no public release or independent security certification is claimed.
+
 ## v1.36.0 - private development candidate (accessibility and explicitly approved visual capture)
 
 - Adds persisted text-scale preferences (100/125/150/175%, legacy Large text maps to 125%), WCAG contrast palettes, RTL/bidi layout with isolated LTR identifiers, narrow-width wrapping, keyboard focus rings/navigation and non-mutating cancel/confirmation controls across lesson, review and learning panels; the read-only learning view exposes additive `textScale`.

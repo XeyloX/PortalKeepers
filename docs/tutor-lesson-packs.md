@@ -1,11 +1,8 @@
 # Tutor Study versioned lesson packages and drafts (M07 slice)
 
-This slice adds a standalone lesson-pack import/preview/apply service and a
-read-only template/project-aware draft generator. It does not edit
-`StudyWindow.cs`, `Lessons.cs`, `Review.cs`, `TutorLearningPanel.cs`,
-`LocalBridge.cs`, MCP tools, or global package/release metadata. Bridge, MCP, and
-UI wiring remain an explicit integration contract (below).
-
+This document describes the standalone versioned lesson-pack import/preview/
+apply service and read-only template/project-aware draft generator, now wired
+into LocalBridge, MCP, the accessible Study UI and the package in v1.37.0.
 Source files:
 
 - `Assets/Editor/TutorStudy/TutorLessonPacks.cs` (+ `.meta`): package models,
@@ -13,10 +10,15 @@ Source files:
   backups.
 - `Assets/Editor/TutorStudy/TutorLessonDrafts.cs` (+ `.meta`): functional
   templates, bounded project probe, and validated draft/preview generation.
-- `Assets/Editor/Tests/TutorV137LessonsRegression.cs` (+ `.meta`): NUnit
+- `Assets/Editor/TutorStudy/TutorLessonPackUI.cs` (+ `.meta`): accessible
+  Lesson Packs window/controller with preview-first, replacement confirmation
+  and explicit post-apply reload without auto-selection.
+- `Assets/Editor/Tests/TutorV137LessonsRegression.cs` and
+  `TutorV137IntegrationRegression.cs` (+ `.meta`): service and bridge/UI
   regression coverage.
 - `TutorialPacks/LessonPackFixtures/*.json`: representative valid, versioned,
-  malformed, malicious, and conflict fixtures.
+  malformed, malicious, and conflict fixtures (repository tests only, never
+  packaged).
 
 All execution is local, deterministic, and read-only unless `Apply` is called
 with explicit `approved=true`. No automatic code execution, network access,
@@ -271,44 +273,34 @@ behavior (it calls `Lessons.Validate` on a single pack and therefore rejects a
 non-empty `requires` standalone) is handled by validating a prerequisite-free
 clone through `ValidatePortable` and the combined set through `Lessons.Validate`.
 
-## Integration contract (for v1.36 integration owner)
+## v1.37.0 integration wiring (implemented)
 
-This slice intentionally leaves restricted integration surfaces untouched.
-To wire it into the distributed package and assistant surfaces:
-
-1. **Package manifest**: add `'TutorLessonPacks.cs'` and
-   `'TutorLessonDrafts.cs'` to the explicit `for (const file of [...])` list in
-   `TutorTools/package.mjs`; their `.meta` files already exist and the script
-   reads `file` plus `file + '.meta'`. Do not add test files or fixtures
-   (`TutorialPacks/LessonPackFixtures` is repository test data, not packaged
-   content). No other package/release metadata is changed here.
-2. **Read-only preview/action**: add a bounded read-only LocalBridge action
-   (for example `lesson.package.preview`) that accepts a bounded `packageJson`
-   string (respect the existing 64 KiB lesson request cap or raise it
-   deliberately with a matching bound) and optional boolean
-   `replaceExisting`, calls `TutorLessonPacks.Inspect(packageJson, null,
-   replaceExisting)`, and returns the serializable `Preview` plus
-   `progressMutation=false`, `readOnly=true`. Do not expose raw package JSON,
-   hints, or absolute paths in the response. Never auto-apply from preview.
-3. **Draft generation**: add a bounded read-only action/resource (for example
-   `lesson.package.draft`) exposing template metadata from `Templates()` and
-   generating an in-memory `Draft` via `CreateDraft(...)` with validated
-   template/lesson id/author/prerequisite parameters. Return the draft and
-   preview; do not write, import, reload, or execute it. Keep `ProjectFacts`
-   bounded and relative-only.
-4. **Explicit approved apply**: add a mutating action gated exactly like
-   existing approval-gated actions (for example `lesson.package.apply`) that
-   requires the caller's explicit `approved=true` flag, optional
-   `replaceExisting` (default false), and bounded `packageJson`; calls
-   `TutorLessonPacks.Apply(packageJson, approved, replaceExisting, null)`.
-   Reject `approved=false` without writing. After a successful result with
-   `reloadRequired=true`, the caller/UI must explicitly invoke the existing
-   `Lessons.Reload()` before selecting or displaying imported lessons; selection
-   remains a separate explicit user action. Never reload or select inside
-   preview/draft generation or silently on failed/blocked apply.
-5. **MCP/UI**: document the new tools/resources in the MCP server and show a
-   preview-before-apply flow with clear missing-dependency/conflict messages and
-   replacement confirmation. Keep action allowlists, source-size limits, and
-   MCP response redaction consistent with existing patterns. No automatic
-   execution of generated or imported lesson content, and no network or
-   credential handling is introduced by this slice.
+- **LocalBridge actions**: read-only `lesson.package.templates`,
+  `lesson.package.preview` and `lesson.package.draft`; gated
+  `lesson.package.apply` requires `approved=true` and, for trusted clients, a
+  per-client task scope `lessons`. Untrusted callers need local actions enabled
+  plus explicit approval. Applying is blocked while Scene Fusion is connected;
+  reads remain safe. Package actions do not switch the active developer profile,
+  reload, select or modify progress.
+- **Transport bounds**: bridge/MCP packageJson is capped at 24,000 characters
+  (`LocalBridge.MaxPackageJsonChars`) so the outer request stays below the
+  existing 131,072-byte request-file bound even with worst-case escaping/UTF-8;
+  the Editor UI/service can validate directly up to 240,000 characters. Preview
+  and draft responses are bounded projections; raw package JSON, hidden hints,
+  step text and absolute local paths are excluded.
+- **MCP**: `tutor_lesson_package` exposes `templates`/`preview`/`draft` reads
+  and approval-gated `apply` (`tutor://docs/lesson-packs`). `tutor_task`
+  accepts capability `lessons`. `tutor_lesson_action operation=reload
+  approved=true` performs the explicit post-apply reload; selection remains a
+  separate action and is never automatic.
+- **UI**: `StudyWindow`/`Lessons` expose a Lesson Packs button opening
+  `TutorLessonPackWindow`. The controller requires a fresh preview before
+  apply, exposes a separate confirmation button when `requiresReplace=true`,
+  never auto-applies in preview/draft, and explicitly calls `Lessons.Reload()`
+  only after a successful apply. Progress and selection are left unchanged.
+- **Security/ownership**: `TutorSecurityPrivacy` audits pack manifests and
+  backups metadata-only and reports the `lessons` task scope policy;
+  `TutorCollaboration` treats apply as unsafe while connected and previews/drafts
+  as safe; the service tests plus `TutorV137IntegrationRegression` cover
+  bridge/UI gates, redaction, explicit replacement/backup, failure rollback paths
+  and progress preservation.

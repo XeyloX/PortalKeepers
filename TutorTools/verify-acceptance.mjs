@@ -19,7 +19,12 @@ if (has('--help') || has('-h')) {
   --work <path>      Disposable project parent for standalone verification
   --unity <path>     Unity Editor executable for standalone verification
   --run-editmode     Also run the full Unity EditMode suite in batch mode for this project
-  --keep             Keep standalone verifier projects
+  --run-mcp-playmode Run the live dedicated-MCP Play Mode harness in a disposable fixture project
+                     (requires --approve-mcp-playmode; never auto-approved)
+  --approve-mcp-playmode Explicit acknowledgement for --run-mcp-playmode
+  --mcp-playmode-archive <path> Release tarball (default: versioned archive under TutorTools/Releases)
+  --mcp-playmode-evidence <path> Evidence directory for sanitized summary.json/transcript
+  --keep             Keep standalone/verifier projects
   --run-benchmarks   Run the bounded overhead benchmark against --project
   --benchmark-out <path>  Benchmark JSON output path
   --skip-audit --skip-requirements --skip-mcp --skip-analyzer --skip-standalone --skip-live --skip-editmode
@@ -48,6 +53,8 @@ if (!has('--skip-audit')) run('release audit', process.execPath, ['TutorTools/re
 if (!has('--skip-requirements')) run('requirements audit', process.execPath, ['TutorTools/requirements-audit.mjs']);
 if (!has('--skip-mcp')) {
   run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
+  run('lesson pack MCP offline suite', process.execPath, ['TutorTools/test-lesson-packs.mjs']);
+  run('dedicated MCP Play Mode offline harness suite', process.execPath, ['TutorTools/test-mcp-playmode.mjs']);
   run('fresh-context onboarding offline', process.execPath, ['TutorTools/test-fresh-onboarding.mjs']);
   run('client setup isolated config suite', process.execPath, ['TutorTools/test-client-setup.mjs']);
 run('distribution package/maintenance suite', process.execPath, ['TutorTools/test-distribution.mjs']);
@@ -74,6 +81,31 @@ if (!has('--skip-standalone')) {
   if (unity) sa.push('--unity', unity);
   if (has('--keep')) sa.push('--keep');
   run('standalone package verification', process.execPath, sa, 900000);
+}
+if (has('--run-mcp-playmode') || has('--approve-mcp-playmode')) {
+  if (!has('--run-mcp-playmode') || !has('--approve-mcp-playmode')) {
+    results.push({name: 'dedicated MCP PlayMode acceptance', ok: false, skippedReason: has('--run-mcp-playmode') ? 'explicit --approve-mcp-playmode required' : '--run-mcp-playmode required'});
+    console.log('FAIL dedicated MCP PlayMode acceptance: requires both --run-mcp-playmode and --approve-mcp-playmode; no project was created and no Editor was launched.');
+  } else {
+    const versionSource = fs.readFileSync(path.join(root, 'TutorTools', 'package.mjs'), 'utf8');
+    const pkgVersion = (versionSource.match(/version:\s*'([^']+)'/) || [])[1] || 'unknown';
+    const archivePath = path.resolve(option('--mcp-playmode-archive', path.join(root, 'TutorTools', 'Releases', 'com.tutorstudy.editor-' + pkgVersion + '.tgz')));
+    const stamp = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);
+    const mcpEvidence = path.resolve(option('--mcp-playmode-evidence', evidence ? path.join(path.resolve(evidence), 'mcp-playmode') : path.join(root, 'Library', 'UnityTutor', 'Verification', 'verify-acceptance-mcp-playmode-' + stamp)));
+    const mcpArgs = ['TutorTools/verify-mcp-playmode.mjs', '--approved', '--archive', archivePath, '--evidence', mcpEvidence];
+    if (unity) mcpArgs.push('--unity', path.resolve(unity));
+    if (work) mcpArgs.push('--work', path.resolve(work));
+    if (has('--keep')) mcpArgs.push('--keep');
+    const mcpOk = run('dedicated MCP PlayMode acceptance', process.execPath, mcpArgs, 1800000);
+    let summaryOk = false; let summaryDetail = '';
+    try {
+      const summary = JSON.parse(fs.readFileSync(path.join(mcpEvidence, 'summary.json'), 'utf8'));
+      summaryOk = mcpOk && summary.schema === 'tutor-mcp-playmode-acceptance-1' && summary.pass === true && summary.approved === true && summary.fixtureOnly === true && summary.disposableProject === true;
+      summaryDetail = 'schema=' + (summary.schema || 'missing') + ' pass=' + (summary.pass === true) + ' cases=' + (summary.caseCount || (summary.cases || []).length);
+    } catch (e) { summaryDetail = 'summary unreadable: ' + (e && e.message ? e.message : String(e)); }
+    results.push({name: 'dedicated MCP PlayMode evidence summary', ok: summaryOk, detail: summaryDetail, evidence: mcpEvidence});
+    console.log((summaryOk ? 'PASS ' : 'FAIL ') + 'dedicated MCP PlayMode evidence summary (' + summaryDetail + '; evidence=' + mcpEvidence + ')');
+  }
 }
 if (has('--run-editmode') && !has('--skip-editmode')) {
   const ed = option('--project', '');

@@ -151,12 +151,21 @@ evidence, zero checks and incomplete cleanup can never pass.
 
 ## Limitations
 
-- **This parallel worktree did not launch Unity or run the live harness.** Only
-  offline tests and syntax checks were permitted in this run; the live harness
-  paths (fixture bootstrap, archive install, Play Mode) are implemented and
-  offline-verified at the protocol/classification boundary but remain unexecuted
-  here. A later dedicated run with explicit approval is required for live
-  evidence.
+- **Live harness integration evidence (v1.37.0):** after integration, the
+  explicitly approved harness was executed locally on Windows with Unity
+  `6000.3.28f1` and the packaged archive `com.tutorstudy.editor-1.37.0.tgz`
+  (SHA-256 `517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c`):
+  all 16 cases passed (fixture-ready, MCP handshake, bridge status, input status,
+  scope/unapproved controls, task scope, virtual keyboard/mouse, gamepad and
+  touch sequences, runtime assert, cancellation cleanup, post-cancel idle status,
+  task end and fixture cleanup/no-leak scan). It ran in a disposable fixture
+  project under the temp work directory and did not touch the shared sandbox or
+  its trust store. `tutor-mcp-playmode-acceptance-1` evidence is recorded under
+  `Library/UnityTutor/Verification/v137-mcp-playmode2` (not packaged).
+- The harness itself fixes two integration-only edge cases exposed by the headless
+  run: async bridge final responses preserve authenticated trusted-client identity
+  for verification, and the fixture computes its post-cleanup device-count
+  baseline after removing only devices it added.
 - The dedicated MCP server exposes no `play.enter`/`play.exit`/`verify.run`
   tools. Fixture Play Mode entry/exit is therefore handled by the fixture-only
   Editor bootstrap reading a stop marker; input, task scopes, runtime assertions
@@ -173,21 +182,21 @@ evidence, zero checks and incomplete cleanup can never pass.
   archive and Input System package resolution; project creation follows the
   existing `verify-standalone.mjs` manifest pattern.
 
-## Integration dependencies (reported, not edited here)
+## Integration status (completed in v1.37.0)
 
-The shared aggregation scripts and records were intentionally left untouched:
+The shared aggregation scripts and records were integrated and verified:
 
-- `TutorTools/verify-acceptance.mjs`: add an optional/approved MCP Play Mode
-  live stage that invokes `verify-mcp-playmode.mjs --approved` and aggregates
-  `summary.json`; keep offline `test-mcp-playmode.mjs` in the offline suite list.
-- `TutorTools/acceptance-matrix.mjs`: include the `tutor-mcp-playmode-acceptance-1`
-  evidence schema/case counts and link the new docs in the v1.37 matrix output.
-- `TutorTools/remediation-ledger.json` / `docs/tutor-remediation-checklist.md`:
-  M01 `nextAction` still says live MCP-driven PlayMode acceptance is pending;
-  after an approved live run, record the produced evidence and keep real
-  hardware acceptance pending for the manual physical observation procedure.
-- `TutorTools/Verification/README.md`, `CHANGELOG.md`, package version and
-  release archive registration: add v1.37 docs/version metadata only when the
-  primary v1.37 integration step is performed.
-- `docs/tutor-mcp.md` / `docs/tutor-input-verification.md`: cross-link this
-  harness and the physical observation procedure in the next docs integration.
+- `TutorTools/verify-acceptance.mjs` includes the offline `test-mcp-playmode.mjs`
+  suite and an explicitly approved live stage requiring both
+  `--run-mcp-playmode` and `--approve-mcp-playmode`, passing the release archive
+  and recording/validating `summary.json` (`tutor-mcp-playmode-acceptance-1`).
+- `TutorTools/acceptance-matrix.mjs` and the C# acceptance matrix report
+  reference the acceptance schema, offline suite, live harness and new docs;
+  `TutorTools/remediation-ledger.json` / `docs/tutor-remediation-checklist.md`
+  record M01 live harness evidence separately from pending physical-hardware
+  acceptance.
+- `TutorTools/Verification/README.md`, `CHANGELOG.md`, package/MCP version
+  1.37.0, release manifest/archive and MCP/input docs link the harness and
+  physical observation procedure. Sandbox trust migration and external
+  acceptance remain deferred by instruction; no physical-hardware acceptance is
+  claimed.

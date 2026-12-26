@@ -197,6 +197,20 @@ current `Screen.width`/`Screen.height` (minimum 1 pixel each) when queued.
   remaining limitations are recorded in
   `F:\UnityProjects\TutorCoordination-v132\m01-v134.md`.
 
+## v1.37.0 dedicated-MCP Play Mode acceptance
+
+- `docs/tutor-mcp-playmode-acceptance.md` describes the explicit-approval
+  fixture-only harness (`TutorTools/verify-mcp-playmode.mjs --approved`) that
+  drives virtual keyboard/mouse, gamepad and touch sequences, runtime assertions,
+  cancellation and cleanup/restoration through the real dedicated
+  `tutor-mcp.mjs` stdio server in a disposable Unity project. Its evidence
+  schema is `tutor-mcp-playmode-acceptance-1`; offline protocol/negative checks
+  live in `TutorTools/test-mcp-playmode.mjs`.
+- `docs/tutor-physical-observation-procedure.md` remains the separate manual
+  TTY-only, bounded opt-in observation procedure. Neither the virtual harness
+  nor synthetic devices establish physical hardware identity, OS input routing
+  or actual-hardware acceptance.
+
 ## Remaining scope / honest limitations
 
 - Physical observation was verified with a synthetic Input System gamepad while
@@ -204,13 +218,15 @@ current `Screen.width`/`Screen.height` (minimum 1 pixel each) when queued.
   gamepad/touch hardware or external non-synthetic hardware acceptance was
   performed. Reports therefore keep `hardwareIdentityVerified=false` and
   limitations explicit.
-- Live MCP tests ran against the packaged Editor in EditMode; actual virtual
-  sequence execution was verified through the standalone WithInput PlayMode
-  bridge tests rather than an MCP client driving a live Play Mode session.
+- Live dedicated-MCP Play Mode acceptance is performed only in explicitly
+  approved disposable fixture projects via `verify-mcp-playmode.mjs`; ordinary
+  live MCP tests remain EditMode unless that approved harness is run. Virtual
+  sequences are simulation and not proof of physical hardware or gameplay
+  correctness.
 - Mixed device combinations require a combined PlayerInput scheme; separate
   sequences are required otherwise. Touch pressure/radius is not represented.
 - No public release, push, release-manifest registration, LICENSE, external
   AI-client/fresh-human acceptance, two-developer Scene Fusion acceptance or
   non-Windows/older-Unity verification is claimed. Prime owns remediation
-  ledger/checklist status updates (M01 remains open in the shared ledger at
-  this checkpoint).
+  ledger/checklist status updates; sandbox trust migration remains deferred
+  without explicit user authorisation.

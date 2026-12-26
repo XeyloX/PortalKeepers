@@ -12,7 +12,7 @@ namespace TutorStudy
         public const string BlockedCode = "COLLABORATION_BLOCKED";
         public static readonly string[] BlockedActions = {
             "play.enter", "play.exit", "verify.run", "input.sequence", "input.start", "input.observe", "edit.apply", "edit.rollback",
-            "visual.capture.start"
+            "lesson.package.apply", "visual.capture.start"
         };
         public static readonly string[] SafeOperations = {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
@@ -22,6 +22,7 @@ namespace TutorStudy
             "inspect.subsystems", "inspect.collaboration", "task.begin", "task.end",
             "window.open", "window.focus", "lesson.select", "lesson.reload",
             "lesson.temporary", "lesson.clearTemporary", "input.cancel",
+            "lesson.package.templates", "lesson.package.preview", "lesson.package.draft",
             "visual.capture.status", "visual.capture.list", "visual.capture.replay", "visual.capture.frame", "visual.capture.compare", "visual.capture.cancel"
         };
 

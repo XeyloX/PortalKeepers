@@ -450,6 +450,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmationNotice));
             if(packs==null && problem==null) Reload();
             if(TutorAccessibilityUI.Button(session,"lessons.reload","Reload lessons",toolbar:true)){Reload();ClearPendingConfirmation();}
+            if(TutorAccessibilityUI.Button(session,"lessons.lesson-packs","Lesson packs",toolbar:true)) TutorLessonPackWindow.Open();
             if(problem!=null){
                 TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,problem));
                 return;

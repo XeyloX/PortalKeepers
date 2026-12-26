@@ -101,7 +101,9 @@ namespace TutorStudy
                 "acceptance.evidenceMode=" + evidenceMode + ";requirementsSnapshot=" + Bool(reqAvailable) + ";expansionSnapshot=" + Bool(expAvailable) + ";benchmarkResults=" + Bool(benchAvailable),
                 "acceptance.original=" + originalCount + ";verified=" + verified + ";awaiting=" + awaiting + ";partialOrNotStarted=" + partial + ";externalBlocked=" + blocked,
                 "acceptance.expansion=" + expVerified + "/" + expTotal + ";benchmarkTargets=" + benchPassed + "/" + benchTotal + ";fixtureCategories=" + fixtureCategories.Length,
-                "acceptance.harnesses=" + harnesses.Count(h => h.present) + "/" + harnesses.Length + ";rows=" + rows.Length + ";blockers=" + blockers.Length
+                "acceptance.harnesses=" + harnesses.Count(h => h.present) + "/" + harnesses.Length + ";rows=" + rows.Length + ";blockers=" + blockers.Length,
+                "acceptance.mcpPlaymodeAcceptanceSchema=tutor-mcp-playmode-acceptance-1;offlineSuite=TutorTools/test-mcp-playmode.mjs;liveHarness=TutorTools/verify-mcp-playmode.mjs;explicitApprovalRequired=true;physicalHardwareAcceptance=false",
+                "acceptance.lessonPackSchema=tutor-lesson-pack-1;previewSchema=tutor-lesson-pack-preview-1;applySchema=tutor-lesson-pack-apply-1;draftSchema=tutor-lesson-draft-1;progressMutation=false"
             };
             items.AddRange(rows.Select(r => "acceptance.row." + r.id + "=" + r.status + ";external=" + r.externalBoundary));
             items.AddRange(fixtureCategories.Select(f => "acceptance.fixture=" + f));
@@ -242,6 +244,10 @@ namespace TutorStudy
                 H("TutorTools/acceptance-matrix.mjs", "Acceptance matrix generator/checker", Path.Combine(tools, "acceptance-matrix.mjs")),
                 H("TutorTools/benchmark.mjs", "Bounded overhead benchmark", Path.Combine(tools, "benchmark.mjs")),
                 H("TutorTools/verify-standalone.mjs", "Disposable Unity PlayMode/lifecycle verifier", Path.Combine(tools, "verify-standalone.mjs")),
+                H("TutorTools/mcp-playmode-core.mjs", "Dedicated MCP PlayMode classification/evidence verifier", Path.Combine(tools, "mcp-playmode-core.mjs")),
+                H("TutorTools/verify-mcp-playmode.mjs", "Explicitly approved disposable dedicated-MCP PlayMode acceptance harness", Path.Combine(tools, "verify-mcp-playmode.mjs")),
+                H("TutorTools/test-mcp-playmode.mjs", "Offline dedicated-MCP PlayMode harness suite", Path.Combine(tools, "test-mcp-playmode.mjs")),
+                H("TutorTools/verify-physical-observation.mjs", "Manual opt-in physical observation procedure harness", Path.Combine(tools, "verify-physical-observation.mjs")),
                 H("Assets/Editor/Tests (EditMode suite)", "Regression/NUnit suite source presence", tests),
                 H("TutorTools/Verification/README.md", "Verification coverage record", ev)
             };

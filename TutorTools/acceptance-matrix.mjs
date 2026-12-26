@@ -72,6 +72,19 @@ const output = {
   fixtures: {categories: fixtureCategories.length, categoryNames: fixtureCategories, generator: 'TutorTools/test-fixtures.mjs', corpusSchema: 'tutor-fixture-corpus-1'},
   benchmark: {schema: bench.schema, checks: bench.checks, passed: benchPassed, startupMedianMs: bench.offline.startupAndInitializeMs.median, minimalOnboardingChars: bench.aiContext.minimalOnboardingChars, compactStatusChars: bench.aiContext.compactStatusChars, liveCalls: bench.live.calls, liveMedianMs: bench.live.ms.median, liveMaxResponseChars: bench.live.responseChars.max, externalNetworkCalls: bench.network.externalNetworkCalls},
   releases: {count: manifest.releases.length, latest: {version: latest.version, bytes: latest.bytes, sha256: latest.sha256, commit: latest.commit}},
+  mcpPlaymodeAcceptance: {
+    schema: 'tutor-mcp-playmode-acceptance-1',
+    offlineSuite: 'TutorTools/test-mcp-playmode.mjs',
+    liveHarness: 'TutorTools/verify-mcp-playmode.mjs',
+    liveExplicitApprovalRequired: true,
+    physicalObservationProcedure: 'docs/tutor-physical-observation-procedure.md',
+    acceptanceDoc: 'docs/tutor-mcp-playmode-acceptance.md',
+    lessonPacksDoc: 'docs/tutor-lesson-packs.md',
+    fixtureOnly: true,
+    disposableProject: true,
+    physicalHardwareAcceptance: false,
+    sharedSandboxAuthorizationRequired: true
+  },
   rows,
   checks: failures.slice()
 };
@@ -93,7 +106,12 @@ md.push('', '## Non-verified original requirements (' + nonVerified.length + ')'
 for (const r of output.original.nonVerified) md.push('| ' + r.id + ' | ' + r.status + ' | ' + String(r.limitations).replace(/\|/g, '/').replace(/\r?\n/g, ' ') + ' |');
 md.push('', '## Expansion milestones (' + reqs.length + ')', '', '| ID | Release | Title | Status |', '| --- | --- | --- | --- |');
 for (const x of output.expansion.items) md.push('| ' + x.id + ' | ' + x.release + ' | ' + x.title + ' | ' + x.status + ' |');
-md.push('', '## Boundary', '',
+md.push('', '## Dedicated-MCP Play Mode acceptance (tutor-mcp-playmode-acceptance-1)', '',
+  '- Offline protocol/evidence suite: `' + output.mcpPlaymodeAcceptance.offlineSuite + '`.',
+  '- Live fixture-only harness: `' + output.mcpPlaymodeAcceptance.liveHarness + '`; requires explicit `--approved`, creates a disposable project under the temp directory and never targets the primary checkout or shared sandbox.',
+  '- Evidence checks virtual keyboard/mouse, gamepad and touch reports plus runtime assertions, cancellation and full cleanup/restoration; it is Input System simulation, not physical-hardware acceptance.',
+  '- Physical observation remains a separate manual TTY procedure (`' + output.mcpPlaymodeAcceptance.physicalObservationProcedure + '`). See `' + output.mcpPlaymodeAcceptance.acceptanceDoc + '` and `' + output.mcpPlaymodeAcceptance.lessonPacksDoc + '`.', '');
+md.push('## Boundary', '',
   'External acceptance remains deferred: independent fresh-human/UX10 and live AI-client testing, two-developer Scene Fusion collaboration, non-Windows/older Unity validation, independent security review and owner LICENSE selection before any public release. Synthetic fixtures, local benchmarks and snapshot counts do not replace those activities.', '');
 fs.writeFileSync(path.join(outDir, 'tutor-acceptance-matrix.md'), md.join('\n'));
 console.log('ACCEPTANCE_MATRIX original=' + originalSource.length + '/' + originalVerified + '/' + originalPending + ' expansion=' + verifiedLocal.length + '/' + reqs.length + ' fixtures=' + fixtureCategories.length + ' checks=' + benchPassed + '/' + bench.checks.length + ' archives=' + manifest.releases.length + ' latest=' + latest.version + ' sha=' + latest.sha256.slice(0, 12));

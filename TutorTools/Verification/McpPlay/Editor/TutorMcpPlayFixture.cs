@@ -337,8 +337,10 @@ public static class TutorMcpPlayFixture
         player.SwitchCurrentControlScheme("Keyboard&Mouse", capturedKeyboard, capturedMouse);
         baselineScheme = player.currentControlScheme;
         baselineAutoSwitch = player.neverAutoSwitchControlSchemes;
-        baselineKeyboards = InputSystem.devices.OfType<Keyboard>().Count();
-        baselineMice = InputSystem.devices.OfType<Mouse>().Count();
+        // Track the pre-fixture device baseline so cleanup can remove devices
+        // created only for this headless fixture and expect the original count.
+        baselineKeyboards = InputSystem.devices.OfType<Keyboard>().Count() - (addedKeyboard ? 1 : 0);
+        baselineMice = InputSystem.devices.OfType<Mouse>().Count() - (addedMouse ? 1 : 0);
         baselineGamepads = InputSystem.devices.OfType<Gamepad>().Count();
         baselineTouchscreens = InputSystem.devices.OfType<Touchscreen>().Count();
     }

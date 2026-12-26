@@ -18,12 +18,13 @@ namespace TutorStudy
             public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
             public string expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, observedUtc;
             public string visualLabel, visualSessionId, visualBeforeSessionId, visualAfterSessionId;
+            public string packageJson, templateId, prerequisiteLessonId;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight, maxAgeSeconds;
             public int visualFrameCount = 1, visualMaxDimension = 640, visualFrameIndex;
             public int visualBeforeFrameIndex, visualAfterFrameIndex, visualTolerance;
             public float visualIntervalSeconds = .25f;
             public float durationSeconds;
-            public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
+            public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted, replaceExisting;
             public string[] history;
             public string[] capabilities;
             public InputPhase[] phases;
@@ -61,6 +62,10 @@ namespace TutorStudy
             public VisualCaptureSessionSummary[] visualSessions;
             public TutorCollaborationLearning.Report collab;
             public TutorLessonSharing.Preview share;
+            public TutorLessonPacks.Preview packagePreview;
+            public TutorLessonPacks.ApplyResult packageApply;
+            public TutorLessonDrafts.Draft packageDraft;
+            public TutorLessonDrafts.TemplateInfo[] templates;
             public TutorMasteryAssessment.Report mastery;
             public string masteryExport;
             public TutorControlledEditing.Plan editPreview;
@@ -81,7 +86,7 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze", "code.index",
-            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
+            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "lesson.package.templates", "lesson.package.preview", "lesson.package.draft", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
             "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
@@ -97,7 +102,7 @@ namespace TutorStudy
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.observe", "input.cancel", "play.enter", "play.exit", "verify.run", "edit.apply", "edit.rollback",
-            "visual.capture.start", "visual.capture.cancel"
+            "lesson.package.apply", "visual.capture.start", "visual.capture.cancel"
         };
         private static readonly HashSet<string> VisualCaptureActions = new HashSet<string>(StringComparer.Ordinal) {
             "visual.capture.start", "visual.capture.cancel"
@@ -114,9 +119,14 @@ namespace TutorStudy
         private static string currentProcessingId;
         public static string CurrentProcessingId => currentProcessingId ?? "";
         private static string activeInputClientId = "";
+        private static string activeInputTrustedClientId = "";
         private const string HashPrefix = "TutorStudy.RequestHash.";
         private const int VisualItemsCap = 64;
         public const int MaxResponseFileChars = 4000000;
+        // Transport bound chosen so a worst-case escaped UTF-8 request stays below
+        // the 131072-byte LocalBridge request-file cap. The editor UI/service can
+        // still validate packages up to TutorLessonPacks.MaxPackageChars directly.
+        public const int MaxPackageJsonChars = 24000;
 
         static LocalBridge()
         {
@@ -157,7 +167,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "code.index", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "lesson.package.templates", "lesson.package.preview", "lesson.package.draft", "lesson.package.apply", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "code.index", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
@@ -219,6 +229,30 @@ namespace TutorStudy
             return true;
         }
 
+        // Lesson-package preview/draft/apply must not switch the active progress
+        // profile or reload/select lesson runtime state as a side effect.
+        private static bool UsesLessonDeveloper(string action)
+        {
+            return !string.IsNullOrEmpty(action) && action.StartsWith("lesson.", StringComparison.Ordinal) &&
+                !action.StartsWith("lesson.package.", StringComparison.Ordinal);
+        }
+        private static string ValidatePackageJson(string packageJson)
+        {
+            if(string.IsNullOrWhiteSpace(packageJson) || packageJson.Length > MaxPackageJsonChars)
+                throw new ArgumentException("packageJson must be 1-" + MaxPackageJsonChars + " characters.");
+            return packageJson;
+        }
+        private static void ValidatePackageDraftRequest(Request q)
+        {
+            if(string.IsNullOrWhiteSpace(q.templateId) || q.templateId.Length > TutorLessonPacks.MaxId)
+                throw new ArgumentException("templateId must be 1-" + TutorLessonPacks.MaxId + " characters.");
+            if(!string.IsNullOrEmpty(q.lesson) && q.lesson.Length > TutorLessonPacks.MaxId)
+                throw new ArgumentException("lesson id must be at most " + TutorLessonPacks.MaxId + " characters.");
+            if(!string.IsNullOrEmpty(q.author) && q.author.Length > TutorLessonPacks.MaxAuthor)
+                throw new ArgumentException("author must be at most " + TutorLessonPacks.MaxAuthor + " characters.");
+            if(!string.IsNullOrEmpty(q.prerequisiteLessonId) && q.prerequisiteLessonId.Length > TutorLessonPacks.MaxId)
+                throw new ArgumentException("prerequisiteLessonId must be at most " + TutorLessonPacks.MaxId + " characters.");
+        }
         private static Lessons.Pack ParsePack(string json)
         {
             if(string.IsNullOrWhiteSpace(json)) throw new ArgumentException("lessonJson is required.");
@@ -275,7 +309,7 @@ namespace TutorStudy
         public static Response Inspect(Request q)
         {
             var scene = SceneManager.GetActiveScene();
-            if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action == "context.snapshot" || q.action == "teaching.plan" || q.action == "learning.view"))
+            if(!string.IsNullOrEmpty(q.action) && (UsesLessonDeveloper(q.action) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action == "context.snapshot" || q.action == "teaching.plan" || q.action == "learning.view"))
                 Lessons.UseDeveloper(AuthenticatedProfile(q));
             var r = State(q, "OK", scene.isLoaded ? "Scene loaded" : "Waiting for scene");
             switch(q.action)
@@ -377,6 +411,36 @@ namespace TutorStudy
                     r.detail = "Shared lesson preview " + r.share.schema + ": " + r.share.lessonId + " " + r.share.status +
                         " (" + r.share.stepCount + " steps; " + r.share.issues.Length + " issues; hints redacted)";
                     break;
+                case "lesson.package.templates":
+                    r.templates = TutorLessonDrafts.Templates();
+                    r.items = r.templates.Select(t => "template=" + t.id + ";title=" + t.title + ";mode=" + t.mode +
+                        ";projectAware=" + (t.projectAware ? "true" : "false") + ";readOnly=true;generatesOnly=true").ToArray();
+                    r.detail = "Lesson templates available: " + r.templates.Length + "; read-only metadata; drafts are generated in memory only";
+                    break;
+                case "lesson.package.preview":
+                {
+                    string packageJson = ValidatePackageJson(q.packageJson);
+                    var packagePreview = TutorLessonPacks.Inspect(packageJson, null, q.replaceExisting);
+                    r.packagePreview = packagePreview;
+                    r.items = packagePreview.items;
+                    r.detail = "Lesson package preview " + packagePreview.schema + ": " + packagePreview.packageId + " " +
+                        packagePreview.status + " (lessons=" + packagePreview.lessonCount + "; steps=" + packagePreview.stepCount +
+                        "; issues=" + packagePreview.issues.Length + "; conflicts=" + packagePreview.conflicts.Length +
+                        "; readOnly=true; progressMutation=false; hintsRedacted=true)";
+                    break;
+                }
+                case "lesson.package.draft":
+                {
+                    ValidatePackageDraftRequest(q);
+                    string draftLessonId = string.IsNullOrWhiteSpace(q.lesson) ? null : q.lesson.Trim();
+                    string draftPrerequisite = string.IsNullOrWhiteSpace(q.prerequisiteLessonId) ? null : q.prerequisiteLessonId.Trim();
+                    var draft = TutorLessonDrafts.CreateDraft(q.templateId, draftLessonId, q.author, null, draftPrerequisite);
+                    r.packageDraft = draft;
+                    r.items = draft.items;
+                    r.detail = "Lesson draft " + draft.schema + ": " + draft.template + " preview=" + draft.preview.status +
+                        " (written=false; autoImported=false; progressMutation=false; explicitApprovalRequired=true)";
+                    break;
+                }
                 case "collab.learning":
                     r.collab = TutorCollaborationLearning.Capture(string.IsNullOrWhiteSpace(q.participantId) ? q.clientId : q.participantId);
                     r.items = r.collab.items;
@@ -810,10 +874,17 @@ namespace TutorStudy
                         WriteDenied(request, "Explicit approval required for Game view capture.", "APPROVAL_REQUIRED");
                         return;
                     }
+                    if(request.action == "lesson.package.apply" && !request.approved)
+                    {
+                        StopDependentOnAuthFailure(authenticatedClientId);
+                        WriteDenied(request, "Explicit approval is required to apply a lesson package.", "APPROVAL_REQUIRED");
+                        return;
+                    }
                     if(gated)
                     {
                         string capability = VisualCaptureActions.Contains(request.action) ? "visual" :
                             request.action == "edit.apply" || request.action == "edit.rollback" ? "edit" :
+                            request.action == "lesson.package.apply" ? "lessons" :
                             InputActions.Contains(request.action) ? "input" : "playmode";
                         if(!TutorAutomation.HasScope(authenticatedClientId, capability))
                         {
@@ -831,10 +902,12 @@ namespace TutorStudy
                         return;
                     }
                     bool needsApproval = routine || request.action == "input.sequence" || request.action == "input.start" ||
-                        request.action == "input.observe" || request.action == "visual.capture.start" || PlayActions.Contains(request.action);
+                        request.action == "input.observe" || request.action == "visual.capture.start" ||
+                        request.action == "lesson.package.apply" || PlayActions.Contains(request.action);
                     if(needsApproval && !request.approved)
                     {
                         string message = request.action == "visual.capture.start" ? "Explicit approval required for Game view capture." :
+                            request.action == "lesson.package.apply" ? "Explicit approval is required to apply a lesson package." :
                             InputActions.Contains(request.action) ?
                             "Explicit approval required for virtual input." : "Explicit approval is required for this action.";
                         StopDependentOnAuthFailure(authenticatedClientId);
@@ -888,7 +961,7 @@ namespace TutorStudy
         {
             try
             {
-                if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action=="catalog" || q.action=="check" || q.action == "context.snapshot"))
+                if(!string.IsNullOrEmpty(q.action) && (UsesLessonDeveloper(q.action) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action=="catalog" || q.action=="check" || q.action == "context.snapshot"))
                     Lessons.UseDeveloper(AuthenticatedProfile(q));
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)
@@ -999,7 +1072,9 @@ namespace TutorStudy
                         VirtualInput.Start(target, q.phases, true, q.measurements);
                         activeInputId = q.id;
                         activeInputAction = q.action ?? "input";
-                        activeInputClientId = q.clientId ?? "";
+                        string inputClient = TutorAutomation.AuthenticatedClientId(q) ?? "";
+                        activeInputClientId = inputClient;
+                        activeInputTrustedClientId = inputClient;
                         WriteResponse(q.id, State(q, "RUNNING", VirtualInput.Status), false);
                         break;
                     case "input.observe":
@@ -1013,7 +1088,9 @@ namespace TutorStudy
                         PhysicalInput.Start(null, q.durationSeconds, true);
                         activeInputId = q.id;
                         activeInputAction = q.action;
-                        activeInputClientId = q.clientId ?? "";
+                        string observeClient = TutorAutomation.AuthenticatedClientId(q) ?? "";
+                        activeInputClientId = observeClient;
+                        activeInputTrustedClientId = observeClient;
                         WriteResponse(q.id, State(q, "RUNNING", PhysicalInput.Status), false);
                         break;
                     case "input.cancel":
@@ -1116,6 +1193,27 @@ namespace TutorStudy
                         reloadResponse.items = catalog;
                         WriteResponse(q.id, reloadResponse, false);
                         break;
+                    case "lesson.package.apply":
+                    {
+                        if(!q.approved)
+                            throw new InvalidOperationException("Explicit approval is required to apply a lesson package.");
+                        if(TutorAutomation.IsTrustedRequest(q) && !TutorAutomation.IsTrustedWithCapability(q, "lessons"))
+                            throw new UnauthorizedAccessException("Trusted task capability 'lessons' is required to apply a lesson package.");
+                        string packageJson = ValidatePackageJson(q.packageJson);
+                        var appliedPackage = TutorLessonPacks.Apply(packageJson, true, q.replaceExisting, null);
+                        var packageResponse = State(q, "OK", appliedPackage.upToDate
+                            ? "Lesson package " + appliedPackage.packageId + " version " + appliedPackage.packVersion + " is already up to date; no files written."
+                            : "Applied lesson package " + appliedPackage.packageId + " version " + appliedPackage.packVersion +
+                              "; call Lessons.Reload explicitly before selecting or displaying imported lessons.");
+                        packageResponse.packageApply = appliedPackage;
+                        var applyItems = new List<string>(appliedPackage.items ?? Array.Empty<string>());
+                        applyItems.Add("reloadRequired=" + (appliedPackage.reloadRequired ? "true" : "false"));
+                        applyItems.Add("progressMutation=false");
+                        packageResponse.items = applyItems.Take(8).ToArray();
+                        packageResponse.evidence = TutorEvidence.Build(q.action, packageResponse);
+                        WriteResponse(q.id, packageResponse, false);
+                        break;
+                    }
                     case "lesson.temporary":
                         if(string.IsNullOrWhiteSpace(q.lessonJson)) throw new ArgumentException("lessonJson is required");
                         if(q.lessonJson.Length > 65536) throw new ArgumentException("Temporary lesson JSON is too large.");
@@ -1156,10 +1254,14 @@ namespace TutorStudy
             activeInputId = null;
             string finishedAction = string.IsNullOrWhiteSpace(activeInputAction) ? "input" : activeInputAction;
             activeInputAction = null;
+            string trustedInputClient = activeInputTrustedClientId ?? "";
             activeInputClientId = "";
+            activeInputTrustedClientId = "";
             try
             {
                 var r = State(new Request {id = id}, result, detail);
+                r.trusted = !string.IsNullOrEmpty(trustedInputClient);
+                r.trustedClientHash = string.IsNullOrEmpty(trustedInputClient) ? "" : Sha256(trustedInputClient);
                 r.checks = checks ?? Array.Empty<RuntimeChecks.Check>();
                 if(finishedAction == "input.observe")
                 {
@@ -1179,10 +1281,13 @@ namespace TutorStudy
             activeVisualId = null;
             string finishedAction = string.IsNullOrWhiteSpace(activeVisualAction) ? "visual.capture.start" : activeVisualAction;
             activeVisualAction = null;
+            string trustedVisualClient = activeVisualClientId ?? "";
             activeVisualClientId = "";
             try
             {
                 var r = State(new Request {id = id}, status, detail);
+                r.trusted = !string.IsNullOrEmpty(trustedVisualClient);
+                r.trustedClientHash = string.IsNullOrEmpty(trustedVisualClient) ? "" : Sha256(trustedVisualClient);
                 r.visualCapture = report ?? VisualCapture.LastReport;
                 r.cleanup = VisualCapture.Cleanup;
                 r.items = r.visualCapture != null && r.visualCapture.items != null ? r.visualCapture.items : Array.Empty<string>();

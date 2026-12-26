@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.36.0)
+# Tutor Study MCP (v1.37.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -29,7 +29,7 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (39). Read-only:
+- Tools (40). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
   `tutor_code_analysis`, `tutor_source_index`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
@@ -43,11 +43,21 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
   `tutor_client_setup` (apply/rollback additionally requires
-  `--allow-config-write`), and `tutor_visual_capture` (status/list/replay/frame/compare
+  `--allow-config-write`), `tutor_visual_capture` (status/list/replay/frame/compare
   are read-only; start requires explicit `approved=true`, focused unpaused Play Mode
-  and trusted capability `visual`; cancel is always safe without approval).
+  and trusted capability `visual`; cancel is always safe without approval),
+  and `tutor_lesson_package` (templates/preview/draft are read-only; apply
+  requires explicit `approved=true`, trusted capability `lessons` for trusted
+  clients, and preview-first/replacement confirmation; call
+  `tutor_lesson_action operation=reload approved=true` separately when
+  `reloadRequired=true`).
   The frame result returns a verified bounded MCP image content block plus compact
   metadata and never base64 in text/errors/logs.
+- `tutor_lesson_package` validates bounded `packageJson` (24,000-character
+  bridge transport cap), redacts hints/raw package/credential-like text and
+  returns bounded preview/draft/apply projections. Packages are `tutor-lesson-pack-1`
+  up to 240,000 characters in the Editor UI/service; apply writes only
+  TutorialPacks files/manifests/backups and never mutates progress.
 - `tutor_editor_plan` dry-runs controlled fixture edits or reads history;
   `tutor_editor_action` applies/rolls back only with approved=true and a local
   trusted task scope of capability `edit`.
@@ -55,10 +65,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 31 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 32 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, input-verification, unity-adapters, visual-evidence, visual-capture, collab-learning,
-  lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
+  lesson-sharing, lesson-packs, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
   evidence, collaboration, troubleshooting, environment, fallback, client-config,
   handoff, bridge-protocol, security-recovery, distribution-maintenance, acceptance-matrix), summarized first and capped.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
@@ -74,9 +84,29 @@ and `recover <id>` with the handoff prompt from `tutor://docs/handoff` or
 ## Verification and limitations
 
 Run `node TutorTools/test-mcp.mjs` for standard stdio protocol checks and add
-`--project F:\path\to\UnityProject` for live bridge inspections. This verifies
-the protocol harness and live bridge; independent live AI-client acceptance
-(A09) and fresh-conversation acceptance (A10) are tracked separately.
+`--project F:\path\to\UnityProject` for live bridge inspections. Run
+`node TutorTools/test-lesson-packs.mjs` for the bounded lesson-package MCP
+mapping/approval/redaction checks. This verifies the protocol harness and live
+bridge; independent live AI-client acceptance (A09) and fresh-conversation
+acceptance (A10) are tracked separately.
+
+## v1.37.0 versioned lesson packages and dedicated-MCP Play Mode acceptance
+
+Adds `tutor_lesson_package` (`templates`, `preview`, `draft`, and
+approval-gated `apply`) plus `tutor://docs/lesson-packs` (40 tools/32 resources)
+and the `lessons` task capability; see `docs/tutor-lesson-packs.md`. The
+accessible Study window also exposes a Lesson Packs window with preview-first,
+replacement confirmation and explicit reload semantics, never mutating progress
+or selecting lessons automatically.
+
+Adds the explicit-approval disposable dedicated-MCP Play Mode harness
+(`TutorTools/verify-mcp-playmode.mjs --approved`, offline suite
+`TutorTools/test-mcp-playmode.mjs`) and manual physical observation procedure
+(`docs/tutor-physical-observation-procedure.md`). The harness drives real
+virtual keyboard/mouse, gamepad and touch sequences, runtime assertions,
+cancellation and cleanup/restoration through the actual `tutor-mcp.mjs` stdio
+server in a disposable fixture project; it is simulation, not physical hardware
+acceptance. See `docs/tutor-mcp-playmode-acceptance.md`.
 
 
 ## v1.14.0 onboarding context
