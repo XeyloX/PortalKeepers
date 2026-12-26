@@ -2,7 +2,7 @@
   "schema": "tutor-remediation-ledger-1",
   "baselineHead": "4f92c556bc179c7157fa613217346afe851fe04e",
   "auditWorkspace": "F:\\UnityProjects\\TutorAudit_4f92c556_778140",
-  "generatedUtc": "2026-12-26T19:42:39.741Z",
+  "generatedUtc": "2026-12-26T20:05:19.553Z",
   "authority": "Independent audit supersedes historical optimistic local acceptance classifications; historical records are preserved in historical fields/files.",
   "preservedHistoricalFiles": [
     "TutorTools/requirements.json",
@@ -2075,20 +2075,21 @@
     }
   ],
   "release": {
-    "version": "1.37.0",
-    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.0.tgz",
-    "bytes": 465225,
-    "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
-    "editMode": "212/212",
+    "version": "1.37.1",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.1.tgz",
+    "bytes": 471566,
+    "sha256": "18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf",
+    "editMode": "220/220",
     "analyzer": "18 baseline UNT/0 new",
-    "mcpOffline": "21/21 test-mcp + 4/4 lesson-packs + 26/26 mcp-playmode offline + trust 8/8 + attempt protections 4/4 + maintenance 161/161 + client setup 10/10 + compatibility 2/2 + fresh onboarding 8/8 + fixtures 5/5",
-    "mcpLive": "v1.37 dedicated-MCP Play Mode harness 16/16 passed in disposable fixture (keyboard/mouse, gamepad, touch, runtime assert, cancellation, cleanup/restoration; archive SHA matches); no physical hardware acceptance; sandbox live migration deferred",
+    "mcpOffline": "21/21 test-mcp + 4/4 lesson-packs (19 pre-bridge rejections) + 26/26 mcp-playmode offline + trust 8/8 + attempt protections 4/4 + maintenance 161/161 + client setup 10/10 + compatibility 2/2 + fresh onboarding 8/8 + fixtures 5/5 + distribution 5/5 offline",
+    "mcpLive": "v1.37.1 dedicated-MCP Play Mode harness 16/16 passed in disposable fixture (keyboard/mouse, gamepad, touch, runtime assert, cancellation, cleanup/restoration; archive SHA matches); no physical hardware acceptance; shared sandbox untouched/deferred",
     "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK",
     "distributionOffline": "5/5",
     "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
     "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
     "sandboxPid": 31108,
-    "trustState": "legacy trust unchanged; no migration or sandbox live tests performed; explicit approval still required"
+    "trustState": "legacy trust unchanged; no migration or shared sandbox live tests performed; explicit approval still required",
+    "corrective": "v1.37.1 integrates 029a5db: managed path traversal/reparse blocking and bounded reads; rollback preserves backups on failure and leaves intervening edits untouched; mandatory preview stateFingerprint + same replaceExisting flag through UI/LocalBridge/MCP with stale/changed-payload rejection, fresh confirmation and no auto-retry; objective IDs remain metadata identity with progress unchanged."
   },
   "releaseHistory": [
     {
@@ -2185,6 +2186,35 @@
       "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
       "sandboxPid": 31108,
       "trustState": "legacy trust unchanged; backup preserved; migration/live tests deferred pending explicit user approval"
+    },
+    {
+      "version": "1.37.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.0.tgz",
+      "bytes": 465225,
+      "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
+      "editMode": "212/212",
+      "analyzer": "18 baseline UNT/0 new",
+      "mcpOffline": "21/21 test-mcp + 4/4 lesson-packs + 26/26 mcp-playmode offline + trust 8/8 + attempt protections 4/4 + maintenance 161/161 + client setup 10/10 + compatibility 2/2 + fresh onboarding 8/8 + fixtures 5/5",
+      "mcpLive": "v1.37 dedicated-MCP Play Mode harness 16/16 passed in disposable fixture (keyboard/mouse, gamepad, touch, runtime assert, cancellation, cleanup/restoration; archive SHA matches); no physical hardware acceptance; sandbox live migration deferred",
+      "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK",
+      "distributionOffline": "5/5",
+      "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests"
+    },
+    {
+      "version": "1.37.1",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.1.tgz",
+      "bytes": 471566,
+      "sha256": "18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf",
+      "editMode": "220/220",
+      "analyzer": "18 baseline UNT/0 new",
+      "mcpOffline": "21/21 + 4/4 + 26/26 + 8/8 + 4/4 + 10/10 + 2/2 + 8/8 + 5/5 + 161/161 + distribution 5/5 offline",
+      "mcpLive": "dedicated-MCP Play Mode disposable fixture 16/16 passed on final archive",
+      "standalone": "passed: 2/2 no-input, 17/17 input, lifecycle PlayExit/Reload OK, autonomy OK",
+      "distributionOffline": "5/5",
+      "distributionLive": "deferred: explicit user approval required for sandbox legacy trust migration and live tests",
+      "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
+      "sandboxPid": 31108,
+      "trustState": "legacy trust unchanged; no migration or shared sandbox live tests performed; explicit approval still required"
     }
   ]
 }

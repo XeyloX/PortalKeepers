@@ -151,6 +151,13 @@ evidence, zero checks and incomplete cleanup can never pass.
 
 ## Limitations
 
+- **Corrective rerun (v1.37.1):** the explicitly approved harness was rerun on
+  the final private archive `com.tutorstudy.editor-1.37.1.tgz` (SHA-256
+  `18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf`) under
+  Unity `6000.3.28f1` in a fresh disposable fixture project; all 16 cases
+  passed with matching archive SHA, no shared-sandbox project or trust-store
+  touch and no key leak. Standalone headless verification on the same archive
+  passed 2/2 no-input, 17/17 input, lifecycle and autonomy checks.
 - **Live harness integration evidence (v1.37.0):** after integration, the
   explicitly approved harness was executed locally on Windows with Unity
   `6000.3.28f1` and the packaged archive `com.tutorstudy.editor-1.37.0.tgz`

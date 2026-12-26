@@ -1,4 +1,4 @@
-# Tutor Study acceptance matrix (v1.37.0)
+# Tutor Study acceptance matrix (v1.37.1)
 
 Generated from source-controlled snapshots by `node TutorTools/acceptance-matrix.mjs`. Counts and version are rewritten from evidence each run; private development only, not a public release or readiness claim.
 
@@ -6,7 +6,7 @@ Generated from source-controlled snapshots by `node TutorTools/acceptance-matrix
 
 - Original requirements (142): 0 verified complete; 142 pending, partial or externally blocked. Current classifications come from the corrective remediation ledger; historical optimistic completions are preserved in historicalStatus.
 - Expansion roadmap: 0/18 entries currently marked verified-local in the corrective ledger.
-- Private archives: 39 through v1.37.0; latest SHA-256 `517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c`.
+- Private archives: 40 through v1.37.1; latest SHA-256 `18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf`.
 - Benchmark envelope: 9/9 checks passed; startup median 91.9 ms; compact onboarding 3133 chars; compact status 1994 chars; 0 external network calls.
 - Fixture corpus: 9 categories (`TutorTools/test-fixtures.mjs`).
 
@@ -18,7 +18,7 @@ Generated from source-controlled snapshots by `node TutorTools/acceptance-matrix
 | expansion | X01-X18 corrective reconciliation | 18 | 0 | 18 | corrective-ledger-external-pending | Milestone status is derived from corrective roadmap/remediation ledger; independent acceptance remains external |
 | fixtures | Benchmark fixture corpus | 9 | 9 | 0 | local-corpus | Synthetic fixtures do not replace customer/legacy projects |
 | benchmark | Benchmark envelope checks | 9 | 9 | 0 | measured-local | Single-host point-in-time observations |
-| release | Private release archive manifest | 39 | 39 | 0 | private-integrity-verified | No registry publication; LICENSE absent |
+| release | Private release archive manifest | 40 | 40 | 0 | private-integrity-verified | No registry publication; LICENSE absent |
 | external | External acceptance blockers | 4 | 0 | 4 | blocked-external | Independent fresh-human/new-user and live AI-client acceptance (A09/A10/UX10/D09); Two-developer Scene Fusion collaborative acceptance (S01/S09); Non-Windows, older/other Unity versions and public registry distribution audits (D01/D03/D04/D10); Owner LICENSE selection and independent security review before public release |
 
 ## Non-verified original requirements (142)

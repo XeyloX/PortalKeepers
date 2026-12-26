@@ -363,8 +363,9 @@ through `ValidatePortable` and the combined set through `Lessons.Validate`.
   `expectedStateFingerprint` (64 lowercase hex characters) and, for trusted
   clients, a per-client task scope `lessons`. The replacement flag must match
   the previewed setting; missing/invalid/stale fingerprints and changed payloads
-  (including raw whitespace) are rejected without writes or backups and require a fresh preview plus fresh
-  explicit confirmation (never auto-retried). Untrusted callers need local
+  (including raw whitespace) are rejected without writes or backups and require
+  a fresh preview plus fresh explicit confirmation (never auto-retried).
+  Untrusted callers need local
   actions enabled plus explicit approval. Applying is blocked while Scene Fusion
   is connected; reads remain safe. Package actions do not switch the active
   developer profile, reload, select or modify progress.

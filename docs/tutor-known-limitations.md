@@ -58,11 +58,18 @@ and destructive-operation safeguards are not relaxed.
 - Independent new-user acceptance, multi-client interoperability acceptance and
   live external Scene Fusion acceptance are not complete; those items remain
   pending acceptance rather than silently verified.
-- v1.37.0 lesson packages require preview and explicit approval plus trusted
-  task scope `lessons` for trusted MCP clients; bridge transport limits
+- v1.37.0/v1.37.1 lesson packages require preview and explicit approval plus
+  trusted task scope `lessons` for trusted MCP clients; bridge transport limits
   `packageJson` to 24,000 characters while the Editor UI/service validates up to
-  240,000. Imported/generated lesson content is untrusted data and is never
-  executed; progress, selection and Assets are untouched, and after apply the
-  caller must explicitly reload lessons (selection stays separate). Dedicated-MCP
-  Play Mode acceptance runs only in explicitly approved disposable fixture
-  projects and virtual input is not physical hardware acceptance.
+  240,000. v1.37.1 requires the approved preview's `stateFingerprint` and same
+  `replaceExisting` flag through UI, bridge and MCP; missing/invalid/stale or
+  changed-payload requests are rejected without writes and require a fresh
+  preview and fresh explicit confirmation (never auto-retried). Managed paths
+  reject traversal/reparse and reads are bounded; rollback preserves backups on
+  failure and leaves intervening local edits untouched. Imported/generated
+  lesson content is untrusted data and is never executed; progress, selection
+  and Assets are untouched, and after apply the caller must explicitly reload
+  lessons (selection stays separate). Dedicated-MCP Play Mode acceptance runs
+  only in explicitly approved disposable fixture projects and virtual input is
+  not physical hardware acceptance. File-symlink policy was not exercised on
+  this host; live shared-sandbox trust migration remains deferred.

@@ -210,6 +210,11 @@ current `Screen.width`/`Screen.height` (minimum 1 pixel each) when queued.
   TTY-only, bounded opt-in observation procedure. Neither the virtual harness
   nor synthetic devices establish physical hardware identity, OS input routing
   or actual-hardware acceptance.
+- v1.37.1 corrective rerun on the final private archive
+  `com.tutorstudy.editor-1.37.1.tgz` (SHA-256 `18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf`)
+  passed the dedicated-MCP disposable fixture 16/16 and headless standalone
+  no-input 2/2, input 17/17, lifecycle and autonomy checks; the shared sandbox
+  was not touched.
 
 ## Remaining scope / honest limitations
 

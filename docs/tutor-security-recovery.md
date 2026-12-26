@@ -68,6 +68,15 @@ external and are not claimed here.
   240,000); credential-like/unsafe content is rejected/redacted and no network
   or code execution is introduced. After successful apply, reload is a separate
   explicit action and lesson selection remains separate.
+- v1.37.1 corrective hardening requires the approved preview's
+  `stateFingerprint` (covering raw package payload, effective replacement flag
+  and managed state) plus the same `replaceExisting` flag through UI, bridge and
+  MCP; missing/invalid/stale/changed-payload applies reject before staging,
+  backups or writes, stale UI previews are discarded and require fresh explicit
+  confirmation with no auto-retry/flag flip. Managed paths reject traversal,
+  reparse/device and unbounded reads; rollback touches only bytes written by
+  that apply, preserves backups on failure and leaves intervening learner edits
+  untouched; package operations never mutate progress or selection.
 
 ## v1.36.0 approved visual capture, accessibility and response bounds
 

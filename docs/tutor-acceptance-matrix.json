@@ -1,7 +1,7 @@
 {
   "schema": "tutor-acceptance-matrix-1",
-  "generatedUtc": "2026-12-26T19:43:04.298Z",
-  "version": "1.37.0",
+  "generatedUtc": "2026-12-26T20:05:22.737Z",
+  "version": "1.37.1",
   "evidenceDerived": true,
   "privateOnly": true,
   "publicReady": false,
@@ -940,12 +940,12 @@
     "externalNetworkCalls": 0
   },
   "releases": {
-    "count": 39,
+    "count": 40,
     "latest": {
-      "version": "1.37.0",
-      "bytes": 465225,
-      "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
-      "commit": "9b22d54aa4c86714de421756fb9449dc8f6a760d"
+      "version": "1.37.1",
+      "bytes": 471566,
+      "sha256": "18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf",
+      "commit": "893863222f1d2834372a55e05f880de3eb828b8b"
     }
   },
   "mcpPlaymodeAcceptance": {
@@ -1001,8 +1001,8 @@
     {
       "id": "release",
       "area": "Private release archive manifest",
-      "total": 39,
-      "complete": 39,
+      "total": 40,
+      "complete": 40,
       "pending": 0,
       "status": "private-integrity-verified",
       "boundary": "No registry publication; LICENSE absent"
