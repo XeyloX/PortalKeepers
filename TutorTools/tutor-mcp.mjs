@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -41,11 +41,17 @@ const INSTRUCTIONS = [
   'Use tutor_learning_view for the read-only integrated Study window state and tutor_teaching_plan for bounded next-step guidance without exposing hidden hints.',
   'Use tutor_code_analysis for portable bounded source heuristics (structure, lifecycle hooks, suspected hot paths, serialized fields, lexical references and alternative suggestions). It is not a compiler, bundles no Roslyn, never proves runtime behavior and never exposes secrets; confirm findings with the Unity compiler, Play Mode/runtime.assert and lesson assessment.',
   'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
+  'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
+  'unity-adapters': {
+    title: 'Comprehensive Unity-wide read-only adapters',
+    summary: 'Read-only tutor_adapters returns bounded paginated tutor-adapters-1 reports across 15 Unity domains with optional-package detection, facts, samples and limitations. Supports adapter/category filters, offset/limit pagination and summary/full detail; never modifies scene, project, progress or network state.',
+    full: ['Call tutor_adapters with optional adapter or category substring, offset >= 0, limit 0 (default 12) to 24 and detail=summary or full. 15 adapters cover physics-movement, rendering, animation, input, cameras, ui, navigation, audio, terrain, prefabs, assets, scenes-build, effects, networking and collaboration.', 'Report schema is tutor-adapters-1 with readOnly=true and bounded=true. Pagination returns offset, limit, totalAdapters, returnedAdapters, hasMore and totalObjects; summary detail caps facts/samples per adapter more tightly than full. Items summarize metadata/facts/samples without absolute paths or secrets.', 'Adapters use bounded scene/component/asset inventory and reflection for optional packages (Input System, Cinemachine, URP/HDRP, UI Toolkit, NavMeshSurface, Playable/Timeline, VFX, Addressables, networking libraries, Scene Fusion). Missing optional packages are reported as unavailable/limitations, not failures.', 'Read-only and local: no network requests, no component creation, no property/scene writes and no learner progress change. Sampling is observational; runtime behavior still requires approved Play Mode input/verification and structured evidence.', 'Use with tutor_inspect for detailed scope reports (inspection remains the authoritative deep diagnostic), tutor_context for bounded onboarding facts and tutor_teaching_plan for pedagogical next steps. Ask before any approved=true action.'].join('\n')
+  },
   'gameplay-verification': {
     title: 'Advanced gameplay verification primitives and plans',
     summary: 'Read-only tutor_verification returns tutor-verification-catalog-1 or tutor-verification-plan-1: suites locomotion/jump/camera/input/all, 9 generic patterns, 9 input primitives, 9 measurement kinds, deterministic bounded cases with phase input, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. No code executes and no progress changes.',
@@ -381,6 +387,7 @@ function compactResponse(obj, originalChars) {
   if (obj.checks) pick.checks = obj.checks.slice(0, 16);
   if (obj.learning && typeof obj.learning === 'object') { const v = obj.learning; pick.learning = {schema: v.schema, version: v.version, generatedUtc: v.generatedUtc, objective: v.objective, status: v.status, expected: v.expected, actual: v.actual, implementation: v.implementation, knowledge: v.knowledge, classification: v.classification, hintAvailable: v.hintAvailable, hintRevealed: v.hintRevealed, hintTextIncluded: false, rawHintDisclosed: false, highlightAvailable: v.highlightAvailable, highlightAuto: v.highlightAuto, highlightTarget: v.highlightTarget, compact: v.compact, largeText: v.largeText, highContrast: v.highContrast, rightToLeft: v.rightToLeft, readOnly: v.readOnly, progressMutation: v.progressMutation, reviewSummary: v.reviewSummary, connectionSummary: v.connectionSummary, limitations: v.limitations, itemCount: (v.items || []).length}; }
   if (obj.environment && typeof obj.environment === 'object') { const v = obj.environment; pick.environment = {schema: v.schema, packageVersion: v.packageVersion, packageSource: v.packageSource, packageResolved: v.packageResolved, packageResolvedPath: v.packageResolvedPath, nodeFound: v.nodeFound, nodeVersion: v.nodeVersion, nodeVersionSupported: v.nodeVersionSupported, mcpScriptPath: v.mcpScriptPath, mcpScriptExists: v.mcpScriptExists, bridgeFresh: v.bridgeFresh, bridgeVersion: v.bridgeVersion, trustConfigured: v.trustConfigured, readsEnabled: v.readsEnabled, actionsEnabled: v.actionsEnabled, checks: (v.checks || []).slice(0, 12), nextSteps: (v.nextSteps || []).slice(0, 8), limitations: (v.limitations || []).slice(0, 8), dependencies: (v.dependencies || []).slice(0, 12)}; }
+  if (obj.adapters && typeof obj.adapters === 'object' && Array.isArray(obj.adapters.adapters)) { const a = obj.adapters; pick.adapters = {schema: a.schema, version: a.version, generatedUtc: a.generatedUtc, adapter: a.adapter, category: a.category, detail: a.detail, readOnly: a.readOnly, bounded: a.bounded, hasMore: a.hasMore, offset: a.offset, limit: a.limit, totalAdapters: a.totalAdapters, returnedAdapters: a.returnedAdapters, totalObjects: a.totalObjects, limitations: (a.limitations || []).slice(0, 16), items: (a.items || []).slice(0, 48), adapters: a.adapters.slice(0, 12).map(x => ({id: x.id, title: x.title, domain: x.domain, status: x.status, summary: x.summary, available: x.available, itemCount: x.itemCount, factCount: x.factCount, sampleCount: x.sampleCount, facts: (x.facts || []).slice(0, 6), samples: (x.samples || []).slice(0, 3), limitations: (x.limitations || []).slice(0, 4)}))}; }
   if (obj.verificationCatalog && typeof obj.verificationCatalog === 'object' && Array.isArray(obj.verificationCatalog.suites) && obj.verificationCatalog.suites.length > 0) { const c = obj.verificationCatalog; pick.verificationCatalog = {schema: c.schema, version: c.version, readOnly: c.readOnly, deterministic: c.deterministic, bounded: c.bounded, suites: c.suites, patternCount: (c.patterns || []).length, patterns: (c.patterns || []).slice(0, 12).map(p => ({id: p.id, category: p.category, phaseCount: p.phaseCount, measurementCount: p.measurementCount, assertionCount: p.assertionCount})), inputPrimitives: c.inputPrimitives, measurementKinds: c.measurementKinds, limitations: (c.limitations || []).slice(0, 8)}; }
   if (obj.verification && typeof obj.verification === 'object' && Array.isArray(obj.verification.cases)) { const v = obj.verification; pick.verification = {schema: v.schema, version: v.version, suite: v.suite, seed: v.seed, readOnly: v.readOnly, deterministic: v.deterministic, bounded: v.bounded, executable: v.executable, progressMutation: v.progressMutation, warningCount: (v.warnings || []).length, limitations: (v.limitations || []).slice(0, 8), caseCount: (v.cases || []).length, cases: (v.cases || []).slice(0, 16).map(c => ({id: c.id, pattern: c.pattern, category: c.category, expectedFailure: c.expectedFailure, boundedRetries: c.boundedRetries, cleanupRequired: c.cleanupRequired, phaseCount: (c.phases || []).length, measurementCount: (c.measurements || []).length, assertionCount: (c.assertions || []).length, prerequisites: (c.prerequisites || []).slice(0, 8)}))}; }
   return pick;
@@ -409,6 +416,20 @@ function codeToolResult(result, args) {
     findingCount: c.findingCount, warningCount: c.warningCount, riskCount: c.riskCount, unusedScriptCount: c.unusedScriptCount, analysisLevels: c.analysisLevels, alternatives: (c.alternatives || []).slice(0, 12), limitations: (c.limitations || []).slice(0, 16), runtimeNextSteps: c.runtimeNextSteps,
     findings: (c.findings || []).slice(0, 32), files: (c.files || []).slice(0, 12).map(f => ({path: f.path, sha256: f.sha256, bytes: f.bytes, lines: f.lines, syntaxBalanced: f.syntaxBalanced, lifecycleHooks: (f.lifecycleHooks || []).slice(0, 12), serializedFields: (f.serializedFields || []).slice(0, 12), events: (f.events || []).slice(0, 12), referencedBy: (f.referencedBy || []).slice(0, 8), typeCount: f.typeCount, findingCount: f.findingCount, types: (f.types || []).slice(0, 8), findings: (f.findings || []).slice(0, 8)}))};
   const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: JSON.stringify(r).length, note: 'Bounded code analysis summary; pass detail=full for complete bounded report (still capped by MCP result limit).', code: summary};
+  return {text: JSON.stringify(out), error: responseError(result)};
+}
+function adaptersToolResult(result, args) {
+  const a = result.response && result.response.adapters;
+  if (!a || !Array.isArray(a.adapters)) return {text: responseText(result), error: responseError(result)};
+  if (args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  const r = result.response, full = JSON.stringify(r).length;
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full,
+    note: 'Bounded read-only Unity adapter summary; pass detail=full for deeper fact/sample detail (still capped). No scene, project or progress mutation.',
+    adapters: {schema: a.schema, version: a.version, generatedUtc: a.generatedUtc, adapter: a.adapter, category: a.category, detail: a.detail, readOnly: a.readOnly, bounded: a.bounded,
+      hasMore: a.hasMore, offset: a.offset, limit: a.limit, totalAdapters: a.totalAdapters, returnedAdapters: a.returnedAdapters, totalObjects: a.totalObjects,
+      limitations: (a.limitations || []).slice(0, 16), items: (a.items || []).slice(0, 48),
+      adapters: a.adapters.map(x => ({id: x.id, title: x.title, domain: x.domain, status: x.status, summary: x.summary, available: x.available,
+        itemCount: x.itemCount, factCount: x.factCount, sampleCount: x.sampleCount, facts: (x.facts || []).slice(0, 6), samples: (x.samples || []).slice(0, 3), limitations: (x.limitations || []).slice(0, 4)}))}};
   return {text: JSON.stringify(out), error: responseError(result)};
 }
 function verificationToolResult(result, args) {
@@ -507,6 +528,10 @@ const TOOLS = [
   {
     name: 'tutor_verification', description: 'Read-only deterministic gameplay verification catalog or bounded plan: suites locomotion/jump/camera/input/all, 9 generic patterns, input primitives, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. Plans never execute input or change progress. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false,
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['catalog', 'plan'], default: 'catalog'}, suite: {type: 'string', enum: ['locomotion', 'jump', 'camera', 'input', 'all'], default: 'locomotion'}, pattern: {type: 'string', maxLength: 64}, target: {type: 'string', maxLength: 120}, seed: {type: 'integer', minimum: 0, maximum: 999999, default: 0}, retries: {type: 'integer', minimum: 0, maximum: 2, default: 0}, expectedFailure: {type: 'boolean', default: false}, baseline: {type: 'string', maxLength: 80}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation'], additionalProperties: false}
+  },
+  {
+    name: 'tutor_adapters', description: 'Read-only comprehensive Unity-wide adapter query: 15 bounded domains (physics-movement, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes-build, effects, networking, collaboration) with optional-package detection, facts, samples, limitations, adapter/category filters, pagination and summary/full detail. Never modifies project, scene, progress or network state.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {adapter: {type: 'string', maxLength: 64, description: 'Optional adapter id/title/domain substring filter.'}, category: {type: 'string', maxLength: 32, description: 'Optional domain or adapter id substring category filter.'}, offset: {type: 'integer', minimum: 0, default: 0}, limit: {type: 'integer', minimum: 0, maximum: 24, default: 12, description: '0 uses the default 12; maximum 24.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -617,6 +642,16 @@ async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
+  if (name === 'tutor_adapters') {
+    const adapter = a.adapter === undefined ? '' : String(a.adapter); if (adapter.length > 64) throw new Error('adapter must be <= 64 characters');
+    const category = a.category === undefined ? '' : String(a.category); if (category.length > 32) throw new Error('category must be <= 32 characters');
+    const offset = a.offset === undefined ? 0 : Number(a.offset); if (!Number.isInteger(offset) || offset < 0) throw new Error('offset must be a non-negative integer');
+    const limit = a.limit === undefined ? 0 : Number(a.limit); if (!Number.isInteger(limit) || limit < 0 || limit > 24) throw new Error('limit must be an integer 0-24');
+    const detail = a.detail === undefined ? 'summary' : String(a.detail); if (!['summary', 'full'].includes(detail)) throw new Error('detail must be summary or full');
+    const payload = {id: makeId(), action: 'adapters.query', offset, limit, detail};
+    if (adapter) payload.adapter = adapter; if (category) payload.category = category;
+    const r = sendBridge(payload, project); return adaptersToolResult(r, a);
+  }
   if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }
   if (name === 'tutor_verification') {
     const op = String(a.operation || 'catalog');

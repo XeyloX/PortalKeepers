@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.18.0)
+# Tutor Study MCP (v1.19.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,10 +27,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (19). Read-only:
+- Tools (20). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
-  `tutor_code_analysis`, `tutor_verification`, `tutor_inspect`,
+  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_inspect`,
   `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`;
   approved state-changing tools: `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
@@ -40,7 +40,7 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 18 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 19 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, context, inspection, evidence, collaboration,
   troubleshooting, environment, fallback, client-config, handoff,
@@ -94,3 +94,14 @@ expectedFailure and baseline to receive a deterministic bounded read-only plan.
 The tool never executes input or mutates progress/saves; execution needs an
 explicitly approved input sequence, and results are bounded compact/full
 reports with prerequisite, cleanup and limitation fields.
+
+
+## v1.19.0 comprehensive Unity-wide adapters
+
+Adds the read-only `tutor_adapters` tool (20 tools total) and
+`tutor://docs/unity-adapters` (19 resources total). Query optional adapter or
+category filters with offset/limit pagination (default 12, max 24) and
+detail=summary/full. The tool maps to adapters.query and returns bounded
+valid-JSON summaries covering 15 domains without exposing trust keys or
+absolute project paths; optional packages report unavailable. See
+`docs/tutor-adapters.md`.

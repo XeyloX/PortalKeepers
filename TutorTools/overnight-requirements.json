@@ -208,10 +208,35 @@
       "id": "X08",
       "release": "v1.19.0",
       "title": "Comprehensive Unity-wide adapters",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorAdapterHub.cs read-only tutor-adapters-1 hub with 15 bounded domains and filtering/pagination/detail",
+        "LocalBridge.cs adapters.query read-only action and Response.adapters structured report",
+        "MCP v1.19.0 read-only tutor_adapters tool, unity-adapters docs topic, compact/full bounded valid JSON and tests",
+        "docs/tutor-adapters.md, package README v1.19.0, release audit/layered docs and overnight docs"
+      ],
+      "verification": [
+        "EditMode 133/133 (TutorV119Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 35/35 v1.19.0 (adapters summary 12/15, full 15/15 valid bounded JSON 20192 chars, rendering page 3, no secrets)",
+        "Fresh onboarding live 10/10 (29,378 chars ~7,345 tokens, no trust key)",
+        "Standalone final archive bfb5298527f89cf26d55ddb9dd8cfe70d51b460fd2e02ae6d4e9e0d8bea76fc4: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 21 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded to v1.19.0 PackageCache com.tutorstudy.editor@105364927955 PID43948; UserSettings/search/issue/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.19.0.tgz",
+        "bytes": 220547,
+        "sha256": "bfb5298527f89cf26d55ddb9dd8cfe70d51b460fd2e02ae6d4e9e0d8bea76fc4"
+      },
+      "remaining": [
+        "Adapter facts are bounded point-in-time observations, not gameplay proof; deep verification uses inspect/runtime assertions/tests",
+        "Optional packages unavailable in the current project are reported explicitly; external acceptance remains deferred"
+      ]
     },
     {
       "id": "X09",

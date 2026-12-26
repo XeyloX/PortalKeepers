@@ -163,6 +163,14 @@
       "bytes": 209808,
       "sha256": "8dd211a616598aabf2337a02f7ce3ff0b68d828c76072008998ac3d3cb1234be",
       "milestone": "Advanced gameplay verification primitives"
+    },
+    {
+      "version": "1.19.0",
+      "commit": "7c04287f9c0731a08a911e0126eb92a5ef73ec18",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.19.0.tgz",
+      "bytes": 220547,
+      "sha256": "bfb5298527f89cf26d55ddb9dd8cfe70d51b460fd2e02ae6d4e9e0d8bea76fc4",
+      "milestone": "Comprehensive Unity-wide adapters"
     }
   ]
 }

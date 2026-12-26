@@ -1357,3 +1357,16 @@ Tutor Study 1.17.0 adds portable read-only C# structural and heuristic source an
 ## Sharing Tutor Study 1.18.0
 
 Tutor Study 1.18.0 adds portable, read-only advanced gameplay verification primitives: a bounded catalog of suites, generic patterns, input primitives and measurement kinds, deterministic seeded read-only plans with validated phases/measurements/assertions and prerequisite warnings, outcome classification with cleanup/expected-failure/regression handling, bounded history/comparison, and dedicated MCP tool tutor_verification with progressive gameplay-verification guidance. Plans execute nothing and never mutate saves or progress; approved execution remains separate. Archive: com.tutorstudy.editor-1.18.0.tgz. Private development release; external acceptance remains pending.
+
+## Sharing Tutor Study 1.19.0
+
+Tutor Study 1.19.0 adds the comprehensive read-only Unity-wide adapter hub
+(tutor-adapters-1): 15 bounded domains for physics/movement, rendering,
+animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets,
+scenes/build, effects, networking availability and collaboration, with
+filtering, offset/limit pagination (default 12/max 24), summary/full detail,
+no mutations/network/trust-key leaks and optional packages reported unavailable.
+It is exposed through adapters.query and MCP tutor_adapters with progressive
+documentation. Install com.tutorstudy.editor-1.19.0.tgz or upgrade from 1.18.0;
+existing archives, trust, progress and configuration remain. Private
+development release; external acceptance remains pending.

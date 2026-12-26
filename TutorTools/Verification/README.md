@@ -195,3 +195,7 @@ EditMode TutorV117Regression covers portable parser structural/heuristic classif
 ## v1.18.0 advanced gameplay verification coverage
 
 EditMode TutorV118Regression verifies verification catalog schemas/bounds, deterministic seeded plans, expected-failure/retry/prerequisite handling, validators, read-only bridge inspection and outcome classification/comparison/history bounds. MCP test-mcp.mjs verifies 19 tools/18 resources including read-only tutor_verification catalog/plan/invalid-args/live bounded JSON; fresh onboarding and standalone/lifecycle suites run against the v1.18.0 archive.
+
+## v1.19.0 Unity-wide adapters coverage
+
+EditMode TutorV119Regression covers all 15 adapter domains, bounded facts/samples/items, summary/full detail, filter/category, pagination and invalid-query rejection, live scene component observations without mutations, and LocalBridge adapters.query structured evidence without trust-key/project-path leaks. MCP tests verify 20 tools and 19 resources including read-only tutor_adapters summary/full/paginated live responses; standalone verification exercises the packaged v1.19.0 archive.

@@ -15,8 +15,8 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline;
-            public int index, ttlSeconds, assistanceLevel, seed, retries;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail;
+            public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit;
             public bool approved, force, exit, independent, expectedFailure;
             public string[] history;
             public string[] capabilities;
@@ -44,6 +44,7 @@ namespace TutorStudy
             public TutorCodeAnalysis.Report code;
             public TutorGameplayVerification.Catalog verificationCatalog;
             public TutorGameplayVerification.Plan verification;
+            public TutorAdapterHub.Report adapters;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -53,7 +54,7 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan",
+            "verification.catalog", "verification.plan", "adapters.query",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
@@ -116,7 +117,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -264,6 +265,11 @@ namespace TutorStudy
                     r.learning = TutorLearningPanel.Capture();
                     r.items = r.learning.items;
                     r.detail = "Tutor learning view " + r.learning.schema + ": status=" + r.learning.status + "; implementation=" + r.learning.implementation + "; knowledge=" + r.learning.knowledge;
+                    break;
+                case "adapters.query":
+                    r.adapters = TutorAdapterHub.Query(q.adapter, q.category, q.offset, q.limit, string.IsNullOrWhiteSpace(q.detail) ? "summary" : q.detail);
+                    r.items = r.adapters.items;
+                    r.detail = "Tutor adapters " + r.adapters.schema + ": " + r.adapters.returnedAdapters + "/" + r.adapters.totalAdapters + " adapters; " + r.adapters.totalObjects + " objects; detail=" + r.adapters.detail + "; offset=" + r.adapters.offset + "; hasMore=" + (r.adapters.hasMore ? "true" : "false");
                     break;
                 case "environment.status":
                     r.environment = TutorEnvironment.Capture();
