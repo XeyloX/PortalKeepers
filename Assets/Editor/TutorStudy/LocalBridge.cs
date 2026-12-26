@@ -197,6 +197,16 @@ namespace TutorStudy
             var config = TutorAutomation.LoadTrust();
             return config != null && !string.IsNullOrWhiteSpace(config.clientId) ? config.clientId : "default";
         }
+        // Attempt and mastery selectors must match the caller's authenticated profile.
+        // Untrusted callers can only address the local "default" profile.
+        public static string AuthenticatedLearner(Request q, string requestedStudent)
+        {
+            string profile = AuthenticatedProfile(q);
+            string requested = (requestedStudent ?? "").Trim();
+            if(requested.Length > 0 && !string.Equals(requested, profile, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("Requested learner/profile is not authorized for the authenticated caller.");
+            return profile;
+        }
         public static Response Inspect(Request q)
         {
             var scene = SceneManager.GetActiveScene();
@@ -323,7 +333,7 @@ namespace TutorStudy
                     r.detail = "Controlled edit history: " + r.editHistory.total + " entries; rolledBack=" + r.editHistory.rolledBack;
                     break;
                 case "attempt.list":
-                    r.attempts = TutorAttemptLedger.Capture(q.student);
+                    r.attempts = TutorAttemptLedger.Capture(AuthenticatedLearner(q, q.student));
                     r.items = r.attempts.items;
                     r.detail = "Attempt history " + r.attempts.schema + ": learner=" + r.attempts.learner + "; total=" + r.attempts.total + "; failed=" + r.attempts.failed + "; readOnly=true";
                     break;
@@ -340,13 +350,14 @@ namespace TutorStudy
                         "; optionalIsolation=true; degradationSafe=true";
                     break;
                 case "mastery.assessment":
-                    r.mastery = TutorMasteryAssessment.Capture(q.student);
+                    r.mastery = TutorMasteryAssessment.Capture(AuthenticatedLearner(q, q.student));
                     r.items = r.mastery.items;
                     r.detail = "Mastery assessment " + r.mastery.schema + ": student=" + r.mastery.student + "; concepts=" + r.mastery.conceptCount + "; mastered=" + r.mastery.masteredCount + "; due=" + r.mastery.dueCount;
                     break;
                 case "mastery.export":
-                    r.masteryExport = TutorMasteryAssessment.ExportJson(q.student);
-                    var exportedMastery = TutorMasteryAssessment.Export(q.student);
+                    var masteryLearner = AuthenticatedLearner(q, q.student);
+                    r.masteryExport = TutorMasteryAssessment.ExportJson(masteryLearner);
+                    var exportedMastery = TutorMasteryAssessment.Export(masteryLearner);
                     r.items = new[] {"mastery.export.schema=" + exportedMastery.schema, "mastery.export.student=" + exportedMastery.student, "mastery.export.evidence=" + exportedMastery.evidence.Length, "mastery.export.readOnly=true"};
                     r.detail = "Mastery bundle " + exportedMastery.schema + " for " + exportedMastery.student + " (" + exportedMastery.evidence.Length + " evidence entries)";
                     break;
@@ -624,6 +635,13 @@ namespace TutorStudy
                 }
                 else if(trusted)
                 {
+                    if(routine && !request.approved)
+                    {
+                        StopDependentOnAuthFailure(request);
+                        WriteResponse(request.id, Error(request,
+                            new InvalidOperationException("Explicit approval is required for this action."), "APPROVAL_REQUIRED", false), false);
+                        return;
+                    }
                     if(gated)
                     {
                         string capability = request.action == "edit.apply" || request.action == "edit.rollback" ? "edit" :
@@ -732,26 +750,40 @@ namespace TutorStudy
                         break;
                     }
                     case "attempt.record":
-                        var record = TutorAttemptLedger.Record(q.student, q.lesson, q.index, q.kind, q.outcome, q.note, q.independent);
+                        var attemptLearner = AuthenticatedLearner(q, q.student);
+                        var record = TutorAttemptLedger.Record(attemptLearner, q.lesson, q.index, q.kind, q.outcome, q.note, q.independent);
                         var attemptResponse = State(q, "OK", "Attempt recorded");
-                        attemptResponse.attempts = TutorAttemptLedger.Capture(q.student);
+                        attemptResponse.attempts = TutorAttemptLedger.Capture(attemptLearner);
                         attemptResponse.items = new[] {"attempt.id=" + record.id, "attempt.learner=" + record.learner, "attempt.lesson=" + record.lesson, "attempt.step=" + record.stepIndex, "attempt.kind=" + record.kind, "attempt.outcome=" + record.outcome, "attempt.progressMutation=false"};
                         WriteResponse(q.id, attemptResponse, false);
                         break;
                     case "mastery.evidence.add":
-                        var addedMastery = TutorMasteryAssessment.RecordEvidence(q.student, q.concept, q.kind, q.lesson, q.source, q.note, q.independent, q.aiAssisted, q.score, q.weight);
+                        var masteryAddLearner = AuthenticatedLearner(q, q.student);
+                        var addedMastery = TutorMasteryAssessment.RecordEvidence(masteryAddLearner, q.concept, q.kind, q.lesson, q.source, q.note, q.independent, q.aiAssisted, q.score, q.weight);
                         var masteryAddResponse = State(q, "OK", "Mastery evidence recorded");
-                        masteryAddResponse.mastery = TutorMasteryAssessment.Capture(q.student);
+                        masteryAddResponse.mastery = TutorMasteryAssessment.Capture(masteryAddLearner);
                         masteryAddResponse.items = new[] {"mastery.evidence=" + addedMastery.id, "student=" + addedMastery.student, "concept=" + addedMastery.concept, "kind=" + addedMastery.kind, "independent=" + addedMastery.independent.ToString().ToLowerInvariant(), "aiAssisted=" + addedMastery.aiAssisted.ToString().ToLowerInvariant(), "score=" + addedMastery.score, "progressMutation=false"};
                         WriteResponse(q.id, masteryAddResponse, false);
                         break;
                     case "mastery.evidence.import":
-                        var importedMastery = TutorMasteryAssessment.ImportJson(q.evidenceJson, q.merge);
+                    {
+                        var masteryImportLearner = AuthenticatedLearner(q, q.student);
+                        string bundleJson = q.evidenceJson ?? "";
+                        if(string.IsNullOrWhiteSpace(bundleJson) || bundleJson.Length > 524288)
+                            throw new ArgumentException("Mastery bundle JSON must be 1-524288 characters.");
+                        TutorMasteryAssessment.Bundle importBundle;
+                        try { importBundle = JsonUtility.FromJson<TutorMasteryAssessment.Bundle>(bundleJson); }
+                        catch(Exception e) { throw new ArgumentException("Invalid mastery bundle: " + e.Message); }
+                        if(importBundle == null || string.IsNullOrWhiteSpace(importBundle.student) ||
+                           !string.Equals(importBundle.student, masteryImportLearner, StringComparison.Ordinal))
+                            throw new UnauthorizedAccessException("Mastery bundle student is not authorized for the authenticated caller.");
+                        var importedMastery = TutorMasteryAssessment.ImportJson(bundleJson, q.merge);
                         var masteryImportResponse = State(q, "OK", "Mastery evidence bundle imported");
                         masteryImportResponse.mastery = importedMastery;
                         masteryImportResponse.items = importedMastery.items;
                         WriteResponse(q.id, masteryImportResponse, false);
                         break;
+                    }
                     case "lesson.share.export":
                         TutorLessonSharing.Preview sharePreview;
                         TutorLessonSharing.ExportToShared(q.lesson, q.author, out sharePreview);
