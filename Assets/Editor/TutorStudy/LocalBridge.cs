@@ -15,7 +15,7 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight;
             public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
@@ -53,6 +53,7 @@ namespace TutorStudy
             public TutorControlledEditing.Plan editPreview;
             public TutorControlledEditing.Result editResult;
             public TutorControlledEditing.HistoryReport editHistory;
+            public TutorCompatibility.Report compatibility;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -62,7 +63,7 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history",
+            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report",
             "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
@@ -127,7 +128,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -307,6 +308,13 @@ namespace TutorStudy
                     r.editHistory = TutorControlledEditing.GetHistory();
                     r.items = r.editHistory.items;
                     r.detail = "Controlled edit history: " + r.editHistory.total + " entries; rolledBack=" + r.editHistory.rolledBack;
+                    break;
+                case "compatibility.report":
+                    r.compatibility = TutorCompatibility.Capture(q.runtimePath);
+                    r.items = r.compatibility.items;
+                    r.detail = "Compatibility " + r.compatibility.schema + ": " + r.compatibility.overall +
+                        "; unity=" + r.compatibility.unityCompatibility + "; platform=" + r.compatibility.platformCompatibility +
+                        "; optionalIsolation=true; degradationSafe=true";
                     break;
                 case "mastery.assessment":
                     r.mastery = TutorMasteryAssessment.Capture(q.student);

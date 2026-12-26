@@ -1417,3 +1417,7 @@ allowlisted components/properties are supported; no arbitrary objects, scripts,
 assets, saves, network or progress mutations. Install
 com.tutorstudy.editor-1.24.0.tgz or upgrade from 1.23.0; prior archives, trust
 and progress remain. Private development release; external acceptance pending.
+
+## Sharing Tutor Study 1.25.0
+
+Tutor Study 1.25.0 adds the read-only compatibility architecture report and MCP tutor_compatibility tool: explicit verified WindowsEditor/Unity 6000.3.28f1 boundaries, honest unverified OS/Unity/pipeline reporting, optional capability isolation and degradation plans, portable Unicode/space path validation without writes, configurable runtime-path checks, and actionable error codes with recovery. Install com.tutorstudy.editor-1.25.0.tgz or upgrade privately; no public release or registry publication.

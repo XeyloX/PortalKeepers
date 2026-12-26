@@ -22,3 +22,7 @@ environment. macOS, Linux and other Unity versions must be treated as
 unverified compatibility targets until tested. The bridge protocol version
 (`tutor-study-bridge-2`) and MCP negotiation versions are documented in
 `docs/tutor-protocol.md`.
+
+## v1.25.0 compatibility diagnostics
+
+compatibility.report / MCP tutor_compatibility expose the read-only tutor-compatibility-1 matrix described in docs/tutor-compatibility-architecture.md. It classifies Unity versions (verified 6000.3.28f1, compatible-unverified 6000.3.x, outside-declared-range others), platforms (WindowsEditor verified, others unverified), render pipelines, optional capability availability and degradation plans, portable Unicode/space path checks and a 10-code recovery manifest. Diagnostics never create directories or claim unverified hosts.

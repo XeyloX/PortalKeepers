@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.24.0)
+# Tutor Study MCP (v1.25.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,10 +27,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (29). Read-only:
+- Tools (30). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
-  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`,
+  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
   `tutor_visual_evidence`, `tutor_collab_learning`,
   `tutor_lesson_share_preview`, `tutor_mastery_assessment`,
   `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
@@ -48,10 +48,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 24 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 25 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, unity-adapters, visual-evidence, collab-learning,
-  lesson-sharing, mastery-assessment, controlled-editing, context, inspection,
+  lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
   evidence, collaboration, troubleshooting, environment, fallback, client-config,
   handoff, bridge-protocol), summarized first and capped.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
@@ -142,3 +142,8 @@ Adds read-only `tutor_lesson_share_preview` and approved `tutor_lesson_share_exp
 ## v1.23.0 knowledge and mastery assessment
 
 Adds read-only `tutor_mastery_assessment` (assessment or export) and approved `tutor_mastery_record` (add/import, requires approved=true) as 27 tools total, plus `tutor://docs/mastery-assessment` (23 resources total). The separate local mastery ledger distinguishes implementation checks, AI-assisted practice, completion and elapsed time from independent understanding and application, tracks retention, review due dates and prerequisite gaps, and provides bounded export/import. See `docs/tutor-mastery-assessment.md`.
+
+
+## v1.25.0 compatibility architecture
+
+Adds read-only tutor_compatibility (30 tools total) and tutor://docs/compatibility-architecture (25 resources total), plus TutorTools/test-compatibility.mjs for Unicode/space config paths and live runtimePath validation. Reports verified WindowsEditor/Unity 6000.3.28f1 boundaries, unverified other targets, optional isolation/degradation and bounded error recovery guidance without writes or trust-key access.

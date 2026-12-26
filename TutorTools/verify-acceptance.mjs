@@ -50,10 +50,12 @@ if (!has('--skip-mcp')) {
   run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
   run('fresh-context onboarding offline', process.execPath, ['TutorTools/test-fresh-onboarding.mjs']);
   run('client setup isolated config suite', process.execPath, ['TutorTools/test-client-setup.mjs']);
+  run('compatibility path harness offline', process.execPath, ['TutorTools/test-compatibility.mjs']);
 }
 if (project && !has('--skip-mcp')) {
   run('MCP live bridge suite', process.execPath, ['TutorTools/test-mcp.mjs', '--project', project]);
   run('fresh-context onboarding live', process.execPath, ['TutorTools/test-fresh-onboarding.mjs', '--project', project]);
+  run('compatibility live harness', process.execPath, ['TutorTools/test-compatibility.mjs', '--project', project]);
 }
 if (has('--run-benchmarks')) {
   if (!project) { results.push({name: 'bounded overhead benchmark', ok: false, skippedReason: 'no --project supplied'}); console.log('SKIP bounded overhead benchmark: no --project supplied'); }

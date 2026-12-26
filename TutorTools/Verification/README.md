@@ -227,3 +227,7 @@ LocalBridge edit.preview/history/apply/rollback authorization/structured
 redacted evidence. MCP tests verify 29 tools and 24 resources including
 tutor_editor_plan and approval-gated tutor_editor_action; standalone
 verification exercises the v1.24.0 archive.
+
+## v1.25.0 compatibility coverage
+
+EditMode TutorV125Regression covers tutor-compatibility-1 capture, classifications, optional degradation, Unicode/space paths, invalid path rejection, error manifest and read-only bridge inspect. node TutorTools/test-compatibility.mjs verifies Unicode/space client config generation offline and live compatibility compact/path-override reports. verify-acceptance includes this harness at MCP milestones.

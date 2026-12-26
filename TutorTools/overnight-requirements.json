@@ -368,10 +368,13 @@
       "id": "X14",
       "release": "v1.25.0",
       "title": "Compatibility architecture",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorCompatibility.cs (+meta) read-only tutor-compatibility-1 report: verified boundary WindowsEditor/Unity 6000.3.28f1, Unity classification verified/compatible-unverified/outside-declared-range, platform/pipeline classification, optional capability probes with fallback/degradationPlan, portable Unicode+space path validation rejecting traversal/control/too-long, configurable runtimePath read-only checks, 10-code error manifest recovery, matrix/capabilities/paths/limitations; bridge compatibility.report + MCP v1.25.0 30 tools/25 docs resources (+tutor_compatibility, compatibility-architecture topic) and test-compatibility harness.",
+      "verification": "EditMode 140/140; analyzer gate baseline; compatibility offline harness 2/2 and live harness; MCP offline 14/14; client setup 7/7; fresh onboarding offline/live; standalone v1.25.0 and sandbox upgrade preserving UserSettings; release-audit and requirements-audit clean.",
+      "remaining": "Only WindowsEditor/Unity 6000.3.28f1 is locally verified; macOS/Linux, other Unity versions and HDRP/custom pipeline behavior require native acceptance. No public release."
     },
     {
       "id": "X15",
