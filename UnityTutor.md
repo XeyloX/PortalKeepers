@@ -1429,3 +1429,7 @@ Tutor Study 1.26.0 is the performance and context-efficiency development release
 ## Sharing Tutor Study 1.27.0
 
 Tutor Study 1.27.0 adds a read-only metadata-only security, privacy and recovery report (tutor-security-audit-1) available through security.audit and MCP tutor_security_audit, with defensive redaction and untrusted lesson validation helpers. Reports contain only safety flags, hashed project binding, store metadata, advisory recovery actions, dependency/license inventory and privacy policies; no trust keys, absolute paths, telemetry, network actions, automatic deletion or repair. Install com.tutorstudy.editor-1.27.0.tgz or upgrade privately; this remains a local development release, not a public release or v2.0 readiness claim.
+
+## Sharing Tutor Study 1.28.0
+
+Tutor Study 1.28.0 is the distribution, reproducibility and maintenance-readiness development release. It adds read-only tutor-distribution-1 via distribution.status / MCP tutor_distribution, reproducible package-only archive verification, dependency/license inventory and complete maintenance guidance (quickstart, upgrade/migration, changelog, troubleshooting, AI/instructor guides, bug template, diagnostics, offline/uninstall, readiness). Distribution remains a private local tarball; no public registry publication, LICENSE or v2.0 public-ready claim. Install com.tutorstudy.editor-1.28.0.tgz or upgrade privately.

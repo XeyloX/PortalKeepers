@@ -50,6 +50,7 @@ if (!has('--skip-mcp')) {
   run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
   run('fresh-context onboarding offline', process.execPath, ['TutorTools/test-fresh-onboarding.mjs']);
   run('client setup isolated config suite', process.execPath, ['TutorTools/test-client-setup.mjs']);
+run('distribution package/maintenance suite', process.execPath, ['TutorTools/test-distribution.mjs']);
   run('compatibility path harness offline', process.execPath, ['TutorTools/test-compatibility.mjs']);
 }
 if (project && !has('--skip-mcp')) {
@@ -88,6 +89,7 @@ if (has('--run-editmode') && !has('--skip-editmode')) {
   }
 }
 if (project && !has('--skip-live')) {
+  run('live distribution layout suite', process.execPath, ['TutorTools/test-distribution.mjs', '--project', project]);
   const server = path.join(root, 'TutorTools', 'bridge.mjs');
   const liveScript = `const {spawnSync}=require('node:child_process'); const r=spawnSync(process.execPath,[${JSON.stringify(path.join(root,'TutorTools','bridge.mjs'))},'status','--project',process.argv[1]],{encoding:'utf8'}); process.stdout.write((r.stdout||'')+(r.stderr||'')); process.exit(r.status===0?0:1);`;
   run('live bridge health', process.execPath, ['-e', liveScript, project]);

@@ -235,6 +235,14 @@
       "bytes": 269989,
       "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
       "milestone": "Security, privacy and recovery"
+    },
+    {
+      "version": "1.28.0",
+      "commit": "95dfb5e0eece8c2950af4fa4ac19f87adb5b0b89",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.28.0.tgz",
+      "bytes": 274038,
+      "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
+      "milestone": "Distribution, reproducibility and maintenance readiness"
     }
   ]
 }

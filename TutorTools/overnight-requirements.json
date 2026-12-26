@@ -418,10 +418,25 @@
       "id": "X17",
       "release": "v1.28.0",
       "title": "Distribution and maintenance",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.28.0.tgz",
+      "bytes": 274038,
+      "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
+      "implementation": "TutorDistribution.cs tutor-distribution-1 package-only read-only readiness + LocalBridge distribution.status + MCP tutor_distribution (33 tools/27 resources/5 prompts) + deterministic package-only maintenance harness test-distribution.mjs + docs/tutor-distribution.md/CHANGELOG.md",
+      "verification": "EditMode 144/144; analyzer 18 baseline/0 new; release audit 30 archives; requirements audit 142/142 clean; distribution offline 5/5, live 6/6; MCP offline 15/15, live 47/47; fresh offline 8/8, live 11/11; client setup 7/7; compatibility pending prior; standalone v1.28 no-input 2/2 input 12/12 lifecycle/autonomy OK; UserSettings/trust 5/5 preserved",
+      "remaining": "No public registry publication; LICENSE absent, independent security review and external acceptance deferred.",
+      "evidence": {
+        "archiveSha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
+        "editMode": "144/144",
+        "distributionOffline": "5/5",
+        "distributionLive": "6/6",
+        "mcpLive": "47/47",
+        "freshLive": "11/11",
+        "standalone": "passed"
+      }
     },
     {
       "id": "X18",

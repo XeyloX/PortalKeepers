@@ -1,0 +1,36 @@
+# Tutor Study changelog (private development)
+
+All releases are private local tarballs; no public registry publication.
+
+- v1.5.4 Stage A reliability baseline (published local archive preserved).
+- v1.6.0 Stage B input and camera diagnostics.
+- v1.6.1 Structured diagnostic evidence.
+- v1.6.2 Collaboration safety and independent input verification.
+- v1.6.3 Unity-wide project settings inspection.
+- v1.6.4 Performance inspection capabilities.
+- v1.6.5 Unity-wide Editor diagnostics inspection.
+- v1.6.6 Unity-wide subsystem adapters.
+- v1.7.0 Teaching workflow and authoring quality.
+- v1.8.0 Dedicated Tutor MCP interoperability.
+- v1.9.0 Cross-cutting requirements and distribution guidance.
+- v1.10.0 AI-first interface consolidation and onboarding.
+- v1.11.0 Benchmarks, auto-highlight, onboarding path fixes.
+- v1.12.0 Environment diagnostics and self-service setup.
+- v1.13.0 Universal AI connectivity and guided client setup.
+- v1.14.0 AI onboarding and bounded project context.
+- v1.15.0 Adaptive teaching intelligence.
+- v1.16.0 Integrated interactive learning view and accessibility.
+- v1.17.0 Portable C# code analysis.
+- v1.18.0 Advanced gameplay verification primitives.
+- v1.19.0 Comprehensive Unity-wide adapters.
+- v1.20.0 Visual debugging evidence.
+- v1.21.0 Collaborative learning and profiles.
+- v1.22.0 Portable lesson sharing.
+- v1.23.0 Evidence-backed knowledge and mastery assessment.
+- v1.24.0 Permission-controlled Editor implementation.
+- v1.25.0 Compatibility architecture.
+- v1.27.0 Security, privacy and recovery.
+- v1.28.0 Distribution, reproducibility, maintenance and readiness reporting.
+
+Compatibility/known limitations: WindowsEditor + Unity 6000.3.28f1 verified;
+other OS/Unity versions untested; no LICENSE file; external acceptance pending.
