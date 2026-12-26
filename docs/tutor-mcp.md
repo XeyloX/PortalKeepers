@@ -18,7 +18,9 @@ Clients: `claude-desktop`, `claude-code`, `cursor`, `vscode`, `windsurf`,
 `opencode`, `codex`, `gemini-cli`, `generic-stdio`. Use `tutor_connectivity` for
 multi-editor/client discovery and `tutor_client_setup` for plan/validate and
 opted-in (`--allow-config-write` + `approved=true`) backup/apply/rollback; see
-`docs/tutor-connectivity.md`. Copy the printed JSON/command into the client configuration and
+`docs/tutor-connectivity.md`. Rollback markers include integrity metadata; legacy,
+corrupt, unsupported or later-changed configs are refused without modifying files.
+Copy the printed JSON/command into the client configuration and
 restart that client. Local Trust in Tutor Study remains a separate permission.
 Never place trust keys in prompts, config templates, logs or shared documents.
 
@@ -173,3 +175,9 @@ No tool/resource/prompt count change (34 tools/28 docs resources/5 prompts). Fin
 ## v1.32.0 durable attempt history
 
 Adds read-only `tutor_attempts` and approved `tutor_attempt_record` (36 tools, 29 docs resources including `tutor://docs/attempt-history`) with bounded per-learner attempt/mistake history. Candidate evidence only; no progress/mastery/scene/network mutation. See docs/tutor-attempt-history.md.
+
+Client-side corrective protections in this checkpoint (see the scoped report for bridge contract gaps):
+
+- `tutor_client_setup` writes `markerVersion: 2` rollback markers with `appliedSha256`. Rollback validates marker integrity/version/target/backup path and refuses legacy, malformed, unsupported or later-changed markers without touching the config, backup or marker. `test-client-setup.mjs` now has 10 isolated checks, including legacy marker conflict/refusal.
+- `tutor_attempts`/`tutor_attempt_record` validate portable learner/lesson ids and untrusted notes before the bridge; record requires strict boolean `approved=true` before any bridge send. Compact and full reports both omit notes (`notesIncluded:false`); unsafe legacy bridge lesson/item content is redacted (`unsafeLegacyContentRedacted:true`). Optional `--attempt-learner <id>` pins MCP selectors only (operator guard, not authentication).
+- `node TutorTools/test-mcp-attempt-protections.mjs` runs 4 isolated fake-bridge checks for approval/input refusal, note omission, legacy-output redaction and pin mismatch. These MCP checks do not replace bridge enforcement: authenticated-profile binding, trusted-branch approval for `RoutineActions`, bridge/ledger lesson validation and corrupt-store recovery remain bridge contract work for the bridge owner.

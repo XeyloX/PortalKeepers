@@ -74,6 +74,41 @@ async function main() {
       assert(fs.readFileSync(path.join(root, target), 'utf8') === modified, 'rollback must not overwrite subsequent changes');
       return 'subsequent config change preserved';
     });
+    await check('legacy rollback marker without integrity metadata is refused and preserves later changes', async () => {
+      const target = 'legacy-cursor.json';
+      const original = JSON.stringify({keep: true}, null, 2) + '\n';
+      fs.writeFileSync(path.join(root, target), original);
+      const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target, project: 'X:/Tutor Legacy', approved: true});
+      assert(!applied.isError, textOf(applied));
+      const markerPath = path.join(root, target + '.tutor-rollback.json');
+      const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+      const legacy = {target: marker.target, backupPath: marker.backupPath, hadOriginal: true, createdUtc: marker.createdUtc};
+      fs.writeFileSync(markerPath, JSON.stringify(legacy, null, 2) + '\n');
+      const modified = JSON.stringify({keep: true, learnerSubsequentChange: 'legacy-marker'}, null, 2) + '\n';
+      fs.writeFileSync(path.join(root, target), modified);
+      const rollback = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target, approved: true});
+      assert(rollback.isError === true && /refus|legacy|integrity|missing|manual/i.test(textOf(rollback)), textOf(rollback));
+      assert(fs.readFileSync(path.join(root, target), 'utf8') === modified, 'legacy rollback must not overwrite later changes');
+      assert(fs.existsSync(path.join(root, target + '.tutor-backup')), 'legacy refusal must preserve backup');
+      assert(fs.existsSync(markerPath), 'legacy refusal must preserve marker');
+      return 'legacy marker refused; later edit preserved';
+    });
+    await check('legacy marker for created config is refused instead of deleting later content', async () => {
+      const target = 'legacy-created-cursor.json';
+      const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target, project: 'X:/Tutor Legacy', approved: true});
+      assert(!applied.isError, textOf(applied));
+      const markerPath = path.join(root, target + '.tutor-rollback.json');
+      const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+      const legacy = {target: marker.target, backupPath: null, hadOriginal: false, createdUtc: marker.createdUtc};
+      fs.writeFileSync(markerPath, JSON.stringify(legacy, null, 2) + '\n');
+      const modified = JSON.stringify({keep: true, learnerSubsequentChange: 'legacy-created'}, null, 2) + '\n';
+      fs.writeFileSync(path.join(root, target), modified);
+      const rollback = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target, approved: true});
+      assert(rollback.isError === true && /refus|legacy|integrity|missing|manual/i.test(textOf(rollback)), textOf(rollback));
+      assert(fs.readFileSync(path.join(root, target), 'utf8') === modified, 'legacy rollback must not delete later content');
+      assert(fs.existsSync(markerPath), 'legacy refusal must preserve marker');
+      return 'legacy created-file marker refused; later content preserved';
+    });
     await check('new vscode config apply creates stdio entry and rollback removes created file', async () => {
       const target = '.vscode/mcp.json';
       const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'vscode', target, approved: true});

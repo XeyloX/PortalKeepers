@@ -36,6 +36,12 @@ listener; Node.js is required only for this adapter.
     the target as `<target>.tutor-backup` with a rollback marker; a rollback
     restores the exact original or deletes a newly created file. Codex TOML
     uses idempotent `# >>> tutor-study managed MCP >>>` markers.
+  - Rollback markers written by this version carry `markerVersion: 2` and a
+    64-hex `appliedSha256`. Rollback validates marker JSON, version, target,
+    backup path and the applied-content hash before changing anything. Legacy
+    markers without `appliedSha256`, malformed/corrupt markers, unsupported
+    versions and later config changes/deletions are refused without modifying
+    the config, backup or marker; inspect and restore manually in that case.
   - Targets must stay inside `--config-root` (or the platform default user
     config root); traversal, symlinks, command-configured clients, invalid
     existing JSON/TOML and unsupported clients are rejected safely.
@@ -44,10 +50,13 @@ listener; Node.js is required only for this adapter.
 
 ## Verification boundary
 
-`node TutorTools/test-mcp.mjs` (offline 13 checks) and
-`node TutorTools/test-client-setup.mjs` (7 isolated checks) verify discovery,
-all nine mappings, validation, backup, idempotence, rollback and rejection
-paths against temporary config roots. Live Editor/client connection uses
-`test-mcp.mjs --project <path>` and `test-fresh-onboarding.mjs --project <path>`.
-No real external AI client configuration is modified by tests or installation
-steps; independent desktop/client acceptance remains external.
+`node TutorTools/test-mcp.mjs` (offline 17 checks),
+`node TutorTools/test-client-setup.mjs` (10 isolated checks) and
+`node TutorTools/test-mcp-attempt-protections.mjs` (4 isolated fake-bridge
+checks) verify discovery, all nine mappings, validation, backup, idempotence,
+rollback, legacy-marker refusal, attempt input/approval checks, note omission,
+legacy-output redaction and optional learner pinning without a live Editor.
+Live Editor/client connection uses `test-mcp.mjs --project <path>` and
+`test-fresh-onboarding.mjs --project <path>`. No real external AI client
+configuration is modified by tests or installation steps; independent
+desktop/client acceptance remains external.

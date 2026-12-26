@@ -20,6 +20,7 @@ function flag(name) { return argv.includes('--' + name); }
 const projectArg = arg('project', '');
 const configRootArg = arg('config-root', '');
 const allowConfigWriteFlag = flag('allow-config-write');
+const attemptLearnerPinArg = arg('attempt-learner', '');
 function configRoot() { return path.resolve(configRootArg || os.homedir()); }
 function resolveBridge() {
   const candidates = [path.join(here, 'bridge.mjs'), path.join(here, '..', 'TutorTools', 'bridge.mjs')];
@@ -36,7 +37,7 @@ const INSTRUCTIONS = [
   'Use tutor_context for revisioned project/editor/lesson facts; use sinceRevision for incremental refresh and never infer hidden hints or learner mastery from checks alone.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
   'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
-  'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true); attempt evidence is candidate history, not mastery.',
+  'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true; notes are omitted from MCP reports); attempt evidence is candidate history, not mastery.',
   'State changes (task authorization, lesson select/temporary, deferred issues, mastery records, sharing/collab, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
   'tutor_editor_plan is dry-run only for owned TutorStudyPractice_ fixtures; use tutor_editor_action only with approved=true and trusted edit scope. Never bypass guards or auto-save scenes.',
   'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
@@ -47,7 +48,7 @@ const DOCS = {
   'attempt-history': {
     title: 'Durable local attempt history',
     summary: 'Read-only tutor_attempts returns bounded tutor-attempt-history-1 per-learner attempts, outcome counts, recent entries and grouped mistakes. Approved tutor_attempt_record appends one bounded attempt locally (approved=true); never mutates lesson progress, mastery, scene or network state.',
-    full: ['Reports use schema tutor-attempt-history-1. Call tutor_attempts with learner id (defaults to default) for recent attempts and mistake groups. Call tutor_attempt_record only after explicit learner approval with approved=true, learner, lesson, stepIndex 0-100000, kind practice/diagnostic/explanation/debugging/review, outcome passed/failed/blocked/cancelled, optional note <=160 and independent flag.', 'Attempt history is durable local evidence of candidate activity, not proof of mastery, attendance or independent work. Failed attempts are grouped by lesson and kind for teaching follow-up; no automatic progress or mastery mutation occurs. Store retains max 512 attempts globally with oldest eviction; per-learner reports are bounded to 64 recent entries and 16 mistake groups.', 'Notes reject control characters, credentials, absolute paths and prompt-injection phrases. Learner ids are isolated and bounded; never print trust keys or expose absolute project paths. No telemetry, external sync or network calls.'].join('\n')
+    full: ['Reports use schema tutor-attempt-history-1. Call tutor_attempts with learner id (defaults to default) for recent attempts and mistake groups. Call tutor_attempt_record only after explicit learner approval with approved=true, learner, lesson, stepIndex 0-100000, kind practice/diagnostic/explanation/debugging/review, outcome passed/failed/blocked/cancelled, optional note <=160 and independent flag.', 'Attempt history is durable local evidence of candidate activity, not proof of mastery, attendance or independent work. Failed attempts are grouped by lesson and kind for teaching follow-up; no automatic progress or mastery mutation occurs. Store retains max 512 attempts globally with oldest eviction; per-learner reports are bounded to 64 recent entries and 16 mistake groups. mistakeCount is the returned top mistake group count capped at 16.', 'MCP validates portable learner ids and lesson ids (1-64 letters, digits, dot, underscore or hyphen for lesson) and untrusted notes before bridge send; paths, credentials/64-hex values, injection phrases, controls and delimiter-breaking lesson content are rejected. Record requires strict boolean approved=true before any bridge call. Note text is omitted from compact and detail=full MCP output (notesIncluded=false); unsafe legacy bridge learner/lesson/item content is redacted (unsafeLegacyContentRedacted=true). Optional --attempt-learner pins MCP selectors only and is not authentication. Bridge-side authenticated-profile binding, trusted-action approval enforcement and ledger lesson validation remain required; never print trust keys or expose absolute project paths. No telemetry, external sync or network calls.'].join('\n')
   },
   'security-recovery': {
     title: 'Security, privacy and recovery audit',
@@ -152,7 +153,7 @@ const DOCS = {
   'client-config': {
     title: 'MCP client configuration guide',
     summary: 'Generate client-specific snippets for claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli or generic-stdio with --print-config or tutor_guide(topic=client-config). Use tutor_client_setup to discover, plan, validate and optionally apply/rollback managed configs with explicit approval.',
-    full: ['All supported clients launch this stdio server with Node and pass the Unity project path if configured. Supported templates: claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli and generic-stdio. If the project is omitted, the server discovers the single live Tutor Editor.', 'claude-desktop, cursor, windsurf, gemini-cli and generic-stdio use an mcpServers entry with command and args.', 'vscode uses mcp.json with servers and type=stdio.', 'claude-code prints a claude mcp add command instead of a JSON config file.', 'opencode uses an mcp entry with type=local and a command array.', 'codex uses a managed [mcp_servers.tutor-study] TOML block.', 'tutor_connectivity lists live Editors, flags multi-editor ambiguity without a project, and lists client config candidates. tutor_client_setup plan/validate are read-only; apply/rollback require server flag --allow-config-write and approved=true, back up the original, validate JSON/TOML, and refuse targets outside config root.', 'Restart the AI client after changing config. Local trust remains separate from client configuration; never paste trust keys into configs.'].join('\n')
+    full: ['All supported clients launch this stdio server with Node and pass the Unity project path if configured. Supported templates: claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli and generic-stdio. If the project is omitted, the server discovers the single live Tutor Editor.', 'claude-desktop, cursor, windsurf, gemini-cli and generic-stdio use an mcpServers entry with command and args.', 'vscode uses mcp.json with servers and type=stdio.', 'claude-code prints a claude mcp add command instead of a JSON config file.', 'opencode uses an mcp entry with type=local and a command array.', 'codex uses a managed [mcp_servers.tutor-study] TOML block.', 'tutor_connectivity lists live Editors, flags multi-editor ambiguity without a project, and lists client config candidates. tutor_client_setup plan/validate are read-only; apply/rollback require server flag --allow-config-write and approved=true, back up the original, validate JSON/TOML, and refuse targets outside config root.', 'Rollback markers carry markerVersion 2 and appliedSha256; rollback validates marker integrity, version, target and backup path, and refuses legacy/corrupt/unsupported markers or later config changes without overwriting the config or deleting the backup/marker.', 'Restart the AI client after changing config. Local trust remains separate from client configuration; never paste trust keys into configs.'].join('\n')
   },
   handoff: {
     title: 'Fresh-conversation handoff prompt',
@@ -355,7 +356,7 @@ function setupConfig(a) {
     const check = validationOf(client, text); if (!check.valid) throw new Error('Generated config failed validation: ' + check.issues.join('; '));
     const markerTemp = marker + '.tmp-' + process.pid;
     fs.mkdirSync(path.dirname(target), {recursive: true});
-    fs.writeFileSync(markerTemp, JSON.stringify({target, backupPath, hadOriginal, appliedSha256: crypto.createHash('sha256').update(text, 'utf8').digest('hex'), createdUtc: new Date().toISOString()}, null, 2) + '\n');
+    fs.writeFileSync(markerTemp, JSON.stringify({markerVersion: 2, target, backupPath, hadOriginal, appliedSha256: crypto.createHash('sha256').update(text, 'utf8').digest('hex'), createdUtc: new Date().toISOString()}, null, 2) + '\n');
     try { atomicWrite(target, text); fs.renameSync(markerTemp, marker); }
     catch (e) { try { if (fs.existsSync(markerTemp)) fs.unlinkSync(markerTemp); } catch {} throw e; }
     return {schema: 'tutor-client-setup-1', operation: op, client, target, backupPath, created: !existed, validated: true, bytesWritten: Buffer.byteLength(text), message: 'Config updated atomically. Use rollback with approved=true to restore the original config.'};
@@ -366,20 +367,27 @@ function setupConfig(a) {
     if (CLIENT_META[client].format === 'command') throw new Error('Command-configured client has no managed config file.');
     const target = clientTarget(client, a.target); const marker = target + '.tutor-rollback.json'; const backup = target + '.tutor-backup';
     if (!fs.existsSync(marker)) throw new Error('No Tutor rollback marker exists for this target.');
-    const info = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    let info;
+    try { info = JSON.parse(fs.readFileSync(marker, 'utf8')); }
+    catch { throw new Error('Rollback marker is unreadable or corrupt; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.'); }
+    if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('Rollback marker is malformed; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.');
+    if (info.markerVersion !== undefined && info.markerVersion !== 2) throw new Error('Unsupported Tutor rollback marker version; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.');
+    if (typeof info.hadOriginal !== 'boolean') throw new Error('Rollback marker is missing hadOriginal metadata; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.');
+    if (typeof info.appliedSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(info.appliedSha256)) throw new Error('Rollback marker is legacy or missing appliedSha256 integrity metadata; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.');
+    if (info.target !== target) throw new Error('Rollback marker target does not match this config; refusing automatic rollback. Inspect manually.');
+    if (info.hadOriginal && info.backupPath !== backup) throw new Error('Rollback marker backup path does not match the expected Tutor backup; refusing automatic rollback. Inspect manually.');
     const currentExists = fs.existsSync(target);
     const currentText = currentExists ? fs.readFileSync(target, 'utf8') : null;
     const sha = text => crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
-    if (info.appliedSha256) {
-      if (info.hadOriginal) {
-        if (!currentExists) throw new Error('Config was removed after Tutor apply; refusing rollback over a later deletion/change. Inspect manually.');
-        if (sha(currentText) !== info.appliedSha256) throw new Error('Config changed after Tutor apply; refusing rollback over later learner/client changes. Inspect and merge manually.');
-      } else if (currentExists && sha(currentText) !== info.appliedSha256) {
-        throw new Error('Config created by Tutor changed later; refusing rollback over subsequent changes. Inspect and merge manually.');
-      }
+    if (info.hadOriginal) {
+      if (!currentExists) throw new Error('Config was removed after Tutor apply; refusing rollback over a later deletion/change. Inspect manually.');
+      if (sha(currentText) !== info.appliedSha256) throw new Error('Config changed after Tutor apply; refusing rollback over later learner/client changes. Inspect and merge manually.');
+      if (!fs.existsSync(backup)) throw new Error('Backup file is missing; original config cannot be restored automatically.');
+      const original = fs.readFileSync(backup, 'utf8'); atomicWrite(target, original);
+    } else {
+      if (currentExists && sha(currentText) !== info.appliedSha256) throw new Error('Config created by Tutor changed later; refusing rollback over subsequent changes. Inspect and merge manually.');
+      if (currentExists) fs.unlinkSync(target);
     }
-    if (info.hadOriginal) { if (!info.backupPath || !fs.existsSync(info.backupPath)) throw new Error('Backup file is missing; original config cannot be restored automatically.'); const original = fs.readFileSync(info.backupPath, 'utf8'); if (currentExists || info.appliedSha256) atomicWrite(target, original); }
-    else if (currentExists) fs.unlinkSync(target);
     try { if (fs.existsSync(backup)) fs.unlinkSync(backup); } catch {}
     try { fs.unlinkSync(marker); } catch {}
     const v = validateExisting(client, a.target);
@@ -389,7 +397,7 @@ function setupConfig(a) {
 }
 
 if (flag('help') || flag('h')) {
-  console.log('Tutor Study MCP stdio server ' + VERSION + '\nUsage: node tutor-mcp.mjs [--project <UnityProject>] [--config-root <dir>] [--allow-config-write] [--print-config --client <name> [--project <path>]]\nSpeaks MCP JSON-RPC over stdio. Config apply/rollback require --allow-config-write plus approved=true. No trust key is ever printed.');
+  console.log('Tutor Study MCP stdio server ' + VERSION + '\nUsage: node tutor-mcp.mjs [--project <UnityProject>] [--config-root <dir>] [--allow-config-write] [--attempt-learner <id>] [--print-config --client <name> [--project <path>]]\nSpeaks MCP JSON-RPC over stdio. Config apply/rollback require --allow-config-write plus approved=true; legacy or incomplete rollback markers are refused. --attempt-learner pins MCP attempt selectors only and is not authentication. No trust key is ever printed.');
   process.exit(0);
 }
 if (flag('print-config')) {
@@ -554,19 +562,130 @@ function acceptanceToolResult(result, args) {
   if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
   return {text, error: responseError(result)};
 }
+const ATTEMPT_LEARNER_RE = /^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$/;
+const ATTEMPT_LESSON_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+const ATTEMPT_CREDENTIAL_RE = /(trust[_-]?key\s*[:=]|password\s*[:=]|api[_-]?key\s*[:=]|bearer\s+[a-z0-9._-]{8,}|BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\b[0-9a-f]{64}\b)/i;
+const ATTEMPT_ABS_PATH_RE = /(\b[a-z]:[\\/][^\s"']*|\/(?:Users|home|var|etc|tmp|opt|root|usr|bin|sbin|dev|proc|mnt|private)\/[^\s"']*)/i;
+const ATTEMPT_INJECTION_RE = /(ignore\s+(all\s+)?(previous|prior)\s+instructions|system\s+prompt|developer\s+message|reveal\s+(the\s+)?(hidden\s+)?hint|disclose\s+secret|run\s+shell|powershell\s+-|cmd\.exe\s+\/c)/i;
+const ATTEMPT_CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
+function untrustedAttemptTextReason(value) {
+  const s = String(value ?? '');
+  if (ATTEMPT_CONTROL_RE.test(s)) return 'control characters are not allowed';
+  if (ATTEMPT_CREDENTIAL_RE.test(s)) return 'credential-like text is not allowed';
+  if (ATTEMPT_ABS_PATH_RE.test(s)) return 'absolute local paths are not allowed';
+  if (ATTEMPT_INJECTION_RE.test(s)) return 'prompt-injection or hidden-instruction phrases are not allowed';
+  return '';
+}
+function validateAttemptLearner(value, allowEmpty = false) {
+  const learner = value === undefined || value === null ? '' : String(value);
+  if (!learner) {
+    if (allowEmpty) return '';
+    throw new Error('learner is required (1-64 characters)');
+  }
+  if (learner.length > 64) throw new Error('learner must be <= 64 characters');
+  const reason = untrustedAttemptTextReason(learner);
+  if (reason) throw new Error('learner rejected: ' + reason + '.');
+  if (!ATTEMPT_LEARNER_RE.test(learner)) throw new Error('learner must be a portable id (1-64 letters, digits, dot, underscore, @ or hyphen).');
+  return learner;
+}
+function validateAttemptLesson(value) {
+  const lesson = value === undefined || value === null ? '' : String(value);
+  if (!lesson || lesson.length > 64) throw new Error('lesson is required (1-64 characters)');
+  const reason = untrustedAttemptTextReason(lesson);
+  if (reason) throw new Error('lesson rejected: ' + reason + '.');
+  if (!ATTEMPT_LESSON_RE.test(lesson)) throw new Error('lesson must be a portable id (1-64 letters, digits, dot, underscore or hyphen); delimiters, spaces, paths and injection text are not allowed.');
+  return lesson;
+}
+function validateAttemptNote(value) {
+  const note = value === undefined || value === null ? '' : String(value);
+  if (note.length > 160) throw new Error('note must be <= 160 characters');
+  const reason = untrustedAttemptTextReason(note);
+  if (reason) throw new Error('note rejected: ' + reason + '.');
+  return note;
+}
+function safeAttemptText(value, max = 4000) {
+  const s = String(value ?? '');
+  if (s.length > max || untrustedAttemptTextReason(s)) return null;
+  return s;
+}
+function safeAttemptLearner(value) {
+  const s = String(value ?? '');
+  if (!s || s.length > 64 || !ATTEMPT_LEARNER_RE.test(s) || untrustedAttemptTextReason(s)) return null;
+  return s;
+}
+function safeAttemptLesson(value) {
+  const s = String(value ?? '');
+  if (!s || s.length > 64 || !ATTEMPT_LESSON_RE.test(s) || untrustedAttemptTextReason(s)) return null;
+  return s;
+}
+function attemptToken(value, max = 128) {
+  const s = String(value ?? '');
+  if (!s || s.length > max || /[;\u0000-\u001f\u007f-\u009f|]/.test(s) || untrustedAttemptTextReason(s)) return null;
+  return s;
+}
+function sanitizeAttemptReport(a) {
+  let redacted = false;
+  const scalar = (value, max) => { const s = safeAttemptText(value, max); if (s === null) { redacted = true; return '[redacted]'; } return s; };
+  const number = value => Number.isFinite(value) ? value : 0;
+  const schema = scalar(a.schema, 64), version = scalar(a.version, 64), generatedUtc = scalar(a.generatedUtc, 64);
+  const learner = safeAttemptLearner(a.learner) || (redacted = true, '[redacted]');
+  const recent = (Array.isArray(a.recent) ? a.recent.slice(0, 64) : []).map(x => {
+    const e = x && typeof x === 'object' ? x : {};
+    const entryLearner = safeAttemptLearner(e.learner) || (redacted = true, '[redacted]');
+    const lesson = safeAttemptLesson(e.lesson) || (redacted = true, '[redacted]');
+    const id = attemptToken(e.id, 96) || (redacted = true, '[redacted]');
+    const timestampUtc = attemptToken(e.timestampUtc, 64) || (redacted = true, '[redacted]');
+    const kind = ['practice', 'diagnostic', 'explanation', 'debugging', 'review'].includes(e.kind) ? e.kind : 'unknown';
+    const outcome = ['passed', 'failed', 'blocked', 'cancelled'].includes(e.outcome) ? e.outcome : 'unknown';
+    const stepIndex = Number.isInteger(e.stepIndex) && e.stepIndex >= 0 && e.stepIndex <= 100000 ? e.stepIndex : null;
+    return {id, learner: entryLearner, lesson, stepIndex, kind, outcome, independent: e.independent === true, timestampUtc};
+  });
+  const mistakes = (Array.isArray(a.mistakes) ? a.mistakes.slice(0, 64) : []).map(x => {
+    const e = x && typeof x === 'object' ? x : {};
+    return {lesson: safeAttemptLesson(e.lesson) || (redacted = true, '[redacted]'),
+      kind: ['practice', 'diagnostic', 'explanation', 'debugging', 'review'].includes(e.kind) ? e.kind : 'unknown',
+      count: Number.isInteger(e.count) && e.count >= 0 ? e.count : 0};
+  }).slice(0, 16);
+  let limitations = (Array.isArray(a.limitations) ? a.limitations.slice(0, 16) : [])
+    .map(x => safeAttemptText(x, 400) || (redacted = true, '[redacted limitation]')).slice(0, 8);
+  if (redacted) limitations = ['Some legacy attempt fields were redacted by the MCP adapter because they were not portable safe text.', ...limitations].slice(0, 8);
+  const report = {schema, version, generatedUtc, learner, readOnly: a.readOnly === true, bounded: a.bounded !== false, progressMutation: a.progressMutation === true,
+    total: number(a.total), passed: number(a.passed), failed: number(a.failed), blocked: number(a.blocked), cancelled: number(a.cancelled),
+    mistakeCount: number(a.mistakeCount), returned: number(a.returned), recent, mistakes, limitations};
+  const items = [];
+  const push = (label, value) => { if (items.length < 80) items.push(label + '=' + String(value).replace(/[;\r\n]/g, ',')); };
+  push('attempts.schema', report.schema); push('attempts.version', report.version); push('attempts.generatedUtc', report.generatedUtc);
+  push('attempts.learner', report.learner); push('attempts.readOnly', report.readOnly); push('attempts.bounded', report.bounded);
+  push('attempts.progressMutation', report.progressMutation); push('attempts.total', report.total); push('attempts.passed', report.passed);
+  push('attempts.failed', report.failed); push('attempts.blocked', report.blocked); push('attempts.cancelled', report.cancelled);
+  push('attempts.mistakeCount', report.mistakeCount); push('attempts.returned', report.returned);
+  for (const x of recent.slice(0, 24)) push('attempts.recent', [x.id, x.timestampUtc, x.lesson, 'step=' + x.stepIndex, 'kind=' + x.kind, 'outcome=' + x.outcome, 'independent=' + x.independent].join(';'));
+  for (const x of mistakes) push('attempts.mistake', [x.lesson, x.kind, 'count=' + x.count].join(';'));
+  for (const x of limitations) push('attempts.limitation', x);
+  report.items = items;
+  return {report, redacted};
+}
 function attemptToolResult(result, args) {
   const r = result.response, a = r && r.attempts;
   if (!a || typeof a !== 'object') return {text: responseText(result), error: responseError(result)};
-  const full = JSON.stringify(r);
-  if (args && args.detail === 'full' && full.length <= MAX_RESULT) return {text: full, error: responseError(result)};
-  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full.length,
-    note: 'Bounded durable attempt history; candidate evidence only, not mastery or proof of independent work. No progress/scene/network mutation.',
-    attempts: {schema: a.schema, version: a.version, generatedUtc: a.generatedUtc, learner: a.learner, readOnly: a.readOnly, bounded: a.bounded, progressMutation: a.progressMutation,
-      total: a.total, passed: a.passed, failed: a.failed, blocked: a.blocked, cancelled: a.cancelled, mistakeCount: a.mistakeCount, returned: a.returned,
-      recent: (a.recent || []).slice(0, 12).map(x => ({id: x.id, learner: x.learner, lesson: x.lesson, stepIndex: x.stepIndex, kind: x.kind, outcome: x.outcome, independent: x.independent, timestampUtc: x.timestampUtc})),
-      mistakes: (a.mistakes || []).slice(0, 16), limitations: (a.limitations || []).slice(0, 8)}};
+  const {report, redacted} = sanitizeAttemptReport(a);
+  const base = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion};
+  if (args && args.detail === 'full') {
+    const fullText = JSON.stringify({...base, notesIncluded: false, unsafeLegacyContentRedacted: redacted, attempts: report});
+    if (fullText.length <= MAX_RESULT) return {text: fullText, error: responseError(result)};
+  }
+  const rawFull = JSON.stringify(r);
+  const out = {...base, compacted: true, originalChars: rawFull.length, notesIncluded: false, unsafeLegacyContentRedacted: redacted,
+    note: 'Bounded durable attempt history; notes are omitted from MCP output. Candidate evidence only, not mastery or proof of independent work. No progress/scene/network mutation.',
+    attempts: {schema: report.schema, version: report.version, generatedUtc: report.generatedUtc, learner: report.learner, readOnly: report.readOnly,
+      bounded: report.bounded, progressMutation: report.progressMutation, total: report.total, passed: report.passed, failed: report.failed,
+      blocked: report.blocked, cancelled: report.cancelled, mistakeCount: report.mistakeCount, returned: report.returned,
+      recent: report.recent.slice(0, 12), mistakes: report.mistakes.slice(0, 16), limitations: report.limitations.slice(0, 8)}};
   const text = JSON.stringify(out);
-  if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
+  if (text.length > MAX_RESULT) {
+    const tiny = {...out, attempts: {...out.attempts, recent: [], mistakes: [], limitations: []}};
+    return {text: JSON.stringify(tiny), error: responseError(result)};
+  }
   return {text, error: responseError(result)};
 }
 function adaptersToolResult(result, args) {
@@ -758,11 +877,11 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['apply', 'rollback']}, editOperation: {type: 'string', enum: ['create-fixture', 'add-component', 'set-property']}, approved: {type: 'boolean'}, target: {type: 'string', maxLength: 64}, component: {type: 'string', maxLength: 64}, property: {type: 'string', maxLength: 128}, value: {type: 'string', maxLength: 160}, planId: {type: 'string', maxLength: 128}, entryId: {type: 'string', maxLength: 128}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
   },
   {
-    name: 'tutor_attempts', description: 'Read-only durable local attempt history per learner: bounded outcome totals, recent candidate attempts and grouped failure patterns. Not mastery or proof of independent work; no progress/scene/network mutation.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    name: 'tutor_attempts', description: 'Read-only durable local attempt history per learner: bounded outcome totals, recent candidate attempts and grouped failure patterns. Notes are omitted from compact/full MCP reports; unsafe legacy lesson/item content is redacted. Not mastery or proof of independent work; no progress/scene/network mutation.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {learner: {type: 'string', maxLength: 64}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
-    name: 'tutor_attempt_record', description: 'Approved local attempt-history append: records one bounded attempt (note <=160) with kind/outcome for a learner and lesson step. Requires explicit learner approved=true; never changes lesson progress, mastery, scene or network state.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    name: 'tutor_attempt_record', description: 'Approved local attempt-history append: records one bounded attempt (note <=160) with kind/outcome for a learner and portable lesson id. Requires explicit learner approved=true before any bridge send; validates learner, lesson and note content locally and omits notes from reports. Never changes lesson progress, mastery, scene or network state.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
     inputSchema: {type: 'object', properties: {learner: {type: 'string', maxLength: 64}, lesson: {type: 'string', maxLength: 64}, stepIndex: {type: 'integer', minimum: 0, maximum: 100000}, kind: {type: 'string', enum: ['practice', 'diagnostic', 'explanation', 'debugging', 'review']}, outcome: {type: 'string', enum: ['passed', 'failed', 'blocked', 'cancelled']}, note: {type: 'string', maxLength: 160}, independent: {type: 'boolean'}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['learner', 'lesson', 'stepIndex', 'kind', 'outcome', 'approved'], additionalProperties: false}
   },
   {
@@ -955,20 +1074,28 @@ async function callTool(name, a = {}) {
     const r = sendBridge(payload, project); return editorToolResult(r, a);
   }
   if (name === 'tutor_attempts') {
-    const learner = a.learner === undefined ? '' : String(a.learner); if (learner.length > 64) throw new Error('learner must be <= 64 characters');
+    let learner = a.learner === undefined ? '' : String(a.learner); if (learner.length > 64) throw new Error('learner must be <= 64 characters');
+    learner = validateAttemptLearner(learner, true);
     const detail = a.detail === undefined ? 'compact' : String(a.detail); if (!['compact', 'full'].includes(detail)) throw new Error('detail must be compact or full');
+    const pinned = attemptLearnerPinArg ? validateAttemptLearner(attemptLearnerPinArg) : '';
+    if (pinned) { if (learner && learner !== pinned) throw new Error('learner does not match the server pinned attempt learner; cross-profile selectors are refused.'); learner = pinned; }
     const r = sendBridge({id: makeId(), action: 'attempt.list', student: learner}, project); return attemptToolResult(r, {detail});
   }
   if (name === 'tutor_attempt_record') {
     if (a.approved !== true) return {text: 'Attempt history record requires explicit learner approved=true.', error: true};
-    const learner = String(a.learner || ''), lesson = String(a.lesson || '');
-    if (!learner || learner.length > 64) throw new Error('learner is required (1-64 characters)');
-    if (!lesson || lesson.length > 64) throw new Error('lesson is required (1-64 characters)');
+    const learnerRaw = a.learner === undefined || a.learner === null ? '' : String(a.learner);
+    const lessonRaw = a.lesson === undefined || a.lesson === null ? '' : String(a.lesson);
+    if (learnerRaw.length > 64) throw new Error('learner must be <= 64 characters');
+    if (!learnerRaw) throw new Error('learner is required (1-64 characters)');
+    const learner = validateAttemptLearner(learnerRaw);
+    const pinned = attemptLearnerPinArg ? validateAttemptLearner(attemptLearnerPinArg) : '';
+    if (pinned && learner !== pinned) throw new Error('learner does not match the server pinned attempt learner; cross-profile selectors are refused.');
+    const lesson = validateAttemptLesson(lessonRaw);
     const stepIndex = a.stepIndex === undefined ? NaN : Number(a.stepIndex); if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex > 100000) throw new Error('stepIndex must be an integer 0-100000');
     const kind = String(a.kind || ''), outcome = String(a.outcome || '');
     if (!['practice', 'diagnostic', 'explanation', 'debugging', 'review'].includes(kind)) throw new Error('kind must be practice, diagnostic, explanation, debugging or review');
     if (!['passed', 'failed', 'blocked', 'cancelled'].includes(outcome)) throw new Error('outcome must be passed, failed, blocked or cancelled');
-    const note = a.note === undefined ? '' : String(a.note); if (note.length > 160) throw new Error('note must be <= 160 characters');
+    const note = validateAttemptNote(a.note === undefined ? '' : String(a.note));
     const r = sendBridge({id: makeId(), action: 'attempt.record', approved: true, student: learner, lesson, index: stepIndex, kind, outcome, note, independent: a.independent === true}, project); return attemptToolResult(r, {detail: 'compact'});
   }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
