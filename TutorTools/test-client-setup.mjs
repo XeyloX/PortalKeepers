@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const server = process.env.TUTOR_MCP_SERVER || path.join(here, 'tutor-mcp.mjs');
+const expectedVersion = (fs.readFileSync(path.join(here, 'tutor-mcp.mjs'), 'utf8').match(/const VERSION = '([^']+)'/) || [])[1];
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-mcp-config-'));
 let passed = 0, failed = 0;
 async function check(name, fn) {
@@ -33,7 +34,7 @@ async function main() {
   try {
     const init = await c.req('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'tutor-config-test', version: '1.0.0'}});
     c.notify('notifications/initialized');
-    await check('initialize reports 1.13.0 and opt-in config write mode', () => { assert(init.serverInfo.version === '1.13.0'); return init.serverInfo.version; });
+    await check('initialize reports current version and opt-in config write mode', () => { assert(init.serverInfo.version === expectedVersion); return init.serverInfo.version; });
     await check('discover finds candidates under isolated root without writing', async () => {
       const r = await c.call('tutor_client_setup', {operation: 'discover'}); assert(!r.isError, textOf(r)); const o = JSON.parse(textOf(r));
       assert(o.configRoot === root && o.configWriteEnabled === true && o.clients.length === 9); assert(o.clients.every(x => x.configPresent === false)); return o.clients.length + ' clients';

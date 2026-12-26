@@ -161,3 +161,12 @@ EditMode 124/124 includes TutorV112Regression: environment.status report schema/
 ## v1.13.0 connectivity coverage
 
 v1.13.0 verification adds `TutorTools/test-client-setup.mjs` (7 isolated checks) for nine client mappings, backup/rollback, managed Codex TOML, validation and path/invalid-input rejections without touching real client configs. MCP offline expands to 13 checks and live connectivity is covered through tutor_connectivity/tutor_client_setup discovery. Run verify-acceptance.mjs for the complete milestone suite.
+
+## v1.14.0 onboarding context coverage
+
+EditMode verifies tutor-context-1 schema, six bounded sections, deterministic
+section revisions, bounded facts, redaction, unchanged sinceRevision behavior
+and project-change invalidation. MCP offline/live harness checks the 15th tool
+tutor_context, 14 docs resources, resume_tutor_session prompt, hidden hints and
+trust-key redaction, unchanged refresh and expected-revision conflicts in the
+fresh-session onboarding harness. Original requirement audits remain 142/142.

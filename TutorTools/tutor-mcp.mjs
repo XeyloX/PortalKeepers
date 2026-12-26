@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -27,22 +27,30 @@ function resolveBridge() {
 }
 const bridgePath = resolveBridge();
 const state = {protocolVersion: PROTOCOLS[0], initialized: false, requests: 0};
+const contextCache = new Map();
+const MAX_CONTEXT_CACHE = 8;
 
 const INSTRUCTIONS = [
   'Tutor Study is a local, read-only-first Unity teaching and diagnostics companion.',
   'Start with tutor_status, then tutor_guide with topic=quickstart and depth=summary. Use tutor_environment for read-only package, Node runtime, MCP script, bridge and dependency diagnostics and self-service next steps.',
+  'Start or resume with tutor_context (read-only, bounded, revisioned; use sinceRevision for incremental updates). Observed context facts expire quickly; never infer hidden hints or learner knowledge from check passes alone.',
   'Use tutor_lesson_info catalog/current/assessment before suggesting a lesson step; never bypass hidden hints or claim a learner completed a step without evidence.',
   'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration). Use tutor_connectivity for multi-editor/client discovery and tutor_client_setup for guided config plans, validation and opted-in backup/rollback.',
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   environment: {
     title: 'Environment, dependency and self-service diagnostics',
     summary: 'tutor_environment reports the installed package path/version, manifest/lock consistency, Node runtime, MCP script path, bridge freshness/state/protocol, trust/read/action configuration flags, dependency inventory and read-only checks with next steps. No secrets are printed.',
     full: ['Use tutor_environment when onboarding, troubleshooting startup, connection, stale bridge or missing optional dependencies.', 'Report package version/path, Node runtime version/support, MCP script presence and bridge state/freshness. Never ask the learner to paste credentials or trust keys.', 'Explain each failed check with its nextStep. Config templates and client setup remain learner-controlled; no MCP tool here edits project manifests, trust files or client configuration.', 'Dependency entries report listed version and runtime/reflection availability separately. Optional dependency absence is a documented limitation, not proof of a broken project.', 'Suggested next steps are self-service guidance only: inspect/confirm before any approved=true state-changing action. No network service is contacted.'].join('\n')
+  },
+  context: {
+    title: 'Onboarding and bounded project context',
+    summary: 'tutor_context is a private, bounded, revisioned snapshot for starting or resuming: editor/package environment, project architecture/references, current lesson progress/status/objective, issues count, last sequence checks, and preferences. No hints, secrets, raw client ids or absolute paths. Use sinceRevision for incremental updates and expected revisions for conflicts.',
+    full: ['Call tutor_context first in a new conversation and after interruptions. It returns schema tutor-context-1 with a deterministic revision, generatedUtc, ttlSeconds=30, sections (environment, project, lesson, issues, verification, preferences) and observed facts. No absolute user paths, trust keys, raw client ids, hidden hint text, or free-text issue summaries are included.', 'Start-or-resume fields include current lesson id/title/step/kind/target/prerequisite, implementation versus knowledge assessment, check state, hintAvailable/hintRevealed only, open/resolved issue counts, last sequence checks, active automation and preferences. The resume.mode fact indicates start or resume.', 'For incremental updates pass sinceRevision from the last snapshot in the same MCP server process. If nothing changed, unchanged=true with no repeated facts. If tool/lesson sections changed, only changed sections are returned; unknown revisions return the full snapshot with cacheMiss=true.', 'Pass expectedLessonRevision or expectedProjectRevision to detect concurrent progress or project change. conflicts lists mismatches and requiresFreshVerification=true; re-read current facts and re-check before acting, never replay a previous mutating request by assumption.', 'Staleness: treat facts as observed at generatedUtc. Scene, hierarchy, selection, package, progress and issues can change after the snapshot; ttlSeconds=30 is a freshness guide, not a guarantee. Re-call tutor_context after learner work, Play transitions, upgrades or interruptions.', 'Leakage and privacy: hints redacted, no trust key fields, developer scope is hashed, only project-relative Assets paths, package names, and tutor://docs URIs are included. Never ask the learner to paste secrets.', 'Cross-client continuity comes from persisted lesson progress/issues plus this snapshot, not conversation history. Re-prime a fresh AI session with tutor_context, tutor_lesson_info current/assessment and a progressive doc summary. Ask before every approved=true state change.'].join('\n')
   },
   overview: {
     title: 'Tutor Study overview',
@@ -411,6 +419,10 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {project: {type: 'string'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}}, additionalProperties: false}
   },
   {
+    name: 'tutor_context', description: 'Read-only private bounded onboarding/resume context snapshot: environment, project architecture/references, current lesson assessment, issues counts, last checks and preferences. Revisioned; supports incremental sinceRevision and expected lesson/project revision conflict detection. Never returns hints or secrets.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {sinceRevision: {type: 'string', description: 'Revision from a prior tutor_context snapshot; returns unchanged or changed sections when cached.'}, expectedLessonRevision: {type: 'string', description: 'Expected lesson section revision; mismatch reports a conflict.'}, expectedProjectRevision: {type: 'string', description: 'Expected project section revision; mismatch reports a conflict.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {project: {type: 'string', description: 'Optional Unity project path when multiple Editors are live.'}}, additionalProperties: false}
   },
@@ -466,12 +478,14 @@ function resources() {
 const PROMPTS = [
   {name: 'start_tutor_lesson', title: 'Start a guided Tutor Study lesson', description: 'Onboard an AI tutor to discover status and guide the current Unity lesson.', arguments: [{name: 'lesson', description: 'Optional lesson id.', required: false}]},
   {name: 'diagnose_unity_issue', title: 'Diagnose a Unity issue with evidence', description: 'Guide bounded inspection and separate measured facts from hypotheses.', arguments: [{name: 'symptom', description: 'What the learner observes.', required: true}]},
-  {name: 'review_unity_work', title: 'Review learner work before confirmation', description: 'Check implementation and ask the learner to explain before any review checkpoint confirmation.', arguments: [{name: 'focus', description: 'Optional focus area.', required: false}]}
+  {name: 'review_unity_work', title: 'Review learner work before confirmation', description: 'Check implementation and ask the learner to explain before any review checkpoint confirmation.', arguments: [{name: 'focus', description: 'Optional focus area.', required: false}]},
+  {name: 'resume_tutor_session', title: 'Resume or start an onboarding context session', description: 'Re-prime a fresh or interrupted AI conversation with bounded context, obstacles and next-step guidance.', arguments: [{name: 'focus', description: 'Optional learner focus area.', required: false}]}
 ];
 
 function promptText(name, a) {
   if (name === 'start_tutor_lesson') return 'You are helping me learn Unity with Tutor Study. Start with tutor_status and tutor_guide(topic=quickstart, depth=summary).' + (a.lesson ? ' Select or inspect lesson "' + a.lesson + '".' : ' Read the lesson catalog/current lesson and assessment.') + ' Explain one small next step, wait for me to try it, then verify with read-only tools and evidence. Ask before any approved=true action; never reveal hidden hints or claim success without evidence.';
   if (name === 'diagnose_unity_issue') return 'Help me diagnose this Unity issue using Tutor Study: "' + String(a.symptom || '').slice(0, 500) + '". First check tutor_status. Run only relevant bounded read-only inspections, cite actual values/evidence, separate measured facts from inferred hypotheses, consider collaboration/focus/input limits, and propose one small test. Ask before any approved=true action.';
+  if (name === 'resume_tutor_session') return 'Resume helping me learn Unity with Tutor Study' + (a.focus ? ' with focus on ' + String(a.focus).slice(0, 200) : '') + '. First call tutor_context with no sinceRevision (add expected revisions if previously known), then tutor_lesson_info current and assessment. Use tutor_status/tutor_environment only if context indicates a connection or setup problem. Summarize observed facts as point-in-time, separate them from hypotheses, do not infer knowledge from tests, do not reveal hidden hints, and ask me before any approved=true action.';
   if (name === 'review_unity_work') return 'Review my current Tutor Study work' + (a.focus ? ' with focus on ' + String(a.focus).slice(0, 200) : '') + '. Use read-only assessment, diagnostic and relevant inspection scopes; distinguish implementation checks from my knowledge. Ask me to explain key choices. Do not auto-confirm a reviewCheckpoint; I must confirm external review. Ask before any approved=true action.';
   return '';
 }
@@ -479,8 +493,41 @@ function promptText(name, a) {
 const lessonOps = {
   catalog: {action: 'catalog'}, current: {action: 'lesson.current'}, issues: {action: 'lesson.issues'}, developer: {action: 'lesson.developer'}
 };
+function contextToolResult(result, args, project) {
+  if (!result.response || !result.response.context) return {text: responseText(result), error: responseError(result)};
+  const ctx = result.response.context;
+  const baseKey = project || '';
+  const cacheKey = baseKey + '|' + ctx.revision;
+  const since = String(args.sinceRevision || '').trim();
+  const previous = since ? contextCache.get(baseKey + '|' + since) : null;
+  const section = n => (ctx.sections || []).find(s => s.name === n);
+  const conflicts = [];
+  if (args.expectedLessonRevision && section('lesson') && section('lesson').revision !== String(args.expectedLessonRevision)) conflicts.push({section: 'lesson', expected: String(args.expectedLessonRevision), current: section('lesson').revision});
+  if (args.expectedProjectRevision && section('project') && section('project').revision !== String(args.expectedProjectRevision)) conflicts.push({section: 'project', expected: String(args.expectedProjectRevision), current: section('project').revision});
+  const out = {schema: ctx.schema, version: ctx.version, generatedUtc: ctx.generatedUtc, ttlSeconds: ctx.ttlSeconds, fresh: ctx.fresh, revision: ctx.revision, sinceRevision: ctx.sinceRevision || '', unchanged: !!ctx.unchanged, requiresFreshVerification: conflicts.length > 0, conflicts, notObserved: ctx.notObserved, limitations: ctx.limitations};
+  if (ctx.unchanged) {
+    out.incremental = true; out.sections = []; out.changedSections = []; out.unchangedSections = (ctx.sections || []).map(s => s.name);
+    out.instruction = 'No context changed since the supplied revision. Do not repeat stateful actions; continue from known observed evidence and ask for learner progress.';
+  } else if (previous) {
+    const prior = new Map(previous.sections.map(s => [s.name, s.revision]));
+    out.incremental = true; out.previousRevision = since; out.sections = []; out.changedSections = []; out.unchangedSections = [];
+    for (const s of ctx.sections || []) {
+      if (prior.get(s.name) === s.revision) out.unchangedSections.push(s.name);
+      else { out.changedSections.push(s.name); out.sections.push({...s, changed: true, included: true}); }
+    }
+    out.instruction = out.changedSections.length ? 'Only changed sections are included. Treat changed facts as newly observed; re-verify before any state-changing action.' : 'Section revisions match; no new facts are repeated.';
+  } else {
+    out.incremental = false; out.sections = ctx.sections || []; out.changedSections = ctx.changedSections || [];
+    if (since) out.cacheMiss = true;
+    out.instruction = 'Treat facts as observed at generatedUtc. Current lesson implementation checks do not prove learner knowledge; hidden hints remain redacted. Ask before every approved=true action.';
+  }
+  contextCache.set(cacheKey, {revision: ctx.revision, sections: ctx.sections || []});
+  if (contextCache.size > MAX_CONTEXT_CACHE) contextCache.delete(contextCache.keys().next().value);
+  return {text: JSON.stringify(out), error: false};
+}
 async function callTool(name, a = {}) {
   const project = a.project || '';
+  if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
   if (name === 'tutor_connectivity') return {text: JSON.stringify(connectivity(a), null, 2), error: false};
   if (name === 'tutor_client_setup') return {text: JSON.stringify(setupConfig(a), null, 2), error: false};
   if (name === 'tutor_status') {

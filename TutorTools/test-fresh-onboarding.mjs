@@ -62,8 +62,18 @@ try {
     const t = text(fallback); if (fallback.isError || !t.includes('bridge.mjs') || !/fallback/i.test(t)) throw new Error('fallback guide incomplete');
     return 'chars=' + t.length;
   });
-  let environment=null;
+  let environment=null, context=null;
   if (project) {
+    context = await c.req('tools/call', {name: 'tutor_context', arguments: {project}});
+    transcriptChars += text(context).length;
+    check('fresh session can start or resume from bounded revisioned context', () => {
+      const t = text(context); if (context.isError) throw new Error(t.slice(0, 300));
+      const j = JSON.parse(t); if (j.schema !== 'tutor-context-1' || !/^[0-9a-f]{24}$/.test(j.revision || '')) throw new Error('context schema/revision missing');
+      if (!Array.isArray(j.sections) || j.sections.length !== 6) throw new Error('context sections missing');
+      if (j.sections.some(x => x.facts.length > 24)) throw new Error('context facts exceed bound');
+      if (t.includes('3D Object') || t.includes(project)) throw new Error('context leaks hint or absolute path');
+      return 'revision=' + j.revision.slice(0, 8) + ' sections=' + j.sections.length + ' chars=' + t.length;
+    });
     environment = await c.req('tools/call', {name: 'tutor_environment', arguments: {project}});
     transcriptChars += text(environment).length;
     check('fresh session can read environment diagnostics without secrets', () => {
@@ -80,14 +90,14 @@ try {
     if (!lesson.isError) { const j = JSON.parse(t); if (j.status !== 'OK') throw new Error('unexpected status ' + j.status); return (j.items || []).slice(0, 4).join('; '); }
     return 'structuredError';
   });
-  const secrets = JSON.stringify([init, status, guide, fallback, lesson, environment]);
+  const secrets = JSON.stringify([init, status, guide, fallback, lesson, environment, context]);
   check('onboarding transcript never exposes a trust key', () => {
     if (/"trustKey"\s*:\s*"[A-Za-z0-9+/=_-]{8,}"/.test(secrets)) throw new Error('trustKey field with value in onboarding output');
     if (/\btrustKey\s*[:=]\s*[0-9a-f]{32,}/i.test(secrets)) throw new Error('trustKey assignment in onboarding output');
     if (project) { const tp = path.join(project, 'UserSettings', 'TutorStudy', 'trust.json'); if (fs.existsSync(tp)) { const key = JSON.parse(fs.readFileSync(tp, 'utf8')).trustKey; if (key && secrets.includes(key)) throw new Error('live trust key leaked into onboarding transcript'); } }
     return 'clean';
   });
-  check('fresh onboarding context remains bounded', () => { if (transcriptChars > 16000) throw new Error('transcript too large: ' + transcriptChars); return 'transcriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4); });
+  check('fresh onboarding context remains bounded', () => { if (transcriptChars > 24000) throw new Error('transcript too large: ' + transcriptChars); return 'transcriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4); });
 } catch (e) { failed++; console.log('FAIL harness :: ' + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e)); }
 finally { c.close(); }
 console.log('FRESH_ONBOARDING ' + (failed ? 'FAILED' : 'PASSED') + ' passed=' + passed + ' failed=' + failed + ' session=' + session + (project ? ' liveProject=yes' : ' offline'));

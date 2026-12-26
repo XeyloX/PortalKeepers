@@ -1318,3 +1318,14 @@ Tutor Study 1.12.0 adds tutor-environment-1 diagnostics through environment.stat
 ## Sharing Tutor Study 1.13.0
 
 Tutor Study 1.13.0 adds universal AI connectivity discovery and guided client setup through the dedicated MCP server. Nine client mappings (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, OpenCode, Codex, Gemini CLI and generic stdio) are discoverable and validated locally. Config writes are opt-in only with explicit server flag and learner approval, confined to a config root, backed up and reversible. Existing themes, lessons, progress, trust and archives remain. This is a private development release.
+
+## Sharing Tutor Study 1.14.0
+
+Tutor Study 1.14.0 adds bounded onboarding context for fresh or resumed AI
+conversations: read-only tutor-context-1 snapshots with section revisions,
+incremental sinceRevision responses, expected-revision conflict detection,
+hidden-hint/PII/secret redaction, start-or-resume selection and progressive
+context documentation. It preserves original 142 requirements, all prior
+v1.5.4-v1.13.0 archives, learner progress, trust and settings. No public
+release or registry publication. Install com.tutorstudy.editor-1.14.0.tgz or
+upgrade from 1.13.0; independent human acceptance remains deferred.

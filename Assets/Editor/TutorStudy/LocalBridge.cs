@@ -15,7 +15,7 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision;
             public int index, ttlSeconds;
             public bool approved, force, exit;
             public string[] capabilities;
@@ -37,6 +37,7 @@ namespace TutorStudy
             public TutorAutomation.ScopeView[] taskScopes;
             public TutorEvidence.Report evidence;
             public TutorEnvironment.Report environment;
+            public TutorContext.Report context;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -45,7 +46,7 @@ namespace TutorStudy
         public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
-            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state",
+            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
@@ -108,7 +109,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "environment.status",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -167,7 +168,7 @@ namespace TutorStudy
         public static Response Inspect(Request q)
         {
             var scene = SceneManager.GetActiveScene();
-            if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal)))
+            if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action == "context.snapshot"))
                 Lessons.UseDeveloper(q.clientId);
             var r = State(q, "OK", scene.isLoaded ? "Scene loaded" : "Waiting for scene");
             switch(q.action)
@@ -221,6 +222,12 @@ namespace TutorStudy
                     var diag = TutorTeaching.Diagnose(diagPack);
                     r.items = diag.items;
                     r.detail = "Diagnostic only: " + diag.passedCount + "/" + diag.stepCount + " passed; progress unchanged";
+                    break;
+                case "context.snapshot":
+                    r.context = TutorContext.Capture(q.sinceRevision);
+                    r.items = r.context.items;
+                    r.detail = "Tutor context " + r.context.schema + " revision " + r.context.revision +
+                        (r.context.unchanged ? " unchanged" : " fresh");
                     break;
                 case "window.state":
                     r.items = StudyWindow.StateItems();
@@ -566,7 +573,7 @@ namespace TutorStudy
         {
             try
             {
-                if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action=="catalog" || q.action=="check"))
+                if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action=="catalog" || q.action=="check" || q.action == "context.snapshot"))
                     Lessons.UseDeveloper(q.clientId);
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)

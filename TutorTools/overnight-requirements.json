@@ -77,10 +77,26 @@
       "id": "X03",
       "release": "v1.14.0",
       "title": "AI onboarding and bounded project context",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorContext.cs tutor-context-1 read-only bounded six-section snapshot (environment/project/lesson/issues/verification/preferences) with deterministic section revisions, 24-fact bound, redacted hints/trust keys/absolute paths/raw client ids/issue summaries, project-relative refs, start-or-resume mode, assessment separation",
+        "LocalBridge context.snapshot action + Request.sinceRevision + Response.context",
+        "MCP v1.14.0: 15 tools (tutor_context), 14 docs resources (context), 4 prompts (resume_tutor_session), incremental sinceRevision cache, expectedLessonRevision/expectedProjectRevision conflicts, compact observed-only guidance",
+        "TutorV114Regression EditMode 125/125; docs/tutor-context.md, release manifest/archive, package README/UnityTutor/Verification/matrix updates"
+      ],
+      "verification": [
+        "EditMode 125/125 passed (TutorV114Regression context snapshot bounded/revision/incremental/project change/redaction)",
+        "MCP offline 13/13 (15 tools, 14 resources, 4 prompts); fresh onboarding offline 7/7; client setup isolated harness 7/7",
+        "packaged live MCP 24/24 v1.14.0 on sandbox PackageCache com.tutorstudy.editor@469a87f98c56; context snapshot revision 6103ca77 with 88 facts / 4949 chars, unchanged incremental refresh, expected lesson revision conflict; inspect.all compact valid JSON",
+        "fresh onboarding live 9/9 with tutor_context (16384 budget raised to 24000; transcript 21384 chars estimatedTokens 5346); no trust key/hint/absolute project path leak",
+        "standalone verifier v1.14.0 no-input 2/2, input 12/12, lifecycle PlayExit/Reload OK, autonomy OK",
+        "release audit 16 private archives; original 142 requirements audit clean; analyzer gate 18 baseline UNT / 0 new",
+        "sandbox upgraded v1.13.0->v1.14.0 PID27408 PackageCache com.tutorstudy.editor@469a87f98c56; UserSettings/trust hashes all unchanged; generated settings noise restored"
+      ],
+      "remaining": "External independent AI clients and fresh human onboarding acceptance remain A09/A10/UX10; continue X04 v1.15.0 adaptive teaching."
     },
     {
       "id": "X04",

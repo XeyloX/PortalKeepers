@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.13.0)
+# Tutor Study MCP (v1.14.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -53,3 +53,12 @@ Run `node TutorTools/test-mcp.mjs` for standard stdio protocol checks and add
 `--project F:\path\to\UnityProject` for live bridge inspections. This verifies
 the protocol harness and live bridge; independent live AI-client acceptance
 (A09) and fresh-conversation acceptance (A10) are tracked separately.
+
+
+## v1.14.0 onboarding context
+
+Adds the read-only `tutor_context` tool (15 tools total), `tutor://docs/context`
+(14 resources total) and `resume_tutor_session` prompt (4 prompts total). Pass
+`sinceRevision` for incremental context and `expectedLessonRevision` or
+`expectedProjectRevision` for stale-state conflict detection. Hidden hints,
+trust keys, raw client ids, absolute paths and issue summaries are excluded.
