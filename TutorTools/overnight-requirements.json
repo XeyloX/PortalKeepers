@@ -356,10 +356,13 @@
       "id": "X13",
       "release": "v1.24.0",
       "title": "Permission-controlled Editor implementation",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorControlledEditing.cs (+meta) tutor-controlled-edit-1/preview tutor-controlled-edit-preview-1 capability edit: dry-run Preview, owned TutorStudyPractice_ fixtures, allowlisted components/properties, deterministic 64-hex planId, trusted edit capability + approved Apply with conflict check, bounded 16-entry attribution journal and safe Rollback; bridge edit.preview/history/apply/rollback, TutorAutomation edit scope; MCP v1.24.0 29 tools/24 resources incl tutor_editor_plan + approved tutor_editor_action and controlled-editing docs.",
+      "verification": "EditMode 138/138; analyzer 18 baseline/0 new; MCP offline 14/14; client setup 7/7; fresh offline 7/7; standalone v1.24.0 no-input 2/2 input 12/12 lifecycle/autonomy OK; packaged sandbox live MCP 43/43 (preview plan 2456 chars, denied Player target, history total=0 bounded), fresh live 10/10 (33830 chars/8458 tokens); release-audit 26 archives; requirements-audit 142 clean; archive 253354 bytes SHA-256 cc336298badad234d1a620547f3d010b9913d85c85d79734383ccbcd91adaa34; live upgrade preserved all UserSettings hashes.",
+      "remaining": "Test only disposable/practice scenes; no arbitrary scripts/assets/saves/network/progress mutation. External acceptance deferred; no public release."
     },
     {
       "id": "X14",

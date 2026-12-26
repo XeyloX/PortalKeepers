@@ -215,3 +215,15 @@ EditMode TutorV122Regression verifies portable bundle export/checksum/integrity,
 ## v1.23.0 mastery assessment coverage
 
 EditMode TutorV123Regression covers evidence kinds and flag validation, implementation-vs-understanding separation, AI-assisted/completion exclusion from mastery, deterministic retention/review due states, prerequisite gating, student isolation, bounded export/import/merge, credential/path rejection, and LocalBridge mastery.assessment/export structured evidence. MCP harnesses cover the 27 tools/23 resources, approval boundary, read-only live assessment/export, and redaction.
+
+## v1.24.0 permission-controlled Editor implementation coverage
+
+EditMode TutorV124Regression verifies preview schemas/determinism/readOnly
+dry-run restrictions, marker-owned TutorStudyPractice_ target scope,
+allowlisted components and Transform/serialized property edits, denied
+untrusted capability and approval paths, stale planId conflict, bounded
+attribution journal, rollback of created fixture/component/property and
+LocalBridge edit.preview/history/apply/rollback authorization/structured
+redacted evidence. MCP tests verify 29 tools and 24 resources including
+tutor_editor_plan and approval-gated tutor_editor_action; standalone
+verification exercises the v1.24.0 archive.

@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.23.0)
+# Tutor Study MCP (v1.24.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,24 +27,33 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (25). Read-only:
+- Tools (29). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
-  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_visual_evidence`, `tutor_collab_learning`, `tutor_lesson_share_preview`, `tutor_inspect`,
-  `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`;
-  approved state-changing tools: `tutor_collab_action`, `tutor_lesson_share_export`, `tutor_window_control`, `tutor_lesson_action`,
+  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`,
+  `tutor_visual_evidence`, `tutor_collab_learning`,
+  `tutor_lesson_share_preview`, `tutor_mastery_assessment`,
+  `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
+  `tutor_window_state`, `tutor_runtime_assert`;
+  approved state-changing tools: `tutor_collab_action`,
+  `tutor_lesson_share_export`, `tutor_mastery_record`,
+  `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
   `tutor_client_setup` (apply/rollback additionally requires
   `--allow-config-write`).
+- `tutor_editor_plan` dry-runs controlled fixture edits or reads history;
+  `tutor_editor_action` applies/rolls back only with approved=true and a local
+  trusted task scope of capability `edit`.
 - State-changing tools require explicit `approved=true` after learner approval;
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 22 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 24 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
-  gameplay-verification, context, inspection, evidence, collaboration,
-  troubleshooting, environment, fallback, client-config, handoff,
-  bridge-protocol), summarized first and capped.
+  gameplay-verification, unity-adapters, visual-evidence, collab-learning,
+  lesson-sharing, mastery-assessment, controlled-editing, context, inspection,
+  evidence, collaboration, troubleshooting, environment, fallback, client-config,
+  handoff, bridge-protocol), summarized first and capped.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
   `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
 

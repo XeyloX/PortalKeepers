@@ -1406,3 +1406,14 @@ progress remain. Private development release; external acceptance pending.
 ## Sharing Tutor Study 1.23.0
 
 Tutor Study 1.23.0 is the knowledge, retention and mastery assessment private release. It adds the local evidence-backed mastery ledger and read-only assessment/export plus approved evidence recording/import through bridge and MCP, separating implementation checks, completion and AI-assisted practice from independent understanding and application. Retained mastery requires independent understanding and application, score/retention thresholds and prerequisite satisfaction; reviews are scheduled and recommendations are advisory. Local progress/config/trust and all prior archives are preserved. Install com.tutorstudy.editor-1.23.0.tgz or upgrade from 1.22.0. This remains a private development release.
+
+## Sharing Tutor Study 1.24.0
+
+Tutor Study 1.24.0 adds permission-controlled Editor implementation for bounded
+practice fixtures. Dry-run previews and a 16-entry journal are read-only;
+apply/rollback require explicit learner approval plus a trusted local task scope
+with capability edit. Only marker-owned TutorStudyPractice_ fixtures and
+allowlisted components/properties are supported; no arbitrary objects, scripts,
+assets, saves, network or progress mutations. Install
+com.tutorstudy.editor-1.24.0.tgz or upgrade from 1.23.0; prior archives, trust
+and progress remain. Private development release; external acceptance pending.

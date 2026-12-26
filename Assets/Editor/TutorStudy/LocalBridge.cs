@@ -15,7 +15,7 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight;
             public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
@@ -50,6 +50,9 @@ namespace TutorStudy
             public TutorLessonSharing.Preview share;
             public TutorMasteryAssessment.Report mastery;
             public string masteryExport;
+            public TutorControlledEditing.Plan editPreview;
+            public TutorControlledEditing.Result editResult;
+            public TutorControlledEditing.HistoryReport editHistory;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -59,7 +62,7 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "mastery.evidence.add", "mastery.evidence.import", "visual.evidence", "collab.learning", "lesson.share.preview",
+            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history",
             "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
@@ -73,7 +76,7 @@ namespace TutorStudy
             "mastery.evidence.add", "mastery.evidence.import"
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
-            "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run"
+            "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run", "edit.apply", "edit.rollback"
         };
         private static readonly HashSet<string> InputActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.cancel"
@@ -294,6 +297,16 @@ namespace TutorStudy
                     r.adapters = TutorAdapterHub.Query(q.adapter, q.category, q.offset, q.limit, string.IsNullOrWhiteSpace(q.detail) ? "summary" : q.detail);
                     r.items = r.adapters.items;
                     r.detail = "Tutor adapters " + r.adapters.schema + ": " + r.adapters.returnedAdapters + "/" + r.adapters.totalAdapters + " adapters; " + r.adapters.totalObjects + " objects; detail=" + r.adapters.detail + "; offset=" + r.adapters.offset + "; hasMore=" + (r.adapters.hasMore ? "true" : "false");
+                    break;
+                case "edit.preview":
+                    r.editPreview = TutorControlledEditing.Preview(q.operation, q.target, q.component, q.property, q.value);
+                    r.items = r.editPreview.items;
+                    r.detail = "Controlled edit preview " + r.editPreview.planId + ": allowed=" + r.editPreview.allowed + "; dryRun=true; readOnly=true";
+                    break;
+                case "edit.history":
+                    r.editHistory = TutorControlledEditing.GetHistory();
+                    r.items = r.editHistory.items;
+                    r.detail = "Controlled edit history: " + r.editHistory.total + " entries; rolledBack=" + r.editHistory.rolledBack;
                     break;
                 case "mastery.assessment":
                     r.mastery = TutorMasteryAssessment.Capture(q.student);
@@ -571,7 +584,8 @@ namespace TutorStudy
                 {
                     if(gated)
                     {
-                        string capability = InputActions.Contains(request.action) ? "input" : "playmode";
+                        string capability = request.action == "edit.apply" || request.action == "edit.rollback" ? "edit" :
+                            InputActions.Contains(request.action) ? "input" : "playmode";
                         if(!TutorAutomation.HasScope(request.clientId, capability))
                         {
                             StopDependentOnAuthFailure(request);
@@ -651,6 +665,30 @@ namespace TutorStudy
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)
                 {
+                    case "edit.apply":
+                    {
+                        if(!TutorAutomation.IsTrustedWithCapability(q, TutorControlledEditing.Capability) || !q.approved)
+                            throw new InvalidOperationException("Trusted task capability 'edit' and explicit approved=true are required for controlled editing.");
+                        var plan = TutorControlledEditing.Preview(q.operation, q.target, q.component, q.property, q.value);
+                        if(!string.IsNullOrWhiteSpace(q.planId)) plan.planId = q.planId;
+                        var applied = TutorControlledEditing.Apply(plan, true, true);
+                        var editResponse = State(q, applied.applied ? "OK" : (applied.conflict ? "CONFLICT" : "ERROR"), "Controlled edit " + (applied.applied ? "applied" : "not applied"));
+                        editResponse.editResult = applied;
+                        editResponse.items = applied.items;
+                        WriteResponse(q.id, editResponse, false);
+                        break;
+                    }
+                    case "edit.rollback":
+                    {
+                        if(!TutorAutomation.IsTrustedWithCapability(q, TutorControlledEditing.Capability) || !q.approved)
+                            throw new InvalidOperationException("Trusted task capability 'edit' and explicit approved=true are required for controlled rollback.");
+                        var rolled = TutorControlledEditing.Rollback(q.entryId, true, true);
+                        var rollbackResponse = State(q, rolled.rolledBack ? "OK" : "ERROR", "Controlled edit " + (rolled.rolledBack ? "rolled back" : "not rolled back"));
+                        rollbackResponse.editResult = rolled;
+                        rollbackResponse.items = rolled.items;
+                        WriteResponse(q.id, rollbackResponse, false);
+                        break;
+                    }
                     case "mastery.evidence.add":
                         var addedMastery = TutorMasteryAssessment.RecordEvidence(q.student, q.concept, q.kind, q.lesson, q.source, q.note, q.independent, q.aiAssisted, q.score, q.weight);
                         var masteryAddResponse = State(q, "OK", "Mastery evidence recorded");

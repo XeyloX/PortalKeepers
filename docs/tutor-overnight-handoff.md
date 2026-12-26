@@ -94,3 +94,10 @@ Baseline v1.11.0 (`1f2d894`). Machine-readable roadmap: `TutorTools/overnight-re
 - Archive com.tutorstudy.editor-1.23.0.tgz 244,546 bytes SHA-256 c3d12a8682ba4e414e547649e8082a954a644b9aedc678f9ce447fe5e41625e2; EditMode 137/137; standalone no-input 2/2 input 12/12 lifecycle/autonomy OK; MCP offline 14/14, live 40/40, fresh live 10/10 (32377 chars ~8095 tokens), client-setup 7/7; release audit 25 archives; requirements audit 142 clean original counts unchanged.
 - Sandbox upgraded v1.23.0 PackageCache com.tutorstudy.editor@cd15b8ef1a56 PID45828; trust/progress/config hashes preserved; reads/actions off.
 - Next X13 v1.24.0 permission-controlled Editor implementation.
+
+
+## v1.24.0 (X13) verified local
+
+- TutorControlledEditing.cs controller with preview/history schemas tutor-controlled-edit-preview-1/tutor-controlled-edit-1; owned TutorStudyPractice_ marker fixtures; allowlisted components + Transform/serialized properties; deterministic planId/conflict; trusted edit capability scope + approved=true apply/rollback; bounded journal16 attribution tutor-controlled-edit; no arbitrary objects/scripts/assets/save/network/progress.
+- MCP v1.24.0 29 tools/24 resources/5 prompts (+tutor_editor_plan, approved tutor_editor_action, controlled-editing docs); docs/tutor-controlled-editing.md.
+- Verification: EditMode 138/138; analyzer 18 baseline/0 new; release audit 26 archives; requirements audit 142 clean; standalone 1.24 archive 89 files 253354 bytes SHA-256 cc336298badad234d1a620547f3d010b9913d85c85d79734383ccbcd91adaa34 no-input 2/2 input 12/12 lifecycle/autonomy OK; live packaged MCP 43/43; fresh live 10/10 (33830 chars/8458 tokens); sandbox v1.24.0 PackageCache com.tutorstudy.editor@553cebdbc989 PID28072 with UserSettings hashes preserved. Next X14 v1.25.0 compatibility architecture, X15 v1.26.0 performance/context investigation.

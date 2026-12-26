@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -46,10 +46,11 @@ const INSTRUCTIONS = [
   'Use tutor_mastery_assessment to read local evidence-backed mastery separately from implementation checks and tutor_mastery_record (approved=true) to add or import bounded evidence; AI-assisted practice and completion never establish independent mastery.',
   'Use tutor_lesson_share_preview to validate/redact a portable share bundle before exchange; tutor_lesson_share_export writes local Library bundles only with approved=true and never auto-imports or exposes hints/secrets.',
   'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
+  'Use tutor_editor_plan for read-only dry-run controlled Editor plans and bounded history: only owned TutorStudyPractice_ fixtures with allowlisted components/properties, deterministic planId and conflict detection. Use tutor_editor_action only after explicit learner approval (approved=true) and with a trusted local edit task scope; it cannot self-grant capability, edit arbitrary objects/scripts/assets or auto-save scenes.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'unity-adapters': {
     title: 'Comprehensive Unity-wide read-only adapters',
@@ -80,6 +81,11 @@ const DOCS = {
     title: 'Environment, dependency and self-service diagnostics',
     summary: 'tutor_environment reports the installed package path/version, manifest/lock consistency, Node runtime, MCP script path, bridge freshness/state/protocol, trust/read/action configuration flags, dependency inventory and read-only checks with next steps. No secrets are printed.',
     full: ['Use tutor_environment when onboarding, troubleshooting startup, connection, stale bridge or missing optional dependencies.', 'Report package version/path, Node runtime version/support, MCP script presence and bridge state/freshness. Never ask the learner to paste credentials or trust keys.', 'Explain each failed check with its nextStep. Config templates and client setup remain learner-controlled; no MCP tool here edits project manifests, trust files or client configuration.', 'Dependency entries report listed version and runtime/reflection availability separately. Optional dependency absence is a documented limitation, not proof of a broken project.', 'Suggested next steps are self-service guidance only: inspect/confirm before any approved=true state-changing action. No network service is contacted.'].join('\n')
+  },
+  'controlled-editing': {
+    title: 'Permission-controlled Editor implementation plans',
+    summary: 'Read-only tutor_editor_plan dry-runs controlled edits or reads the bounded edit journal: operations create-fixture/add-component/set-property/history, capability edit, owned TutorStudyPractice_ fixtures only, 64-hex planId conflict checks and explicit limitations. tutor_editor_action applies or rolls back only with explicit learner approved=true and a trusted edit task scope; never self-grants capability, edits arbitrary scripts/assets or auto-saves scenes.',
+    full: ['Reports use schemas tutor-controlled-edit-1 and tutor-controlled-edit-preview-1. tutor_editor_plan is strictly read-only and dry-run: operation create-fixture, add-component, set-property or history. Previews show requiresCapability=edit (capability edit), allowed/owned, expected/current/proposed values, planId, sceneDirty and limitations without touching the scene.', 'Controlled scope: only new temporary fixtures named with prefix TutorStudyPractice_ are owned. add-component/set-property act only on marker-owned TutorStudyPractice_ fixtures created by this controller. Allowlisted components are BoxCollider, SphereCollider, CapsuleCollider, Rigidbody, CharacterController, AudioSource, Light, Camera, Animator, MeshFilter and MeshRenderer; properties are limited Transform fields and bounded serialized values.', 'Applying via tutor_editor_action requires both local trusted task scope edit (task.begin capability edit) AND explicit learner approved=true. The MCP tool cannot grant the scope or approve on the learner behalf. Every apply re-previews and rejects a stale planId as a conflict. Journal max 16 entries with attribution tutor-controlled-edit, before/after dirty flags, verification and items; rollback restores previous values or removes created fixtures/components.', 'Safeguards: no arbitrary objects, scripts, assets, scene saving, project settings, progress, trust keys or network actions. Does not weaken Scene Fusion collaboration guard or auth. Use taste for disposable/practice fixtures only; ask before apply/rollback and verify after.', 'Interpret allowed=false as a policy refusal, CONFLICT as stale plan re-preview required, and denied/rolledBack fields as observed outcomes. Previews are not proof of success; check editResult verification, scene state and structured evidence. Never expose trust keys or absolute project paths.'].join('\n')
   },
   context: {
     title: 'Onboarding and bounded project context',
@@ -477,6 +483,27 @@ function verificationToolResult(result, args) {
   }
   return {text: JSON.stringify(out), error: responseError(result)};
 }
+function editorToolResult(result, args) {
+  const r = result.response;
+  if (!r || (!r.editPreview && !r.editResult && !r.editHistory)) return {text: responseText(result), error: responseError(result)};
+  if (args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  const full = JSON.stringify(r).length;
+  const list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full,
+    note: 'Bounded controlled-editing preview/history or approved result summary. No arbitrary objects/scripts/assets/auto-save. Pass detail=full for complete bounded response.'};
+  if (r.editPreview) { const p = r.editPreview;
+    out.editPreview = {schema: p.schema, version: p.version, generatedUtc: p.generatedUtc, planId: p.planId, operation: p.operation, target: p.target, component: p.component, property: p.property, value: p.value, sceneName: p.sceneName, requiresCapability: p.requiresCapability, expectedChange: p.expectedChange, currentState: p.currentState, proposedState: p.proposedState, readOnly: p.readOnly, dryRun: p.dryRun, allowed: p.allowed, owned: p.owned, requiresApproval: p.requiresApproval, sceneDirty: p.sceneDirty, issues: list(p.issues, 12), limitations: list(p.limitations, 12), items: list(p.items, 32), itemsOmitted: (p.items || []).length > 32};
+  }
+  if (r.editResult) { const e = r.editResult;
+    out.editResult = {schema: e.schema, version: e.version, generatedUtc: e.generatedUtc, planId: e.planId, entryId: e.entryId, operation: e.operation, target: e.target, applied: e.applied, rolledBack: e.rolledBack, denied: e.denied, conflict: e.conflict, requiresApproval: e.requiresApproval, requiresCapability: e.requiresCapability, capability: e.capability, verification: e.verification, attribution: e.attribution, sceneName: e.sceneName, sceneDirtyBefore: e.sceneDirtyBefore, sceneDirtyAfter: e.sceneDirtyAfter, issues: list(e.issues, 12), limitations: list(e.limitations, 12), items: list(e.items, 32), itemsOmitted: (e.items || []).length > 32};
+  }
+  if (r.editHistory) { const h = r.editHistory;
+    out.editHistory = {schema: h.schema, version: h.version, total: h.total, rolledBack: h.rolledBack, active: h.active, entries: list(h.entries, 16).map(e => ({id: e.id, timestampUtc: e.timestampUtc, operation: e.operation, target: e.target, component: e.component, property: e.property, value: e.value, previousValue: e.previousValue, planId: e.planId, attribution: e.attribution, sceneName: e.sceneName, rolledBack: e.rolledBack, createdObject: e.createdObject, ownedComponent: e.ownedComponent})), entriesOmitted: (h.entries || []).length > 16, items: list(h.items, 32), itemsOmittedTotal: (h.items || []).length > 32};
+  }
+  const text = JSON.stringify(out);
+  if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
+  return {text, error: responseError(result)};
+}
 function teachingToolResult(result, args) {
   if (!result.response || !result.response.teaching) return {text: responseText(result), error: responseError(result)};
   const r = result.response;
@@ -584,6 +611,14 @@ const TOOLS = [
   {
     name: 'tutor_mastery_record', description: 'Approved local mastery ledger mutation: add one bounded evidence record or import a bounded tutor-mastery-evidence-1 bundle (merge preserves existing same-student evidence; rejects foreign/malformed/credential content). Requires explicit learner approved=true; never changes lesson progress.', readOnlyHint: false, destructiveHint: false, idempotentHint: false,
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['add', 'import']}, approved: {type: 'boolean'}, student: {type: 'string', maxLength: 64}, concept: {type: 'string', maxLength: 64}, kind: {type: 'string', enum: ['implementation-check', 'diagnostic-test', 'explanation', 'reconstruction', 'debugging', 'transfer', 'independent-application', 'ai-assisted-practice', 'completion', 'elapsed-time', 'review']}, lesson: {type: 'string', maxLength: 64}, source: {type: 'string', maxLength: 64}, note: {type: 'string', maxLength: 240}, independent: {type: 'boolean'}, aiAssisted: {type: 'boolean'}, score: {type: 'integer', minimum: 0, maximum: 100}, weight: {type: 'integer', minimum: 1, maximum: 5}, evidenceJson: {type: 'string', maxLength: 64000}, merge: {type: 'boolean'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
+  },
+  {
+    name: 'tutor_editor_plan', description: 'Read-only dry-run controlled Editor edit preview or bounded edit journal. Operations create-fixture (TutorStudyPractice_ prefix), add-component, set-property on marker-owned fixtures and history. Preview returns planId/current/proposed/allowed/requiresCapability edit and never mutates the scene, progress or trust. Apply/rollback happen only via tutor_editor_action.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['create-fixture', 'add-component', 'set-property', 'history']}, target: {type: 'string', maxLength: 64}, component: {type: 'string', maxLength: 64}, property: {type: 'string', maxLength: 128}, value: {type: 'string', maxLength: 160}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation'], additionalProperties: false}
+  },
+  {
+    name: 'tutor_editor_action', description: 'Apply or roll back a previously previewed permission-controlled Editor edit. Requires explicit learner approved=true AND a local trusted task scope with capability edit (cannot self-grant). Only owned TutorStudyPractice_ fixtures and allowlisted components/properties; stale planId is rejected as conflict; no arbitrary objects/scripts/assets/auto-save/trust-key access.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['apply', 'rollback']}, editOperation: {type: 'string', enum: ['create-fixture', 'add-component', 'set-property']}, approved: {type: 'boolean'}, target: {type: 'string', maxLength: 64}, component: {type: 'string', maxLength: 64}, property: {type: 'string', maxLength: 128}, value: {type: 'string', maxLength: 160}, planId: {type: 'string', maxLength: 128}, entryId: {type: 'string', maxLength: 128}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
   },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -739,6 +774,36 @@ async function callTool(name, a = {}) {
       return {text:JSON.stringify({id:r.response.id,status:r.response.status,detail:r.response.detail,tutorVersion:r.response.tutorVersion,schema:m.schema,student:m.student,progressMutation:false,evidenceCount:m.evidenceCount,conceptCount:m.conceptCount,masteredCount:m.masteredCount}),error:false};
     }
     return {text:'operation must be add or import.',error:true};
+  }
+  if (name === 'tutor_editor_plan') {
+    const op = String(a.operation || '');
+    if (!['create-fixture', 'add-component', 'set-property', 'history'].includes(op)) return {text: 'operation must be create-fixture, add-component, set-property or history.', error: true};
+    const limits = {target: 64, component: 64, property: 128, value: 160};
+    for (const [k, max] of Object.entries(limits)) if (a[k] !== undefined && (typeof a[k] !== 'string' || a[k].length > max)) return {text: k + ' must be a string <= ' + max + ' characters.', error: true};
+    if (a.detail !== undefined && !['compact', 'full'].includes(a.detail)) return {text: 'detail must be compact or full.', error: true};
+    const payload = {id: makeId(), action: op === 'history' ? 'edit.history' : 'edit.preview'};
+    if (op !== 'history') { payload.operation = op; for (const k of Object.keys(limits)) if (a[k] !== undefined && a[k] !== '') payload[k] = a[k]; }
+    const r = sendBridge(payload, project); return editorToolResult(r, a);
+  }
+  if (name === 'tutor_editor_action') {
+    if (a.approved !== true) return {text: 'Controlled Editor actions require explicit learner approved=true and a trusted edit task scope; retry with approved=true only after approval.', error: true};
+    const op = String(a.operation || '');
+    if (!['apply', 'rollback'].includes(op)) return {text: 'operation must be apply or rollback.', error: true};
+    if (a.detail !== undefined && !['compact', 'full'].includes(a.detail)) return {text: 'detail must be compact or full.', error: true};
+    const limits = {target: 64, component: 64, property: 128, value: 160, planId: 128, entryId: 128};
+    for (const [k, max] of Object.entries(limits)) if (a[k] !== undefined && (typeof a[k] !== 'string' || a[k].length > max)) return {text: k + ' must be a string <= ' + max + ' characters.', error: true};
+    let payload;
+    if (op === 'apply') {
+      const editOp = String(a.editOperation || '');
+      if (!['create-fixture', 'add-component', 'set-property'].includes(editOp)) return {text: 'editOperation must be create-fixture, add-component or set-property for apply.', error: true};
+      payload = {id: makeId(), action: 'edit.apply', approved: true, operation: editOp};
+      for (const k of ['target', 'component', 'property', 'value', 'planId']) if (a[k] !== undefined && a[k] !== '') payload[k] = a[k];
+    } else {
+      payload = {id: makeId(), action: 'edit.rollback', approved: true};
+      if (a.entryId) payload.entryId = a.entryId;
+      if (a.planId) payload.planId = a.planId;
+    }
+    const r = sendBridge(payload, project); return editorToolResult(r, a);
   }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
   if (name === 'tutor_collab_learning') {

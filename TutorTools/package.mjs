@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.23.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.24.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,7 +26,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorHub.cs','TutorEnvironment.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorCodeAnalysis.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorHub.cs','TutorEnvironment.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.23.0
+add('README.md',`# Tutor Study 1.24.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.23.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.24.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.23.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.24.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.23.0 in my local Unity project at
+    You are helping me use Tutor Study 1.24.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -1246,6 +1246,33 @@ tool results remain capped at 24,000 characters. No network, trust keys,
 absolute paths, project mutations or learner-progress changes are performed.
 Mastery reports are advisory observations, not proof of ability, and long-term
 learning-outcome validation remains external.
+
+## Permission-controlled Editor implementation (1.24.0)
+
+Tutor Study 1.24.0 adds an explicit-permission, dry-run-first implementation
+controller for bounded practice fixtures. Reports use schemas
+tutor-controlled-edit-preview-1 and tutor-controlled-edit-1. Read-only preview
+and history are exposed through the edit.preview/edit.history bridge actions
+and MCP tools tutor_editor_plan/tutor_editor_action.
+
+Only temporary fixtures whose names begin TutorStudyPractice_ are owned, and
+add-component/set-property act only on marker-owned fixtures. Components are
+allowlisted (BoxCollider, SphereCollider, CapsuleCollider, Rigidbody,
+CharacterController, AudioSource, Light, Camera, Animator, MeshFilter,
+MeshRenderer); property changes are limited to named Transform fields or
+bounded serialized values. Previews validate inputs, calculate deterministic
+64-hex plan IDs, show current/proposed values and never mutate the scene.
+
+Apply and rollback require both explicit learner approval (approved=true) and a
+local trusted task scope granting capability edit; MCP cannot grant the scope.
+A stale planId is rejected as a conflict, every apply is re-previewed, and only
+this controller's changes can be rolled back. A bounded 16-entry journal records
+attribution tutor-controlled-edit, dirty state before/after, verification and
+issues. No arbitrary GameObjects, scripts, assets, prefabs, scene saves,
+network calls, trust-key access or learner-progress mutations are allowed.
+Collaboration and bridge authorization safeguards remain intact. Use only
+disposable/practice scenes; verify results with read-only evidence after apply.
+
 `);
 
 
