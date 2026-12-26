@@ -121,13 +121,13 @@ function parseCli(argv) {
   const valueFlags = new Set(['project', 'config-root', 'backup-root', 'archive', 'mcp-script', 'client', 'journal']);
   const boolFlags = new Set(['approved', 'json', 'keep-package', 'help', 'h']);
   for (let i = 0; i < argv.length; i++) {
-    const token = argv[i];
-    if (!token.startsWith('--')) {
-      if (cmd) throw new MaintenanceError('BAD_ARGUMENTS', 'Unexpected argument: ' + token);
-      cmd = token;
+    const lexeme = argv[i];
+    if (!lexeme.startsWith('--')) {
+      if (cmd) throw new MaintenanceError('BAD_ARGUMENTS', 'Unexpected argument: ' + lexeme);
+      cmd = lexeme;
       continue;
     }
-    let name = token.slice(2), value = null;
+    let name = lexeme.slice(2), value = null;
     const eq = name.indexOf('=');
     if (eq >= 0) { value = name.slice(eq + 1); name = name.slice(0, eq); }
     if (boolFlags.has(name)) { value = true; }
@@ -514,8 +514,8 @@ function clientFindings(st) {
   }
 }
 
-function isTutorMcpToken(token) {
-  return typeof token === 'string' && token.replace(/\\/g, '/').toLowerCase().endsWith('tutor-mcp.mjs');
+function isTutorMcpToken(lexeme) {
+  return typeof lexeme === 'string' && lexeme.replace(/\\/g, '/').toLowerCase().endsWith('tutor-mcp.mjs');
 }
 function migrateLaunchArgs(args, desired) {
   const out = args.slice();
@@ -643,8 +643,8 @@ function ensureDirSafe(dir) {
 }
 function writeFileAtomic(abs, buf) {
   fs.mkdirSync(path.dirname(abs), {recursive: true});
-  const token = process.pid + '-' + crypto.randomBytes(4).toString('hex');
-  const tmp = abs + '.tutor-maint-tmp-' + token;
+  const lexeme = process.pid + '-' + crypto.randomBytes(4).toString('hex');
+  const tmp = abs + '.tutor-maint-tmp-' + lexeme;
   fs.writeFileSync(tmp, buf, {flag: 'wx'});
   try {
     fs.renameSync(tmp, abs);

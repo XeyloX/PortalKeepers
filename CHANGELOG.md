@@ -1,5 +1,9 @@
 # Tutor Study changelog (private development)
 
+## v1.33.0 — private development candidate
+
+- Integrates bounded source indexing, installation maintenance, attempt identity and recovery hardening, and runtime evidence corrections. Unity acceptance and release verification pending.
+
 All releases are private local tarballs; no public registry publication.
 
 - v1.5.4 Stage A reliability baseline (published local archive preserved).

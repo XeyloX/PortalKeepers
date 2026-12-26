@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.32.0)
+# Tutor Study MCP (v1.33.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -29,10 +29,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (36). Read-only:
+- Tools (37). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
-  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
+  `tutor_code_analysis`, `tutor_source_index`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
   `tutor_visual_evidence`, `tutor_collab_learning`,
   `tutor_lesson_share_preview`, `tutor_mastery_assessment`, `tutor_attempts`,
   `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
@@ -179,5 +179,12 @@ Adds read-only `tutor_attempts` and approved `tutor_attempt_record` (36 tools, 2
 Client-side corrective protections in this checkpoint (see the scoped report for bridge contract gaps):
 
 - `tutor_client_setup` writes `markerVersion: 2` rollback markers with `appliedSha256`. Rollback validates marker integrity/version/target/backup path and refuses legacy, malformed, unsupported or later-changed markers without touching the config, backup or marker. `test-client-setup.mjs` now has 10 isolated checks, including legacy marker conflict/refusal.
-- `tutor_attempts`/`tutor_attempt_record` validate portable learner/lesson ids and untrusted notes before the bridge; record requires strict boolean `approved=true` before any bridge send. Compact and full reports both omit notes (`notesIncluded:false`); unsafe legacy bridge lesson/item content is redacted (`unsafeLegacyContentRedacted:true`). Optional `--attempt-learner <id>` pins MCP selectors only (operator guard, not authentication).
-- `node TutorTools/test-mcp-attempt-protections.mjs` runs 4 isolated fake-bridge checks for approval/input refusal, note omission, legacy-output redaction and pin mismatch. These MCP checks do not replace bridge enforcement: authenticated-profile binding, trusted-branch approval for `RoutineActions`, bridge/ledger lesson validation and corrupt-store recovery remain bridge contract work for the bridge owner.
+- `tutor_attempts`/`tutor_attempt_record` validate portable learner/lesson ids and untrusted notes before the bridge; record requires strict boolean `approved=true` before any bridge send. Compact and full reports both omit notes (`notesIncluded:false`); unsafe legacy bridge lesson/item content is redacted (`unsafeLegacyContentRedacted:true`). Reports expose `returnedMistakeCount` (capped <=16) and uncapped `totalMistakeCount`. Optional `--attempt-learner <id>` pins MCP selectors only (operator guard, not authentication).
+- `node TutorTools/test-mcp-attempt-protections.mjs` runs 4 isolated fake-bridge checks for approval/input refusal, note omission, legacy-output redaction and pin mismatch.
+
+## v1.33.0 source index, security integration and maintenance
+
+- Adds read-only `tutor_source_index` (37 tools total; `tutor://docs/code-analysis` topic extended, 29 resources total) calling bridge `code.index` with an optional <=128-character filter; returns a bounded compacted `tutor-source-index-1` summary with revision, counts, first 24 items and last 12 changes. See `docs/tutor-source-index.md`.
+- Bridge enforcement now matches the MCP contract: `LocalBridge.AuthenticatedLearner` binds attempt/mastery learner and student selectors to the trusted client profile (or `default`), rejects mismatches, and all `RoutineActions` require `approved=true` on trusted and untrusted branches. Attempt ledger validation, corruption quarantine/recovery and bounded note exposure are covered by `TutorV132SecurityRegression`; see `docs/tutor-attempt-history.md`.
+- `tutor_mastery_assessment`/`tutor_mastery_record` treat `student` as an authenticated-profile binding (supplied value must match; omitted selects the bound profile) and `tutor_mastery_record` requires `approved=true`. Live checks verify mismatch rejection without mutation.
+- `Tools/install-maintenance.mjs` is now included in the private package, and live MCP checks cover source index, security audit, runtime assert, attempt counts and mastery binding. Release manifest registration for 1.33.0 is intentionally pending prime review; offline distribution tests expect 4/5 until then.

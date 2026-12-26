@@ -177,48 +177,42 @@ The existing `TutorCodeAnalysis.Capture(filter)` (`tutor-code-analysis-1`,
   0 diagnostics, 0 unbalanced, 0 truncated. This is not a substitute for
   the Unity EditMode run.
 
-Prime/CI commands to run on the coordinated Unity copy:
-- Unity EditMode tests filtered to `TutorV132SourceIndexRegression`,
-  `TutorV117Regression` and `TutorV131RemediationRegression`.
-- Existing package/MCP checks after wiring (`node TutorTools/test-mcp.mjs`,
-  analyzer/package gates) as required by project policy.
+## Integration verification (v1.33.0 working tree)
 
-## Integration changes required from prime (not edited by worker)
+The prime integration working tree wires the source index into packaging,
+bridge, MCP and tests:
 
-Worker owns only `TutorCodeAnalysis.cs` (additive) and the new `TutorSource*`
-files/tests/docs/metas. Shared files owned by prime were not modified:
+- `TutorTools/package.mjs` includes the seven `TutorSource*.cs` files and
+  packages `Tools/install-maintenance.mjs`.
+- `LocalBridge.cs` exposes read-only `code.index` (optional filter passed as
+  `target`) and conditional `Response.sourceIndex` serialization in
+  `WriteResponseFile`; unrelated bridge responses omit the field to avoid
+  response-size bloat, and existing `code.analyze` semantics are unchanged.
+- `TutorTools/tutor-mcp.mjs` exposes read-only `tutor_source_index` (37 tools
+  total) with optional `<=128` filter, compacts the report to counts, first 24
+  items and last 12 changes within the 24,000-character cap, and mentions it
+  in the `code-analysis` docs topic.
+- `TutorTools/test-mcp.mjs` checks tool discovery, live bounded normal/filter
+  responses, schema/version, bounds and leak absence.
 
-1. `TutorTools/package.mjs` fixed source list (line ~29 array of file names)
-   must add all new files: `'TutorSourceLexer.cs'`,
-   `'TutorSourceSyntax.cs'`, `'TutorSourceIndexModels.cs'`,
-   `'TutorSourceIndexResolver.cs'`, `'TutorSourceIndexReferences.cs'`,
-   `'TutorSourceIndexTracker.cs'`, `'TutorSourceIndexWatcher.cs'`.
-   Otherwise packaging will compile `TutorCodeAnalysis.cs` without its
-   additive dependencies (its existing analyzer paths still compile, but
-   wrapper API will fail). Ensure the new `.meta` files are handled by the
-   package/verification flow consistently with existing `.cs` files.
-2. Optional bridge exposure (for MCP/editor consumers): `LocalBridge.cs`
-   currently only maps `code.analyze` → `TutorCodeAnalysis.Capture(target)`.
-   To expose the index read-only, add response fields (e.g.
-   `public TutorStudy.SourceIndexReport codeIndex;` and
-   `public TutorStudy.SourceIndexChangeBatch codeChanges;`), read-only
-   action(s) such as `code.index` (capture with filter + refresh) and
-   `code.index.refresh` (refresh only) to the allow-list/case switch, and
-   preserve no-write/read-only classification. Do not change existing
-   `code.analyze` response semantics. Then update `TutorTools/tutor-mcp.mjs`
-   (tool definition, dispatch, compact/full serialization and
-   `tutor://docs/code-analysis` resource text) and `TutorTools/test-mcp.mjs`
-   assertions; note default serialization of the full index can be large, so
-   prefer bounded summary/`items` + filters or a dedicated compacted view.
-   Keep the existing `tutor_code_analysis` behavior/schema unchanged.
-3. `TutorTools/tutor-mcp.mjs` `tutor://docs/code-analysis` resource is
-   currently hardcoded summary text in `TOPICS['code-analysis']`; update it
-   to mention the additive `docs/tutor-source-index.md` / source index and
-   continuous tracker after bridge wiring, respecting the 12k MCP docs cap.
-4. `TutorTools/remediation-ledger.json` and
-   `docs/tutor-remediation-checklist.md` M02 row/audit section are prime-owned;
-   update only after Unity EditMode verification and external review.
-5. Any new architecture/design note or package version bump is prime-owned.
+Evidence (2026-12-26):
+
+- Main-repo Unity EditMode (`unity test --mode EditMode`): **175/175 passed**,
+  including `TutorV132SourceIndexRegression`, `TutorV117Regression` and
+  `TutorV131RemediationRegression`.
+- Live packaged MCP against sandbox v1.33.0
+  (`Library/PackageCache/com.tutorstudy.editor@a24377a73525`, archive SHA-256
+  `b9e5da5c0b169a85dd739c4addac37d5b91135cbaf8f614ea22cec2e4d2e255f`):
+  **54/54 passed**; source index revision=1, files=2, types=3, changes=2,
+  chars=3413; empty filter chars=2053.
+- Offline suites: MCP 17/17, attempt protections 4/4, install maintenance
+  161/161, distribution 4/5 (only `release-manifest.json` current-version
+  registration intentionally pending) / live 5/6 (same pending manifest check
+  plus 5 passes).
+- `TutorTools/remediation-ledger.json` and
+  `docs/tutor-remediation-checklist.md` updates remain pending prime review;
+  see `F:\UnityProjects\TutorCoordination-v132\integration.md` for the full
+  integration record.
 
 ## Known follow-ups (bounded scope)
 
@@ -229,5 +223,7 @@ files/tests/docs/metas. Shared files owned by prime were not modified:
   unresolved.
 - Preprocessor branch selection is not evaluated; diagnostics are
   best-effort recovery signals, not compiler errors.
-- Full-index serialization may exceed MCP result caps; prime should decide
-  filtering/summary strategy for bridge/MCP exposure.
+- Full-index bridge JSON can exceed MCP result caps; MCP exposes a bounded
+  compact projection (first 24 items, last 12 changes) and filters reduce the
+  index, while the bridge only serializes `sourceIndex` for `code.index`
+  responses.

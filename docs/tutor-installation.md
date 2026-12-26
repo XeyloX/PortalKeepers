@@ -40,8 +40,13 @@ can consume the bridge/JSON handoff and guide documents as a fallback.
 
 ## Safe repair, migration and uninstall automation
 
-`TutorTools/install-maintenance.mjs` is a dedicated, local-only Node script
-(no network calls, no third-party npm modules) for maintenance from a checkout:
+`TutorTools/install-maintenance.mjs` (also packaged as
+`Tools/install-maintenance.mjs` inside the release archive since v1.33.0) is a
+dedicated, local-only Node script (no network calls, no third-party npm modules)
+for maintenance and repair. Use the checkout path below, or replace
+`TutorTools` with
+`<project>/Library/PackageCache/com.tutorstudy.editor@<hash>/Tools` when working
+from an installed package:
 
 ```powershell
 node TutorTools/install-maintenance.mjs inspect --project C:\path\to\UnityProject --config-root C:\Users\me --json

@@ -67,17 +67,17 @@ namespace TutorStudy.Tests
             TutorAttemptLedger.StorePathOverride = temp;
             try
             {
-                TutorAttemptLedger.Record("learner-inspect", "first-object", 0, "explanation", "failed", "Needs clearer explanation.", true);
+                TutorAttemptLedger.Record("default", "first-object", 0, "explanation", "failed", "Needs clearer explanation.", true);
                 Assert.IsTrue(LocalBridge.IsReadOnly("attempt.list"));
                 Assert.IsTrue(LocalBridge.IsRoutine("attempt.record"));
                 CollectionAssert.Contains(LocalBridge.CapabilityList(), "attempt.list");
                 bool dirty = UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty;
                 int roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().rootCount;
-                var response = LocalBridge.Inspect(new LocalBridge.Request {id = "v132-attempt", action = "attempt.list", student = "learner-inspect"});
+                var response = LocalBridge.Inspect(new LocalBridge.Request {id = "v132-attempt", action = "attempt.list", student = "default"});
                 Assert.AreEqual("OK", response.status, response.detail);
                 Assert.IsNotNull(response.attempts);
                 Assert.AreEqual("tutor-attempt-history-1", response.attempts.schema);
-                Assert.AreEqual("learner-inspect", response.attempts.learner);
+                Assert.AreEqual("default", response.attempts.learner);
                 Assert.AreEqual(1, response.attempts.total);
                 Assert.IsTrue(response.items.Any(i => i.StartsWith("attempts.schema=")));
                 Assert.IsNotNull(response.evidence);

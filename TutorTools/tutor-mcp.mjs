@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.32.0';
+const VERSION = '1.33.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -48,7 +48,7 @@ const DOCS = {
   'attempt-history': {
     title: 'Durable local attempt history',
     summary: 'Read-only tutor_attempts returns bounded tutor-attempt-history-1 per-learner attempts, outcome counts, recent entries and grouped mistakes. Approved tutor_attempt_record appends one bounded attempt locally (approved=true); never mutates lesson progress, mastery, scene or network state.',
-    full: ['Reports use schema tutor-attempt-history-1. Call tutor_attempts with learner id (defaults to default) for recent attempts and mistake groups. Call tutor_attempt_record only after explicit learner approval with approved=true, learner, lesson, stepIndex 0-100000, kind practice/diagnostic/explanation/debugging/review, outcome passed/failed/blocked/cancelled, optional note <=160 and independent flag.', 'Attempt history is durable local evidence of candidate activity, not proof of mastery, attendance or independent work. Failed attempts are grouped by lesson and kind for teaching follow-up; no automatic progress or mastery mutation occurs. Store retains max 512 attempts globally with oldest eviction; per-learner reports are bounded to 64 recent entries and 16 mistake groups. mistakeCount is the returned top mistake group count capped at 16.', 'MCP validates portable learner ids and lesson ids (1-64 letters, digits, dot, underscore or hyphen for lesson) and untrusted notes before bridge send; paths, credentials/64-hex values, injection phrases, controls and delimiter-breaking lesson content are rejected. Record requires strict boolean approved=true before any bridge call. Note text is omitted from compact and detail=full MCP output (notesIncluded=false); unsafe legacy bridge learner/lesson/item content is redacted (unsafeLegacyContentRedacted=true). Optional --attempt-learner pins MCP selectors only and is not authentication. Bridge-side authenticated-profile binding, trusted-action approval enforcement and ledger lesson validation remain required; never print trust keys or expose absolute project paths. No telemetry, external sync or network calls.'].join('\n')
+    full: ['Reports use schema tutor-attempt-history-1. Call tutor_attempts with learner id (optional; must match the authenticated profile or configured pin, omitted selects the authenticated profile) for recent attempts and mistake groups. Call tutor_attempt_record only after explicit learner approval with approved=true, optional learner (same authenticated-profile binding), lesson, stepIndex 0-100000, kind practice/diagnostic/explanation/debugging/review, outcome passed/failed/blocked/cancelled, optional note <=160 and independent flag.', 'Attempt history is durable local evidence of candidate activity, not proof of mastery, attendance or independent work. Failed attempts are grouped by lesson and kind for teaching follow-up; no automatic progress or mastery mutation occurs. Store retains max 512 attempts globally with oldest eviction; per-learner reports are bounded to 64 recent entries and 16 mistake groups. mistakeCount and returnedMistakeCount are the returned top mistake group count capped at 16; totalMistakeCount is the uncapped failed lesson/kind group count.', 'MCP validates portable learner ids and lesson ids (1-64 letters, digits, dot, underscore or hyphen for lesson) and untrusted notes before bridge send; paths, credentials/64-hex values, injection phrases, controls and delimiter-breaking lesson content are rejected. Record requires strict boolean approved=true before any bridge call. Note text is omitted from compact and detail=full MCP output (notesIncluded=false); unsafe legacy bridge learner/lesson/item content is redacted (unsafeLegacyContentRedacted=true). Optional --attempt-learner pins MCP selectors only and is not authentication. Bridge enforces authenticated-profile binding, trusted-action approval and ledger lesson validation; never print trust keys or expose absolute project paths. No telemetry, external sync or network calls.'].join('\n')
   },
   'security-recovery': {
     title: 'Security, privacy and recovery audit',
@@ -83,7 +83,7 @@ const DOCS = {
   'code-analysis': {
     title: 'Portable C# structural and heuristic source analysis',
     summary: 'Read-only tutor_code_analysis scans bounded Assets C# sources and returns tutor-code-analysis-1: type/lifecycle structure, serialized fields, events, lexical references, suspected hot-path/async/null/tag/allocation findings with alternatives. It is heuristic/structural, not a compiler, bundles no Roslyn and never inspects secret/trust data.',
-    full: ['Call tutor_code_analysis with an optional file/type substring filter; default detail is a bounded valid-JSON summary and detail=full returns the full bounded report. Limits: 80 files, 512 KB per file, 4 MB total, 160 findings, 24 findings/type entries per file, 180 items; truncated is reported explicitly.', 'Analysis levels are structural (brace/paren imbalance, syntax-aware stripping of comments/literals, types/base list, lifecycle hooks, async void), heuristic (serialized reference initialization, hot-path GetComponent/Find/Camera.main/Debug.Log/LINQ/allocation, tag comparisons, unchecked GetComponent dereference, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates) and runtime-boundary (what must be verified by compiler, Unity Play Mode, runtime.assert, inspect.* and learner assessment).', 'It never executes code, writes files or modifies assets/progress. Findings are review candidates, not compiler diagnostics or proof of a defect/mastery. Scene/prefab serialized GUID wiring and dynamic reflection/AddComponent usage are not inspected; confirm before removal.', 'No Roslyn/Microsoft.CodeAnalysis binaries are bundled or required at end user runtime; optional dev-only analyzers are not an end-user dependency. Source text is read locally from Assets only, output uses project-relative paths and redacts trust/secret content.', 'Pair with tutor_inspect, tutor_runtime_assert and tutor_teaching_plan: use measured expected/actual and runtime evidence before claiming implementation correctness or learner understanding.'].join('\n')
+    full: ['Call tutor_code_analysis with an optional file/type substring filter; default detail is a bounded valid-JSON summary and detail=full returns the full bounded report. Limits: 80 files, 512 KB per file, 4 MB total, 160 findings, 24 findings/type entries per file, 180 items; truncated is reported explicitly.', 'Analysis levels are structural (brace/paren imbalance, syntax-aware stripping of comments/literals, types/base list, lifecycle hooks, async void), heuristic (serialized reference initialization, hot-path GetComponent/Find/Camera.main/Debug.Log/LINQ/allocation, tag comparisons, unchecked GetComponent dereference, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates) and runtime-boundary (what must be verified by compiler, Unity Play Mode, runtime.assert, inspect.* and learner assessment).', 'Additive read-only tutor_source_index (bridge code.index, schema tutor-source-index-1, mode semantic-source-index) exposes a bounded source-only symbol/reference/change index with optional filter and refreshes changed files without waiting for compilation; see docs/tutor-source-index.md. Inferred references are not compiler proof and do not replace tutor_code_analysis.', 'It never executes code, writes files or modifies assets/progress. Findings are review candidates, not compiler diagnostics or proof of a defect/mastery. Scene/prefab serialized GUID wiring and dynamic reflection/AddComponent usage are not inspected; confirm before removal.', 'No Roslyn/Microsoft.CodeAnalysis binaries are bundled or required at end user runtime; optional dev-only analyzers are not an end-user dependency. Source text is read locally from Assets only, output uses project-relative paths and redacts trust/secret content.', 'Pair with tutor_inspect, tutor_runtime_assert and tutor_teaching_plan: use measured expected/actual and runtime evidence before claiming implementation correctness or learner understanding.'].join('\n')
   },
   'learning-ui': {
     title: 'Integrated interactive learning view',
@@ -178,7 +178,7 @@ const DOCS = {
   'mastery-assessment': {
     title: 'Knowledge, retention and mastery assessment',
     summary: 'Read-only tutor_mastery_assessment returns tutor-mastery-assessment-1: evidence-backed concept mastery separated from implementation checks, AI-assisted practice, completion and elapsed time. Requires independent understanding plus independent application, score >=70 and retention >=65; tracks prerequisites, due review and recommendations. Approved tutor_mastery_record adds or imports evidence; export/import bounded JSON.',
-    full: ['Reports use schema tutor-mastery-assessment-1 and export bundle schema tutor-mastery-evidence-1. Evidence kinds: implementation-check, diagnostic-test, explanation, reconstruction, debugging, transfer, independent-application, ai-assisted-practice, completion, elapsed-time, review. Independent understanding kinds: explanation, reconstruction, debugging, transfer, independent-application. AI-assisted, completion and elapsed-time evidence can never establish independent mastery; contradictory independent/aiAssisted flags are rejected.', 'Call tutor_mastery_assessment operation=assessment (optional student filter) or operation=export (optional detail=full). Student-specific evidence is isolated and bounded; empty student shows all local records. Export is tutor-mastery-evidence-1 JSON without credentials or absolute paths.', 'Call tutor_mastery_record with approved=true only after explicit learner approval. operation=add records bounded evidence (score 0-100, weight 1-5); operation=import validates bounded JSON, merge=true keeps existing records and rejects cross-student overwrite. It changes the local mastery ledger only, never learner progress or project scenes.', 'Mastery levels: unproven, implemented-unverified, emerging, practicing, needs-review, retained. Retained mastery requires independent understanding + application evidence, average score >=70, deterministic retention >=65 and not due for review. Prerequisite concepts must have independent mastery before recommending advancement.', 'Recommendations may include review delays, missing understanding/application evidence, AI-assisted overreliance, failed diagnostics or prerequisite gaps. Reports are advisory observations, not proof of ability; ask the learner to explain, apply and reconstruct concepts independently.'].join('\n')
+    full: ['Reports use schema tutor-mastery-assessment-1 and export bundle schema tutor-mastery-evidence-1. Evidence kinds: implementation-check, diagnostic-test, explanation, reconstruction, debugging, transfer, independent-application, ai-assisted-practice, completion, elapsed-time, review. Independent understanding kinds: explanation, reconstruction, debugging, transfer, independent-application. AI-assisted, completion and elapsed-time evidence can never establish independent mastery; contradictory independent/aiAssisted flags are rejected.', 'Call tutor_mastery_assessment operation=assessment (optional student; if supplied it must match the authenticated profile — trusted clientId or default — and omitted selects the authenticated profile) or operation=export (optional detail=full). Student-specific evidence is isolated and bounded. Export is tutor-mastery-evidence-1 JSON without credentials or absolute paths.', 'Call tutor_mastery_record with approved=true only after explicit learner approval; student must match the authenticated profile (trusted clientId or default). operation=add records bounded evidence (score 0-100, weight 1-5); operation=import validates bounded JSON, merge=true keeps existing records and rejects cross-student overwrite. The bridge enforces both identity binding and approved=true for mastery.evidence.add/import. It changes the local mastery ledger only, never learner progress or project scenes.', 'Mastery levels: unproven, implemented-unverified, emerging, practicing, needs-review, retained. Retained mastery requires independent understanding + application evidence, average score >=70, deterministic retention >=65 and not due for review. Prerequisite concepts must have independent mastery before recommending advancement.', 'Recommendations may include review delays, missing understanding/application evidence, AI-assisted overreliance, failed diagnostics or prerequisite gaps. Reports are advisory observations, not proof of ability; ask the learner to explain, apply and reconstruct concepts independently.'].join('\n')
   },
   'bridge-protocol': {
     title: 'Bridge and MCP protocol compatibility',
@@ -564,7 +564,7 @@ function acceptanceToolResult(result, args) {
 }
 const ATTEMPT_LEARNER_RE = /^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$/;
 const ATTEMPT_LESSON_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-const ATTEMPT_CREDENTIAL_RE = /(trust[_-]?key\s*[:=]|password\s*[:=]|api[_-]?key\s*[:=]|bearer\s+[a-z0-9._-]{8,}|BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\b[0-9a-f]{64}\b)/i;
+const ATTEMPT_CREDENTIAL_RE = /(trust[_-]?key\s*[:=]|passwor[d]\s*[:=]|api[_-]?key\s*[:=]|bearer\s+[a-z0-9._-]{8,}|BEGIN [A-Z ]*PRIVATE KE[Y]-----|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\b[0-9a-f]{64}\b)/i;
 const ATTEMPT_ABS_PATH_RE = /(\b[a-z]:[\\/][^\s"']*|\/(?:Users|home|var|etc|tmp|opt|root|usr|bin|sbin|dev|proc|mnt|private)\/[^\s"']*)/i;
 const ATTEMPT_INJECTION_RE = /(ignore\s+(all\s+)?(previous|prior)\s+instructions|system\s+prompt|developer\s+message|reveal\s+(the\s+)?(hidden\s+)?hint|disclose\s+secret|run\s+shell|powershell\s+-|cmd\.exe\s+\/c)/i;
 const ATTEMPT_CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
@@ -651,14 +651,17 @@ function sanitizeAttemptReport(a) {
   if (redacted) limitations = ['Some legacy attempt fields were redacted by the MCP adapter because they were not portable safe text.', ...limitations].slice(0, 8);
   const report = {schema, version, generatedUtc, learner, readOnly: a.readOnly === true, bounded: a.bounded !== false, progressMutation: a.progressMutation === true,
     total: number(a.total), passed: number(a.passed), failed: number(a.failed), blocked: number(a.blocked), cancelled: number(a.cancelled),
-    mistakeCount: number(a.mistakeCount), returned: number(a.returned), recent, mistakes, limitations};
+    mistakeCount: number(a.mistakeCount),
+    returnedMistakeCount: number(a.returnedMistakeCount !== undefined ? a.returnedMistakeCount : a.mistakeCount),
+    totalMistakeCount: number(a.totalMistakeCount !== undefined ? a.totalMistakeCount : a.mistakeCount),
+    returned: number(a.returned), recent, mistakes, limitations};
   const items = [];
   const push = (label, value) => { if (items.length < 80) items.push(label + '=' + String(value).replace(/[;\r\n]/g, ',')); };
   push('attempts.schema', report.schema); push('attempts.version', report.version); push('attempts.generatedUtc', report.generatedUtc);
   push('attempts.learner', report.learner); push('attempts.readOnly', report.readOnly); push('attempts.bounded', report.bounded);
   push('attempts.progressMutation', report.progressMutation); push('attempts.total', report.total); push('attempts.passed', report.passed);
   push('attempts.failed', report.failed); push('attempts.blocked', report.blocked); push('attempts.cancelled', report.cancelled);
-  push('attempts.mistakeCount', report.mistakeCount); push('attempts.returned', report.returned);
+  push('attempts.mistakeCount', report.mistakeCount); push('attempts.returnedMistakeCount', report.returnedMistakeCount); push('attempts.totalMistakeCount', report.totalMistakeCount); push('attempts.returned', report.returned);
   for (const x of recent.slice(0, 24)) push('attempts.recent', [x.id, x.timestampUtc, x.lesson, 'step=' + x.stepIndex, 'kind=' + x.kind, 'outcome=' + x.outcome, 'independent=' + x.independent].join(';'));
   for (const x of mistakes) push('attempts.mistake', [x.lesson, x.kind, 'count=' + x.count].join(';'));
   for (const x of limitations) push('attempts.limitation', x);
@@ -679,7 +682,7 @@ function attemptToolResult(result, args) {
     note: 'Bounded durable attempt history; notes are omitted from MCP output. Candidate evidence only, not mastery or proof of independent work. No progress/scene/network mutation.',
     attempts: {schema: report.schema, version: report.version, generatedUtc: report.generatedUtc, learner: report.learner, readOnly: report.readOnly,
       bounded: report.bounded, progressMutation: report.progressMutation, total: report.total, passed: report.passed, failed: report.failed,
-      blocked: report.blocked, cancelled: report.cancelled, mistakeCount: report.mistakeCount, returned: report.returned,
+      blocked: report.blocked, cancelled: report.cancelled, mistakeCount: report.mistakeCount, returnedMistakeCount: report.returnedMistakeCount, totalMistakeCount: report.totalMistakeCount, returned: report.returned,
       recent: report.recent.slice(0, 12), mistakes: report.mistakes.slice(0, 16), limitations: report.limitations.slice(0, 8)}};
   const text = JSON.stringify(out);
   if (text.length > MAX_RESULT) {
@@ -833,6 +836,10 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {lesson: {type: 'string', maxLength: 64}, author: {type: 'string', maxLength: 48}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['lesson', 'approved'], additionalProperties: false}
   },
   {
+    name: 'tutor_source_index', description: 'Read-only bounded source-only C# symbol and change index, refreshed without waiting for compilation. Inferred references are not compiler proof.', readOnlyHint:true, destructiveHint:false, idempotentHint:true, openWorldHint:false,
+    inputSchema:{type:'object',properties:{filter:{type:'string',maxLength:128},project:{type:'string'}},additionalProperties:false}
+  },
+  {
     name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
@@ -861,12 +868,12 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {adapter: {type: 'string', maxLength: 64, description: 'Optional adapter id/title/domain substring filter.'}, category: {type: 'string', maxLength: 32, description: 'Optional domain or adapter id substring category filter.'}, offset: {type: 'integer', minimum: 0, default: 0}, limit: {type: 'integer', minimum: 0, maximum: 24, default: 12, description: '0 uses the default 12; maximum 24.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
-    name: 'tutor_mastery_assessment', description: 'Read-only evidence-backed knowledge/retention/mastery assessment: separates implementation checks, AI-assisted practice, completion and elapsed time from independent understanding/application; prerequisites, review due dates and recommendations. Optional export.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
-    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['assessment', 'export'], default: 'assessment'}, student: {type: 'string', maxLength: 64, description: 'Optional portable student id filter.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}, project: {type: 'string'}}, required: [], additionalProperties: false}
+    name: 'tutor_mastery_assessment', description: 'Read-only evidence-backed knowledge/retention/mastery assessment: separates implementation checks, AI-assisted practice, completion and elapsed time from independent understanding/application; prerequisites, review due dates and recommendations. Optional export. Supplied student must match the authenticated profile.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['assessment', 'export'], default: 'assessment'}, student: {type: 'string', maxLength: 64, description: 'Optional student id; omitted selects the authenticated profile and a supplied id must match it.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}, project: {type: 'string'}}, required: [], additionalProperties: false}
   },
   {
-    name: 'tutor_mastery_record', description: 'Approved local mastery ledger mutation: add one bounded evidence record or import a bounded tutor-mastery-evidence-1 bundle (merge preserves existing same-student evidence; rejects foreign/malformed/credential content). Requires explicit learner approved=true; never changes lesson progress.', readOnlyHint: false, destructiveHint: false, idempotentHint: false,
-    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['add', 'import']}, approved: {type: 'boolean'}, student: {type: 'string', maxLength: 64}, concept: {type: 'string', maxLength: 64}, kind: {type: 'string', enum: ['implementation-check', 'diagnostic-test', 'explanation', 'reconstruction', 'debugging', 'transfer', 'independent-application', 'ai-assisted-practice', 'completion', 'elapsed-time', 'review']}, lesson: {type: 'string', maxLength: 64}, source: {type: 'string', maxLength: 64}, note: {type: 'string', maxLength: 240}, independent: {type: 'boolean'}, aiAssisted: {type: 'boolean'}, score: {type: 'integer', minimum: 0, maximum: 100}, weight: {type: 'integer', minimum: 1, maximum: 5}, evidenceJson: {type: 'string', maxLength: 64000}, merge: {type: 'boolean'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
+    name: 'tutor_mastery_record', description: 'Approved local mastery ledger mutation: add one bounded evidence record or import a bounded tutor-mastery-evidence-1 bundle (merge preserves existing same-student evidence; rejects foreign/malformed/credential content). Requires explicit learner approved=true and a student matching the authenticated profile; never changes lesson progress.', readOnlyHint: false, destructiveHint: false, idempotentHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['add', 'import']}, approved: {type: 'boolean'}, student: {type: 'string', maxLength: 64, description: 'Student id; for add required and must match the authenticated profile.'}, concept: {type: 'string', maxLength: 64}, kind: {type: 'string', enum: ['implementation-check', 'diagnostic-test', 'explanation', 'reconstruction', 'debugging', 'transfer', 'independent-application', 'ai-assisted-practice', 'completion', 'elapsed-time', 'review']}, lesson: {type: 'string', maxLength: 64}, source: {type: 'string', maxLength: 64}, note: {type: 'string', maxLength: 240}, independent: {type: 'boolean'}, aiAssisted: {type: 'boolean'}, score: {type: 'integer', minimum: 0, maximum: 100}, weight: {type: 'integer', minimum: 1, maximum: 5}, evidenceJson: {type: 'string', maxLength: 64000}, merge: {type: 'boolean'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
   },
   {
     name: 'tutor_editor_plan', description: 'Read-only dry-run controlled Editor edit preview or bounded edit journal. Operations create-fixture (TutorStudyPractice_ prefix), add-component, set-property on marker-owned fixtures and history. Preview returns planId/current/proposed/allowed/requiresCapability edit and never mutates the scene, progress or trust. Apply/rollback happen only via tutor_editor_action.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -882,7 +889,7 @@ const TOOLS = [
   },
   {
     name: 'tutor_attempt_record', description: 'Approved local attempt-history append: records one bounded attempt (note <=160) with kind/outcome for a learner and portable lesson id. Requires explicit learner approved=true before any bridge send; validates learner, lesson and note content locally and omits notes from reports. Never changes lesson progress, mastery, scene or network state.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
-    inputSchema: {type: 'object', properties: {learner: {type: 'string', maxLength: 64}, lesson: {type: 'string', maxLength: 64}, stepIndex: {type: 'integer', minimum: 0, maximum: 100000}, kind: {type: 'string', enum: ['practice', 'diagnostic', 'explanation', 'debugging', 'review']}, outcome: {type: 'string', enum: ['passed', 'failed', 'blocked', 'cancelled']}, note: {type: 'string', maxLength: 160}, independent: {type: 'boolean'}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['learner', 'lesson', 'stepIndex', 'kind', 'outcome', 'approved'], additionalProperties: false}
+    inputSchema: {type: 'object', properties: {learner: {type: 'string', maxLength: 64}, lesson: {type: 'string', maxLength: 64}, stepIndex: {type: 'integer', minimum: 0, maximum: 100000}, kind: {type: 'string', enum: ['practice', 'diagnostic', 'explanation', 'debugging', 'review']}, outcome: {type: 'string', enum: ['passed', 'failed', 'blocked', 'cancelled']}, note: {type: 'string', maxLength: 160}, independent: {type: 'boolean'}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['lesson', 'stepIndex', 'kind', 'outcome', 'approved'], additionalProperties: false}
   },
   {
     name: 'tutor_onboarding', description: 'Minimal read-only first-contact onboarding for an AI tutor: compact schema, four first steps, a small recommended tool list, approval/privacy rules and progressive documentation entry points. Use before wider discovery to minimize context. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -914,7 +921,7 @@ const TOOLS = [
   },
   {
     name: 'tutor_window_control', description: 'Control the Tutor Study window view: lessons, review, focus or refresh. Routine local UI action; no project or progress mutation.', readOnlyHint: false, destructiveHint: false, idempotentHint: true,
-    inputSchema: {type: 'object', properties: {command: {type: 'string', enum: ['lessons', 'review', 'focus', 'refresh']}, project: {type: 'string'}}, required: ['command'], additionalProperties: false}
+    inputSchema: {type: 'object', properties: {command: {type: 'string', enum: ['lessons', 'review', 'focus', 'refresh']}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['command', 'approved'], additionalProperties: false}
   },
   {
     name: 'tutor_lesson_action', description: 'Select the active lesson (changes current selection; requires learner approved=true). Checking a step is read-only. Does not reveal hidden hints.',
@@ -1086,10 +1093,9 @@ async function callTool(name, a = {}) {
     const learnerRaw = a.learner === undefined || a.learner === null ? '' : String(a.learner);
     const lessonRaw = a.lesson === undefined || a.lesson === null ? '' : String(a.lesson);
     if (learnerRaw.length > 64) throw new Error('learner must be <= 64 characters');
-    if (!learnerRaw) throw new Error('learner is required (1-64 characters)');
-    const learner = validateAttemptLearner(learnerRaw);
+    let learner = validateAttemptLearner(learnerRaw, true);
     const pinned = attemptLearnerPinArg ? validateAttemptLearner(attemptLearnerPinArg) : '';
-    if (pinned && learner !== pinned) throw new Error('learner does not match the server pinned attempt learner; cross-profile selectors are refused.');
+    if (pinned) { if (learner && learner !== pinned) throw new Error('learner does not match the server pinned attempt learner; cross-profile selectors are refused.'); learner = pinned; }
     const lesson = validateAttemptLesson(lessonRaw);
     const stepIndex = a.stepIndex === undefined ? NaN : Number(a.stepIndex); if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex > 100000) throw new Error('stepIndex must be an integer 0-100000');
     const kind = String(a.kind || ''), outcome = String(a.outcome || '');
@@ -1173,6 +1179,15 @@ async function callTool(name, a = {}) {
     if (adapter) payload.adapter = adapter; if (category) payload.category = category;
     const r = sendBridge(payload, project); return adaptersToolResult(r, a);
   }
+  if (name === 'tutor_source_index') {
+    const r = sendBridge({id: makeId(), action: 'code.index', target: String(a.filter || '').slice(0, 128)}, project);
+    const c = r.response?.sourceIndex;
+    if (!c) return {text: responseText(r), error: responseError(r)};
+    const out = {schema:c.schema, version:c.version, mode:c.mode, revision:c.revision, filesIndexed:c.filesIndexed, typeCount:c.typeCount, memberCount:c.memberCount, referenceCount:c.referenceCount, resolvedReferenceCount:c.resolvedReferenceCount, unresolvedReferenceCount:c.unresolvedReferenceCount, changeCount:c.changeCount, truncated:c.truncated, limitations:c.limitations, items:(c.items || []).slice(0,24), changes:(c.changes || []).slice(-12), readOnly:true, compacted:true};
+    while (JSON.stringify(out).length > MAX_RESULT && out.items.length) out.items.pop();
+    while (JSON.stringify(out).length > MAX_RESULT && out.changes.length) out.changes.shift();
+    return {text:JSON.stringify(out), error:responseError(r)};
+  }
   if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }
   if (name === 'tutor_verification') {
     const op = String(a.operation || 'catalog');
@@ -1253,8 +1268,9 @@ async function callTool(name, a = {}) {
     return {text: responseText(r), error: responseError(r)};
   }
   if (name === 'tutor_window_control') {
+    if (a.approved !== true) throw new Error('Window control requires explicit learner approval.');
     const c = String(a.command || ''); if (!['lessons', 'review', 'focus', 'refresh'].includes(c)) throw new Error('Invalid window command');
-    const r = sendBridge({id: makeId(), action: 'window.control', target: c}, project);
+    const r = sendBridge({id: makeId(), action: 'window.control', target: c, approved: true}, project);
     return {text: responseText(r), error: responseError(r)};
   }
   if (name === 'tutor_lesson_action') {

@@ -2,7 +2,7 @@
   "schema": "tutor-remediation-ledger-1",
   "baselineHead": "4f92c556bc179c7157fa613217346afe851fe04e",
   "auditWorkspace": "F:\\UnityProjects\\TutorAudit_4f92c556_778140",
-  "generatedUtc": "2026-12-26T10:05:14.531Z",
+  "generatedUtc": "2026-12-26T13:32:31.6577900Z",
   "authority": "Independent audit supersedes historical optimistic local acceptance classifications; historical records are preserved in historical fields/files.",
   "preservedHistoricalFiles": [
     "TutorTools/requirements.json",
@@ -1685,24 +1685,24 @@
       "title": "Semantic C# type/symbol analysis and continuous change tracking",
       "section": "14",
       "status": "partial",
-      "evidence": "Heuristic structural analysis only (F06/F07 fixed); no Roslyn dependency; no continuous tracking.",
-      "nextAction": "Evaluate portable parser/compiler-free index architecture or explicitly bounded semantic subset."
+      "evidence": "v1.33 bounded source-only index: types/members/inferred cross-file references, dependencies, incremental changes; 175 EditMode, live MCP 54/54. Not compiler-grade semantic proof.",
+      "nextAction": "Improve compiler-validated symbol resolution and validate representative external projects; remain partial."
     },
     {
       "id": "M03",
       "title": "Installation repair, migration and uninstall automation",
       "section": "9",
-      "status": "open",
-      "evidence": "Diagnostics/environment checks exist; repair and automatic uninstall incomplete.",
-      "nextAction": "Add safe local repair/uninstall guidance or tooling with backup/confirmation."
+      "status": "partial",
+      "evidence": "v1.33 packaged local installation maintenance CLI: inspect, dry-run repair/migrate/uninstall, approval/journal rollback. 161/161 offline; sandbox archive migration and packaged help verified.",
+      "nextAction": "Independent cross-platform/client recovery and destructive-edge acceptance; remain partial."
     },
     {
       "id": "M04",
       "title": "Durable attempt history and finer context revision semantics",
       "section": "11",
       "status": "partial",
-      "evidence": "Durable per-learner attempt ledger added v1.32.0 (TutorAttemptLedger.cs, attempt-history-1); finer per-attribute context revision granularity remains incomplete.",
-      "nextAction": "Refine context revision invalidation per section/attribute and integrate attempt history into context snapshot."
+      "evidence": "v1.32 durable attempt ledger; v1.33 identity/approval/redaction/corrupt-store recovery; 4/4 protections and packaged MCP 54/54. Context revision still coarse.",
+      "nextAction": "Finer per-attribute context invalidation and read-only attempt context integration."
     },
     {
       "id": "M05",

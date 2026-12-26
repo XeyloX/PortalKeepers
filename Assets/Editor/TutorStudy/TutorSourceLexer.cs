@@ -33,15 +33,15 @@ namespace TutorStudy
             result.LineCount = 1;
             for(int k = 0; k < source.Length; k++) if(source[k] == '\n') result.LineCount++;
             int n = source.Length, i = 0, line = 1, lineStart = 0;
-            bool lineHasToken = false;
+            bool lineHasLexeme = false;
             var tokens = result.Tokens;
             while(i < n)
             {
                 char c = source[i];
                 if(c == '\r') { i++; continue; }
-                if(c == '\n') { line++; i++; lineStart = i; lineHasToken = false; continue; }
+                if(c == '\n') { line++; i++; lineStart = i; lineHasLexeme = false; continue; }
                 if(char.IsWhiteSpace(c)) { i++; continue; }
-                if(c == '#' && !lineHasToken)
+                if(c == '#' && !lineHasLexeme)
                 {
                     // Preprocessor directives are skipped; both branches of
                     // conditional compilation are parsed as ordinary text.
@@ -57,7 +57,7 @@ namespace TutorStudy
                         i++;
                     }
                     if(i < n && source[i] == '\n') { i++; line++; lineStart = i; }
-                    lineHasToken = false;
+                    lineHasLexeme = false;
                     continue;
                 }
                 if(c == '/' && i + 1 < n && source[i + 1] == '/')
@@ -95,7 +95,7 @@ namespace TutorStudy
                 if(TryStringPrefix(source, i, out int quoteIndex, out bool verbatim, out bool interpolated))
                 {
                     SkipStringLiteral(source, ref i, ref line, ref lineStart, quoteIndex, verbatim, interpolated, result);
-                    lineHasToken = true;
+                    lineHasLexeme = true;
                     continue;
                 }
                 if(c == '@' && i + 1 < n && IsIdentifierStart(source[i + 1]))
@@ -105,7 +105,7 @@ namespace TutorStudy
                     while(i < n && IsIdentifierPart(source[i])) i++;
                     if(tokens.Count >= MaxTokens) { result.Truncated = true; break; }
                     tokens.Add(new SourceToken { Kind = SourceTokenKind.Identifier, Text = source.Substring(start, i - start), Line = line, Column = start - lineStart + 1, Offset = start });
-                    lineHasToken = true;
+                    lineHasLexeme = true;
                     continue;
                 }
                 if(IsIdentifierStart(c))
@@ -115,7 +115,7 @@ namespace TutorStudy
                     while(i < n && IsIdentifierPart(source[i])) i++;
                     if(tokens.Count >= MaxTokens) { result.Truncated = true; break; }
                     tokens.Add(new SourceToken { Kind = SourceTokenKind.Identifier, Text = source.Substring(start, i - start), Line = line, Column = start - lineStart + 1, Offset = start });
-                    lineHasToken = true;
+                    lineHasLexeme = true;
                     continue;
                 }
                 if(c >= '0' && c <= '9')
@@ -123,7 +123,7 @@ namespace TutorStudy
                     // Numbers are not semantically needed; skip without storing.
                     i++;
                     while(i < n && (char.IsLetterOrDigit(source[i]) || source[i] == '_' || (source[i] == '.' && i + 1 < n && source[i + 1] >= '0' && source[i + 1] <= '9'))) i++;
-                    lineHasToken = true;
+                    lineHasLexeme = true;
                     continue;
                 }
                 char next = i + 1 < n ? source[i + 1] : '\0';
@@ -139,7 +139,7 @@ namespace TutorStudy
                 else if(text == "]") result.CloseBrackets++;
                 if(tokens.Count >= MaxTokens) { result.Truncated = true; break; }
                 tokens.Add(new SourceToken { Kind = SourceTokenKind.Punctuation, Text = text, Line = line, Column = i - lineStart, Offset = i });
-                lineHasToken = true;
+                lineHasLexeme = true;
             }
             return result;
         }

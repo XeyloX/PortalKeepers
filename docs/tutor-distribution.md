@@ -4,7 +4,8 @@ Tutor Study is distributed as a **private local Unity Package Manager tarball**
 (`com.tutorstudy.editor-<version>.tgz`). No public registry publication,
 marketing site or paid service is used. The tarball is package-only: `package/`
 contains package.json, README.md, Editor sources/metas and the optional Node MCP
-tools (`Tools/tutor-mcp.mjs`, `Tools/bridge.mjs`) with metas. Private workspace
+tools (`Tools/tutor-mcp.mjs`, `Tools/bridge.mjs`, `Tools/install-maintenance.mjs`)
+with metas. Private workspace
 files (`.serena/`, `TutorTools/`, docs, temporary reports) are excluded.
 
 ## Quickstart (private)
@@ -26,8 +27,9 @@ files (`.serena/`, `TutorTools/`, docs, temporary reports) are excluded.
   and `Packages/packages-lock.json`. Resolve/reopen Unity after replacing the
   tarball. For automated uninstall, preserve `UserSettings/` unless the learner
   explicitly exports/deletes safe data.
-- Dedicated maintenance tooling: `TutorTools/install-maintenance.mjs`
-  (`inspect`, `repair`, `migrate`, `uninstall`, `history`, `rollback`) uses
+- Dedicated maintenance tooling: `TutorTools/install-maintenance.mjs` in the
+  checkout (also packaged as `Tools/install-maintenance.mjs` inside the release
+  archive since v1.33.0) (`inspect`, `repair`, `migrate`, `uninstall`, `history`, `rollback`) uses
   explicit roots, dry-run plans unless `--approved`, journaled backups, and
   refuses to overwrite locally modified client configs. It never edits
   `packages-lock.json` or deletes archives/trust data. See

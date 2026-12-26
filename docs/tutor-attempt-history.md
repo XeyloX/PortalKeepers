@@ -1,6 +1,6 @@
 # Durable local attempt history (v1.32.0)
 
-Tutor Study 1.32.0 implements corrective scope M04/M11: a bounded durable local candidate-attempt log (`tutor-attempt-history-1`) exposed through bridge actions `attempt.list` (read-only) and `attempt.record` (routine, requires explicit `approved=true`), and MCP tools `tutor_attempts` and `tutor_attempt_record`.
+Tutor Study 1.32.0 implements corrective scope M04/M11: a bounded durable local candidate-attempt log (`tutor-attempt-history-1`) exposed through bridge actions `attempt.list` (read-only) and `attempt.record` (routine, requires explicit `approved=true`), and MCP tools `tutor_attempts` and `tutor_attempt_record`. v1.33.0 integrates the bridge enforcement, MCP reconciliation and regression coverage described below.
 
 ## Model and bounds
 
@@ -19,5 +19,6 @@ Tutor Study 1.32.0 implements corrective scope M04/M11: a bounded durable local 
 
 ## Note exposure
 
-- Bridge summary items (`attempts.recent=...`) omit notes, and MCP compact `tutor_attempts` results omit notes. Bounded, validated `note` text is present in the bridge report JSON `recent[].note`; Both MCP compact and full views omit notes and sanitize legacy output using a bounded whitelist. Direct authenticated bridge reports retain bounded validated notes.
-- Automated coverage lives in `Assets/Editor/Tests/TutorV132SecurityRegression.cs` (identity/approval/mastery binding, lesson/store validation, corrupt-store retention/recovery, eviction ordering, concurrency, mistake-count semantics, and note exposure) plus the existing v1.32/v1.52 suites; stale suites expecting trusted routine actions without approval or arbitrary learner selectors require Prime follow-up.
+- Direct authenticated bridge reports retain bounded, validated `note` text in report JSON `recent[].note`; bridge summary `items` (including `attempts.recent=...`) omit notes.
+- MCP `tutor_attempts`/`tutor_attempt_record` compact and `detail=full` views both omit notes (`notesIncluded=false`) and sanitize legacy bridge output with a bounded whitelist, redacting unsafe lesson/item content (`unsafeLegacyContentRedacted=true`). Raw notes are never returned through MCP.
+- Automated coverage lives in `Assets/Editor/Tests/TutorV132SecurityRegression.cs` (identity/approval/mastery binding, lesson/store validation, corrupt-store retention/recovery, eviction ordering, concurrency, mistake-count semantics, and note exposure). The existing `TutorV132Regression.cs` and `TutorV152Regression.cs` suites were updated in the v1.33.0 integration working tree to use the authenticated `default` learner and explicit `approved=true` for trusted routine actions; Unity EditMode results are recorded in `TutorCoordination-v132/integration.md`.

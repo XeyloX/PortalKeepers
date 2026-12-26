@@ -178,7 +178,7 @@ public sealed class TutorV152Regression
             StringAssert.Contains("Local actions this session is disabled", denied.detail);
 
             string reloadId = NewId(); ids.Add(reloadId);
-            var reloaded = Send(new LocalBridge.Request {id = reloadId, action = "lesson.reload", clientId = config.clientId, trustKey = config.trustKey});
+            var reloaded = Send(new LocalBridge.Request {id = reloadId, action = "lesson.reload", approved = true, clientId = config.clientId, trustKey = config.trustKey});
             Assert.AreEqual("OK", reloaded.status, reloaded.detail);
             Assert.IsTrue(reloaded.trusted);
             Assert.IsNotNull(reloaded.items);
@@ -189,7 +189,7 @@ public sealed class TutorV152Regression
             StringAssert.Contains("Task scope playmode", gated.detail);
 
             string beginId = NewId(); ids.Add(beginId);
-            var begin = Send(new LocalBridge.Request {id = beginId, action = "task.begin", clientId = config.clientId,
+            var begin = Send(new LocalBridge.Request {id = beginId, action = "task.begin", approved = true, clientId = config.clientId,
                 trustKey = config.trustKey, capabilities = new[] {"playmode"}, ttlSeconds = 30});
             Assert.AreEqual("OK", begin.status, begin.detail);
             Assert.AreEqual(1, begin.taskScopes.Length);
@@ -204,7 +204,7 @@ public sealed class TutorV152Regression
             StringAssert.Contains("Edit mode", finished.detail);
 
             string endId = NewId(); ids.Add(endId);
-            var ended = Send(new LocalBridge.Request {id = endId, action = "task.end", clientId = config.clientId, trustKey = config.trustKey});
+            var ended = Send(new LocalBridge.Request {id = endId, action = "task.end", approved = true, clientId = config.clientId, trustKey = config.trustKey});
             Assert.AreEqual("OK", ended.status, ended.detail);
             Assert.AreEqual(0, TutorAutomation.ScopeViews().Length);
 

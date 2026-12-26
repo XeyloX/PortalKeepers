@@ -153,21 +153,23 @@ namespace TutorStudy.Tests
                 Assert.IsTrue(LocalBridge.IsReadOnly("mastery.export"));
                 Assert.IsTrue(LocalBridge.IsRoutine("mastery.evidence.add"));
                 Assert.IsTrue(LocalBridge.IsRoutine("mastery.evidence.import"));
-                var inspectAssessment = LocalBridge.Inspect(new LocalBridge.Request {id = "v123-assess", action = "mastery.assessment", student = "student-a"});
+                TutorMasteryAssessment.RecordEvidence("default", "movement", "explanation", "movement", "learner", "Bound profile explanation.", true, false, 85, 3);
+                var inspectAssessment = LocalBridge.Inspect(new LocalBridge.Request {id = "v123-assess", action = "mastery.assessment"});
                 Assert.AreEqual("OK", inspectAssessment.status, inspectAssessment.detail);
                 Assert.IsNotNull(inspectAssessment.mastery);
                 Assert.AreEqual("tutor-mastery-assessment-1", inspectAssessment.mastery.schema);
                 Assert.IsTrue(inspectAssessment.mastery.readOnly && inspectAssessment.mastery.bounded);
-                Assert.AreEqual("student-a", inspectAssessment.mastery.student);
+                Assert.AreEqual("default", inspectAssessment.mastery.student);
                 Assert.GreaterOrEqual(inspectAssessment.mastery.conceptCount, 2);
                 Assert.IsTrue(inspectAssessment.items.Any(i => i.StartsWith("mastery.schema=", StringComparison.Ordinal)));
                 Assert.IsNotNull(inspectAssessment.evidence);
                 Assert.AreEqual(TutorEvidence.Schema, inspectAssessment.evidence.schema);
                 Assert.IsFalse(JsonUtility.ToJson(inspectAssessment).Contains("api" + "key=abc"));
-                var inspectExport = LocalBridge.Inspect(new LocalBridge.Request {id = "v123-export", action = "mastery.export", student = "student-a"});
+                Assert.Throws<UnauthorizedAccessException>(() => LocalBridge.Inspect(new LocalBridge.Request {id = "v123-other", action = "mastery.assessment", student = "student-a"}));
+                var inspectExport = LocalBridge.Inspect(new LocalBridge.Request {id = "v123-export", action = "mastery.export"});
                 Assert.AreEqual("OK", inspectExport.status, inspectExport.detail);
                 Assert.IsTrue(inspectExport.masteryExport.Contains("tutor-mastery-evidence-1"));
-                Assert.IsTrue(inspectExport.masteryExport.Contains("student-a"));
+                Assert.IsTrue(inspectExport.masteryExport.Contains("default"));
                 Assert.IsFalse(inspectExport.masteryExport.Contains("student-b"));
             }
             finally

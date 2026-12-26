@@ -42,6 +42,7 @@ namespace TutorStudy
             public TutorContext.Report context;
             public TutorAdaptiveTeaching.Plan teaching;
             public TutorCodeAnalysis.Report code;
+            [System.NonSerialized] public SourceIndexReport sourceIndex;
             public TutorGameplayVerification.Catalog verificationCatalog;
             public TutorGameplayVerification.Plan verification;
             public TutorAdapterHub.Report adapters;
@@ -66,7 +67,7 @@ namespace TutorStudy
         public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
-            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
+            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze", "code.index",
             "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
             "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
@@ -132,7 +133,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "code.index", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix", "attempt.list",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -289,6 +290,11 @@ namespace TutorStudy
                     r.verification = TutorGameplayVerification.CreatePlan(q.suite, q.pattern, q.target, q.seed, q.retries, q.expectedFailure, string.IsNullOrWhiteSpace(q.baseline) ? "none" : q.baseline);
                     r.items = r.verification.items;
                     r.detail = "Verification plan " + r.verification.schema + ": suite=" + r.verification.suite + "; cases=" + r.verification.cases.Length + "; seed=" + r.verification.seed + "; read-only";
+                    break;
+                case "code.index":
+                    r.sourceIndex = TutorCodeAnalysis.CaptureSourceIndex(q.target);
+                    r.items = r.sourceIndex.items;
+                    r.detail = "Bounded source index; revision=" + r.sourceIndex.revision + "; files=" + r.sourceIndex.filesIndexed;
                     break;
                 case "code.analyze":
                     r.code = TutorCodeAnalysis.Capture(q.target);
@@ -983,7 +989,13 @@ namespace TutorStudy
             try
             {
                 using(var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
-                using(var writer = new StreamWriter(stream)) writer.Write(JsonUtility.ToJson(response));
+                using(var writer = new StreamWriter(stream))
+                {
+                    string json = JsonUtility.ToJson(response);
+                    if(response.sourceIndex != null && json.EndsWith("}"))
+                        json = json.Substring(0, json.Length - 1) + ",\"sourceIndex\":" + JsonUtility.ToJson(response.sourceIndex) + "}";
+                    writer.Write(json);
+                }
                 if(File.Exists(output))
                 {
                     try {File.Replace(temp, output, null);}

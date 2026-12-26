@@ -60,6 +60,26 @@ bounded to 128 KiB so payloads fit the local file protocol.
   `approved=true` after explicit learner consent).
 - Progressive resource `tutor://docs/mastery-assessment`.
 
+## Current integration notes (v1.32.0/v1.33.0)
+
+- Bridge `mastery.assessment`, `mastery.export`, `mastery.evidence.add` and
+  `mastery.evidence.import` bind the effective student to the authenticated
+  bridge profile: the trusted client `clientId`, or `default` for
+  untrusted/anonymous callers. A supplied `student` (or imported bundle
+  `student`) that does not match that profile is rejected with an authorization
+  error and no ledger mutation occurs.
+- All bridge `RoutineActions`, including `mastery.evidence.add` and
+  `mastery.evidence.import`, require explicit `approved=true` for trusted and
+  untrusted callers.
+- MCP `tutor_mastery_assessment` accepts an omitted `student` (selecting the
+  authenticated profile) or a supplied `student` that must match that profile;
+  MCP `tutor_mastery_record` requires `approved=true` and matching student
+  identity.
+- Regression coverage: `TutorV132SecurityRegression` verifies identity binding,
+  approval enforcement, foreign-student import rejection and profile isolation;
+  live MCP checks verify mismatched-student rejection without mutation and
+  evidence-based assessment/export for the bound profile.
+
 No network calls, no project/scene/progress mutation, no trust keys or absolute
 paths are returned. Live learner acceptance of long-term mastery remains an
 external human/learning-outcome validation item.
