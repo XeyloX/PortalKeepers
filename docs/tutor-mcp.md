@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.37.0)
+# Tutor Study MCP (v1.37.1)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -89,6 +89,18 @@ Run `node TutorTools/test-mcp.mjs` for standard stdio protocol checks and add
 mapping/approval/redaction checks. This verifies the protocol harness and live
 bridge; independent live AI-client acceptance (A09) and fresh-conversation
 acceptance (A10) are tracked separately.
+
+## v1.37.1 lesson-package preview authorization corrective integration
+
+`tutor_lesson_package` preview/draft results expose the 64-character lowercase
+`stateFingerprint` and effective `replaceExisting` setting. `apply` requires
+`approved=true`, the preview's `expectedStateFingerprint` and the same
+`replaceExisting` flag; missing, invalid, stale or changed-payload requests are
+rejected before any write or backup. On `preview-stale` the tool returns a
+bounded error instructing the caller to discard the old preview and approval,
+run preview again and require fresh explicit learner confirmation; it never
+auto-retries or changes the replacement flag, and it does not leak raw package
+JSON or paths. See `docs/tutor-lesson-packs.md`.
 
 ## v1.37.0 versioned lesson packages and dedicated-MCP Play Mode acceptance
 

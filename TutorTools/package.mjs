@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.37.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.37.1',
   description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -36,7 +36,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.37.0
+add('README.md',`# Tutor Study 1.37.1
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -46,14 +46,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.37.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.37.1.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.37.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.37.1 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -1396,6 +1396,31 @@ Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-hi
 ## Gamepad, touch and physical input verification (1.34.0)
 
 Tutor Study 1.34.0 extends optional Input System virtual input with validated gamepad buttons/sticks/triggers and normalized touch points while preserving keyboard/mouse pairing and no-Input-System portability. The runner creates at most one virtual keyboard, mouse, gamepad and touchscreen for the requested phases, requires one matching PlayerInput control scheme, restores devices/settings/background behavior and reports sanitized per-phase input evidence plus independent device-count restoration. A single approved input.observe action (and MCP tutor_input observe) performs bounded focused-only physical device observation for 0.1-10 seconds with no device creation and no background capture; it stops on focus loss, pause, exit or cancel and reports hardwareIdentityVerified=false and explicit limitations. The verification catalog adds gamepad-move, gamepad-jump and touch-drag-look; MCP adds tutor_input and the input-verification docs topic. No public release or external acceptance is claimed.
+
+## Corrective preview authorization and safe rollback (1.37.1)
+
+Tutor Study 1.37.1 is a private corrective integration. Lesson package previews
+now carry a deterministic 64-character lowercase stateFingerprint and the
+effective replaceExisting setting. Bridge apply requires the approved
+preview's expectedStateFingerprint and the same replacement flag; missing,
+invalid, stale, changed-payload or flag-mismatched requests are rejected before
+any staging, backup or write. The MCP tool requires the same arguments, and
+both MCP and the Lesson Packs UI discard stale previews, require a fresh preview
+and fresh explicit confirmation, never auto-retry and never flip the
+replacement flag. Raw package payload changes (including whitespace) invalidate
+the preview.
+
+Managed paths are validated segment by segment for containment, reparse points,
+regular-file bounds and symlink-safe staging/backup creation. Rollback restores
+or removes only targets that still match the bytes written by that apply, leaves
+intervening learner edits untouched, preserves backups when any rollback step
+fails and reports the failure without silent retry. Managed lesson and manifest
+reads are bounded. Objective IDs remain metadata identity; progress is never
+rewritten by package operations. Focused hardening regressions cover traversal
+and reparse denial, bounded reads, rollback failures, intervening edits, stale
+fingerprints and objective-ID progress preservation. Integration regressions
+exercise the packaged bridge/UI/MCP paths with actual tutorial pack roots and
+trusted authentication.
 
 ## Versioned lesson packages and templates (1.37.0)
 

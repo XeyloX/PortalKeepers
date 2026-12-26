@@ -1,5 +1,11 @@
 # Tutor Study changelog (private development)
 
+## v1.37.1 - private corrective integration (preview authorization, path and rollback hardening)
+
+- Integrates worker hardening commit 029a5db fixing the four reproduced v1.37.0 defects: managed path traversal/reparse and unbounded reads are rejected fail-closed with segment validation and bounded regular-file reads; rollback restores/deletes only bytes written by that apply, preserves backups and reports aggregate failures when rollback errors occur, and leaves intervening learner edits untouched; stale preview/replacement authorization is bound by a deterministic `stateFingerprint` that includes the raw package payload, effective replacement flag and managed state; objective IDs remain metadata identity and package operations never mutate progress.
+- Wires mandatory approved-preview authorization through UI (`TutorLessonPackUI`), LocalBridge (`lesson.package.preview/apply`) and MCP (`tutor_lesson_package`): previews expose `stateFingerprint` and effective `replaceExisting`; apply requires `expectedStateFingerprint` (64 lowercase hex) and the same replacement flag; missing/invalid/stale/changed-payload requests are rejected without writes or backups; stale previews are discarded and require a fresh preview plus fresh explicit confirmation with no auto-retry or flag flip.
+- Adds focused hardening and integration regressions covering the four defects, actual packaged tutorial pack paths and trusted authentication. Private development candidate only; no public release, sandbox trust change or external acceptance claim.
+
 ## v1.37.0 - private development candidate (versioned lesson packages and dedicated-MCP Play Mode acceptance)
 
 - Adds versioned `tutor-lesson-pack-1` preview/apply service and templates with bounded project facts, redacted preview, stable lesson/objective IDs, missing-prerequisite detection, ownership manifests, backups and staged rollback. Integrated into LocalBridge (`lesson.package.templates/preview/draft` read-only; `lesson.package.apply` gated by explicit `approved=true` and trusted task scope `lessons`), MCP `tutor_lesson_package`, explicit `tutor_lesson_action reload`, and an accessible Lesson Packs window with preview-first/confirm-replacement flow; no progress overwrite, auto-reload, auto-selection or untrusted instruction execution.

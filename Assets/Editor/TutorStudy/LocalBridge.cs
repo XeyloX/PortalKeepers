@@ -18,7 +18,7 @@ namespace TutorStudy
             public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
             public string expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, observedUtc;
             public string visualLabel, visualSessionId, visualBeforeSessionId, visualAfterSessionId;
-            public string packageJson, templateId, prerequisiteLessonId;
+            public string packageJson, templateId, prerequisiteLessonId, expectedStateFingerprint;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight, maxAgeSeconds;
             public int visualFrameCount = 1, visualMaxDimension = 640, visualFrameIndex;
             public int visualBeforeFrameIndex, visualAfterFrameIndex, visualTolerance;
@@ -241,6 +241,17 @@ namespace TutorStudy
             if(string.IsNullOrWhiteSpace(packageJson) || packageJson.Length > MaxPackageJsonChars)
                 throw new ArgumentException("packageJson must be 1-" + MaxPackageJsonChars + " characters.");
             return packageJson;
+        }
+        private static void ValidateExpectedStateFingerprint(string value)
+        {
+            if(string.IsNullOrEmpty(value) || value.Length != 64)
+                throw new ArgumentException("expectedStateFingerprint must be the 64-character lowercase hex stateFingerprint from an approved preview.");
+            for(int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if(!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                    throw new ArgumentException("expectedStateFingerprint must be the 64-character lowercase hex stateFingerprint from an approved preview.");
+            }
         }
         private static void ValidatePackageDraftRequest(Request q)
         {
@@ -1200,7 +1211,8 @@ namespace TutorStudy
                         if(TutorAutomation.IsTrustedRequest(q) && !TutorAutomation.IsTrustedWithCapability(q, "lessons"))
                             throw new UnauthorizedAccessException("Trusted task capability 'lessons' is required to apply a lesson package.");
                         string packageJson = ValidatePackageJson(q.packageJson);
-                        var appliedPackage = TutorLessonPacks.Apply(packageJson, true, q.replaceExisting, null);
+                        ValidateExpectedStateFingerprint(q.expectedStateFingerprint);
+                        var appliedPackage = TutorLessonPacks.Apply(packageJson, true, q.replaceExisting, null, q.expectedStateFingerprint);
                         var packageResponse = State(q, "OK", appliedPackage.upToDate
                             ? "Lesson package " + appliedPackage.packageId + " version " + appliedPackage.packVersion + " is already up to date; no files written."
                             : "Applied lesson package " + appliedPackage.packageId + " version " + appliedPackage.packVersion +

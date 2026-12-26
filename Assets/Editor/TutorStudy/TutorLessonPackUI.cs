@@ -25,6 +25,7 @@ namespace TutorStudy
         public static string StatusMessage { get; private set; } = "";
         public static string ErrorMessage { get; private set; } = "";
         public static string PreviewedJson { get; private set; } = "";
+        public static string PreviewedStateFingerprint { get; private set; } = "";
         private static bool previewedReplaceExisting;
 
         public static void Reset()
@@ -41,6 +42,7 @@ namespace TutorStudy
             StatusMessage = "";
             ErrorMessage = "";
             PreviewedJson = "";
+            PreviewedStateFingerprint = "";
             previewedReplaceExisting = false;
         }
 
@@ -100,8 +102,11 @@ namespace TutorStudy
             if (string.IsNullOrWhiteSpace(PackageJson) || PackageJson.Length > MaxUiPackageChars)
                 throw new ArgumentException("Lesson package JSON must be 1-" + MaxUiPackageChars + " characters.");
             var preview = TutorLessonPacks.Inspect(PackageJson, null, replaceExisting);
+            if (!IsStateFingerprint(preview.stateFingerprint) || preview.replaceExisting != replaceExisting)
+                throw new InvalidDataException("Preview did not produce a valid replacement-bound state fingerprint.");
             Preview = preview;
             PreviewedJson = PackageJson;
+            PreviewedStateFingerprint = preview.stateFingerprint;
             previewedReplaceExisting = replaceExisting;
             LastApply = null;
             StatusMessage = preview.readOnly && !preview.progressMutation
@@ -123,8 +128,11 @@ namespace TutorStudy
             TemplateId = draft.template ?? templateId ?? "";
             LastDraft = draft;
             LastApply = null;
+            if (draft.preview == null || !IsStateFingerprint(draft.preview.stateFingerprint) || draft.preview.replaceExisting)
+                throw new InvalidDataException("Generated draft preview did not produce a valid state fingerprint.");
             Preview = draft.preview;
             PreviewedJson = json;
+            PreviewedStateFingerprint = draft.preview.stateFingerprint;
             previewedReplaceExisting = false;
             StatusMessage = "Generated in-memory draft " + draft.template + " (preview status " + draft.preview.status + "); nothing was written or executed.";
             return draft;
@@ -135,22 +143,41 @@ namespace TutorStudy
             ErrorMessage = "";
             if (Preview == null || string.IsNullOrEmpty(PreviewedJson) ||
                 !string.Equals(PreviewedJson, PackageJson, StringComparison.Ordinal) ||
-                previewedReplaceExisting != ReplaceExisting)
-                throw new InvalidOperationException("Preview the current lesson package before applying.");
+                previewedReplaceExisting != ReplaceExisting ||
+                Preview.replaceExisting != previewedReplaceExisting ||
+                !IsStateFingerprint(PreviewedStateFingerprint) ||
+                !string.Equals(PreviewedStateFingerprint, Preview.stateFingerprint, StringComparison.Ordinal))
+                throw new InvalidOperationException("Preview the current lesson package with its approved state fingerprint before applying.");
             if (!Preview.valid || Preview.status == "invalid")
                 throw new InvalidDataException("Lesson package preview is invalid; fix validation issues before applying.");
             if (Preview.status == "blocked")
                 throw new InvalidOperationException("Lesson package is blocked by missing dependencies or conflicts.");
             if (Preview.status != "ready" && Preview.status != "up-to-date")
                 throw new InvalidOperationException("Lesson package is not ready to apply.");
-            bool replace = Preview.requiresReplace;
-            if (replace && !confirmReplacement)
+            bool replace = previewedReplaceExisting;
+            if (Preview.requiresReplace && !confirmReplacement)
                 throw new InvalidOperationException("Explicit replacement confirmation is required for conflicting local or foreign lesson files.");
-            var applied = TutorLessonPacks.Apply(PackageJson, true, replace, null);
+            TutorLessonPacks.ApplyResult applied;
+            try
+            {
+                applied = TutorLessonPacks.Apply(PackageJson, true, replace, null, PreviewedStateFingerprint);
+            }
+            catch (InvalidOperationException e) when (e.Message != null && e.Message.IndexOf("preview-stale", StringComparison.Ordinal) >= 0)
+            {
+                Preview = null;
+                PreviewedJson = "";
+                PreviewedStateFingerprint = "";
+                previewedReplaceExisting = false;
+                LastApply = null;
+                StatusMessage = "Preview is stale; nothing was written. Preview again and confirm again before applying; the previous approval was discarded.";
+                ReportError(e);
+                throw;
+            }
             if (applied.reloadRequired) Lessons.Reload();
             LastApply = applied;
             Preview = null;
             PreviewedJson = "";
+            PreviewedStateFingerprint = "";
             previewedReplaceExisting = false;
             ReplaceExisting = false;
             StatusMessage = applied.upToDate
@@ -164,10 +191,22 @@ namespace TutorStudy
         {
             Preview = null;
             PreviewedJson = "";
+            PreviewedStateFingerprint = "";
             previewedReplaceExisting = false;
             LastApply = null;
             ErrorMessage = "";
             StatusMessage = message;
+        }
+
+        private static bool IsStateFingerprint(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length != 64) return false;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+            }
+            return true;
         }
 
         private static string Bounded(string value, int max)
@@ -283,7 +322,8 @@ namespace TutorStudy
                 " (valid=" + preview.valid + ", portable=" + preview.portable + ", readOnly=" + preview.readOnly +
                 ", progressMutation=" + preview.progressMutation + ", hintsRedacted=" + preview.hintsRedacted + ")", bold: true);
             TutorAccessibilityUI.Label(session, "Package " + preview.packVersion + ", lessons=" + preview.lessonCount +
-                ", steps=" + preview.stepCount + ", objectives=" + preview.objectiveCount + ", sha256=" + preview.packageSha256);
+                ", steps=" + preview.stepCount + ", objectives=" + preview.objectiveCount + ", sha256=" + preview.packageSha256 +
+                ", replaceExisting=" + preview.replaceExisting + ", stateFingerprint=" + preview.stateFingerprint);
             if (preview.missingDependencies != null && preview.missingDependencies.Length > 0)
                 TutorAccessibilityUI.Label(session, "Missing prerequisites: " + string.Join(", ", preview.missingDependencies));
             foreach (var issue in preview.issues ?? Array.Empty<TutorLessonPacks.Issue>())

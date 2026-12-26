@@ -59,9 +59,11 @@ async function invalidChecks() {
       assert(tool && tool.readOnlyHint === false && tool.inputSchema.properties.packageJson.maxLength === 24000 && tool.inputSchema.required.includes('operation'));
       assert(tool.inputSchema.properties.operation.enum.join(',') === 'templates,preview,draft,apply');
       assert(tool.inputSchema.properties.template.maxLength === 48 && tool.inputSchema.properties.approved.type === 'boolean');
+      assert(tool.inputSchema.properties.expectedStateFingerprint.type === 'string' && tool.inputSchema.properties.expectedStateFingerprint.pattern === '^[0-9a-f]{64}$');
       const doc = await c.request('resources/read', {uri: 'tutor://docs/lesson-packs'});
       const text = doc.contents[0].text;
       assert(text.includes('tutor_lesson_package') && text.includes('tutor-lesson-pack-1') && text.includes('approved=true') && text.includes('lessons') && text.includes('progress'));
+      assert(text.includes('stateFingerprint') && text.includes('expectedStateFingerprint') && text.includes('preview-stale') && text.includes('replaceExisting'));
       assert(text.length <= 12000);
       return 'tools=' + tools.length + ' docChars=' + text.length;
     });
@@ -78,7 +80,12 @@ async function invalidChecks() {
         [{operation: 'draft', template: 'create-checkpoint', author: 'password=leak'}, /author must be a bounded safe/],
         [{operation: 'apply', packageJson: '{}'}, /requires explicit learner approval/],
         [{operation: 'apply', approved: true}, /packageJson is required/],
-        [{operation: 'apply', approved: true, packageJson: 'x'.repeat(24001)}, /packageJson is required and must be 1-24000/]
+        [{operation: 'apply', approved: true, packageJson: 'x'.repeat(24001)}, /packageJson is required and must be 1-24000/],
+        [{operation: 'apply', approved: true, packageJson: '{}'}, /expectedStateFingerprint/],
+        [{operation: 'apply', approved: true, packageJson: '{}', expectedStateFingerprint: ''}, /expectedStateFingerprint/],
+        [{operation: 'apply', approved: true, packageJson: '{}', expectedStateFingerprint: 'A'.repeat(64)}, /expectedStateFingerprint/],
+        [{operation: 'apply', approved: true, packageJson: '{}', expectedStateFingerprint: 'a'.repeat(63)}, /expectedStateFingerprint/],
+        [{operation: 'apply', approved: true, packageJson: '{}', expectedStateFingerprint: 'g'.repeat(64)}, /expectedStateFingerprint/]
       ];
       for (const [args, pattern] of cases) {
         const r = await c.request('tools/call', {name: 'tutor_lesson_package', arguments: args});
@@ -101,9 +108,11 @@ async function mappingChecks() {
   try {
     fs.copyFileSync(server, path.join(tmp, 'tutor-mcp.mjs'));
     const hash = 'a'.repeat(64);
+    const fingerprint = 'b'.repeat(64);
     const preview = {
       schema: 'tutor-lesson-pack-preview-1', packageSchema: 'tutor-lesson-pack-1', packageId: 'fake-pkg',
-      title: 'password=leak', author: 'Author', exportedUtc: '', packageSha256: hash, status: 'ready',
+      title: 'password=leak', author: 'Author', exportedUtc: '', packageSha256: hash,
+      stateFingerprint: fingerprint, replaceExisting: false, status: 'ready',
       formatVersion: 1, packVersion: 1, lessonCount: 1, stepCount: 1, objectiveCount: 1, valid: true,
       portable: true, readOnly: true, hintsRedacted: true, progressMutation: false, explicitApprovalRequired: true,
       requiresReplace: false, missingDependencies: [], issues: [], conflicts: [],
@@ -117,9 +126,9 @@ const hash = 'a'.repeat(64);
 const preview = ${JSON.stringify(preview)};
 let out;
 if (p.action === 'lesson.package.templates') out = {id:p.id,status:'OK',detail:'4 templates',tutorVersion:'1.37.0',templates:[{id:'create-checkpoint',title:'Create a Checkpoint',description:'Generic.',mode:'generic',projectAware:false,readOnly:true,generatesOnly:true,parameters:['lessonId','author','prerequisiteLessonId']}],items:['template=create-checkpoint']};
-else if (p.action === 'lesson.package.preview') out = {id:p.id,status:'OK',detail:'preview',tutorVersion:'1.37.0',packagePreview:preview,rawSentinel:'RAW_SENTINEL_SHOULD_NOT_APPEAR'};
+else if (p.action === 'lesson.package.preview') out = {id:p.id,status:'OK',detail:'preview',tutorVersion:'1.37.1',packagePreview:Object.assign({}, preview, {replaceExisting: p.replaceExisting === true}),rawSentinel:'RAW_SENTINEL_SHOULD_NOT_APPEAR'};
 else if (p.action === 'lesson.package.draft') out = {id:p.id,status:'OK',detail:'draft',tutorVersion:'1.37.0',packageDraft:{schema:'tutor-lesson-draft-1',template:'create-checkpoint',package:{schema:'tutor-lesson-pack-1',formatVersion:1,id:'draft-my-draft',packVersion:1,title:'Create a Checkpoint',author:'Teacher One',exportedUtc:'',lessons:[]},preview:preview,project:{schema:'tutor-project-facts-1',filesScanned:2,scenesFound:1,scriptsFound:1,prefabsFound:0,packagesFound:1,readOnly:true,bounded:true,truncated:false,scenes:['Assets/Scenes/Demo.unity'],scripts:['Assets/Scripts/Foo.cs'],prefabs:[],packages:['com.unity.inputsystem'],items:[],limitations:[]},generated:true,written:false,autoImported:false,progressMutation:false,explicitApprovalRequired:true,items:['Draft generated.'],limitations:['In memory only.']},rawSentinel:'RAW_SENTINEL_SHOULD_NOT_APPEAR'};
-else if (p.action === 'lesson.package.apply') out = {id:p.id,status:'OK',detail:'Applied',tutorVersion:'1.37.0',packageApply:{schema:'tutor-lesson-pack-apply-1',packageId:'fake-pkg',packVersion:1,packageSha256:hash,applied:true,upToDate:false,approved:true,progressMutation:false,reloadRequired:true,writtenFiles:['TutorialPacks/Lessons/lesson-fake.json'],backups:['TutorialPacks/LessonPackBackups/fake/backup.json'],unchangedLessons:[],items:['Applied.'],limitations:[]},rawSentinel:'RAW_SENTINEL_SHOULD_NOT_APPEAR'};
+else if (p.action === 'lesson.package.apply') out = (p.expectedStateFingerprint === 'c'.repeat(64) || p.packageJson.includes('STALE_MARKER')) ? {id:p.id,status:'ERROR',detail:'preview-stale: The preview is stale. Re-run preview before applying.',tutorVersion:'1.37.1',retryable:false,rawSentinel:'RAW_SENTINEL_SHOULD_NOT_APPEAR'} : {id:p.id,status:'OK',detail:'Applied',tutorVersion:'1.37.1',packageApply:{schema:'tutor-lesson-pack-apply-1',packageId:'fake-pkg',packVersion:1,packageSha256:hash,applied:true,upToDate:false,approved:true,progressMutation:false,reloadRequired:true,writtenFiles:['TutorialPacks/Lessons/lesson-fake.json'],backups:['TutorialPacks/LessonPackBackups/fake/backup.json'],unchangedLessons:[],items:['Applied.'],limitations:[]},rawSentinel:'RAW_SENTINEL_SHOULD_NOT_APPEAR'};
 else if (p.action === 'lesson.reload') out = {id:p.id,status:'OK',detail:'Reloaded 4 lessons',tutorVersion:'1.37.0',items:['fake-lesson 0/1']};
 else if (p.action === 'task.begin') out = {id:p.id,status:'OK',detail:'Task scopes updated',tutorVersion:'1.37.0',taskScopes:[{clientId:'x',capability:'lessons',requestId:'r',expiresInSeconds:30}]};
 else out = {id:p.id,status:'ERROR',detail:'unsupported fake action ' + p.action};
@@ -143,6 +152,7 @@ process.stdout.write(JSON.stringify(out));`;
         const p = await call('tutor_lesson_package', {operation: 'preview', packageJson, replaceExisting: true});
         assert(!p.r.isError); const pj = JSON.parse(p.t);
         assert(pj.preview.status === 'ready' && pj.preview.readOnly === true && pj.preview.hintsRedacted === true && pj.preview.progressMutation === false);
+        assert(pj.preview.stateFingerprint === fingerprint && pj.preview.replaceExisting === true, 'preview must expose stateFingerprint and effective replaceExisting');
         assert(pj.preview.title === '[redacted]', 'credential-like title should be redacted');
         assert(!p.t.includes(sentinel) && !p.t.includes('RAW_SENTINEL_SHOULD_NOT_APPEAR'), 'preview leaked raw input or response sentinel');
         const plog = p.log.at(-1); assert(plog.action === 'lesson.package.preview' && plog.packageJson === packageJson && plog.replaceExisting === true);
@@ -160,12 +170,24 @@ process.stdout.write(JSON.stringify(out));`;
         const unapproved = await call('tutor_lesson_package', {operation: 'apply', packageJson, replaceExisting: true});
         assert(unapproved.r.isError === true && /requires explicit learner approval/.test(unapproved.t));
         assert(fs.readFileSync(log, 'utf8') === before, 'unapproved apply must not contact bridge');
-        const a = await call('tutor_lesson_package', {operation: 'apply', approved: true, packageJson, replaceExisting: true});
+        for (const fp of [undefined, '', 'A'.repeat(64), 'a'.repeat(63), 'g'.repeat(64)]) {
+          const badArgs = {operation: 'apply', approved: true, packageJson, replaceExisting: true};
+          if (fp !== undefined) badArgs.expectedStateFingerprint = fp;
+          const bad = await call('tutor_lesson_package', badArgs);
+          assert(bad.r.isError === true && /expectedStateFingerprint/.test(bad.t) && /fresh explicit learner confirmation/.test(bad.t), 'invalid/missing fingerprint must be rejected before bridge');
+          assert(fs.readFileSync(log, 'utf8') === before, 'invalid/missing fingerprint must not contact bridge or write');
+        }
+        const a = await call('tutor_lesson_package', {operation: 'apply', approved: true, packageJson, replaceExisting: true, expectedStateFingerprint: fingerprint});
         assert(!a.r.isError); const aj = JSON.parse(a.t);
         assert(aj.applied === true && aj.reloadRequired === true && aj.reloadPerformed === false && aj.progressMutation === false && aj.operation === 'apply');
         assert(aj.writtenFiles && aj.writtenFiles[0] === 'TutorialPacks/Lessons/lesson-fake.json');
         assert(a.t.includes('tutor_lesson_action') && a.t.includes('reload') && !a.t.includes(sentinel) && !a.t.includes('RAW_SENTINEL_SHOULD_NOT_APPEAR'));
-        const alog = a.log.at(-1); assert(alog.action === 'lesson.package.apply' && alog.approved === true && alog.replaceExisting === true && alog.packageJson === packageJson);
+        const alog = a.log.at(-1); assert(alog.action === 'lesson.package.apply' && alog.approved === true && alog.replaceExisting === true && alog.packageJson === packageJson && alog.expectedStateFingerprint === fingerprint);
+        const stale = await call('tutor_lesson_package', {operation: 'apply', approved: true, packageJson: JSON.stringify({schema: 'tutor-lesson-pack-1', marker: 'STALE_MARKER'}), replaceExisting: true, expectedStateFingerprint: 'c'.repeat(64)});
+        assert(stale.r.isError === true && /preview-stale/.test(stale.t) && /fresh explicit learner confirmation/.test(stale.t) && /never auto-retry/i.test(stale.t) && /same replaceExisting/.test(stale.t));
+        assert(stale.log.length === a.log.length + 1, 'stale apply must not auto-retry');
+        assert(stale.log.at(-1).expectedStateFingerprint === 'c'.repeat(64) && stale.log.at(-1).replaceExisting === true);
+        assert(!stale.t.includes(sentinel) && !stale.t.includes('RAW_SENTINEL_SHOULD_NOT_APPEAR'));
         const badReload = await call('tutor_lesson_action', {operation: 'reload'});
         assert(badReload.r.isError === true);
         const beforeReload = fs.readFileSync(log, 'utf8');

@@ -2,7 +2,8 @@
 
 This document describes the standalone versioned lesson-pack import/preview/
 apply service and read-only template/project-aware draft generator, now wired
-into LocalBridge, MCP, the accessible Study UI and the package in v1.37.0.
+into LocalBridge, MCP, the accessible Study UI and the package in v1.37.0,
+with mandatory preview authorization and rollback/path hardening in v1.37.1.
 Source files:
 
 - `Assets/Editor/TutorStudy/TutorLessonPacks.cs` (+ `.meta`): package models,
@@ -105,7 +106,8 @@ TutorLessonPacks.Preview TutorLessonPacks.Inspect(
     string packageJson, string projectRoot = null, bool replaceExisting = false);
 
 ApplyResult TutorLessonPacks.Apply(
-    string packageJson, bool approved, bool replaceExisting = false, string projectRoot = null);
+    string packageJson, bool approved, bool replaceExisting = false,
+    string projectRoot = null, string expectedStateFingerprint = null);
 
 Lessons.Pack TutorLessonPacks.ToPack(Lesson lesson);
 string TutorLessonPacks.Serialize(Package package, bool pretty = false);
@@ -116,9 +118,19 @@ title, author, version, hashes, counts, `valid`, `portable`, `status`,
 `missingDependencies`, bounded `lessons` summaries (`id`, `title`, `requires`,
 `version`, `stepCount`, `objectiveCount`, `action`, `sha256`,
 `existingOwner`, `requiresReplace`, `objectiveIds`), `issues`, `conflicts`,
-`items`, and `limitations`. Fixed flags: `readOnly=true`,
-`hintsRedacted=true`, `progressMutation=false`,
+`items`, `limitations`, and `stateFingerprint` (64-character lowercase SHA-256
+state token; it never exposes absolute paths or raw file contents). Fixed
+flags: `readOnly=true`, `hintsRedacted=true`, `progressMutation=false`,
 `explicitApprovalRequired=true`.
+
+`stateFingerprint` binds the canonical project-root identity, canonical
+package hash, requested `replaceExisting` setting, the complete preview
+decision, raw hashes of inspected managed lesson/manifest files, and safety
+metadata for inspected managed directories. Unchanged inputs and state produce
+the same token. Adding, removing, or modifying lesson/manifest files (even
+whitespace-only), changing managed/backup directory safety metadata, or making
+any inspected managed path unsafe changes the token. The token itself is a
+hash, so preview JSON remains free of absolute paths.
 
 Status precedence:
 
@@ -130,10 +142,26 @@ Status precedence:
 4. `ready` - safe to apply; all remaining actions are create/update/replace or
    explicitly approved replacement.
 
-`Inspect` only reads `TutorialPacks/Lessons`, `TutorialPacks/LessonPacks`, the
-built-in starter IDs, and (optionally) package/prerequisite metadata. It never
-creates directories or files, reloads lessons, selects a lesson, or touches
-progress.
+`Inspect` only reads `TutorialPacks/Lessons`, `TutorialPacks/LessonPacks`,
+`TutorialPacks/LessonPackBackups` metadata, the built-in starter IDs, and
+(optionally) package/prerequisite metadata. It never creates directories or
+files, reloads lessons, selects a lesson, or touches progress.
+
+Path containment rules apply to the project root and every existing managed
+path segment (lesson files/folders, manifest files/folders, backup folders and
+package backup subfolders, staging siblings). The project root must exist as a
+regular directory and not be a reparse point. Relative managed paths are
+validated as canonical `/`-separated segments with no empty, `.`, `..`,
+rooted, backslash, drive/colon, control, or invalid filename segments, and the
+resolved full path must remain inside the root. Every existing segment is
+checked with `File.GetAttributes` before use: any reparse point (symlink or
+junction), device entry, non-directory ancestor, or unreadable segment fails
+closed. Existing lesson/manifest/original files are read as bounded regular
+files (attributes must be a regular non-reparse file; bytes are streamed with a
+hard cap of `MaxExistingFileBytes`; missing/unreadable/oversized files become
+fatal `existing-unreadable` / `manifest-unreadable` conflicts). Unsafe paths
+are reported as fatal `unsafe-path` conflicts and block apply. `Inspect` never
+follows reparse links or creates anything.
 
 ## Explicit safe apply
 
@@ -141,6 +169,14 @@ progress.
 
 - `approved=false` throws `InvalidOperationException` immediately, before any
   inspection, directory creation, or write.
+- When `expectedStateFingerprint` is non-null, `Apply` recomputes the preview
+  and compares the current `stateFingerprint`. Any mismatch (local managed file
+  changed/added/deleted, replacement setting changed, or preview decision
+  changed) throws `InvalidOperationException` containing `preview-stale`
+  before classification, directory creation, writes, backups, or up-to-date
+  handling. Callers must re-run preview and obtain fresh explicit approval.
+  Passing `null` preserves legacy source compatibility but does not bind a
+  preview; UI/MCP integration must pass the token.
 - Invalid packages throw `InvalidDataException`; blocked packages throw
   `InvalidOperationException`. Both leave the project byte-for-byte unchanged.
 - `up-to-date` returns `applied=false`, `upToDate=true`, `reloadRequired=false`,
@@ -152,15 +188,35 @@ progress.
     `tutor-lesson-pack-manifest-1`, package version/hash, UTC apply timestamp,
     and per-lesson id/version/objective ids/file/source hash/engine-pack hash).
 - Existing overwritten lesson files and an existing package manifest are first
-  copied verbatim into
-  `TutorialPacks/LessonPackBackups/<packageId>/<UTC stamp>-<index>-<fileName>`.
-  Backup paths are returned in `ApplyResult.backups`.
-- Writes are precomputed and staged as dot-prefixed `.tmp` files adjacent to
-  targets, then installed with `File.Replace`/`File.Move`. Any exception during
-  staging/backup/commit triggers rollback: previously existing files are
-  restored from captured bytes, newly created files are deleted, temporary
-  files are removed, and newly created backups are removed. Rollback errors are
-  surfaced as `AggregateException`.
+  read as bounded regular files and copied verbatim into
+  `TutorialPacks/LessonPackBackups/<packageId>/<UTC stamp>-<index>-<fileName>`
+  using exclusive create-new writes after every backup directory segment is
+  validated. Backup paths are returned in `ApplyResult.backups`.
+- Directories are created one validated segment at a time; reparse/unsafe
+  segments fail closed. Writes are precomputed and staged as dot-prefixed `.tmp`
+  files adjacent to targets using create-new files, then installed with
+  `File.Replace`/`File.Move`. Target paths and parent segments are revalidated
+  before staging, backup, and commit, and existing targets must still match
+  their captured bytes before replacement. Any exception during
+  staging/backup/commit triggers rollback:
+  - An existing target is restored only if its current safe regular bytes still
+    equal the bytes this apply wrote; a newly created target is deleted only
+    under the same check. If a target is missing, changed by another writer,
+    unreadable, or became an unsafe entry, rollback leaves it untouched and
+    records an `IOException` describing the changed-after-write condition.
+  - Temporary files are removed safely. Newly created backups are deleted only
+    when rollback completed without any rollback error. If any restore, delete,
+    verification, or temporary-cleanup error occurs, every backup created by the
+    failed apply is preserved for recovery.
+  - When rollback has errors, `Apply` throws `AggregateException` containing the
+    original failure followed by each rollback error. A clean rollback rethrows
+    the original failure.
+- `TutorLessonPacks` exposes internal `TestHooks` delegates
+  (`BeforeCommit`, `AfterCommit`, `BeforeRollbackRestore`,
+  `BeforeRollbackDelete`, plus `Reset`) guarded by
+  `[assembly: InternalsVisibleTo("UnityTutor.EditModeTests")]` so offline tests
+  can inject commit/rollback faults and intervening edits. They are inert in
+  production unless explicitly assigned by tests, which reset them in cleanup.
 - `Apply` never touches `UserSettings/`, progress files, `Assets/`, lesson
   selection, temporary lesson state, or runtime lesson state. It never calls
   `Lessons.Reload`, `Lessons.Select`, or `Lessons.SetTemporary`.
@@ -170,7 +226,14 @@ progress.
 - Lessons from the previous package version that are absent from the newer
   package are not deleted; their files and progress entries remain untouched.
   Progress preservation relies on the existing `Lessons.Book.For` behavior,
-  which keeps old entries when pack content changes.
+  which keys entries by the full canonical lesson content hash and keeps old
+  entries when pack content changes; a changed lesson starts at index 0/hint
+  false under its new key while older entries remain stored. Objective IDs are
+  preserved exactly and in order from package preview into the manifest and
+  engine lesson JSON; they are metadata/ownership identity, not a progress key.
+  Draft generation remains deterministic (`<lessonId>-obj-<n>`). No preview,
+  blocked/stale apply, rollback, or successful apply writes
+  `UserSettings/TutorLessons-v1.json`.
 
 ### Conflict/version matrix
 
@@ -183,7 +246,8 @@ progress.
 | `lesson-content-drift` | Same lesson version with different canonical lesson hash | No, fatal |
 | `foreign-lesson` | Lesson id is owned by a different installed package | Yes (`replaceExisting=true`) |
 | `existing-local` / `existing-path` | Unmanaged local lesson file occupies the target | Yes |
-| `existing-unreadable` / `manifest-unreadable` / `ownership-ambiguous` | Local state cannot be trusted or is ambiguous | No, fatal |
+| `existing-unreadable` / `manifest-unreadable` / `ownership-ambiguous` | Local state cannot be trusted or is ambiguous (including oversized/invalid files) | No, fatal |
+| `unsafe-path` | Root or any existing managed segment is a reparse point/junction/symlink, device, non-directory ancestor, or otherwise unsafe/outside-root path | No, fatal |
 | `target-not-file` | Target lesson/manifest path is a directory | No, fatal |
 | `installed-file-modified` | Installed package lesson file was edited after apply | Yes; replacement restores it |
 | `installed-file-missing` | Installed package lesson file was deleted (non-blocking informational conflict; file is restored on apply) | No block; apply restores |
@@ -259,6 +323,17 @@ Additional conflict cases (built-in collision, local unmanaged collisions,
 foreign-package replacement, missing prerequisite, cycles, omitted required
 schema fields) are constructed in `TutorV137LessonsRegression.cs`.
 
+`TutorV137HardeningRegression.cs` adds focused disposable-fixture regressions
+using Windows directory junctions and internal fault-injection seams for:
+project-root/managed-ancestor/target-leaf/backup-directory reparse denial with
+no external reads or writes; bounded oversized lesson/manifest rejection;
+rollback backup preservation and `AggregateException` on restore failure;
+detection/preservation of intervening edits to updated and newly created
+files; clean rollback restoring originals and removing its own backups; stable
+state fingerprints with stale state/replacement-flag/up-to-date/raw-whitespace
+rejection and no disk or progress mutation; and exact objective-id/manifest
+preservation with no hidden progress writes.
+
 ## Offline verification limits
 
 The Unity Editor was not launched for this slice. Verification used an offline
@@ -266,41 +341,60 @@ The Unity Editor was not launched for this slice. Verification used an offline
 production `Lessons`, `ProgressStore`, `TutorTeaching`, `RuntimeChecks`, new
 service files, NUnit-style tests, and a Roslyn compile check against the
 installed Unity 6000.3.28f1 assemblies using a minimal NUnit signature stub.
-Live Unity EditMode test execution, Unity serialization differences, UI
-interaction, bridge/MCP routing, and real-world disk fault injection remain
-integration-time verification items. `Lessons.ValidatePortable`'s existing
-behavior (it calls `Lessons.Validate` on a single pack and therefore rejects a
-non-empty `requires` standalone) is handled by validating a prerequisite-free
-clone through `ValidatePortable` and the combined set through `Lessons.Validate`.
+The focused suite executed 14 tests (6 existing `TutorV137LessonsRegression`
+plus 8 `TutorV137HardeningRegression`) with 14 passed / 0 failed; Roslyn
+compiled all 61 `Assets/Editor/TutorStudy` sources and the relevant tests as
+`UnityTutor.EditModeTests.dll` against Unity 6000.3.28f1 assemblies. Windows
+directory junctions exercised reparse denial; OS policy here did not permit
+creating file symlinks, so file-reparse checks are covered by the same
+attribute validation path but not by a file-symlink fixture. Live Unity
+EditMode execution, Unity serialization differences, UI/bridge/MCP routing,
+and real-world disk/permission faults remain integration-time verification
+items. `Lessons.ValidatePortable`'s existing behavior (it calls
+`Lessons.Validate` on a single pack and therefore rejects a non-empty
+`requires` standalone) is handled by validating a prerequisite-free clone
+through `ValidatePortable` and the combined set through `Lessons.Validate`.
 
-## v1.37.0 integration wiring (implemented)
+## v1.37.0/v1.37.1 integration wiring (implemented)
 
 - **LocalBridge actions**: read-only `lesson.package.templates`,
   `lesson.package.preview` and `lesson.package.draft`; gated
-  `lesson.package.apply` requires `approved=true` and, for trusted clients, a
-  per-client task scope `lessons`. Untrusted callers need local actions enabled
-  plus explicit approval. Applying is blocked while Scene Fusion is connected;
-  reads remain safe. Package actions do not switch the active developer profile,
-  reload, select or modify progress.
+  `lesson.package.apply` requires `approved=true`, the approved preview's
+  `expectedStateFingerprint` (64 lowercase hex characters) and, for trusted
+  clients, a per-client task scope `lessons`. The replacement flag must match
+  the previewed setting; missing/invalid/stale fingerprints and changed payloads
+  (including raw whitespace) are rejected without writes or backups and require a fresh preview plus fresh
+  explicit confirmation (never auto-retried). Untrusted callers need local
+  actions enabled plus explicit approval. Applying is blocked while Scene Fusion
+  is connected; reads remain safe. Package actions do not switch the active
+  developer profile, reload, select or modify progress.
 - **Transport bounds**: bridge/MCP packageJson is capped at 24,000 characters
   (`LocalBridge.MaxPackageJsonChars`) so the outer request stays below the
   existing 131,072-byte request-file bound even with worst-case escaping/UTF-8;
   the Editor UI/service can validate directly up to 240,000 characters. Preview
   and draft responses are bounded projections; raw package JSON, hidden hints,
-  step text and absolute local paths are excluded.
+  step text and absolute local paths are excluded. Preview responses always
+  carry `stateFingerprint` and the effective `replaceExisting` setting.
 - **MCP**: `tutor_lesson_package` exposes `templates`/`preview`/`draft` reads
-  and approval-gated `apply` (`tutor://docs/lesson-packs`). `tutor_task`
+  and approval-gated `apply` (`tutor://docs/lesson-packs`), requiring
+  `expectedStateFingerprint` from the approved preview and the same
+  `replaceExisting` flag. On `preview-stale` it returns a bounded error asking
+  for a fresh preview and fresh confirmation and never retries. `tutor_task`
   accepts capability `lessons`. `tutor_lesson_action operation=reload
   approved=true` performs the explicit post-apply reload; selection remains a
   separate action and is never automatic.
 - **UI**: `StudyWindow`/`Lessons` expose a Lesson Packs button opening
   `TutorLessonPackWindow`. The controller requires a fresh preview before
-  apply, exposes a separate confirmation button when `requiresReplace=true`,
-  never auto-applies in preview/draft, and explicitly calls `Lessons.Reload()`
-  only after a successful apply. Progress and selection are left unchanged.
+  apply, binds `ApplyPreviewed` to the previewed `stateFingerprint` and
+  `replaceExisting` setting, exposes a separate confirmation button when
+  `requiresReplace=true`, discards stale previews and requires a fresh preview
+  plus fresh confirmation (never auto-retrying), never auto-applies in
+  preview/draft, and explicitly calls `Lessons.Reload()` only after a successful
+  apply. Progress and selection are left unchanged.
 - **Security/ownership**: `TutorSecurityPrivacy` audits pack manifests and
   backups metadata-only and reports the `lessons` task scope policy;
   `TutorCollaboration` treats apply as unsafe while connected and previews/drafts
-  as safe; the service tests plus `TutorV137IntegrationRegression` cover
-  bridge/UI gates, redaction, explicit replacement/backup, failure rollback paths
-  and progress preservation.
+  as safe; the service tests plus `TutorV137IntegrationRegression` and
+  `TutorV137HardeningRegression` cover bridge/UI gates, redaction, explicit
+  replacement/backup, stale-preview rejection, path/reparse denial, rollback
+  safety, objective-id/progress preservation and no hidden progress writes.
