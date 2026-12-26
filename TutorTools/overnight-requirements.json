@@ -276,10 +276,35 @@
       "id": "X10",
       "release": "v1.21.0",
       "title": "Collaborative learning and profiles",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorCollaborationLearning.cs local consenting profiles/shared objectives/conflict/isolation/procedure store",
+        "LocalBridge.cs collab.learning read-only + collab.participant/objective approved actions",
+        "MCP v1.21.0 tutor_collab_learning/tutor_collab_action, collab-learning docs topic and tests",
+        "docs/tutor-collab-learning.md, package README v1.21.0, release audit/layered docs"
+      ],
+      "verification": [
+        "EditMode 135/135 (TutorV121Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 37/37 v1.21.0 (collab report bounded/minimal, visual no-samples explicit, adapters 15/15 full 20250 chars; no secrets)",
+        "Fresh onboarding live 10/10 (31,001 chars ~7,751 tokens, no trust key)",
+        "Standalone final archive 379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 23 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded v1.21.0 PackageCache com.tutorstudy.editor@52d927725a30 PID24332; UserSettings/search/issues/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.21.0.tgz",
+        "bytes": 232286,
+        "sha256": "379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711"
+      },
+      "remaining": [
+        "Live two-developer/Scene Fusion acceptance remains external and deferred",
+        "Independent-AI declarations are not proof of mastery; progress/evidence remains local per profile"
+      ]
     },
     {
       "id": "X11",

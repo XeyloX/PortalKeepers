@@ -203,3 +203,7 @@ EditMode TutorV119Regression covers all 15 adapter domains, bounded facts/sample
 ## v1.20.0 visual debugging evidence coverage
 
 EditMode TutorV120Regression covers synthetic FrameTrace metrics, two bounded SVG graphs, signals, empty-trace guidance, comparison/history bounds and LocalBridge visual.evidence structured read-only/redacted output. MCP tests verify 21 tools and 20 resources including read-only tutor_visual_evidence and live bounded summary; standalone verification exercises the v1.20.0 archive.
+
+## v1.21.0 collaborative learning coverage
+
+EditMode TutorV121Regression covers consenting participant profiles, owner-only shared objective publication/completion, peer consent/unknown-peer rejection, viewer filtering/isolation, duplicate-title/withdrawn-consent conflicts, credential-like text/path bounds, atomic backup and LocalBridge collab.learning redaction. MCP tests verify 23 tools/21 resources including read-only tutor_collab_learning, approval-gated tutor_collab_action and live bounded report; standalone verification exercises the v1.21.0 archive.

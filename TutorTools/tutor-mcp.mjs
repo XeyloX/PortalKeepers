@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -42,11 +42,12 @@ const INSTRUCTIONS = [
   'Use tutor_code_analysis for portable bounded source heuristics (structure, lifecycle hooks, suspected hot paths, serialized fields, lexical references and alternative suggestions). It is not a compiler, bundles no Roslyn, never proves runtime behavior and never exposes secrets; confirm findings with the Unity compiler, Play Mode/runtime.assert and lesson assessment.',
   'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
   'Use tutor_visual_evidence for bounded read-only FrameTrace samples, SVG path/timing graphs, console/state signals and baseline comparison; it creates no images or mutations and reports empty traces explicitly.',
+  'Use tutor_collab_learning for local consenting profiles/shared objectives/conflict/isolation boundaries; mutations require approved=true via tutor_collab_action and never bypass Scene Fusion safety or share trust keys.',
   'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'unity-adapters': {
     title: 'Comprehensive Unity-wide read-only adapters',
@@ -137,6 +138,11 @@ const DOCS = {
     title: 'Bounded visual debugging evidence',
     summary: 'Read-only tutor_visual_evidence returns tutor-visual-evidence-1 from bounded FrameTrace samples: path/speed graphs as SVG markup, metrics, console/state signals, limitations and baseline comparison. No image files, screenshots, scene edits or progress mutation.',
     full: ['Call tutor_visual_evidence with an optional label; it maps to visual.evidence and returns schema tutor-visual-evidence-1 with readOnly=true and progressMutation=false. Reports are bounded to 64 uniformly sampled frames from the existing FrameTrace ring, max 160 items and two lightweight SVG graphs capped at 16,384 chars each. SVG markup is textual evidence, not an image attachment.', 'Metrics include duration, path length, displacement, min/max height, max/average speed, p95/max/average frame time, slow-frame count, grounded transitions, contact events, yaw span and max GC allocation sample. Samples include frame/time/ms/position/velocity/speed/yaw/grounded/contact/change/peer bounds; console warnings/errors/exceptions and missing script/broken reference signals are correlated when available.', 'Empty traces return empty=true, verdict=no-samples, placeholder graph markup and explicit guidance. They are not evidence of correctness. Start FrameTrace only in authorized Play Mode or use deterministic fixtures; visual evidence never starts traces, sends input, changes selection/settings or writes save/progress files.', 'History holds at most 8 recorded views and comparison reports metric deltas and improved/regressed/similar directions for baseline versus current. Use before/after/expected-failure comparisons to discuss measured observations separately from hypotheses.', 'Privacy/safety: no screenshots or image files are generated, no absolute paths/trust keys/raw client ids are included, and output stays bounded. Pair with tutor_verification, tutor_inspect, tutor_runtime_assert and learner explanation; visual signals alone never prove mastery.'].join('\n')
+  },
+  'collab-learning': {
+    title: 'Collaborative learning profiles and shared objectives',
+    summary: 'Read-only collab.learning/tutor_collab_learning returns tutor-collab-learning-1: local profiles with explicit consent, visible shared objectives, conflict detection, isolation boundaries and a two-developer procedure. No network sync, trust keys or automatic Scene Fusion actions.',
+    full: ['Call tutor_collab_learning with optional participantId viewer to see visible objectives; reports use schema tutor-collab-learning-1. Participants have portable ids, role, independentAi declaration and explicit consentToShare; display names are not echoed by MCP reports.', 'Shared objectives remain local metadata. Publish/complete mutations require approved=true via tutor_collab_action; only owners can complete, shared peers must exist and consent, conflict detection flags duplicate shared titles. These are not authentication or mastery claims.', 'Learner progress remains isolated per developer/client profile in separate Lesson progress files. Never share trust keys, credentials or private history. independentAi is a participant declaration; independent work still needs evidence and should not be inferred merely from tests/completion/time.', 'Scene Fusion safety remains authoritative: Tutor never auto-connects/disconnects or mutates shared scenes; Play/verify/autonomous input remain blocked while connected per collaboration guard.', 'Two-developer acceptance (e.g., Itay/Ori separate environments) remains external and unclaimed. Use the included procedure: separate projects/environments, independent trust, consenting profiles, portable lesson audit/exchange, independent AI evidence comparison and read-only checks.'].join('\n')
   },
   'bridge-protocol': {
     title: 'Bridge and MCP protocol compatibility',
@@ -532,6 +538,14 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {label: {type: 'string', maxLength: 80, description: 'Optional evidence label; no secrets or absolute paths.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary', description: 'summary omits SVG bodies; full includes bounded SVG text.'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
+    name: 'tutor_collab_learning', description: 'Read-only bounded collaborative learning report: local consenting profiles, visible shared objectives, conflict detection, learner-progress isolation and two-developer procedure. Never returns trust keys, absolute paths, network state or automatic Scene Fusion actions; no ownership/mastery claims.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {participantId: {type: 'string', maxLength: 48, description: 'Optional local viewer id used to filter owned/shared objectives.'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_collab_action', description: 'Approved local collaborative learning mutation: register/update a consenting participant profile or publish/complete an owner-controlled shared objective. Requires explicit learner approved=true; never shares credentials, edits scenes, changes learner progress or contacts any network.', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['participant', 'publish', 'complete']}, target: {type: 'string', minLength: 1, maxLength: 48}, displayName: {type: 'string', maxLength: 64}, role: {type: 'string', maxLength: 32}, independentAi: {type: 'boolean'}, consent: {type: 'boolean'}, objectiveTitle: {type: 'string', maxLength: 120}, sharedWith: {type: 'array', items: {type: 'string', maxLength: 48}, maxItems: 8}, participantId: {type: 'string', maxLength: 48}, objectiveCompleted: {type: 'boolean'}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['operation', 'target', 'approved'], additionalProperties: false}
+  },
+  {
     name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
@@ -652,6 +666,23 @@ async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
+  if (name === 'tutor_collab_learning') {
+    const r = sendBridge({id: makeId(), action: 'collab.learning', participantId: typeof a.participantId === 'string' ? a.participantId.slice(0, 48) : ''}, project);
+    if (!r.response || !r.response.collab) return {text: responseText(r), error: responseError(r)};
+    const c = r.response.collab;
+    const out = {id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, schema: c.schema, version: c.version, generatedUtc: c.generatedUtc, viewer: c.viewer, readOnly: true, bounded: true, progressMutation: false, collaborationMode: c.collaborationMode, connected: c.connected, playOwner: c.playOwner, participantCount: c.participantCount, objectiveCount: c.objectiveCount, sharedObjectiveCount: c.sharedObjectiveCount, conflictCount: c.conflictCount, participants: (c.participants || []).slice(0, 16), objectives: (c.objectives || []).slice(0, 64).map(o => ({id: o.id, title: o.title, owner: o.owner, status: o.status, sharedWith: (o.sharedWith || []).slice(0, 8), completed: o.completed, ownedByViewer: o.ownedByViewer, sharedWithViewer: o.sharedWithViewer})), conflicts: (c.conflicts || []).slice(0, 16), limitations: (c.limitations || []).slice(0, 8), twoDeveloperProcedure: (c.twoDeveloperProcedure || []).slice(0, 8)};
+    return {text: clip(JSON.stringify(out), MAX_RESULT), error: false};
+  }
+  if (name === 'tutor_collab_action') {
+    if (a.approved !== true) return {text: 'Collaborative learning changes require explicit learner approval; retry with approved=true only after approval.', error: true};
+    const op = String(a.operation || ''); const target = typeof a.target === 'string' ? a.target.trim() : '';
+    if (!target || target.length > 48) return {text: 'target id is required (1-48 characters).', error: true};
+    let r;
+    if (op === 'participant') r = sendBridge({id: makeId(), action: 'collab.participant', target, displayName: a.displayName, role: a.role, independentAi: a.independentAi === true, consent: a.consent === true, approved: true}, project);
+    else if (op === 'publish' || op === 'complete') r = sendBridge({id: makeId(), action: 'collab.objective', operation: op, target, participantId: a.participantId, objectiveTitle: a.objectiveTitle, sharedWith: Array.isArray(a.sharedWith) ? a.sharedWith.slice(0, 8).join(',') : '', objectiveCompleted: a.objectiveCompleted === true, approved: true}, project);
+    else return {text: 'operation must be participant, publish or complete.', error: true};
+    return {text: responseText(r), error: responseError(r)};
+  }
   if (name === 'tutor_visual_evidence') {
     if (a.detail !== undefined && a.detail !== 'summary' && a.detail !== 'full') return {text: 'Invalid detail: choose summary or full.', error: true};
     if (typeof a.label === 'string' && a.label.length > 80) return {text: 'label must be <= 80 characters.', error: true};
@@ -792,7 +823,7 @@ function fail(id, code, message) { send({jsonrpc: '2.0', id, error: {code, messa
 function readResource(uri) {
   const m = /^tutor:\/\/docs\/([a-z-]+)$/.exec(uri || ''); if (!m) throw new Error('Unknown resource URI');
   const topic = m[1];
-  if (topic === 'index') return {contents: [{uri, mimeType: 'text/markdown', text: '# Tutor Study progressive docs\nUse tutor_guide(topic, depth=summary) first; choose one topic when needed.\n\n' + TOPICS.map(t => '- tutor://docs/' + t + ' — ' + DOCS[t].summary).join('\n') + '\n'}]};
+  if (topic === 'index') return {contents: [{uri, mimeType: 'text/markdown', text: '# Tutor Study progressive docs\nUse tutor_guide(topic, depth=summary) first; choose one topic when needed.\n\n' + TOPICS.map(t => '- tutor://docs/' + t + ' — ' + DOCS[t].summary.split('. ')[0].slice(0, 130)).join('\n') + '\n'}]};
   if (!DOCS[topic]) throw new Error('Unknown document topic');
   return {contents: [{uri, mimeType: 'text/markdown', text: clip('# ' + DOCS[topic].title + '\n\n' + DOCS[topic].full + '\n', MAX_DOC)}]};
 }

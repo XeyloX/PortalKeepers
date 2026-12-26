@@ -179,6 +179,14 @@
       "bytes": 226678,
       "sha256": "ceeab42db43f9930200f3ae4f1fd28aee77f8088123dc2d6293889bb46dc5f56",
       "milestone": "Bounded visual debugging evidence"
+    },
+    {
+      "version": "1.21.0",
+      "commit": "6469f7269edad6fad095ccbb263ecaa2299fa864",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.21.0.tgz",
+      "bytes": 232286,
+      "sha256": "379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711",
+      "milestone": "Collaborative learning profiles and shared objectives"
     }
   ]
 }

@@ -1381,3 +1381,14 @@ advance. Empty traces are explicit. Install
 com.tutorstudy.editor-1.20.0.tgz or upgrade from 1.19.0; prior archives, trust,
 progress and config remain preserved. Private development release; external
 acceptance remains pending.
+
+## Sharing Tutor Study 1.21.0
+
+Tutor Study 1.21.0 adds local collaborative learning profiles and shared
+objectives with explicit consent, independent-AI declarations, isolated
+progress, owner-controlled completion, conflict detection and a two-developer
+procedure. Read-only reports and approval-gated local actions expose this via
+MCP without credentials, scene writes, automatic Scene Fusion actions or
+learner-progress mutation. Install com.tutorstudy.editor-1.21.0.tgz or upgrade
+from 1.20.0; prior archives/trust/progress remain. Private development release;
+external two-developer acceptance remains pending.

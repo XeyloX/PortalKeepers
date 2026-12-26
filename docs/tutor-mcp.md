@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.20.0)
+# Tutor Study MCP (v1.21.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,12 +27,12 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (21). Read-only:
+- Tools (23). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
-  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_visual_evidence`, `tutor_inspect`,
+  `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_visual_evidence`, `tutor_collab_learning`, `tutor_inspect`,
   `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`;
-  approved state-changing tools: `tutor_window_control`, `tutor_lesson_action`,
+  approved state-changing tools: `tutor_collab_action`, `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
   `tutor_client_setup` (apply/rollback additionally requires
   `--allow-config-write`).
@@ -40,7 +40,7 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 20 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 21 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, context, inspection, evidence, collaboration,
   troubleshooting, environment, fallback, client-config, handoff,
@@ -114,3 +114,13 @@ Adds read-only `tutor_visual_evidence` (21 tools total) and
 metrics, windowed path/frame-time SVG graphs, console/state signals,
 comparison/history and explicit empty-trace guidance without screenshots,
 image files, input or progress mutation. See `docs/tutor-visual-evidence.md`.
+
+
+## v1.21.0 collaborative learning and profiles
+
+Adds read-only `tutor_collab_learning` and approval-gated `tutor_collab_action`
+(23 tools total), plus `tutor://docs/collab-learning` (21 resources total).
+Local consenting profiles/shared objectives, owner-controlled completion,
+conflict detection, isolated progress and a two-developer procedure are
+bounded and never mutate scenes/progress or expose credentials. See
+`docs/tutor-collab-learning.md`.

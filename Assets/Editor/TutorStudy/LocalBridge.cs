@@ -15,9 +15,9 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation;
             public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit;
-            public bool approved, force, exit, independent, expectedFailure;
+            public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted;
             public string[] history;
             public string[] capabilities;
             public InputPhase[] phases;
@@ -46,6 +46,7 @@ namespace TutorStudy
             public TutorGameplayVerification.Plan verification;
             public TutorAdapterHub.Report adapters;
             public TutorVisualEvidence.View visual;
+            public TutorCollaborationLearning.Report collab;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -55,16 +56,16 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query", "visual.evidence",
+            "verification.catalog", "verification.plan", "adapters.query", "visual.evidence", "collab.learning",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
-            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration", "visual.evidence",
+            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration", "visual.evidence", "collab.learning",
             "environment.status"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
             "task.begin", "task.end", "window.open", "window.focus", "window.control",
             "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
-            "lesson.issue.add", "lesson.issue.resolve"
+            "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective"
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run"
@@ -118,7 +119,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -266,6 +267,12 @@ namespace TutorStudy
                     r.learning = TutorLearningPanel.Capture();
                     r.items = r.learning.items;
                     r.detail = "Tutor learning view " + r.learning.schema + ": status=" + r.learning.status + "; implementation=" + r.learning.implementation + "; knowledge=" + r.learning.knowledge;
+                    break;
+                case "collab.learning":
+                    r.collab = TutorCollaborationLearning.Capture(string.IsNullOrWhiteSpace(q.participantId) ? q.clientId : q.participantId);
+                    r.items = r.collab.items;
+                    r.detail = "Collaborative learning " + r.collab.schema + ": " + r.collab.participantCount + " participants; " +
+                        r.collab.objectiveCount + " objectives; " + r.collab.conflictCount + " conflicts";
                     break;
                 case "visual.evidence":
                     r.visual = TutorVisualEvidence.Capture(q.target);
@@ -622,6 +629,32 @@ namespace TutorStudy
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)
                 {
+                    case "collab.participant":
+                        var participant = TutorCollaborationLearning.RegisterParticipant(q.target, q.displayName, q.role, q.independentAi, q.consent);
+                        var participantResponse = State(q, "OK", "Collaborative participant registered");
+                        participantResponse.items = new[] {"participant=" + participant.id, "role=" + participant.role,
+                            "independentAi=" + participant.independentAi.ToString().ToLowerInvariant(),
+                            "consent=" + participant.consentToShare.ToString().ToLowerInvariant(), "progressMutation=false"};
+                        WriteResponse(q.id, participantResponse, false);
+                        break;
+                    case "collab.objective":
+                        if(string.Equals(q.operation, "publish", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var peerList = string.IsNullOrWhiteSpace(q.sharedWith) ? Array.Empty<string>() : q.sharedWith.Split(new[]{','}, StringSplitOptions.RemoveEmptyEntries);
+                            var published = TutorCollaborationLearning.PublishObjective(q.target, q.objectiveTitle, q.participantId, peerList, q.objectiveCompleted);
+                            var publishResponse = State(q, "OK", "Shared collaborative objective published");
+                            publishResponse.items = new[] {"objective=" + published.id, "owner=" + published.owner, "status=" + published.status, "progressMutation=false"};
+                            WriteResponse(q.id, publishResponse, false);
+                        }
+                        else if(string.Equals(q.operation, "complete", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var completed = TutorCollaborationLearning.CompleteObjective(q.target, q.participantId);
+                            var completeResponse = State(q, "OK", "Collaborative objective completed by owner");
+                            completeResponse.items = new[] {"objective=" + completed.id, "status=" + completed.status, "progressMutation=false"};
+                            WriteResponse(q.id, completeResponse, false);
+                        }
+                        else throw new ArgumentException("operation must be publish or complete");
+                        break;
                     case "input.sequence":
                     case "input.start":
                         if(!VirtualInput.Available)
