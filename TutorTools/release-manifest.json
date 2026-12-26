@@ -291,6 +291,14 @@
       "bytes": 357696,
       "sha256": "a4867bf94e87b7df8ecdff21425328c9e0f51d0f502c0069bb7a5bc17041d5fd",
       "milestone": "Bounded gamepad, touch and approved focused input observation"
+    },
+    {
+      "version": "1.35.0",
+      "commit": "8c83370f233e3bf2109a99dbc7e3c66f9c194dca",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.35.0.tgz",
+      "bytes": 395295,
+      "sha256": "ca124441cc8f09a57ad367ce5587f24a94bd00127a94e338cd152f15d4d17760",
+      "milestone": "Context expectations, attempt continuity, compiler provenance and per-client trust"
     }
   ]
 }

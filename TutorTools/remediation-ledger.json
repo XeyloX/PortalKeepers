@@ -1677,7 +1677,7 @@
       "title": "Gamepad, touch and physical input simulation/observation for gameplay verification",
       "section": "15",
       "status": "partial",
-      "evidence": "v1.34 virtual gamepad/touch and approved focused observation; worker reports 179 EditMode, 19 standalone PlayMode and 57 live MCP.",
+      "evidence": "v1.34 virtual gamepad/touch and approved focused observation; v1.35 standalone packaged PlayMode 19/19 (2 no-input +17 input), lifecycle/autonomy OK; live hardware/PlayMode acceptance still pending.",
       "nextAction": "Real hardware and live MCP-driven PlayMode acceptance remain pending."
     },
     {
@@ -1685,8 +1685,8 @@
       "title": "Semantic C# type/symbol analysis and continuous change tracking",
       "section": "14",
       "status": "partial",
-      "evidence": "v1.33 bounded source-only index: types/members/inferred cross-file references, dependencies, incremental changes; 175 EditMode, live MCP 54/54. Not compiler-grade semantic proof.",
-      "nextAction": "Improve compiler-validated symbol resolution and validate representative external projects; remain partial."
+      "evidence": "v1.33 bounded source-only index; v1.35 optional reflection-only local Unity Mono Roslyn validation with bounded provenance/status/counters/diagnostics in MCP and deterministic explicit fallback; EditMode 194/194 includes compiler available/absence tests; representative external projects untested.",
+      "nextAction": "Validate compiler semantics on representative external projects and independent semantic re-audit; remain partial."
     },
     {
       "id": "M03",
@@ -1701,8 +1701,8 @@
       "title": "Durable attempt history and finer context revision semantics",
       "section": "11",
       "status": "partial",
-      "evidence": "v1.32 durable attempt ledger; v1.33 identity/approval/redaction/corrupt-store recovery; 4/4 protections and packaged MCP 54/54. Context revision still coarse.",
-      "nextAction": "Finer per-attribute context invalidation and read-only attempt context integration."
+      "evidence": "v1.32 durable attempt ledger; v1.35 per-attribute context revisions, forwarded expectation/attribute/attempt/TTL stale checks, safe-resume and read-only attempt continuity in context/teaching; EditMode 194/194, offline MCP 19/19; sandbox live pending.",
+      "nextAction": "Complete sandbox live MCP/onboarding acceptance and independent re-audit; remain partial."
     },
     {
       "id": "M05",
@@ -1749,16 +1749,16 @@
       "title": "Per-client trust tokens and least-privilege enforcement beyond single local trust config",
       "section": "24",
       "status": "partial",
-      "evidence": "F11/F14 fixed local trust/identity binding; single trust config and fixed local-assistant identity remain.",
-      "nextAction": "Consider per-client credential records with independent scope/revocation if required."
+      "evidence": "v1.35 per-client tutor-trust-2 records, isolated scopes, rotation/revocation, explicit fail-closed legacy migration, bridge/MCP --trust-client, and fail-closed/cached-reply/cross-client cancellation hardening; trust offline 8/8 and EditMode 194/194; per-client UI management and independent security acceptance pending.",
+      "nextAction": "Independent security and live multi-client acceptance, plus per-client UI if required; remain partial."
     },
     {
       "id": "M11",
       "title": "Durable bounded attempt and mistake history",
       "section": "11",
       "status": "fixed-local-verified",
-      "evidence": "TutorAttemptLedger.cs tutor-attempt-history-1, bridge attempt.list/attempt.record, MCP tutor_attempts/tutor_attempt_record; EditMode 166/166 and MCP checks.",
-      "nextAction": "Integrate attempt history read-only facts into tutor_context/content continuity; external re-audit."
+      "evidence": "TutorAttemptLedger.cs durable bounded attempt/mistake ledger, bridge attempt.list/attempt.record, MCP tutor_attempts/tutor_attempt_record; v1.35 read-only continuity integrated into tutor_context/tutor_teaching_plan with notes omitted; EditMode 194/194, offline protections 4/4; external re-audit pending.",
+      "nextAction": "Independent re-audit and sandbox live verification of continuity fields; keep fixed-local-verified."
     }
   ],
   "expansions": [
@@ -2075,16 +2075,17 @@
     }
   ],
   "release": {
-    "version": "1.34.0",
-    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.34.0.tgz",
-    "bytes": 357696,
-    "sha256": "a4867bf94e87b7df8ecdff21425328c9e0f51d0f502c0069bb7a5bc17041d5fd",
-    "editMode": "179/179 reported",
-    "mcpOffline": "18/18",
-    "mcpLive": "57/57 reported",
-    "standalone": "19/19 reported",
+    "version": "1.35.0",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.35.0.tgz",
+    "bytes": 395295,
+    "sha256": "ca124441cc8f09a57ad367ce5587f24a94bd00127a94e338cd152f15d4d17760",
+    "editMode": "194/194",
+    "analyzer": "18 baseline UNT/0 new",
+    "mcpOffline": "19/19",
+    "mcpLive": "pending: sandbox Missing Signature modal blocker",
+    "standalone": "19/19",
     "distributionOffline": "5/5",
-    "distributionLive": "5/6 before registration; final pending"
+    "distributionLive": "pending: sandbox Missing Signature modal blocker"
   },
   "releaseHistory": [
     {
@@ -2149,6 +2150,22 @@
       "standalone": "19/19 reported",
       "distributionOffline": "5/5",
       "distributionLive": "5/6 before registration; final pending"
+    },
+    {
+      "version": "1.35.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.35.0.tgz",
+      "bytes": 395295,
+      "sha256": "ca124441cc8f09a57ad367ce5587f24a94bd00127a94e338cd152f15d4d17760",
+      "editMode": "194/194",
+      "analyzer": "18 baseline UNT/0 new",
+      "mcpOffline": "19/19",
+      "mcpLive": "pending: sandbox Missing Signature modal blocker",
+      "standalone": "19/19",
+      "distributionOffline": "5/5",
+      "distributionLive": "pending: sandbox Missing Signature modal blocker",
+      "sandboxPackageCache": "com.tutorstudy.editor@1aedb0e1ca2b",
+      "sandboxPid": 31108,
+      "trustState": "backup taken; legacy migration/live pending modal blocker"
     }
   ]
 }
