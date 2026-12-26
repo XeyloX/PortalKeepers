@@ -1,0 +1,41 @@
+{
+  "schema": "tutor-lesson-pack-1",
+  "formatVersion": 1,
+  "id": "fixture-versioned",
+  "packVersion": 2,
+  "title": "Fixture Versioned Pack",
+  "author": "Fixture Author",
+  "exportedUtc": "2026-12-26T00:00:00Z",
+  "lessons": [
+    {
+      "id": "versioned-card",
+      "title": "Versioned Card Basics",
+      "requires": "",
+      "version": 2,
+      "objectives": [
+        { "id": "versioned-card-v2-obj-1", "text": "Confirm the changed checkpoint requirement.", "step": 0 },
+        { "id": "versioned-card-v2-obj-2", "text": "Select the checkpoint.", "step": 1 },
+        { "id": "versioned-card-v2-obj-3", "text": "Position the checkpoint.", "step": 2 }
+      ],
+      "steps": [
+        {
+          "text": "Confirm the checkpoint object exists and was not altered.",
+          "target": "Checkpoint",
+          "kind": "exists"
+        },
+        {
+          "text": "Select the checkpoint object in the Hierarchy.",
+          "target": "Checkpoint",
+          "kind": "selected"
+        },
+        {
+          "text": "Set the checkpoint position to (0, 1, 0).",
+          "target": "Checkpoint",
+          "kind": "position",
+          "position": { "x": 0, "y": 1, "z": 0 },
+          "tolerance": 0.01
+        }
+      ]
+    }
+  ]
+}

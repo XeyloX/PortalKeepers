@@ -1,0 +1,101 @@
+{
+  "schema": "tutor-lesson-pack-1",
+  "formatVersion": 1,
+  "id": "fixture-multi",
+  "packVersion": 3,
+  "title": "Fixture Multi Solution Pack",
+  "author": "Fixture Author",
+  "exportedUtc": "2026-12-26T00:00:00Z",
+  "lessons": [
+    {
+      "id": "fixture-base",
+      "title": "Choose a Collider Solution",
+      "requires": "first-object",
+      "version": 1,
+      "objectives": [
+        { "id": "fixture-base-obj-1", "text": "Confirm the checkpoint exists.", "step": 0 },
+        { "id": "fixture-base-obj-2", "text": "Add either supported collider solution.", "step": 1 }
+      ],
+      "steps": [
+        {
+          "text": "Confirm the checkpoint object exists in the scene.",
+          "target": "Checkpoint",
+          "kind": "exists",
+          "hint": "PRIVATE_FIXTURE_HINT_ONE"
+        },
+        {
+          "text": "Give the checkpoint a Box Collider or a Sphere Collider.",
+          "target": "Checkpoint",
+          "component": "BoxCollider",
+          "kind": "component",
+          "alternatives": ["SphereCollider"],
+          "hint": "PRIVATE_FIXTURE_HINT_TWO"
+        }
+      ]
+    },
+    {
+      "id": "fixture-branch-a",
+      "title": "Configure the Trigger Property",
+      "requires": "fixture-base",
+      "version": 2,
+      "objectives": [
+        { "id": "fixture-branch-a-obj-1", "text": "Confirm a collider solution is present.", "step": 0 },
+        { "id": "fixture-branch-a-obj-2", "text": "Set the trigger property.", "step": 1 }
+      ],
+      "steps": [
+        {
+          "text": "Confirm the checkpoint has a Box Collider or a Sphere Collider.",
+          "target": "Checkpoint",
+          "component": "SphereCollider",
+          "kind": "component",
+          "alternatives": ["BoxCollider"]
+        },
+        {
+          "text": "Enable the trigger serialized property on the Box Collider.",
+          "target": "Checkpoint",
+          "component": "BoxCollider",
+          "kind": "property",
+          "property": "m_IsTrigger",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "id": "fixture-branch-b",
+      "title": "Verify Project Scene and Input",
+      "requires": "fixture-base",
+      "version": 1,
+      "objectives": [
+        { "id": "fixture-branch-b-obj-1", "text": "Open the sample scene.", "step": 0 },
+        { "id": "fixture-branch-b-obj-2", "text": "Verify the player movement script asset.", "step": 1 },
+        { "id": "fixture-branch-b-obj-3", "text": "Verify the Input System package.", "step": 2 },
+        { "id": "fixture-branch-b-obj-4", "text": "Verify the Input System is enabled.", "step": 3 }
+      ],
+      "steps": [
+        {
+          "text": "Open the sample scene in Edit mode.",
+          "target": "Assets/Scenes/SampleScene.unity",
+          "kind": "sceneOpen"
+        },
+        {
+          "text": "Verify the player movement script asset is compiled.",
+          "target": "Assets/Scripts/Player/PlayerMovement.cs",
+          "kind": "scriptAsset",
+          "value": ""
+        },
+        {
+          "text": "Confirm the Unity Input System package is installed.",
+          "target": "com.unity.inputsystem",
+          "kind": "package",
+          "value": ""
+        },
+        {
+          "text": "Confirm the new Input System is enabled.",
+          "target": "InputSystem",
+          "kind": "inputSystem",
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

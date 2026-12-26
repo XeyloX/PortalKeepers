@@ -1,0 +1,44 @@
+{
+  "schema": "tutor-lesson-pack-1",
+  "formatVersion": 1,
+  "id": "fixture-malicious",
+  "packVersion": 1,
+  "title": "Malicious Fixture",
+  "author": "password hunter2",
+  "exportedUtc": "2026-12-26T00:00:00Z",
+  "lessons": [
+    {
+      "id": "malicious-lesson",
+      "title": "Unsafe Lesson",
+      "requires": "malicious-lesson",
+      "version": 1,
+      "objectives": [
+        { "id": "dup-obj", "text": "Check the escape target.", "step": 0 },
+        { "id": "dup-obj", "text": "Check the property target.", "step": 1 },
+        { "id": "escape-obj", "text": "Out of range objective.", "step": 99 }
+      ],
+      "steps": [
+        {
+          "text": "Read PRIVATE_STEP_SENTINEL from an unsafe target.",
+          "target": "Assets/../secret.txt",
+          "kind": "asset",
+          "hint": "PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL PRIVATE_HINT_SENTINEL"
+        },
+        {
+          "text": "Check an overlong serialized property.",
+          "target": "Checkpoint",
+          "component": "BoxCollider",
+          "kind": "property",
+          "property": "m_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "value": "true"
+        },
+        {
+          "text": "Check a non-asset prefab source.",
+          "target": "Checkpoint",
+          "kind": "prefabInstance",
+          "value": "Packages/manifest.json"
+        }
+      ]
+    }
+  ]
+}

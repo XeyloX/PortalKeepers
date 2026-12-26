@@ -1,0 +1,26 @@
+{
+  "schema": "tutor-lesson-pack-other",
+  "formatVersion": 9,
+  "id": "fixture-bad-version",
+  "packVersion": 0,
+  "title": "Unsupported Schema Version",
+  "author": "Fixture Author",
+  "lessons": [
+    {
+      "id": "unsupported-lesson",
+      "title": "Unsupported Lesson",
+      "requires": "",
+      "version": 1,
+      "objectives": [
+        { "id": "unsupported-obj-1", "text": "Confirm the checkpoint exists.", "step": 0 }
+      ],
+      "steps": [
+        {
+          "text": "Confirm the checkpoint object exists in the scene.",
+          "target": "Checkpoint",
+          "kind": "exists"
+        }
+      ]
+    }
+  ]
+}

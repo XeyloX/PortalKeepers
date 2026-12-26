@@ -1,0 +1,27 @@
+{
+  "schema": "tutor-lesson-pack-1",
+  "formatVersion": 1,
+  "id": "fixture-versioned",
+  "packVersion": 1,
+  "title": "Fixture Versioned Pack",
+  "author": "Fixture Author",
+  "exportedUtc": "2026-12-26T00:00:00Z",
+  "lessons": [
+    {
+      "id": "versioned-card",
+      "title": "Versioned Card Basics",
+      "requires": "",
+      "version": 1,
+      "objectives": [
+        { "id": "versioned-card-v1-obj-1", "text": "Confirm the checkpoint exists.", "step": 0 }
+      ],
+      "steps": [
+        {
+          "text": "Confirm the checkpoint object exists in the scene.",
+          "target": "Checkpoint",
+          "kind": "exists"
+        }
+      ]
+    }
+  ]
+}
