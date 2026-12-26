@@ -131,7 +131,8 @@ if (manifest) {
         ['1.19.0', 'package/Editor/TutorAdapterHub.cs'],
         ['1.20.0', 'package/Editor/TutorVisualEvidence.cs'],
         ['1.21.0', 'package/Editor/TutorCollaborationLearning.cs'],
-        ['1.22.0', 'package/Editor/TutorLessonSharing.cs']
+        ['1.22.0', 'package/Editor/TutorLessonSharing.cs'],
+    ['1.23.0', 'package/Editor/TutorMasteryAssessment.cs']
       ];
       for (const [minVersion, file] of layered)
         if (versionAtLeast(rel.version, minVersion)) need(entries.has(file), label + ': expected packaged file ' + file);
@@ -148,7 +149,7 @@ if (manifest) {
   need(currentInManifest, 'current version ' + currentVersion + ' is not in release manifest');
 }
 for (const doc of ['tutor-mcp.md', 'tutor-protocol.md', 'tutor-units-semantics.md', 'tutor-compatibility.md',
-  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md', 'tutor-connectivity.md', 'tutor-context.md', 'tutor-adaptive-teaching.md', 'tutor-learning-ui.md', 'tutor-code-analysis.md', 'tutor-gameplay-verification.md', 'tutor-adapters.md', 'tutor-visual-evidence.md', 'tutor-collab-learning.md', 'tutor-lesson-sharing.md'])
+  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md', 'tutor-connectivity.md', 'tutor-context.md', 'tutor-adaptive-teaching.md', 'tutor-learning-ui.md', 'tutor-code-analysis.md', 'tutor-gameplay-verification.md', 'tutor-adapters.md', 'tutor-visual-evidence.md', 'tutor-collab-learning.md', 'tutor-lesson-sharing.md', 'tutor-mastery-assessment.md'])
   need(fs.existsSync(path.join(root, 'docs', doc)), 'missing documentation: docs/' + doc);
 
 for (const row of rows) console.log(row);

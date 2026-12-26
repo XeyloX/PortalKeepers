@@ -344,10 +344,13 @@
       "id": "X12",
       "release": "v1.23.0",
       "title": "Knowledge and mastery assessment",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorMasteryAssessment.cs local evidence ledger: 11 evidence kinds, independent vs AI-assisted flags, deterministic retention/review, 6 mastery levels, prerequisite graph, recommendations, bounded 524288-char export/import merge, student isolation; bridge mastery.assessment/export/add/import and 128KiB request bound; MCP 27 tools/23 resources incl tutor_mastery_assessment + approved tutor_mastery_record.",
+      "verification": "EditMode 137/137; analyzer 18 baseline/0 new; MCP offline 14/14; client-setup 7/7; fresh offline 7/7; standalone v1.23 no-input 2/2 input 12/12 lifecycle/autonomy OK; packaged sandbox live MCP 40/40 (mastery assessment 6908 chars, export 177), fresh live 10/10 (32377 chars/8095 tokens); release-audit 25 archives; requirements-audit 142 clean; archive SHA-256 c3d12a8682ba4e414e547649e8082a954a644b9aedc678f9ce447fe5e41625e2.",
+      "remaining": "External human learning-outcome validation deferred; no public release."
     },
     {
       "id": "X13",

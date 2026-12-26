@@ -15,9 +15,9 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author;
-            public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit;
-            public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson;
+            public int index, ttlSeconds, assistanceLevel, seed, retries, offset, limit, score, weight;
+            public bool approved, force, exit, independent, expectedFailure, independentAi, consent, objectiveCompleted, merge, aiAssisted;
             public string[] history;
             public string[] capabilities;
             public InputPhase[] phases;
@@ -48,6 +48,8 @@ namespace TutorStudy
             public TutorVisualEvidence.View visual;
             public TutorCollaborationLearning.Report collab;
             public TutorLessonSharing.Preview share;
+            public TutorMasteryAssessment.Report mastery;
+            public string masteryExport;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -57,7 +59,8 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query", "visual.evidence", "collab.learning", "lesson.share.preview",
+            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "mastery.evidence.add", "mastery.evidence.import", "visual.evidence", "collab.learning", "lesson.share.preview",
+            "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration", "visual.evidence", "collab.learning", "lesson.share.preview",
@@ -66,7 +69,8 @@ namespace TutorStudy
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
             "task.begin", "task.end", "window.open", "window.focus", "window.control",
             "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
-            "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "lesson.share.export"
+            "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "lesson.share.export",
+            "mastery.evidence.add", "mastery.evidence.import"
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run"
@@ -291,6 +295,17 @@ namespace TutorStudy
                     r.items = r.adapters.items;
                     r.detail = "Tutor adapters " + r.adapters.schema + ": " + r.adapters.returnedAdapters + "/" + r.adapters.totalAdapters + " adapters; " + r.adapters.totalObjects + " objects; detail=" + r.adapters.detail + "; offset=" + r.adapters.offset + "; hasMore=" + (r.adapters.hasMore ? "true" : "false");
                     break;
+                case "mastery.assessment":
+                    r.mastery = TutorMasteryAssessment.Capture(q.student);
+                    r.items = r.mastery.items;
+                    r.detail = "Mastery assessment " + r.mastery.schema + ": student=" + r.mastery.student + "; concepts=" + r.mastery.conceptCount + "; mastered=" + r.mastery.masteredCount + "; due=" + r.mastery.dueCount;
+                    break;
+                case "mastery.export":
+                    r.masteryExport = TutorMasteryAssessment.ExportJson(q.student);
+                    var exportedMastery = TutorMasteryAssessment.Export(q.student);
+                    r.items = new[] {"mastery.export.schema=" + exportedMastery.schema, "mastery.export.student=" + exportedMastery.student, "mastery.export.evidence=" + exportedMastery.evidence.Length, "mastery.export.readOnly=true"};
+                    r.detail = "Mastery bundle " + exportedMastery.schema + " for " + exportedMastery.student + " (" + exportedMastery.evidence.Length + " evidence entries)";
+                    break;
                 case "environment.status":
                     r.environment = TutorEnvironment.Capture();
                     r.items = r.environment.items;
@@ -506,7 +521,7 @@ namespace TutorStudy
                     if(processing == null) return;
                 }
                 var info = new FileInfo(processing);
-                if(info.Length > 8192 || (info.Attributes & FileAttributes.ReparsePoint) != 0) return;
+                if(info.Length > 131072 || (info.Attributes & FileAttributes.ReparsePoint) != 0) return;
                 var request = JsonUtility.FromJson<Request>(File.ReadAllText(processing));
                 if(request == null || string.IsNullOrEmpty(request.id) ||
                    !Guid.TryParseExact(request.id, "N", out _)) return;
@@ -636,6 +651,20 @@ namespace TutorStudy
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)
                 {
+                    case "mastery.evidence.add":
+                        var addedMastery = TutorMasteryAssessment.RecordEvidence(q.student, q.concept, q.kind, q.lesson, q.source, q.note, q.independent, q.aiAssisted, q.score, q.weight);
+                        var masteryAddResponse = State(q, "OK", "Mastery evidence recorded");
+                        masteryAddResponse.mastery = TutorMasteryAssessment.Capture(q.student);
+                        masteryAddResponse.items = new[] {"mastery.evidence=" + addedMastery.id, "student=" + addedMastery.student, "concept=" + addedMastery.concept, "kind=" + addedMastery.kind, "independent=" + addedMastery.independent.ToString().ToLowerInvariant(), "aiAssisted=" + addedMastery.aiAssisted.ToString().ToLowerInvariant(), "score=" + addedMastery.score, "progressMutation=false"};
+                        WriteResponse(q.id, masteryAddResponse, false);
+                        break;
+                    case "mastery.evidence.import":
+                        var importedMastery = TutorMasteryAssessment.ImportJson(q.evidenceJson, q.merge);
+                        var masteryImportResponse = State(q, "OK", "Mastery evidence bundle imported");
+                        masteryImportResponse.mastery = importedMastery;
+                        masteryImportResponse.items = importedMastery.items;
+                        WriteResponse(q.id, masteryImportResponse, false);
+                        break;
                     case "lesson.share.export":
                         TutorLessonSharing.Preview sharePreview;
                         TutorLessonSharing.ExportToShared(q.lesson, q.author, out sharePreview);

@@ -195,6 +195,14 @@
       "bytes": 235880,
       "sha256": "0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2",
       "milestone": "Portable lesson sharing bundles"
+    },
+    {
+      "version": "1.23.0",
+      "commit": "dc60a6af824884def889e1cd21bcade51448a0fb",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.23.0.tgz",
+      "bytes": 244546,
+      "sha256": "c3d12a8682ba4e414e547649e8082a954a644b9aedc678f9ce447fe5e41625e2",
+      "milestone": "Knowledge, retention and mastery assessment"
     }
   ]
 }

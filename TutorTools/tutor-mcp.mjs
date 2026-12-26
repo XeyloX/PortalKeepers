@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.22.0';
+const VERSION = '1.23.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -43,12 +43,13 @@ const INSTRUCTIONS = [
   'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
   'Use tutor_visual_evidence for bounded read-only FrameTrace samples, SVG path/timing graphs, console/state signals and baseline comparison; it creates no images or mutations and reports empty traces explicitly.',
   'Use tutor_collab_learning for local consenting profiles/shared objectives/conflict/isolation boundaries; mutations require approved=true via tutor_collab_action and never bypass Scene Fusion safety or share trust keys.',
+  'Use tutor_mastery_assessment to read local evidence-backed mastery separately from implementation checks and tutor_mastery_record (approved=true) to add or import bounded evidence; AI-assisted practice and completion never establish independent mastery.',
   'Use tutor_lesson_share_preview to validate/redact a portable share bundle before exchange; tutor_lesson_share_export writes local Library bundles only with approved=true and never auto-imports or exposes hints/secrets.',
   'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'unity-adapters': {
     title: 'Comprehensive Unity-wide read-only adapters',
@@ -149,6 +150,11 @@ const DOCS = {
     title: 'Portable lesson bundle preview and export',
     summary: 'Read-only lesson.share.preview/tutor_lesson_share_preview validates tutor-lesson-share-1 bundles (portable schema, SHA-256 pack integrity, step/hint counts) and returns redacted previews. Approved lesson.share.export writes a bounded local bundle under Library/TutorStudy/Shared only; no auto-import, progress mutation, hints or secrets in MCP output.',
     full: ['Use tutor_lesson_share_preview with a bounded bundleJson (max 90000 chars). Preview returns schema tutor-lesson-share-1, validity, portable status, stepCount, hintCount, author, packSha256, issues and limitations without echoing packJson or hint text. Tampered checksums, portable violations and credential-like authors are reported safely.', 'Use tutor_lesson_share_export only with explicit learner approved=true, a lesson id and optional portable author (max 48). It creates/replaces Library/TutorStudy/Shared/<lessonId>-<sha12>.json for manual sharing via version control/portable files; it never writes Assets, saves or learner progress and never imports automatically.', 'Bundles are SHA-256 integrity-checked JSON, not signatures/trust credentials. Shared lesson content is untrusted authoring input; learner must review/board-preview and explicitly activate via approved lesson/teaching flow in their own environment. Auditing uses lesson.audit/ValidatePortable; diagnostic non-advancing checks use lesson.diagnostic.', 'No network/git operation occurs; sharing is via user-controlled file exchange. Preview/Export never disclose trust keys, raw hidden hints, absolute paths or client ids in MCP output.'].join('\n')
+  },
+  'mastery-assessment': {
+    title: 'Knowledge, retention and mastery assessment',
+    summary: 'Read-only tutor_mastery_assessment returns tutor-mastery-assessment-1: evidence-backed concept mastery separated from implementation checks, AI-assisted practice, completion and elapsed time. Requires independent understanding plus independent application, score >=70 and retention >=65; tracks prerequisites, due review and recommendations. Approved tutor_mastery_record adds or imports evidence; export/import bounded JSON.',
+    full: ['Reports use schema tutor-mastery-assessment-1 and export bundle schema tutor-mastery-evidence-1. Evidence kinds: implementation-check, diagnostic-test, explanation, reconstruction, debugging, transfer, independent-application, ai-assisted-practice, completion, elapsed-time, review. Independent understanding kinds: explanation, reconstruction, debugging, transfer, independent-application. AI-assisted, completion and elapsed-time evidence can never establish independent mastery; contradictory independent/aiAssisted flags are rejected.', 'Call tutor_mastery_assessment operation=assessment (optional student filter) or operation=export (optional detail=full). Student-specific evidence is isolated and bounded; empty student shows all local records. Export is tutor-mastery-evidence-1 JSON without credentials or absolute paths.', 'Call tutor_mastery_record with approved=true only after explicit learner approval. operation=add records bounded evidence (score 0-100, weight 1-5); operation=import validates bounded JSON, merge=true keeps existing records and rejects cross-student overwrite. It changes the local mastery ledger only, never learner progress or project scenes.', 'Mastery levels: unproven, implemented-unverified, emerging, practicing, needs-review, retained. Retained mastery requires independent understanding + application evidence, average score >=70, deterministic retention >=65 and not due for review. Prerequisite concepts must have independent mastery before recommending advancement.', 'Recommendations may include review delays, missing understanding/application evidence, AI-assisted overreliance, failed diagnostics or prerequisite gaps. Reports are advisory observations, not proof of ability; ask the learner to explain, apply and reconstruct concepts independently.'].join('\n')
   },
   'bridge-protocol': {
     title: 'Bridge and MCP protocol compatibility',
@@ -572,6 +578,14 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {adapter: {type: 'string', maxLength: 64, description: 'Optional adapter id/title/domain substring filter.'}, category: {type: 'string', maxLength: 32, description: 'Optional domain or adapter id substring category filter.'}, offset: {type: 'integer', minimum: 0, default: 0}, limit: {type: 'integer', minimum: 0, maximum: 24, default: 12, description: '0 uses the default 12; maximum 24.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
+    name: 'tutor_mastery_assessment', description: 'Read-only evidence-backed knowledge/retention/mastery assessment: separates implementation checks, AI-assisted practice, completion and elapsed time from independent understanding/application; prerequisites, review due dates and recommendations. Optional export.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['assessment', 'export'], default: 'assessment'}, student: {type: 'string', maxLength: 64, description: 'Optional portable student id filter.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}, project: {type: 'string'}}, required: [], additionalProperties: false}
+  },
+  {
+    name: 'tutor_mastery_record', description: 'Approved local mastery ledger mutation: add one bounded evidence record or import a bounded tutor-mastery-evidence-1 bundle (merge preserves existing same-student evidence; rejects foreign/malformed/credential content). Requires explicit learner approved=true; never changes lesson progress.', readOnlyHint: false, destructiveHint: false, idempotentHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['add', 'import']}, approved: {type: 'boolean'}, student: {type: 'string', maxLength: 64}, concept: {type: 'string', maxLength: 64}, kind: {type: 'string', enum: ['implementation-check', 'diagnostic-test', 'explanation', 'reconstruction', 'debugging', 'transfer', 'independent-application', 'ai-assisted-practice', 'completion', 'elapsed-time', 'review']}, lesson: {type: 'string', maxLength: 64}, source: {type: 'string', maxLength: 64}, note: {type: 'string', maxLength: 240}, independent: {type: 'boolean'}, aiAssisted: {type: 'boolean'}, score: {type: 'integer', minimum: 0, maximum: 100}, weight: {type: 'integer', minimum: 1, maximum: 5}, evidenceJson: {type: 'string', maxLength: 64000}, merge: {type: 'boolean'}, project: {type: 'string'}}, required: ['operation', 'approved'], additionalProperties: false}
+  },
+  {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {project: {type: 'string', description: 'Optional Unity project path when multiple Editors are live.'}}, additionalProperties: false}
   },
@@ -679,6 +693,53 @@ function contextToolResult(result, args, project) {
 async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
+  if (name === 'tutor_mastery_assessment') {
+    const op = a.operation === undefined ? 'assessment' : String(a.operation); if (!['assessment','export'].includes(op)) return {text: 'operation must be assessment or export.', error: true};
+    const student = a.student === undefined ? '' : String(a.student); if (student.length > 64) return {text: 'student must be <= 64 characters.', error: true};
+    const payload = {id: makeId(), action: op === 'export' ? 'mastery.export' : 'mastery.assessment'}; if (student) payload.student = student;
+    const r = sendBridge(payload, project);
+    if (!r.response || (!r.response.mastery && !r.response.masteryExport)) return {text: responseText(r), error: responseError(r)};
+    if (student && r.response.mastery && r.response.mastery.student && r.response.mastery.student !== 'all-local' && r.response.mastery.student !== student && !r.response.masteryExport) return {text: JSON.stringify({id:r.response.id,status:r.response.status,studentExpected:student,studentReported:r.response.mastery.student,error:'Student mismatch'}), error:true};
+    const m = r.response.mastery;
+    if (op === 'export') {
+      const raw = r.response.masteryExport || '';
+      if (a.detail === 'full') {
+        if (raw.length <= MAX_RESULT) return {text: raw, error: false};
+        const p = (()=>{try{return JSON.parse(raw);}catch{return {};}})();
+        return {text: JSON.stringify({id:r.response.id,status:r.response.status,tutorVersion:r.response.tutorVersion,schema:p.schema||'tutor-mastery-evidence-1',student:p.student||student||'all-local',version:p.version,evidenceCount:Array.isArray(p.evidence)?p.evidence.length:0,rawChars:raw.length,truncated:true,progressMutation:false,note:'Ledger exceeds the 24000-character MCP result cap; narrow by student or use the bounded local bridge export.'}), error: false};
+      }
+      let parsed=null; try{parsed=JSON.parse(raw);}catch{}
+      const out={id:r.response.id,status:r.response.status,detail:r.response.detail,tutorVersion:r.response.tutorVersion,operation:'export',schema:parsed?.schema||'tutor-mastery-evidence-1',student:parsed?.student||student||'all-local',evidenceCount:Array.isArray(parsed?.evidence)?parsed.evidence.length:0,rawChars:raw.length,bounded:true,readOnly:true,progressMutation:false,note:'Use detail=full to retrieve raw bundle when <=24000 chars.'};
+      return {text:JSON.stringify(out),error:false};
+    }
+    const concepts=(m.concepts||[]).slice(0,24).map(c=>({concept:c.concept,mastery:c.mastery,rationale:c.rationale,evidenceCount:c.evidenceCount,independentCount:c.independentCount,aiAssistedCount:c.aiAssistedCount,retentionScore:c.retentionScore,independentMastery:c.independentMastery,dueForReview:c.dueForReview,prerequisiteSatisfied:c.prerequisiteSatisfied,evidenceKinds:(c.evidenceKinds||[]).slice(0,8),prerequisites:(c.prerequisites||[]).slice(0,8),recommendations:(c.recommendations||[]).slice(0,6),lastEvidenceUtc:c.lastEvidenceUtc,nextReviewUtc:c.nextReviewUtc}));
+    const out={id:r.response.id,status:r.response.status,detail:r.response.detail,tutorVersion:r.response.tutorVersion,schema:m.schema,version:m.version,generatedUtc:m.generatedUtc,student:m.student,readOnly:m.readOnly,bounded:m.bounded,evidenceCount:m.evidenceCount,conceptCount:m.conceptCount,masteredCount:m.masteredCount,dueCount:m.dueCount,independentCount:m.independentCount,aiAssistedCount:m.aiAssistedCount,supportedEvidenceKinds:(m.supportedEvidenceKinds||[]).slice(0,16),categories:(m.categories||[]).slice(0,16),concepts,conceptsTruncated:(m.concepts||[]).length>24,limitations:(m.limitations||[]).slice(0,12),itemsOmitted:true};
+    return {text:clip(JSON.stringify(out),MAX_RESULT),error:false};
+  }
+  if (name === 'tutor_mastery_record') {
+    if (a.approved !== true) return {text: 'Mastery ledger changes require explicit learner approval; retry with approved=true only after approval.', error: true};
+    const op = String(a.operation || '');
+    if (op === 'add') {
+      const student=String(a.student||''); if(!student||student.length>64) return {text:'student is required (1-64 characters).',error:true};
+      const concept=String(a.concept||''); if(!concept||concept.length>64) return {text:'concept is required (1-64 characters).',error:true};
+      const kinds=['implementation-check','diagnostic-test','explanation','reconstruction','debugging','transfer','independent-application','ai-assisted-practice','completion','elapsed-time','review'];
+      const kind=String(a.kind||''); if(!kinds.includes(kind)) return {text:'kind must be a supported evidence kind.',error:true};
+      const score=a.score===undefined?0:Number(a.score); if(!Number.isInteger(score)||score<0||score>100) return {text:'score must be an integer 0-100.',error:true};
+      const weight=a.weight===undefined?1:Number(a.weight); if(!Number.isInteger(weight)||weight<1||weight>5) return {text:'weight must be an integer 1-5.',error:true};
+      const r=sendBridge({id:makeId(),action:'mastery.evidence.add',approved:true,student,concept,kind,lesson:String(a.lesson||'general').slice(0,64),source:String(a.source||'mcp').slice(0,64),note:String(a.note||'').slice(0,240),independent:a.independent===true,aiAssisted:a.aiAssisted===true,score,weight},project);
+      if(!r.response||!r.response.mastery) return {text:responseText(r),error:responseError(r)};
+      const m=r.response.mastery; const c=(m.concepts||[]).find(x=>x.concept===concept)||null;
+      return {text:JSON.stringify({id:r.response.id,status:r.response.status,detail:r.response.detail,tutorVersion:r.response.tutorVersion,schema:m.schema,student:m.student,progressMutation:false,evidenceCount:m.evidenceCount,concept:c?{concept:c.concept,mastery:c.mastery,independentMastery:c.independentMastery,evidenceCount:c.evidenceCount,independentCount:c.independentCount,aiAssistedCount:c.aiAssistedCount,retentionScore:c.retentionScore}:null}),error:false};
+    }
+    if (op === 'import') {
+      const evidenceJson=typeof a.evidenceJson==='string'?a.evidenceJson:''; if(!evidenceJson||evidenceJson.length>64000) return {text:'evidenceJson is required and must be <=64000 chars.',error:true};
+      const r=sendBridge({id:makeId(),action:'mastery.evidence.import',approved:true,evidenceJson,merge:a.merge===true},project);
+      if(!r.response) return {text:responseText(r),error:responseError(r)};
+      const m=r.response.mastery; if(!m) return {text:responseText(r),error:responseError(r)};
+      return {text:JSON.stringify({id:r.response.id,status:r.response.status,detail:r.response.detail,tutorVersion:r.response.tutorVersion,schema:m.schema,student:m.student,progressMutation:false,evidenceCount:m.evidenceCount,conceptCount:m.conceptCount,masteredCount:m.masteredCount}),error:false};
+    }
+    return {text:'operation must be add or import.',error:true};
+  }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
   if (name === 'tutor_collab_learning') {
     const r = sendBridge({id: makeId(), action: 'collab.learning', participantId: typeof a.participantId === 'string' ? a.participantId.slice(0, 48) : ''}, project);

@@ -211,3 +211,7 @@ EditMode TutorV121Regression covers consenting participant profiles, owner-only 
 ## v1.22.0 portable lesson sharing coverage
 
 EditMode TutorV122Regression verifies portable bundle export/checksum/integrity, tamper detection, redacted preview without hint text, unsafe author rejection, atomic local Library export path and read-only progress preservation. MCP tests verify 25 tools/22 resources including tutor_lesson_share_preview validation and approval-gated tutor_lesson_share_export; standalone verification exercises the v1.22.0 archive.
+
+## v1.23.0 mastery assessment coverage
+
+EditMode TutorV123Regression covers evidence kinds and flag validation, implementation-vs-understanding separation, AI-assisted/completion exclusion from mastery, deterministic retention/review due states, prerequisite gating, student isolation, bounded export/import/merge, credential/path rejection, and LocalBridge mastery.assessment/export structured evidence. MCP harnesses cover the 27 tools/23 resources, approval boundary, read-only live assessment/export, and redaction.

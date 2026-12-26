@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.22.0)
+# Tutor Study MCP (v1.23.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -129,3 +129,7 @@ bounded and never mutate scenes/progress or expose credentials. See
 ## v1.22.0 portable lesson sharing
 
 Adds read-only `tutor_lesson_share_preview` and approved `tutor_lesson_share_export` (25 tools total) plus `tutor://docs/lesson-sharing` (22 resources total). Bundles use SHA-256 integrity and portable validation; previews redact pack/hints and export writes only Library/TutorStudy/Shared atomically without auto-import or progress mutation. See `docs/tutor-lesson-sharing.md`.
+
+## v1.23.0 knowledge and mastery assessment
+
+Adds read-only `tutor_mastery_assessment` (assessment or export) and approved `tutor_mastery_record` (add/import, requires approved=true) as 27 tools total, plus `tutor://docs/mastery-assessment` (23 resources total). The separate local mastery ledger distinguishes implementation checks, AI-assisted practice, completion and elapsed time from independent understanding and application, tracks retention, review due dates and prerequisite gaps, and provides bounded export/import. See `docs/tutor-mastery-assessment.md`.
