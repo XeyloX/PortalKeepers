@@ -71,13 +71,22 @@ namespace TutorStudy
                 return entry;
             }
         }
+        [Serializable] private class TemporaryRecord
+        {
+            public int schema=1;
+            public Pack[] items;
+        }
         private static readonly string Root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
         private static readonly string FileName=Path.Combine(Root,"UserSettings","TutorLessons-v1.json");
+        private const int MaxTemporaryBytes=131072;
         private static readonly string[] LegacyKinds={"exists","selected","active","component","enabled","trigger","position","saved"};
         private static readonly string[] Kinds=LegacyKinds.Concat(new[]{"tag","layer","parent","componentAbsent","scale","rotation","prefabInstance","script","mesh","property","asset","folder","package","inputSystem","sceneOpen","scriptAsset","inputAction","inputBinding","inputComposite","reviewCheckpoint"}).ToArray();
         private static string activeFile=FileName;
         public static string ActiveDeveloper {get; private set;}="default";
         public static string ActiveDeveloperStorage => activeFile;
+        public static string ActiveTemporaryStorage => TemporaryFile;
+        private static string TemporaryFile => Path.Combine(Path.GetDirectoryName(activeFile) ?? Path.Combine(Root,"UserSettings"),
+            Path.GetFileNameWithoutExtension(activeFile)+"-temporary.json");
         private static Pack[] packs;
         private static Pack temporary;
         private static Book book;
@@ -96,12 +105,19 @@ namespace TutorStudy
                 new Step{text="Give Checkpoint a box or sphere collider.",kind="component",target="Checkpoint",component="BoxCollider",alternatives=new[]{"SphereCollider"},hint="A new cube already has a Box Collider."},
                 new Step{text="Enable Is Trigger on its collider.",kind="trigger",expected=true,target="Checkpoint",component="BoxCollider",alternatives=new[]{"SphereCollider"},hint="Find the checkbox on the Collider component. A trigger detects overlaps."}}}
         };
+        private static bool ValidLessonId(string id)
+        {
+            if(string.IsNullOrWhiteSpace(id) || id.Length>64 || string.Equals(id,"none",StringComparison.OrdinalIgnoreCase)) return false;
+            foreach(char c in id)
+                if(!(char.IsLetterOrDigit(c) || c=='.' || c=='_' || c=='-')) return false;
+            return true;
+        }
         public static Pack[] Validate(Pack[] input)
         {
             if(input==null || input.Length==0) throw new InvalidDataException("No lessons");
             var ids=new HashSet<string>();
             foreach(var p in input){
-                if(p==null || string.IsNullOrWhiteSpace(p.id) || !ids.Add(p.id) || string.IsNullOrWhiteSpace(p.title) ||
+                if(p==null || !ValidLessonId(p.id) || !ids.Add(p.id) || string.IsNullOrWhiteSpace(p.title) ||
                     p.steps==null || p.steps.Length<1 || p.steps.Length>100) throw new InvalidDataException("Invalid or duplicate lesson");
                 foreach(var s in p.steps)
                     if(s==null || !Kinds.Contains(s.kind) || string.IsNullOrWhiteSpace(s.text) ||
@@ -255,7 +271,9 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         }
         public static void Reload()
         {
+            ClearPendingConfirmation();
             temporary=null;
+            autoHighlightKey=null;
             try{
                 var folder=Path.Combine(Root,"TutorialPacks","Lessons");
                 var custom=Directory.Exists(folder)?Directory.GetFiles(folder,"*.json").OrderBy(x=>x).Select(f=>JsonUtility.FromJson<Pack>(File.ReadAllText(f))).ToArray():Array.Empty<Pack>();
@@ -263,7 +281,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 book=ProgressStore.Load<Book>(activeFile,ProgressStore.ValidBook);
                 if(book?.items==null || book.items.Any(x=>x==null)) throw new InvalidDataException("Unreadable lesson progress");
                 problem=null;
-            }catch(Exception e){problem=e.Message;}
+                LoadTemporary();
+            }catch(Exception e){temporary=null;problem=e.Message;}
         }
         private static void Save()
         {
@@ -289,6 +308,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 target=Path.Combine(Root,"UserSettings","TutorTeaching-Profiles","TutorLessons-"+key+".json");
             }
             if(ActiveDeveloper==id && activeFile==target) return;
+            ClearPendingConfirmation();
             ActiveDeveloper=id; activeFile=target;
             temporary=null; packs=null; book=null; problem=null;
             autoHighlightKey=null;
@@ -309,22 +329,125 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         }
         public static int ProgressEntryCount()=>book?.items?.Count??0;
         public static bool TemporaryActive => temporary!=null;
+        private static Pack ClonePack(Pack pack) => string.IsNullOrEmpty(JsonUtility.ToJson(pack)) ? null : JsonUtility.FromJson<Pack>(JsonUtility.ToJson(pack));
+        private static bool SamePack(Pack first,Pack second)
+        {
+            if(first==null || second==null) return false;
+            return string.Equals(JsonUtility.ToJson(first),JsonUtility.ToJson(second),StringComparison.Ordinal);
+        }
+        private static bool ValidTemporaryRecord(TemporaryRecord record)=>
+            record!=null && record.schema==1 && record.items!=null && record.items.Length==1 && record.items[0]!=null;
+        private static bool SafeTemporaryPack(Pack pack)
+        {
+            if(pack==null) return false;
+            try{
+                Validate(packs.Concat(new[]{pack}).ToArray());
+                if(packs.Any(p=>string.Equals(p.requires,pack.id,StringComparison.Ordinal))) return false;
+                return Encoding.UTF8.GetByteCount(JsonUtility.ToJson(pack))<=MaxTemporaryBytes;
+            }catch{return false;}
+        }
+        private static void LoadTemporary()
+        {
+            temporary=null;
+            string path=TemporaryFile;
+            try{
+                if(!File.Exists(path)) return;
+                foreach(string candidate in new[]{path,path+".tmp",path+".previous"}){
+                    if(!File.Exists(candidate)) continue;
+                    var info=new FileInfo(candidate);
+                    if(info.Length>MaxTemporaryBytes*2+4096) return;
+                }
+                var record=ProgressStore.Load<TemporaryRecord>(path,ValidTemporaryRecord,false);
+                if(!ValidTemporaryRecord(record) || !SafeTemporaryPack(record.items[0])) return;
+                temporary=ClonePack(record.items[0]);
+            }catch{temporary=null;}
+        }
+        private static void DeleteTemporaryFiles()
+        {
+            string path=TemporaryFile;
+            Exception first=null;
+            foreach(string candidate in new[]{path,path+".tmp",path+".previous"}){
+                try{if(File.Exists(candidate)) File.Delete(candidate);}
+                catch(Exception e){first??=e;}
+            }
+            if(first!=null) throw new IOException("Could not remove the saved temporary lesson.",first);
+        }
         public static string SetTemporary(Pack pack)
         {
             Catalog();
             if(pack==null || string.IsNullOrWhiteSpace(pack.id)) throw new ArgumentException("Temporary lesson is required.");
-            Validate(packs.Concat(new[]{pack}).ToArray());
-            temporary=pack;
-            return pack.id;
+            string raw=JsonUtility.ToJson(pack);
+            if(Encoding.UTF8.GetByteCount(raw)>MaxTemporaryBytes) throw new ArgumentException("Temporary lesson is too large to save safely.");
+            Pack copy=ClonePack(pack);
+            Validate(packs.Concat(new[]{copy}).ToArray());
+            if(packs.Any(p=>string.Equals(p.requires,copy.id,StringComparison.Ordinal)))
+                throw new InvalidDataException("A saved lesson depends on this temporary lesson id.");
+            var record=new TemporaryRecord{schema=1,items=new[]{copy}};
+            ProgressStore.Save(TemporaryFile,record,ValidTemporaryRecord);
+            temporary=copy;
+            ClearPendingConfirmation();
+            ResetAutoHighlight();
+            return copy.id;
         }
-        public static void ClearTemporary(){temporary=null;}
+        public static void ClearTemporary()
+        {
+            ClearPendingConfirmation();
+            temporary=null;
+            ResetAutoHighlight();
+            DeleteTemporaryFiles();
+        }
         public static string Select(string id)
         {
             Catalog();
             var pack=packs.FirstOrDefault(p=>p.id==id) ?? throw new ArgumentException("Unknown lesson");
+            if(temporary!=null){
+                ClearPendingConfirmation();
+                temporary=null;
+                ResetAutoHighlight();
+                DeleteTemporaryFiles();
+            }
+            if(book.selected!=pack.id) ClearPendingConfirmation();
             book.selected=pack.id;
             Save();
+            ResetAutoHighlight();
             return pack.id;
+        }
+        public sealed class LibraryLesson
+        {
+            public string id,title,progress,prerequisite;
+            public int index,total;
+            public bool selected,complete,available;
+        }
+        public static LibraryLesson[] Library()
+        {
+            Catalog();
+            var list=new List<LibraryLesson>();
+            foreach(var pack in packs){
+                var progress=book.For(pack);
+                int index=Mathf.Clamp(progress.index,0,pack.steps.Length);
+                bool complete=index>=pack.steps.Length;
+                var previous=packs.FirstOrDefault(p=>p.id==pack.requires);
+                bool pending=previous!=null && book.For(previous).index<previous.steps.Length;
+                list.Add(new LibraryLesson{
+                    id=pack.id,title=pack.title,index=index,total=pack.steps.Length,complete=complete,
+                    selected=string.Equals(book.selected,pack.id,StringComparison.Ordinal),
+                    prerequisite=string.IsNullOrEmpty(pack.requires)?"none":pack.requires+(pending?" (incomplete)":" (complete)"),
+                    available=!pending,
+                    progress=complete?"Complete":index==0?"Not started":"In progress - step "+(index+1)+" of "+pack.steps.Length
+                });
+            }
+            return list.ToArray();
+        }
+        public static void SaveProgress()=>Save();
+        private static Pack ResolveActivePack(out bool hasPack)
+        {
+            Catalog();
+            hasPack=false;
+            if(temporary!=null){hasPack=true;return temporary;}
+            if(book==null || string.IsNullOrWhiteSpace(book.selected)) return null;
+            var pack=packs.FirstOrDefault(p=>p.id==book.selected);
+            hasPack=pack!=null;
+            return pack;
         }
         public sealed class CurrentLesson
         {
@@ -333,11 +456,17 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         }
         public static CurrentLesson Current()
         {
-            Catalog();
-            if(packs==null || packs.Length==0) throw new InvalidDataException("No lessons available");
-            Pack pack=null;
-            if(!string.IsNullOrEmpty(book.selected)) pack=packs.FirstOrDefault(p=>p.id==book.selected);
-            if(pack==null) pack=packs.FirstOrDefault(p=>book.For(p).index<p.steps.Length)??packs[0];
+            var pack=ResolveActivePack(out bool hasPack);
+            if(!hasPack || pack==null){
+                return new CurrentLesson{
+                    items=new[]{
+                        "id=none","title=No lesson selected","selected=false","index=0","total=0","complete=false",
+                        "prerequisite=none","temporary=false","kind=","step=","hintAvailable=false","hintRevealed=false"
+                    },
+                    detail="Lesson none: no lesson selected. Ask your AI tutor to start or resume a lesson, or open the optional lesson library."
+                };
+            }
+            bool isTemporary=ReferenceEquals(pack,temporary);
             var progress=book.For(pack);
             int total=pack.steps.Length;
             int index=Mathf.Clamp(progress.index,0,total);
@@ -347,11 +476,12 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             var items=new List<string>{
                 "id="+pack.id,
                 "title="+pack.title,
-                "selected="+(book.selected==pack.id?"true":"false"),
+                "selected="+((isTemporary || book.selected==pack.id)?"true":"false"),
                 "index="+index,
                 "total="+total,
                 "complete="+(complete?"true":"false"),
-                "prerequisite="+(string.IsNullOrEmpty(pack.requires)?"none":pack.requires+(previousPending?" (incomplete)":" (complete)"))
+                "prerequisite="+(string.IsNullOrEmpty(pack.requires)?"none":pack.requires+(previousPending?" (incomplete)":" (complete)")),
+                "temporary="+(isTemporary?"true":"false")
             };
             if(!complete){
                 var step=pack.steps[index];
@@ -363,7 +493,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 items.Add("hintRevealed="+(progress.hint?"true":"false"));
                 if(progress.hint && !string.IsNullOrWhiteSpace(step.hint)) items.Add("hint="+step.hint);
             }
-            string detail="Lesson "+pack.id+" ("+pack.title+"): "+(complete?"complete":"step "+(index+1)+" of "+total);
+            string detail="Lesson "+pack.id+" ("+pack.title+"): "+(complete?"complete":"step "+(index+1)+" of "+total)+(isTemporary?" [temporary]":"");
             if(previousPending) detail+="; prerequisite "+previous.id+" is incomplete";
             return new CurrentLesson{items=items.ToArray(),detail=detail};
         }
@@ -387,6 +517,9 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(pack==null || pack.steps==null || index<0 || index>=pack.steps.Length) return false;
             var step=pack.steps[index];
             if(step==null || step.kind!="reviewCheckpoint" || EditorApplication.isPlayingOrWillChangePlaymode) return false;
+            Pack active=null;
+            try{active=ResolveActivePack(out bool hasPack); if(!hasPack) active=null;}catch{return false;}
+            if(active==null || !SamePack(active,pack)) return false;
             string key=pack.id+"|"+index;
             if(!confirmation.Request(key,"Confirm that your tutor reviewed your work. This is a learner attestation, not automated verification.")) return false;
             pendingPack=pack;
@@ -407,7 +540,9 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(!confirmation.Pending || pendingPack==null || pendingIndex<0 || pendingIndex>=pendingPack.steps.Length) return false;
             var step=pendingPack.steps[pendingIndex];
             if(step==null || step.kind!="reviewCheckpoint" || EditorApplication.isPlayingOrWillChangePlaymode) return false;
-            var progress=book?.For(pendingPack);
+            Pack active=null;
+            try{active=ResolveActivePack(out bool hasPack); if(!hasPack) active=null;}catch{active=null;}
+            var progress=active!=null && SamePack(active,pendingPack) ? book.For(active) : null;
             if(progress==null || progress.index!=pendingIndex)
             {
                 ClearPendingConfirmation();
@@ -426,10 +561,10 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         private static bool TryCurrentStep(out Pack pack,out Progress progress)
         {
             pack=null; progress=null;
-            try { Catalog(); } catch { return false; }
-            if(packs==null || packs.Length==0 || book==null) return false;
-            if(!string.IsNullOrEmpty(book.selected)) pack=packs.FirstOrDefault(p=>p.id==book.selected);
-            if(pack==null) pack=packs.FirstOrDefault(p=>book.For(p).index<p.steps.Length)??packs[0];
+            try {
+                pack=ResolveActivePack(out bool hasPack);
+                if(!hasPack || pack==null || book==null) {pack=null;return false;}
+            } catch { pack=null; return false; }
             progress=book.For(pack);
             return progress.index>=0 && progress.index<pack.steps.Length && pack.steps[progress.index]!=null;
         }
@@ -440,6 +575,23 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             pendingIndex=-1;
             confirmationNotice=null;
         }
+        private static bool showDetails;
+        private const string StarterPrompt="Help me learn in this Unity project with Tutor Study. Read my current lesson and progress first. If no lesson is active, ask what I want to learn and create one short, hands-on lesson for this project. Give me one step at a time, wait for my attempt, and explain any failed check in plain language. Ask for my approval before changing anything in Unity.";
+        private static void DrawWelcome(TutorAccessibilitySession session)
+        {
+            TutorAccessibilityUI.Label(session,"Learn with your AI tutor",bold:true);
+            TutorAccessibilityUI.Label(session,"No lesson is active yet. Your AI tutor can create a short, hands-on lesson for this project. Tutor Study works with the AI client you already use; it does not chat by itself and never changes your project without your approval.");
+            GUILayout.Space(6);
+            TutorAccessibilityUI.Label(session,"Optional starter prompt (select and copy into your AI assistant):",muted:true);
+            EditorGUILayout.SelectableLabel(StarterPrompt,EditorStyles.textArea,GUILayout.MinHeight(72f));
+            TutorAccessibilityUI.Label(session,"If you already have a lesson, ask your tutor to resume it. Built-in demos are in the optional lesson library, and your saved progress is kept.",muted:true);
+            GUILayout.Space(6);
+            TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                new TutorAccessibilityButton{Id="lessons.empty.connection",Label="AI Connection",OnClick=()=>TutorConnectionWindow.Open()},
+                new TutorAccessibilityButton{Id="lessons.empty.setup",Label="Guided Setup",OnClick=()=>TutorOnboardingWindow.Open()},
+                new TutorAccessibilityButton{Id="lessons.empty.library",Label="Lesson library",OnClick=()=>TutorLessonLibraryWindow.Open()}
+            });
+        }
         public static void Draw()
         {
             var session=TutorAccessibilityUI.Active;
@@ -449,88 +601,177 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(!string.IsNullOrEmpty(confirmationNotice))
                 TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmationNotice));
             if(packs==null && problem==null) Reload();
-            if(TutorAccessibilityUI.Button(session,"lessons.reload","Reload lessons",toolbar:true)){Reload();ClearPendingConfirmation();}
-            if(TutorAccessibilityUI.Button(session,"lessons.lesson-packs","Lesson packs",toolbar:true)) TutorLessonPackWindow.Open();
             if(problem!=null){
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,problem));
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Ask your AI tutor to check the lesson files."));
+                if(TutorAccessibilityUI.Button(session,"lessons.reload","Try again")) Reload();
                 return;
             }
+            Pack pack=null;
+            try { pack=ResolveActivePack(out bool hasPack); if(!hasPack) pack=null; }
+            catch(Exception){
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Ask your AI tutor to check the lesson files."));
+                if(TutorAccessibilityUI.Button(session,"lessons.reload","Try again")) Reload();
+                return;
+            }
+            if(pack==null){ DrawWelcome(session); return; }
+            var progress=book.For(pack);
+            progress.index=Mathf.Clamp(progress.index,0,pack.steps.Length);
+            bool busy=TutorAutomation.AutomationActive || VirtualInput.Busy || PhysicalInput.Busy;
             scroll=EditorGUILayout.BeginScrollView(scroll);
             try{
-                int current=Math.Max(0,Array.FindIndex(packs,p=>p.id==book.selected));
-                int selected=current;
-                TutorAccessibilityUI.Label(session,$"Lesson {current+1} of {packs.Length}: {packs[current].title}",bold:true);
-                TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
-                    new TutorAccessibilityButton{Id="lessons.pack.previous",Label="Previous lesson",Toolbar=true,Enabled=current>0,OnClick=()=>{
-                        if(current>0){selected=current-1;book.selected=packs[selected].id;Save();ClearPendingConfirmation();}
-                    }},
-                    new TutorAccessibilityButton{Id="lessons.pack.next",Label="Next lesson",Toolbar=true,Enabled=current<packs.Length-1,OnClick=()=>{
-                        if(current<packs.Length-1){selected=current+1;book.selected=packs[selected].id;Save();ClearPendingConfirmation();}
-                    }}
-                });
-                var pack=packs[selected];
+                TutorAccessibilityUI.Label(session,pack.title,bold:true);
+                if(TemporaryActive){
+                    TutorAccessibilityUI.Label(session,"Temporary lesson",muted:true);
+                    if(TutorAccessibilityUI.Button(session,"lessons.clear-temporary","Close temporary lesson")){
+                        ClearTemporary();
+                        return;
+                    }
+                }
+                if(busy){
+                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"An automated check is running. You can cancel it safely."));
+                    if(TutorAccessibilityUI.Button(session,"lessons.cancel-busy","Cancel running check")){
+                        try { LocalBridge.StopDependentOperations("Cancelled by learner."); }
+                        catch(Exception) { }
+                    }
+                }
                 var pre=packs.FirstOrDefault(p=>p.id==pack.requires);
                 if(pre!=null && book.For(pre).index<pre.steps.Length){
-                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"Complete "+pre.title+" first."));
+                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"Complete “"+pre.title+"” first. You can open it from the lesson library or ask your tutor to resume it."));
                     return;
                 }
-                var progress=book.For(pack);
-                progress.index=Mathf.Clamp(progress.index,0,pack.steps.Length);
-                if(progress.index==pack.steps.Length){
-                    TutorAccessibilityUI.Label(session,pack.steps.Any(s=>s.kind=="reviewCheckpoint")?"All steps completed (includes learner-confirmed reviews)":"All steps verified",bold:true);
+                if(progress.index>=pack.steps.Length){
+                    TutorAccessibilityUI.Label(session,"Lesson complete",bold:true);
+                    TutorAccessibilityUI.Label(session,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
+                        ?"You finished all steps. Review confirmations are saved as your own learner attestations."
+                        :"You finished all steps.");
                     if(TutorAccessibilityUI.Button(session,"lessons.practice-again","Practice again")){
                         progress.index=0;progress.hint=false;Save();ClearPendingConfirmation();
                     }
                     return;
                 }
                 var step=pack.steps[progress.index];
-                TutorAccessibilityUI.Label(session,$"Step {progress.index+1} of {pack.steps.Length}",bold:true);
-                GUILayout.Space(8);
-                TutorAccessibilityUI.Label(session,step.text);
-                GUILayout.Space(8);
+                TutorAccessibilityUI.Label(session,"Step "+(progress.index+1)+" of "+pack.steps.Length,muted:true);
+                GUILayout.Space(4);
+                TutorAccessibilityUI.Label(session,step.text,bold:true);
+                GUILayout.Space(6);
                 var result=Evaluate(step);
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.detail));
-                var expectedActual=TutorLearningPanel.Describe(step,result);
-                TutorAccessibilityUI.Label(session,expectedActual[0]);
-                TutorAccessibilityUI.Label(session,expectedActual[1]);
                 TryAutoHighlight(pack,progress.index);
+                AccessibilityTone tone=result.passed?AccessibilityTone.Success:
+                    step.kind=="reviewCheckpoint"?AccessibilityTone.Info:AccessibilityTone.Warning;
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(tone,TutorLearningPanel.Feedback(step,result)));
+                GUILayout.Space(6);
+                var actions=new List<TutorAccessibilityButton>();
                 if(!string.IsNullOrEmpty(step.hint)){
                     if(progress.hint) TutorAccessibilityUI.Label(session,"Hint: "+step.hint);
-                    else if(TutorAccessibilityUI.Button(session,"lessons.hint","Hint")){progress.hint=true;Save();}
+                    else actions.Add(new TutorAccessibilityButton{Id="lessons.hint",Label="Show a hint",OnClick=()=>{progress.hint=true;Save();}});
                 }
                 if(new[]{"asset","folder","scriptAsset","inputAction","inputBinding","inputComposite"}.Contains(step.kind)){
-                    if(TutorAccessibilityUI.Button(session,"lessons.highlight-asset","Highlight asset")){
-                        var asset=AssetDatabase.LoadMainAssetAtPath(step.target);
-                        if(asset) EditorGUIUtility.PingObject(asset);
-                    }
+                    var asset=AssetDatabase.LoadMainAssetAtPath(step.target);
+                    if(asset) actions.Add(new TutorAccessibilityButton{Id="lessons.highlight-asset",Label="Highlight asset",OnClick=()=>EditorGUIUtility.PingObject(asset)});
                 }
-                else if(!new[]{"saved","package","inputSystem","sceneOpen","reviewCheckpoint"}.Contains(step.kind) && TutorAccessibilityUI.Button(session,"lessons.highlight-object","Highlight object")){
+                else if(!new[]{"saved","package","inputSystem","sceneOpen","reviewCheckpoint"}.Contains(step.kind)){
                     var objects=Matches(step.target);
-                    if(objects.Length==1) EditorGUIUtility.PingObject(objects[0]);
+                    if(objects.Length==1) actions.Add(new TutorAccessibilityButton{Id="lessons.highlight-object",Label="Highlight object",OnClick=()=>EditorGUIUtility.PingObject(objects[0])});
                 }
-                TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
-                    new TutorAccessibilityButton{Id="lessons.back",Label="Back",Enabled=progress.index>0,OnClick=()=>{
-                        if(progress.index>0){progress.index--;progress.hint=false;Save();ClearPendingConfirmation();}
-                    }},
-                    new TutorAccessibilityButton{Id="lessons.next",Label=progress.index==pack.steps.Length-1?"Finish":"Next",Enabled=result.passed && !EditorApplication.isPlayingOrWillChangePlaymode,OnClick=()=>{
-                        if(result.passed && !EditorApplication.isPlayingOrWillChangePlaymode){progress.index++;progress.hint=false;Save();ClearPendingConfirmation();}
-                    }}
-                });
+                if(actions.Count>0) TutorAccessibilityUI.ButtonRow(session,actions);
                 if(step.kind=="reviewCheckpoint" && !EditorApplication.isPlayingOrWillChangePlaymode){
                     string key=pack.id+"|"+progress.index;
-                    if(confirmation.Pending && pendingPack!=null && pendingPack.id==pack.id && pendingIndex==progress.index && confirmation.Key==key){
+                    if(confirmation.Pending && pendingPack!=null && SamePack(pendingPack,pack) && pendingIndex==progress.index && confirmation.Key==key){
                         TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Warning,
-                            "Confirm external review: This is a learner attestation, not automated verification. Confirm or cancel. Escape cancels."));
+                            "Confirm that your tutor reviewed your work. This is your own confirmation, not automated verification. Escape cancels."));
                         TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
                             new TutorAccessibilityButton{Id="lessons.confirm-review",Label="Confirm review",OnClick=()=>ConfirmPendingReview()},
-                            new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",Toolbar=true,OnClick=()=>CancelPendingConfirmation()}
+                            new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",OnClick=()=>CancelPendingConfirmation()}
                         });
                     }
-                    else if(TutorAccessibilityUI.Button(session,"lessons.request-review","Confirm external review completed")){
+                    else if(TutorAccessibilityUI.Button(session,"lessons.request-review","I completed the review with my tutor")){
                         RequestReviewCheckpointConfirmation(pack,progress.index);
                     }
                 }
+                var nav=new List<TutorAccessibilityButton>();
+                if(progress.index>0) nav.Add(new TutorAccessibilityButton{Id="lessons.back",Label="Back",OnClick=()=>{
+                    if(progress.index>0){progress.index--;progress.hint=false;Save();ClearPendingConfirmation();}
+                }});
+                if(step.kind!="reviewCheckpoint" && result.passed && !EditorApplication.isPlayingOrWillChangePlaymode)
+                    nav.Add(new TutorAccessibilityButton{Id="lessons.next",Label=progress.index==pack.steps.Length-1?"Finish":"Next",OnClick=()=>{
+                        if(result.passed && !EditorApplication.isPlayingOrWillChangePlaymode){progress.index++;progress.hint=false;Save();ClearPendingConfirmation();}
+                    }});
+                if(nav.Count>0) TutorAccessibilityUI.ButtonRow(session,nav);
+                else if(step.kind!="reviewCheckpoint" && EditorApplication.isPlayingOrWillChangePlaymode)
+                    TutorAccessibilityUI.Label(session,"Exit Play Mode when you are ready to continue.",muted:true);
+                GUILayout.Space(8);
+                if(TutorAccessibilityUI.Button(session,"lessons.details-toggle",showDetails?"Hide lesson details":"Lesson details",toolbar:true)) showDetails=!showDetails;
+                if(showDetails){
+                    var check=Evaluate(step);
+                    TutorAccessibilityUI.Label(session,"Expected: "+TutorLearningPanel.ExpectedText(step));
+                    TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check));
+                    try{
+                        var assess=TutorTeaching.Assess(pack.id,progress.index);
+                        TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementation));
+                        TutorAccessibilityUI.Label(session,"Understanding evidence: "+TutorLearningPanel.EvidenceLabel(assess.knowledge));
+                    }catch(Exception){ }
+                }
             }finally{EditorGUILayout.EndScrollView();}
+        }
+    }
+
+    public sealed class TutorLessonLibraryWindow : EditorWindow
+    {
+        private Vector2 scroll;
+        [NonSerialized] private TutorAccessibilitySession accessibility;
+        private TutorAccessibilitySession Accessibility => accessibility ??= new TutorAccessibilitySession();
+        private void OnEnable() { accessibility=new TutorAccessibilitySession(); }
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Lesson Library")]
+        public static void Open()
+        {
+            var window=GetWindow<TutorLessonLibraryWindow>("Lesson Library");
+            window.Show();
+            window.Focus();
+            window.Repaint();
+        }
+        public static string[] StateItems()
+        {
+            bool open=HasOpenInstances<TutorLessonLibraryWindow>();
+            var lines=new List<string>{"window=Tutor Lesson Library","open="+(open?"true":"false")};
+            try { lines.Add("library.count="+Lessons.Library().Length); }
+            catch(Exception e){ lines.Add("library.error="+e.GetType().Name); }
+            return lines.ToArray();
+        }
+        private void OnInspectorUpdate() => Repaint();
+        private void OnGUI()
+        {
+            var session=Accessibility;
+            TutorAccessibilityUI.Begin(session,position.width);
+            try{
+                scroll=EditorGUILayout.BeginScrollView(scroll);
+                TutorAccessibilityUI.Label(session,"Lesson library",bold:true);
+                TutorAccessibilityUI.Label(session,"Optional practice lessons and saved project lessons. Choose one to start or resume; your saved progress is kept.",muted:true);
+                Lessons.LibraryLesson[] items=Array.Empty<Lessons.LibraryLesson>();
+                try { items=Lessons.Library(); }
+                catch(Exception){
+                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Reload or ask your AI tutor to check the lesson files."));
+                    if(TutorAccessibilityUI.Button(session,"library.reload","Reload")) { Lessons.Reload(); Repaint(); }
+                }
+                foreach(var item in items){
+                    using(new EditorGUILayout.VerticalScope(EditorStyles.helpBox)){
+                        TutorAccessibilityUI.Label(session,item.title,bold:true);
+                        TutorAccessibilityUI.Label(session,item.progress,muted:true);
+                        bool canOpen=item.available;
+                        if(!item.available) TutorAccessibilityUI.Label(session,"Complete the prerequisite lesson first.",muted:true);
+                        if(TutorAccessibilityUI.Button(session,"library.open."+item.id,item.selected?"Open current lesson":(item.complete?"Review lesson":item.index==0?"Start lesson":"Resume lesson"),enabled:canOpen,fullWidth:true)){
+                            Lessons.Select(item.id);
+                            StudyWindow.ShowLessons();
+                            Close();
+                        }
+                    }
+                }
+                GUILayout.Space(6);
+                TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                    new TutorAccessibilityButton{Id="library.import",Label="Import lesson pack",OnClick=()=>TutorLessonPackWindow.Open()},
+                    new TutorAccessibilityButton{Id="library.reload",Label="Reload lessons",OnClick=()=>{Lessons.Reload();Repaint();}},
+                    new TutorAccessibilityButton{Id="library.close",Label="Close",OnClick=Close}
+                });
+            }finally{EditorGUILayout.EndScrollView();TutorAccessibilityUI.End(session);}
         }
     }
 }

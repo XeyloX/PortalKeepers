@@ -20,22 +20,65 @@ namespace TutorStudy
         private const string TextScalePref = "TutorStudy.UI.TextScale";
         private const string HighContrastPref = "TutorStudy.UI.HighContrast";
         private const string RightToLeftPref = "TutorStudy.UI.RightToLeft";
+        private const string RightToLeftOverridePref = "TutorStudy.UI.RightToLeftOverride";
+        public const int DirectionAuto = -1, DirectionLeftToRight = 0, DirectionRightToLeft = 1;
 
         [Serializable] public class View
         {
             public string schema = Schema, version, generatedUtc, objective, kind, target, status, expected, actual;
             public string assessment, implementation, knowledge, prerequisite, classification, boundary;
             public string highlightTarget, highlightKind;
+            public string title, instruction, progressLabel, feedback, language;
             public string[] reviewSummary, connectionSummary, items, limitations;
             public bool readOnly = true, progressMutation = false, complete, partial, blocked, checkPassed;
             public bool hintAvailable, hintRevealed, hintTextIncluded = false, rawHintDisclosed = false;
-            public bool highlightAvailable, highlightAuto, compact, largeText, highContrast, rightToLeft;
+            public bool highlightAvailable, highlightAuto, compact, largeText, highContrast, rightToLeft, temporary;
             public int index, total, textScale = 100;
         }
 
         public static bool CompactMode { get => EditorPrefs.GetBool(CompactPref, false); set => EditorPrefs.SetBool(CompactPref, value); }
         public static bool HighContrast { get => EditorPrefs.GetBool(HighContrastPref, false); set => EditorPrefs.SetBool(HighContrastPref, value); }
-        public static bool RightToLeft { get => EditorPrefs.GetBool(RightToLeftPref, false); set => EditorPrefs.SetBool(RightToLeftPref, value); }
+        public static int RightToLeftOverride
+        {
+            get
+            {
+                int stored = EditorPrefs.GetInt(RightToLeftOverridePref, DirectionAuto);
+                return stored == DirectionLeftToRight || stored == DirectionRightToLeft ? stored : DirectionAuto;
+            }
+            set => EditorPrefs.SetInt(RightToLeftOverridePref,
+                value == DirectionLeftToRight || value == DirectionRightToLeft ? value : DirectionAuto);
+        }
+        public static bool RightToLeft
+        {
+            get => ResolveRightToLeft();
+            set => RightToLeftOverride = value ? DirectionRightToLeft : DirectionAuto;
+        }
+        public static bool ResolveRightToLeft(Lessons.Pack pack = null)
+        {
+            int mode = RightToLeftOverride;
+            if(mode == DirectionLeftToRight) return false;
+            if(mode == DirectionRightToLeft) return true;
+            if(pack == null)
+            {
+                try
+                {
+                    var current = Lessons.Current();
+                    string id = Value(current.items, "id=");
+                    if(!string.IsNullOrEmpty(id) && id != "none") pack = Lessons.FindPack(id);
+                }
+                catch { }
+            }
+            return LanguageFor(pack) == "he";
+        }
+        public static string LanguageFor(Lessons.Pack pack)
+        {
+            if(pack == null) return "en";
+            if(AccessibilityText.ContainsRtl(pack.title)) return "he";
+            if(pack.steps != null)
+                foreach(var step in pack.steps)
+                    if(step != null && (AccessibilityText.ContainsRtl(step.text) || AccessibilityText.ContainsRtl(step.hint))) return "he";
+            return "en";
+        }
 
         // TextScalePercent is the current preference. LargeText remains a
         // backward-compatible alias for older Settings toggles and snapshots.
@@ -71,65 +114,100 @@ namespace TutorStudy
             EditorPrefs.DeleteKey(CompactPref); EditorPrefs.DeleteKey(LargeTextPref);
             EditorPrefs.DeleteKey(TextScalePref);
             EditorPrefs.DeleteKey(HighContrastPref); EditorPrefs.DeleteKey(RightToLeftPref);
+            EditorPrefs.DeleteKey(RightToLeftOverridePref);
         }
 
         public static View Capture()
         {
             var view = new View {
                 version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-                compact = CompactMode, largeText = LargeText, highContrast = HighContrast, rightToLeft = RightToLeft,
-                textScale = TextScalePercent
+                compact = CompactMode, largeText = LargeText, highContrast = HighContrast, textScale = TextScalePercent,
+                rightToLeft = ResolveRightToLeft()
             };
             var items = new List<string>();
             try
             {
                 var current = Lessons.Current();
                 string id = Value(current.items, "id=") ?? "";
-                string title = Value(current.items, "title=") ?? "";
-                int total = ParseInt(Value(current.items, "total="));
-                int index = ParseInt(Value(current.items, "index="));
-                bool complete = Value(current.items, "complete=") == "true";
-                var pack = Lessons.FindPack(id);
-                var progress = Lessons.ProgressFor(pack);
-                view.objective = title; view.index = Mathf.Clamp(progress.index, 0, total); view.total = total; view.complete = complete;
-                view.prerequisite = string.IsNullOrEmpty(pack.requires) ? "none" : pack.requires;
-                if(complete || progress.index >= pack.steps.Length)
+                if(string.IsNullOrEmpty(id) || id == "none")
                 {
-                    view.status = "complete"; view.expected = "All lesson checks satisfied."; view.actual = "Lesson complete.";
-                    view.assessment = "complete"; view.boundary = "Complete implementation steps do not by themselves prove durable knowledge; review checkpoints and explanations remain learner-confirmed.";
-                    view.hintAvailable = false; view.hintRevealed = false;
+                    view.status = "no-lesson";
+                    view.objective = "No lesson active yet";
+                    view.title = "Tutor Study";
+                    view.instruction = "";
+                    view.progressLabel = "No lesson active";
+                    view.feedback = "Start or resume a lesson with your AI tutor, or open the optional lesson library.";
+                    view.expected = "";
+                    view.actual = view.feedback;
+                    view.language = "en";
+                    view.complete = false;
+                    view.temporary = false;
+                    view.rightToLeft = ResolveRightToLeft(null);
+                    Append(items, "view.status=no-lesson");
+                    Append(items, "view.message=" + view.feedback);
                 }
                 else
                 {
-                    var step = pack.steps[Mathf.Clamp(progress.index, 0, pack.steps.Length - 1)];
-                    var check = Lessons.Evaluate(step);
-                    var assess = TutorTeaching.Assess(id, progress.index);
-                    view.kind = step.kind; view.target = step.target ?? ""; view.complete = assess.complete; view.partial = assess.partial;
-                    view.blocked = assess.blocked; view.checkPassed = check.passed; view.assessment = assess.status;
-                    view.implementation = assess.implementation; view.knowledge = assess.knowledge;
-                    view.expected = Expected(step); view.actual = Actual(step, check);
-                    view.hintAvailable = !string.IsNullOrWhiteSpace(step.hint); view.hintRevealed = progress.hint;
-                    view.hintTextIncluded = false; view.rawHintDisclosed = false;
-                    view.classification = Classify(assess);
-                    view.boundary = assess.blocked ? "Prerequisite incomplete; complete prerequisite evidence before advancing." :
-                        step.kind == "reviewCheckpoint" ? "Review checkpoint is a learner attestation, not automated verification." :
-                        "Implementation evidence is verified separately from knowledge; explanations may distinguish implementation defects from learning gaps.";
-                    view.status = assess.blocked ? "blocked" : check.passed ? (string.IsNullOrEmpty(step.hint) || progress.hint ? "verified" : "verified-hint-available") : "needs-work";
-                    ResolveHighlight(step, out bool available, out bool auto, out string kind, out string target);
-                    view.highlightAvailable = available; view.highlightAuto = auto; view.highlightKind = kind; view.highlightTarget = target;
+                    string title = Value(current.items, "title=") ?? "";
+                    int total = ParseInt(Value(current.items, "total="));
+                    int index = ParseInt(Value(current.items, "index="));
+                    bool complete = Value(current.items, "complete=") == "true";
+                    var pack = Lessons.FindPack(id);
+                    var progress = Lessons.ProgressFor(pack);
+                    view.objective = title; view.title = pack.title; view.index = Mathf.Clamp(progress.index, 0, total); view.total = total; view.complete = complete;
+                    view.temporary = Lessons.TemporaryActive;
+                    view.rightToLeft = ResolveRightToLeft(pack);
+                    view.language = LanguageFor(pack);
+                    view.progressLabel = complete ? "Complete" : "Step " + (view.index + 1) + " of " + total;
+                    view.prerequisite = string.IsNullOrEmpty(pack.requires) ? "none" : pack.requires;
+                    if(complete || progress.index >= pack.steps.Length)
+                    {
+                        view.status = "complete"; view.expected = "All lesson checks satisfied."; view.actual = "Lesson complete.";
+                        view.feedback = "Lesson complete.";
+                        view.instruction = "";
+                        view.assessment = "complete"; view.boundary = "Complete implementation steps do not by themselves prove durable knowledge; review checkpoints and explanations remain learner-confirmed.";
+                        view.hintAvailable = false; view.hintRevealed = false;
+                    }
+                    else
+                    {
+                        var step = pack.steps[Mathf.Clamp(progress.index, 0, pack.steps.Length - 1)];
+                        var check = Lessons.Evaluate(step);
+                        var assess = TutorTeaching.Assess(id, progress.index);
+                        view.kind = step.kind; view.target = step.target ?? ""; view.complete = assess.complete; view.partial = assess.partial;
+                        view.blocked = assess.blocked; view.checkPassed = check.passed; view.assessment = assess.status;
+                        view.implementation = assess.implementation; view.knowledge = assess.knowledge;
+                        view.expected = Expected(step); view.actual = Actual(step, check);
+                        view.instruction = step.text;
+                        view.feedback = assess.blocked ? "Complete the prerequisite lesson first." : Feedback(step, check);
+                        view.hintAvailable = !string.IsNullOrWhiteSpace(step.hint); view.hintRevealed = progress.hint;
+                        view.hintTextIncluded = false; view.rawHintDisclosed = false;
+                        view.classification = Classify(assess);
+                        view.boundary = assess.blocked ? "Prerequisite incomplete; complete prerequisite evidence before advancing." :
+                            step.kind == "reviewCheckpoint" ? "Review checkpoint is a learner attestation, not automated verification." :
+                            "Implementation evidence is verified separately from knowledge; explanations may distinguish implementation defects from learning gaps.";
+                        view.status = assess.blocked ? "blocked" : check.passed ? (string.IsNullOrEmpty(step.hint) || progress.hint ? "verified" : "verified-hint-available") : "needs-work";
+                        ResolveHighlight(step, out bool available, out bool auto, out string kind, out string target);
+                        view.highlightAvailable = available; view.highlightAuto = auto; view.highlightKind = kind; view.highlightTarget = target;
+                    }
+                    Append(items, "view.objective=" + view.objective);
+                    Append(items, "view.temporary=" + view.temporary + ";title=" + view.title + ";language=" + view.language);
+                    Append(items, "view.progress=" + view.progressLabel);
+                    Append(items, "view.instruction=" + view.instruction);
+                    Append(items, "view.feedback=" + view.feedback);
+                    Append(items, "view.step=" + view.index + "/" + view.total + ";status=" + view.status + ";kind=" + view.kind);
+                    Append(items, "view.expected=" + view.expected);
+                    Append(items, "view.actual=" + view.actual);
+                    Append(items, "view.assessment=" + view.assessment + ";implementation=" + view.implementation + ";knowledge=" + view.knowledge);
+                    Append(items, "view.boundary=" + view.boundary);
+                    Append(items, "view.hint.available=" + view.hintAvailable + ";revealed=" + view.hintRevealed + ";textIncluded=false");
+                    Append(items, "view.highlight.available=" + view.highlightAvailable + ";auto=" + view.highlightAuto + ";target=" + view.highlightTarget);
                 }
-                Append(items, "view.objective=" + view.objective);
-                Append(items, "view.step=" + view.index + "/" + view.total + ";status=" + view.status + ";kind=" + view.kind);
-                Append(items, "view.expected=" + view.expected);
-                Append(items, "view.actual=" + view.actual);
-                Append(items, "view.assessment=" + view.assessment + ";implementation=" + view.implementation + ";knowledge=" + view.knowledge);
-                Append(items, "view.boundary=" + view.boundary);
-                Append(items, "view.hint.available=" + view.hintAvailable + ";revealed=" + view.hintRevealed + ";textIncluded=false");
-                Append(items, "view.highlight.available=" + view.highlightAvailable + ";auto=" + view.highlightAuto + ";target=" + view.highlightTarget);
             }
             catch(Exception e)
             {
                 view.status = "unavailable"; view.objective = "Tutor Study learning view unavailable";
+                view.title = "Tutor Study"; view.progressLabel = "Unavailable";
+                view.feedback = "The learning view could not be loaded. Ask your AI tutor to check the lesson files.";
                 view.actual = e.GetType().Name + ": " + e.Message;
                 view.limitations = new[] {"Learning view could not load a lesson: " + e.Message};
                 Append(items, "view.status=unavailable");
@@ -150,6 +228,40 @@ namespace TutorStudy
         public static string[] Describe(Lessons.Step step, Lessons.Check check)
         {
             return new[] {"expected=" + Expected(step), "actual=" + Actual(step, check)};
+        }
+        public static string ExpectedText(Lessons.Step step) => Expected(step);
+        public static string ActualText(Lessons.Step step, Lessons.Check check) => Actual(step, check);
+        public static string Feedback(Lessons.Step step, Lessons.Check check)
+        {
+            if(check == null) return "No result is available for this step yet.";
+            if(step == null) return string.IsNullOrEmpty(check.detail) ? (check.passed ? "Check passed." : "Check not met.") : check.detail;
+            if(step.kind == "reviewCheckpoint")
+                return check.passed ? "Review step confirmed." : "This step is confirmed after a review conversation with your tutor. Explain your work, then confirm when the review is complete.";
+            if(check.passed)
+            {
+                string actual = Actual(step, check);
+                return string.IsNullOrWhiteSpace(actual) || actual.StartsWith("Verified", StringComparison.Ordinal) ? "Check passed." : "Check passed: " + actual;
+            }
+            string detail = string.IsNullOrWhiteSpace(check.detail) ? "Not met yet." : check.detail;
+            string expected = Expected(step);
+            return string.IsNullOrWhiteSpace(expected) ? detail : detail + " Expected: " + expected + ".";
+        }
+        public static string EvidenceLabel(string value)
+        {
+            switch(value)
+            {
+                case "verified": return "Verified";
+                case "needs-work": return "Needs work";
+                case "not-assessed": return "Not assessed yet";
+                case "not-checked": return "Not checked yet";
+                case "external-review": return "Awaiting tutor review";
+                case "awaiting-review": return "Awaiting review";
+                case "review-confirmed": return "Review confirmed by learner";
+                case "partial": return "Partially complete";
+                case "blocked": return "Blocked by prerequisite";
+                case "complete": return "Complete";
+                default: return string.IsNullOrWhiteSpace(value) ? "Not available" : value;
+            }
         }
 
         public static void DrawPreferences()
@@ -175,8 +287,11 @@ namespace TutorStudy
                 },
                 new TutorAccessibilityButton
                 {
-                    Id = "prefs.rtl", Toolbar = true, Label = "RTL labels: " + (RightToLeft ? "On" : "Off"), Selected = RightToLeft,
-                    OnClick = () => RightToLeft = !RightToLeft
+                    Id = "prefs.rtl", Toolbar = true,
+                    Label = "Reading direction: " + (RightToLeftOverride == DirectionAuto ? "Auto" : RightToLeftOverride == DirectionRightToLeft ? "Right-to-left" : "Left-to-right"),
+                    Selected = RightToLeftOverride != DirectionAuto,
+                    OnClick = () => RightToLeftOverride = RightToLeftOverride == DirectionAuto ? DirectionRightToLeft :
+                        RightToLeftOverride == DirectionRightToLeft ? DirectionLeftToRight : DirectionAuto
                 }
             };
             TutorAccessibilityUI.ButtonRow(session, buttons);
@@ -186,29 +301,25 @@ namespace TutorStudy
         {
             if(view == null) return;
             var session = TutorAccessibilityUI.Active;
-            string summary = lessonsView
-                ? view.status + " | " + (string.IsNullOrEmpty(view.objective) ? "No lesson" : view.objective) +
-                  (string.IsNullOrEmpty(view.kind) ? "" : " | step " + (view.index + 1) + "/" + view.total + " " + view.kind) +
-                  " | implementation=" + (string.IsNullOrEmpty(view.implementation) ? "n/a" : view.implementation) +
-                  " | knowledge=" + (string.IsNullOrEmpty(view.knowledge) ? "n/a" : view.knowledge)
-                : ReviewSummaryLine(view.reviewSummary);
-            if(CompactMode) TutorAccessibilityUI.Label(session, summary);
-            else
+            if(!lessonsView)
             {
-                AccessibilityTone tone = AccessibilityTone.Neutral;
-                if(!lessonsView) tone = AccessibilityTone.Info;
-                else if(view.status == "verified" || view.status == "complete") tone = AccessibilityTone.Success;
-                else if(view.status == "blocked" || view.status == "unavailable" || view.status == "needs-work") tone = AccessibilityTone.Warning;
-                else if(view.status == "verified-hint-available") tone = AccessibilityTone.Info;
-                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(tone, summary));
-                if(lessonsView && !string.IsNullOrEmpty(view.expected))
-                {
-                    TutorAccessibilityUI.Label(session, "Expected: " + view.expected);
-                    TutorAccessibilityUI.Label(session, "Actual: " + view.actual);
-                    if(view.highlightAvailable)
-                        TutorAccessibilityUI.Label(session, "Highlight target: " + view.highlightTarget + (view.highlightAuto ? " (automatic when trusted)" : " (manual)"));
-                }
+                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Info, ReviewSummaryLine(view.reviewSummary)));
+                return;
             }
+            if(view.status == "no-lesson")
+            {
+                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Info, view.feedback));
+                return;
+            }
+            if(view.status == "complete")
+            {
+                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Success, "Lesson complete."));
+                return;
+            }
+            AccessibilityTone tone = view.status == "verified" ? AccessibilityTone.Success :
+                view.status == "blocked" || view.status == "unavailable" || view.status == "needs-work" ? AccessibilityTone.Warning :
+                AccessibilityTone.Info;
+            TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(tone, view.feedback));
         }
 
         private static string ReviewSummaryLine(string[] summary)

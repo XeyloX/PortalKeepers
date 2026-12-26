@@ -136,8 +136,9 @@ namespace TutorStudy.Tests
                 Assert.AreNotEqual(pathA, pathB);
                 Assert.AreEqual(0, Lessons.ProgressEntryCount());
                 var bCurrent = Lessons.Current();
-                Assert.IsTrue(bCurrent.items.Contains("id=first-object"));
+                Assert.IsTrue(bCurrent.items.Contains("id=none"));
                 Assert.IsTrue(bCurrent.items.Contains("selected=false"));
+                Assert.IsFalse(bCurrent.items.Contains("id=first-object"));
 
                 Lessons.UseDeveloper(devA);
                 var aCurrent = Lessons.Current();
@@ -147,6 +148,7 @@ namespace TutorStudy.Tests
 
                 Lessons.UseDeveloper(devHints);
                 pathHints = Lessons.ActiveDeveloperStorage;
+                Lessons.Select("first-object");
                 var hintCurrent = Lessons.Current();
                 string hintText = string.Join("\n", hintCurrent.items);
                 Assert.IsFalse(hintText.Contains("GameObject > 3D Object"));

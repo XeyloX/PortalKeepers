@@ -57,6 +57,8 @@ namespace TutorStudy
             {
                 var current = Lessons.Current();
                 lessonId = current.items.FirstOrDefault(x => x.StartsWith("id=", StringComparison.Ordinal))?.Substring(3);
+                if(string.IsNullOrEmpty(lessonId) || lessonId == "none")
+                    return NoLessonPlan(requestedMode, assistanceLevel, independent, reportedHistory, learner);
             }
             var pack = Lessons.FindPack(lessonId);
             int total = pack.steps.Length;
@@ -238,6 +240,44 @@ namespace TutorStudy
                 "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary
             };
             plan.items = items.ToArray();
+            return plan;
+        }
+
+        private static Plan NoLessonPlan(string mode, int assistanceLevel, bool independent, string[] reportedHistory, string learner)
+        {
+            string next = "Ask the learner what they want to learn in this project, then help them start or choose a lesson with their AI tutor.";
+            var plan = new Plan {
+                version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                lesson = "none", title = "No lesson active", mode = mode, assistanceLevel = assistanceLevel,
+                assistanceLabel = AssistanceLabels[assistanceLevel], stepIndex = 0, total = 0,
+                automaticProgressMutation = false, automaticAdvance = false, independent = independent, aiAssisted = !independent,
+                prerequisiteBlocked = false, objective = "Start or resume a lesson with your AI tutor.", stepKind = "none",
+                status = "no-lesson", implementation = "not-assessed", knowledge = "not-assessed", prerequisite = "none",
+                oneNextStep = next, classification = "no-lesson",
+                assessmentBoundary = "No lesson is selected, so there is no implementation or knowledge evidence to assess.",
+                adaptiveDifficulty = "guided-observation", practiceExercise = next,
+                explanationBoundary = "No attempt or review is recorded without an active lesson.",
+                hint = new HintPlan {available = false, revealed = false, rawHintDisclosed = false, maxLevel = MaxAssistance,
+                    learnerAction = "Start or resume a lesson before requesting hints.", progressiveSteps = AssistanceLabels.Take(assistanceLevel + 1).ToArray()},
+                alternatives = new[] {"Ask the learner what they want to make or understand in this project.", "Open the optional lesson library to see available practice lessons."},
+                progressiveSupport = AssistanceLabels.Take(assistanceLevel + 1).ToArray(), recurringMistakes = Array.Empty<string>(),
+                priorAttempts = Array.Empty<string>(), observedFailures = Array.Empty<string>(), attemptHistoryAvailable = false,
+                attemptRevision = "", durableAttempts = Array.Empty<string>(), durableMistakes = Array.Empty<string>(),
+                resumeGuidance = "No lesson is active; start or resume one before applying teaching evidence.",
+                limitations = new[] {
+                    "Plan is read-only and never selects, creates or advances a lesson.",
+                    "No lesson is selected; no assessment is inferred from built-in demos or defaults.",
+                    "Hidden hint text is never disclosed."
+                }
+            };
+            plan.items = new[] {
+                "schema=" + Schema, "lesson=none", "mode=" + plan.mode, "assistanceLevel=" + plan.assistanceLevel + "/" + MaxAssistance,
+                "independent=" + (plan.independent ? "true" : "false"), "aiAssisted=" + (plan.aiAssisted ? "true" : "false"),
+                "classification=" + plan.classification, "implementation=not-assessed", "knowledge=not-assessed",
+                "adaptiveDifficulty=" + plan.adaptiveDifficulty, "automaticProgressMutation=false", "learnerControlledAdvancement=true",
+                "hint.available=false", "hint.revealed=false", "hint.rawHintDisclosed=false", "hint.redacted=true",
+                "attempt.resume=no-lesson", "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary
+            };
             return plan;
         }
 

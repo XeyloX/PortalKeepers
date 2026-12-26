@@ -17,10 +17,16 @@ namespace TutorStudy.Tests
             var target = new GameObject("Checkpoint");
             bool oldCompact = TutorLearningPanel.CompactMode, oldLarge = TutorLearningPanel.LargeText;
             bool oldContrast = TutorLearningPanel.HighContrast, oldRtl = TutorLearningPanel.RightToLeft;
+            string oldTrust = TutorAutomation.TrustPathOverride;
+            string trustFile = Path.Combine(Path.GetTempPath(), "tutor-v116-trust-" + Guid.NewGuid().ToString("N") + ".json");
             try
             {
                 Assert.IsTrue(LocalBridge.IsReadOnly("learning.view"));
+                TutorAutomation.ClearAllScopes();
+                TutorAutomation.TrustPathOverride = trustFile;
+                var auth = TutorAutomation.EnableTrust(dev);
                 Lessons.UseDeveloper(dev);
+                Lessons.Select("first-object");
                 var pack = Lessons.FindPack("first-object");
                 int before = Lessons.ProgressFor(pack).index;
 
@@ -28,7 +34,7 @@ namespace TutorStudy.Tests
                 TutorLearningPanel.LargeText = true;
                 TutorLearningPanel.HighContrast = true;
                 TutorLearningPanel.RightToLeft = true;
-                var response = LocalBridge.Inspect(new LocalBridge.Request {id = "v116-view", action = "learning.view"});
+                var response = LocalBridge.Inspect(new LocalBridge.Request {id = "v116-view", action = "learning.view", clientId = auth.clientId, trustKey = auth.trustKey});
                 Assert.AreEqual("OK", response.status, response.detail);
                 Assert.IsNotNull(response.learning, "learning.view must return the integrated view.");
                 Assert.IsTrue(response.learning.readOnly);
@@ -100,6 +106,10 @@ namespace TutorStudy.Tests
                 TutorLearningPanel.LargeText = oldLarge;
                 TutorLearningPanel.HighContrast = oldContrast;
                 TutorLearningPanel.RightToLeft = oldRtl;
+                TutorAutomation.ClearAllScopes();
+                try { TutorAutomation.RevokeTrust(); } catch { }
+                TutorAutomation.TrustPathOverride = oldTrust;
+                try { if(File.Exists(trustFile)) File.Delete(trustFile); } catch { }
                 Lessons.ClearTemporary();
                 Lessons.UseDeveloper("");
                 UnityEngine.Object.DestroyImmediate(target);

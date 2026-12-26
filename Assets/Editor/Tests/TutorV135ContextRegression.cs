@@ -19,8 +19,14 @@ namespace TutorStudy.Tests
         private static string CurrentLessonId()
         {
             var current = Lessons.Current();
-            string id = current.items.First(x => x.StartsWith("id=", StringComparison.Ordinal)).Substring(3);
-            return id;
+            string line = current.items.FirstOrDefault(x => x.StartsWith("id=", StringComparison.Ordinal));
+            if(line == null || line == "id=none")
+            {
+                Lessons.Select("first-object");
+                current = Lessons.Current();
+                line = current.items.First(x => x.StartsWith("id=", StringComparison.Ordinal));
+            }
+            return line.Substring(3);
         }
 
         [Test]

@@ -70,9 +70,13 @@ namespace TutorStudy
             try{
                 var current=Lessons.Current();
                 foreach(var value in current.items)
-                    if(value.StartsWith("id=",StringComparison.Ordinal)||value.StartsWith("index=",StringComparison.Ordinal)||
-                       value.StartsWith("total=",StringComparison.Ordinal)||value.StartsWith("complete=",StringComparison.Ordinal)||
-                       value.StartsWith("hintAvailable=",StringComparison.Ordinal)||value.StartsWith("hintRevealed=",StringComparison.Ordinal))
+                    if(value.StartsWith("id=",StringComparison.Ordinal)||value.StartsWith("title=",StringComparison.Ordinal)||
+                       value.StartsWith("selected=",StringComparison.Ordinal)||value.StartsWith("temporary=",StringComparison.Ordinal)||
+                       value.StartsWith("index=",StringComparison.Ordinal)||value.StartsWith("total=",StringComparison.Ordinal)||
+                       value.StartsWith("complete=",StringComparison.Ordinal)||value.StartsWith("kind=",StringComparison.Ordinal)||
+                       value.StartsWith("target=",StringComparison.Ordinal)||value.StartsWith("step=",StringComparison.Ordinal)||
+                       value.StartsWith("hintAvailable=",StringComparison.Ordinal)||value.StartsWith("hintRevealed=",StringComparison.Ordinal)||
+                       value=="temporary=true")
                         items.Add(value);
             }catch(Exception e){ items.Add("lessonStatus=error:"+e.Message); }
             return items.ToArray();
@@ -118,15 +122,6 @@ namespace TutorStudy
                 if(session.ConsumeCancel() && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation();
                 TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton>
                 {
-                    new TutorAccessibilityButton {Id = "study.nav.connection", Label = "AI Connection", Toolbar = true, OnClick = () => TutorConnectionWindow.Open()},
-                    new TutorAccessibilityButton {Id = "study.nav.setup", Label = "Guided Setup", Toolbar = true, OnClick = () => TutorOnboardingWindow.Open()},
-                    new TutorAccessibilityButton {Id = "study.nav.settings", Label = "Settings", Toolbar = true, OnClick = () => TutorSettingsWindow.Open()},
-                    new TutorAccessibilityButton {Id = "study.nav.packs", Label = "Lesson Packs", Toolbar = true, OnClick = () => TutorLessonPackWindow.Open()},
-                    new TutorAccessibilityButton {Id = "study.nav.refresh", Label = "Refresh", Toolbar = true, OnClick = Repaint}
-                });
-                TutorLearningPanel.DrawPreferences();
-                TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton>
-                {
                     new TutorAccessibilityButton
                     {
                         Id = "study.tab.lessons", Label = "Guided Lessons" + (lessons ? " (selected)" : ""), Selected = lessons, Toolbar = true,
@@ -136,13 +131,9 @@ namespace TutorStudy
                     {
                         Id = "study.tab.review", Label = "Spaced Review" + (!lessons ? " (selected)" : ""), Selected = !lessons, Toolbar = true,
                         OnClick = () => { if(lessons && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation(); lessons = false; }
-                    }
+                    },
+                    new TutorAccessibilityButton {Id = "study.nav.settings", Label = "Settings", Toolbar = true, OnClick = () => TutorSettingsWindow.Open()}
                 });
-                var learningView=TutorLearningPanel.Capture();
-                TutorLearningPanel.DrawSummary(learningView,lessons);
-                if(TutorHub.ShowEvidenceSummary && !TutorLearningPanel.CompactMode)
-                    TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Info,
-                        "Primary learning view: objectives, live expected/actual validation, progress, evidence boundaries and spaced review together. Hidden hints and trust secrets are never shown here."));
                 if(lessons) Lessons.Draw(); else Review.Draw();
             }
             finally

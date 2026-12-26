@@ -48,9 +48,26 @@ listener; Node.js is required only for this adapter.
 - `tutor_connectivity`/`tutor_client_setup` never print trust keys. Local Trust
   in Tutor Study remains a separate per-project authorization.
 
+## Usability corrective flow (v1.37.1)
+
+- AI Connection and Guided Setup share one accessible human flow: choose one of
+  the nine supported clients, read client-specific instructions, request the
+  actual `--print-config` preview/command from the bundled server, authorize or
+  revoke local trust, check honest connection health, then open Tutor Study or
+  the optional library.
+- The health check reports bridge readiness (live heartbeat, stale or not
+  running) separately from actual AI activity (last authorized request). It
+  states that Unity cannot detect whether an external AI client is open, and
+  never claims connectivity from a file's existence.
+- Unsupported clients receive truthful alternatives (`generic-stdio` or the
+  local file bridge fallback). Raw snapshots, paths and commands stay behind
+  Technical details and credentials are never printed. Applying or rolling back
+  client configuration remains behind the existing `tutor_client_setup`
+  explicit approval, backup and rollback contract.
+
 ## Verification boundary
 
-`node TutorTools/test-mcp.mjs` (offline 17 checks),
+`node TutorTools/test-mcp.mjs` (offline 21 checks),
 `node TutorTools/test-client-setup.mjs` (10 isolated checks) and
 `node TutorTools/test-mcp-attempt-protections.mjs` (4 isolated fake-bridge
 checks) verify discovery, all nine mappings, validation, backup, idempotence,

@@ -356,7 +356,12 @@ namespace TutorStudy
                     facts.Add("assessment.partial=" + (assess.partial ? "true" : "false"));
                     facts.Add("assessment.blocked=" + (assess.blocked ? "true" : "false"));
                 }
-                facts.Add("resume.mode=" + (index > 0 || TutorTeaching.Issues().open > 0 ? "resume" : "start"));
+                if(currentId == "none" || pack == null)
+                {
+                    facts.Add("lesson.status=no-lesson");
+                    facts.Add("resume.mode=no-lesson");
+                }
+                else facts.Add("resume.mode=" + (index > 0 || TutorTeaching.Issues().open > 0 ? "resume" : "start"));
             }
             catch(Exception e)
             {

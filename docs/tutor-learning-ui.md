@@ -1,12 +1,36 @@
-# Tutor Study integrated learning view (v1.16.0)
+# Tutor Study integrated learning view (v1.16.0; usability corrective in v1.37.1)
 
-Tutor Study's primary Study window now includes an integrated, read-only
+Tutor Study's primary Study window uses an integrated, read-only
 learning view (`tutor-learning-view-1`) that composes the current objective,
-live expected-versus-actual validation, implementation-versus-knowledge
-assessment, safe highlight availability, review status, connection/automation
-indicators and accessibility preferences without revealing hidden hints or
-trust keys. It is also exposed to AI clients as the read-only `tutor_learning_view`
-MCP tool and `learning.view` local bridge action.
+live validation, implementation-versus-knowledge assessment, safe highlight
+availability, review status, connection indicators and accessibility
+preferences without revealing hidden hints or trust keys. It is also exposed to
+AI clients as the read-only `tutor_learning_view` MCP tool and `learning.view`
+local bridge action.
+
+## Active lesson and temporary lessons
+
+- The active lesson resolves consistently for temporary lessons, saved
+  selection and no-lesson state across Current, Draw, confirmation, teaching
+  assessment, context, learning view and `window.state`. Temporary definitions
+  are validated against installed lessons (duplicate/conflicting IDs, invalid
+  checks, cycles, unknown prerequisites and oversized content are rejected),
+  persisted atomically in bounded profile-specific `-temporary.json` storage,
+  survive ordinary reload/domain reload and are removed on explicit clear.
+  Clearing returns to the prior saved selection and cancels stale confirmation;
+  switching profiles never leaks temporary state, progress or confirmations.
+- A fresh profile has no auto-selected built-in demo: `status=no-lesson` and a
+  friendly no-lesson state. Built-in demos remain in the optional Lesson Library
+  and selecting one preserves its previous progress.
+- The primary window shows one lesson title, meaningful step progress, one
+  objective/instruction, one concise verification message, an optional hint,
+  safe highlight and Next only when the check passes. Technical
+  status/evidence fields stay in the structured view and collapsed Lesson
+  details, never in the default banner.
+- Reading direction is automatic from Hebrew/Arabic lesson text with Unicode
+  LTR isolation for embedded identifiers and code, with an Auto/LTR/RTL manual
+  override in Settings. Accessibility preferences (compact mode, text scale,
+  high contrast) moved from the Study toolbar into grouped Settings.
 
 ## What the view reports
 
@@ -25,9 +49,10 @@ MCP tool and `learning.view` local bridge action.
   demonstrations, current concept/prompt, next due) and redacted connection
   summary (`trustKeyExposed=false`, no key value).
 - Accessibility preferences: Compact mode, Large text, High contrast and RTL
-  labels. Preferences persist in EditorPrefs and are also editable in Tutor
-  Study Settings; `Reset UI layout` clears them. Study window toolbar exposes
-  the same toggles.
+  labels/direction. Preferences persist in EditorPrefs and are grouped in Tutor
+  Study Settings; `Reset UI layout` clears them. Automatic direction follows
+  the active lesson language and can be manually overridden to LTR or RTL. The
+  Study window toolbar no longer exposes preference toggles.
 
 ## Accessibility and keyboard use
 
@@ -52,9 +77,15 @@ MCP tool and `learning.view` local bridge action.
   cancelling or pressing Escape leaves progress and hints unchanged, and only
   the explicit Confirm action advances the step. Lesson viewing and navigation
   do not reveal hidden hints.
-- These behaviors have deterministic model coverage and offline checks;
-  visual rendering, font/bidi shaping and docked layout still require live
-  Unity Editor acceptance during integration.
+- A friendly no-lesson state offers a selectable starter prompt and links to AI
+  Connection, Guided Setup and the optional Lesson Library. It never
+  auto-selects built-in demos or invents a default lesson. The current
+  implementation preserves implementation versus knowledge evidence in the
+  structured view while humanizing the active banner.
+- These behaviors have deterministic model coverage and offline checks; live
+  checks include edit-mode status plus owner manual playtest. Visual rendering,
+  font/bidi shaping and docked layout still require live Unity Editor
+  acceptance during integration.
 
 ## Safety and limitations
 

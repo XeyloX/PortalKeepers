@@ -169,6 +169,7 @@ namespace TutorStudy.Tests
                 TutorLearningPanel.HighContrast = true;
                 TutorLearningPanel.RightToLeft = true;
                 TutorLearningPanel.TextScalePercent = 150;
+                Lessons.Select("first-object");
                 var pack = Lessons.FindPack("first-object");
                 int indexBefore = Lessons.ProgressFor(pack).index;
                 bool hintBefore = Lessons.ProgressFor(pack).hint;

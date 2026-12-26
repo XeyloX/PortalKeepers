@@ -14,9 +14,12 @@ namespace TutorStudy.Tests
         {
             string dev = "v122-" + Guid.NewGuid().ToString("N");
             var temp = new GameObject("ShareTarget");
+            string profilePath = null, tempStorage = null;
             try
             {
                 Lessons.UseDeveloper(dev);
+                profilePath = Lessons.ActiveDeveloperStorage;
+                tempStorage = Lessons.ActiveTemporaryStorage;
                 var pack = new Lessons.Pack {
                     id = "share-demo-" + Guid.NewGuid().ToString("N").Substring(0, 6),
                     title = "Shared demo lesson",
@@ -86,8 +89,16 @@ namespace TutorStudy.Tests
             }
             finally
             {
-                Lessons.ClearTemporary();
-                Lessons.UseDeveloper("");
+                try { Lessons.UseDeveloper(dev); Lessons.ClearTemporary(); } catch { }
+                try { Lessons.UseDeveloper(""); } catch { }
+                foreach(string path in new[] {profilePath, tempStorage})
+                {
+                    if(string.IsNullOrEmpty(path)) continue;
+                    foreach(string candidate in new[] {path, path + ".tmp", path + ".previous"})
+                    {
+                        try { if(File.Exists(candidate)) File.Delete(candidate); } catch { }
+                    }
+                }
                 UnityEngine.Object.DestroyImmediate(temp);
             }
         }
