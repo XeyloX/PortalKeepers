@@ -15,9 +15,9 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode;
-            public int index, ttlSeconds, assistanceLevel;
-            public bool approved, force, exit, independent;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline;
+            public int index, ttlSeconds, assistanceLevel, seed, retries;
+            public bool approved, force, exit, independent, expectedFailure;
             public string[] history;
             public string[] capabilities;
             public InputPhase[] phases;
@@ -42,6 +42,8 @@ namespace TutorStudy
             public TutorContext.Report context;
             public TutorAdaptiveTeaching.Plan teaching;
             public TutorCodeAnalysis.Report code;
+            public TutorGameplayVerification.Catalog verificationCatalog;
+            public TutorGameplayVerification.Plan verification;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -51,6 +53,7 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
+            "verification.catalog", "verification.plan",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
@@ -113,7 +116,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -241,6 +244,16 @@ namespace TutorStudy
                 case "window.state":
                     r.items = StudyWindow.StateItems();
                     r.detail = "Tutor Study window state";
+                    break;
+                case "verification.catalog":
+                    r.verificationCatalog = TutorGameplayVerification.GetCatalog();
+                    r.items = r.verificationCatalog.items;
+                    r.detail = "Verification catalog " + r.verificationCatalog.schema + ": " + r.verificationCatalog.patterns.Length + " patterns; read-only";
+                    break;
+                case "verification.plan":
+                    r.verification = TutorGameplayVerification.CreatePlan(q.suite, q.pattern, q.target, q.seed, q.retries, q.expectedFailure, string.IsNullOrWhiteSpace(q.baseline) ? "none" : q.baseline);
+                    r.items = r.verification.items;
+                    r.detail = "Verification plan " + r.verification.schema + ": suite=" + r.verification.suite + "; cases=" + r.verification.cases.Length + "; seed=" + r.verification.seed + "; read-only";
                     break;
                 case "code.analyze":
                     r.code = TutorCodeAnalysis.Capture(q.target);

@@ -190,3 +190,8 @@ v1.16.0 adds EditMode coverage for the read-only tutor-learning-view-1 snapshot 
 ## v1.17.0 code analysis coverage
 
 EditMode TutorV117Regression covers portable parser structural/heuristic classifications, literal/comment isolation, syntax imbalance, hot-path patterns, alternatives, bounded code.analyze bridge report/filter/redaction/no progress mutation. MCP test-mcp.mjs verifies 18 tools/17 resources including read-only tutor_code_analysis and live compact JSON/filter/secret non-disclosure; fresh onboarding and standalone/lifecycle suites run against the v1.17.0 archive.
+
+
+## v1.18.0 advanced gameplay verification coverage
+
+EditMode TutorV118Regression verifies verification catalog schemas/bounds, deterministic seeded plans, expected-failure/retry/prerequisite handling, validators, read-only bridge inspection and outcome classification/comparison/history bounds. MCP test-mcp.mjs verifies 19 tools/18 resources including read-only tutor_verification catalog/plan/invalid-args/live bounded JSON; fresh onboarding and standalone/lifecycle suites run against the v1.18.0 archive.

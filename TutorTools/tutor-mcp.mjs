@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -40,11 +40,17 @@ const INSTRUCTIONS = [
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
   'Use tutor_learning_view for the read-only integrated Study window state and tutor_teaching_plan for bounded next-step guidance without exposing hidden hints.',
   'Use tutor_code_analysis for portable bounded source heuristics (structure, lifecycle hooks, suspected hot paths, serialized fields, lexical references and alternative suggestions). It is not a compiler, bundles no Roslyn, never proves runtime behavior and never exposes secrets; confirm findings with the Unity compiler, Play Mode/runtime.assert and lesson assessment.',
+  'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
+  'gameplay-verification': {
+    title: 'Advanced gameplay verification primitives and plans',
+    summary: 'Read-only tutor_verification returns tutor-verification-catalog-1 or tutor-verification-plan-1: suites locomotion/jump/camera/input/all, 9 generic patterns, 9 input primitives, 9 measurement kinds, deterministic bounded cases with phase input, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. No code executes and no progress changes.',
+    full: ['Reports use schemas tutor-verification-catalog-1 and tutor-verification-plan-1. Call tutor_verification operation=catalog to inspect suites, patterns, primitives, measurement kinds and limitations. Call operation=plan with suite, optional pattern, target (default Player), seed 0-999999, retries 0-2, expectedFailure and baseline id. Plan defaults are deterministic; changing seed deterministically scales phase timing while case content stays validated.', 'Patterns include walk-forward, run-sprint, strafe-right, movement-stop, jump-arc, coyote-buffer, camera-orbit, camera-relative and mouse-drag-scroll. Cases use existing InputPhase phases (keyboard hold/release/combo, mouse dx/dy/button/scroll), RuntimeMeasurements.Config and RuntimeChecks.Step assertions. At most 16 cases are planned for the all suite; preferred pattern narrows to one case.', 'Every case has a 16-hex deterministic id, target, category, bounded retry count <=2, timeout/estimated duration, parametersJson, tags, primitive coverage, prerequisites and cleanupRequired=true. Prerequisites distinguish environment gaps (input system/play mode/target/grounding/cleanup contract) from project requirements; warnings never pretend a missing prerequisite passed.', 'The catalog/plan is strictly read-only: readOnlyPlan=true, progressMutation=false. Execution is NOT triggered by these tools. To run a plan, ask the learner, create an explicit bounded task scope/approval and use approved input.sequence or runtime checks in Play Mode; unexpected failure/regression/cleanup states must be inspected with measured evidence.', 'Outcome classification and comparison primitives are provided for deterministic result reports: passed, expected-failure-observed, regression, cleanup-incomplete, inconclusive, blocked, no-response, cancelled, unclassified. Known-good comparison reports compatible/regression/improved without overwriting learner saves or progress.', 'Limitations: current InputPhase virtual transport covers keyboard and mouse; gamepad/touch hardware are not represented; plans are bounded candidates, not proof of correctness or mastery. Confirm findings with inspect.*, runtime.assert, context and teaching assessment. Never disclose credentials or absolute project paths.'].join('\n')
+  },
   'adaptive-teaching': {
     title: 'Adaptive teaching intelligence and assistance levels',
     summary: 'Read-only tutor_teaching_plan chooses one next step for teaching/practice/diagnostic/review/implement modes with assistanceLevel 0-5 strictly enforced, redacted hint strategy, alternatives, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge separation. Never reveals hidden hint text or advances progress.',
@@ -375,6 +381,8 @@ function compactResponse(obj, originalChars) {
   if (obj.checks) pick.checks = obj.checks.slice(0, 16);
   if (obj.learning && typeof obj.learning === 'object') { const v = obj.learning; pick.learning = {schema: v.schema, version: v.version, generatedUtc: v.generatedUtc, objective: v.objective, status: v.status, expected: v.expected, actual: v.actual, implementation: v.implementation, knowledge: v.knowledge, classification: v.classification, hintAvailable: v.hintAvailable, hintRevealed: v.hintRevealed, hintTextIncluded: false, rawHintDisclosed: false, highlightAvailable: v.highlightAvailable, highlightAuto: v.highlightAuto, highlightTarget: v.highlightTarget, compact: v.compact, largeText: v.largeText, highContrast: v.highContrast, rightToLeft: v.rightToLeft, readOnly: v.readOnly, progressMutation: v.progressMutation, reviewSummary: v.reviewSummary, connectionSummary: v.connectionSummary, limitations: v.limitations, itemCount: (v.items || []).length}; }
   if (obj.environment && typeof obj.environment === 'object') { const v = obj.environment; pick.environment = {schema: v.schema, packageVersion: v.packageVersion, packageSource: v.packageSource, packageResolved: v.packageResolved, packageResolvedPath: v.packageResolvedPath, nodeFound: v.nodeFound, nodeVersion: v.nodeVersion, nodeVersionSupported: v.nodeVersionSupported, mcpScriptPath: v.mcpScriptPath, mcpScriptExists: v.mcpScriptExists, bridgeFresh: v.bridgeFresh, bridgeVersion: v.bridgeVersion, trustConfigured: v.trustConfigured, readsEnabled: v.readsEnabled, actionsEnabled: v.actionsEnabled, checks: (v.checks || []).slice(0, 12), nextSteps: (v.nextSteps || []).slice(0, 8), limitations: (v.limitations || []).slice(0, 8), dependencies: (v.dependencies || []).slice(0, 12)}; }
+  if (obj.verificationCatalog && typeof obj.verificationCatalog === 'object' && Array.isArray(obj.verificationCatalog.suites) && obj.verificationCatalog.suites.length > 0) { const c = obj.verificationCatalog; pick.verificationCatalog = {schema: c.schema, version: c.version, readOnly: c.readOnly, deterministic: c.deterministic, bounded: c.bounded, suites: c.suites, patternCount: (c.patterns || []).length, patterns: (c.patterns || []).slice(0, 12).map(p => ({id: p.id, category: p.category, phaseCount: p.phaseCount, measurementCount: p.measurementCount, assertionCount: p.assertionCount})), inputPrimitives: c.inputPrimitives, measurementKinds: c.measurementKinds, limitations: (c.limitations || []).slice(0, 8)}; }
+  if (obj.verification && typeof obj.verification === 'object' && Array.isArray(obj.verification.cases)) { const v = obj.verification; pick.verification = {schema: v.schema, version: v.version, suite: v.suite, seed: v.seed, readOnly: v.readOnly, deterministic: v.deterministic, bounded: v.bounded, executable: v.executable, progressMutation: v.progressMutation, warningCount: (v.warnings || []).length, limitations: (v.limitations || []).slice(0, 8), caseCount: (v.cases || []).length, cases: (v.cases || []).slice(0, 16).map(c => ({id: c.id, pattern: c.pattern, category: c.category, expectedFailure: c.expectedFailure, boundedRetries: c.boundedRetries, cleanupRequired: c.cleanupRequired, phaseCount: (c.phases || []).length, measurementCount: (c.measurements || []).length, assertionCount: (c.assertions || []).length, prerequisites: (c.prerequisites || []).slice(0, 8)}))}; }
   return pick;
 }
 function environmentText(result) {
@@ -401,6 +409,27 @@ function codeToolResult(result, args) {
     findingCount: c.findingCount, warningCount: c.warningCount, riskCount: c.riskCount, unusedScriptCount: c.unusedScriptCount, analysisLevels: c.analysisLevels, alternatives: (c.alternatives || []).slice(0, 12), limitations: (c.limitations || []).slice(0, 16), runtimeNextSteps: c.runtimeNextSteps,
     findings: (c.findings || []).slice(0, 32), files: (c.files || []).slice(0, 12).map(f => ({path: f.path, sha256: f.sha256, bytes: f.bytes, lines: f.lines, syntaxBalanced: f.syntaxBalanced, lifecycleHooks: (f.lifecycleHooks || []).slice(0, 12), serializedFields: (f.serializedFields || []).slice(0, 12), events: (f.events || []).slice(0, 12), referencedBy: (f.referencedBy || []).slice(0, 8), typeCount: f.typeCount, findingCount: f.findingCount, types: (f.types || []).slice(0, 8), findings: (f.findings || []).slice(0, 8)}))};
   const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: JSON.stringify(r).length, note: 'Bounded code analysis summary; pass detail=full for complete bounded report (still capped by MCP result limit).', code: summary};
+  return {text: JSON.stringify(out), error: responseError(result)};
+}
+function verificationToolResult(result, args) {
+  const hasPlan = result.response && result.response.verification && Array.isArray(result.response.verification.cases);
+  const hasCatalog = result.response && result.response.verificationCatalog && Array.isArray(result.response.verificationCatalog.suites) && result.response.verificationCatalog.suites.length > 0;
+  if (!hasPlan && !hasCatalog) return {text: responseText(result), error: responseError(result)};
+  if (args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  const r = result.response, full = JSON.stringify(r).length;
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full, note: 'Bounded verification plan/catalog summary; pass detail=full for the complete bounded payload. Planning never executes input or changes learner progress.'};
+  if (hasCatalog) {
+    const c = r.verificationCatalog;
+    out.verificationCatalog = {schema: c.schema, version: c.version, generatedUtc: c.generatedUtc, readOnly: c.readOnly, deterministic: c.deterministic, bounded: c.bounded,
+      suites: c.suites, inputPrimitives: c.inputPrimitives, measurementKinds: c.measurementKinds, limitations: (c.limitations || []).slice(0, 16),
+      patterns: (c.patterns || []).slice(0, 16).map(p => ({id: p.id, title: p.title, category: p.category, phaseCount: p.phaseCount, measurementCount: p.measurementCount, assertionCount: p.assertionCount, boundedRetries: p.boundedRetries, estimatedDuration: p.estimatedDuration, primitives: (p.primitives || []).slice(0, 12), prerequisites: (p.prerequisites || []).slice(0, 8)})), itemsOmitted: true};
+  } else {
+    const p = r.verification;
+    out.verification = {schema: p.schema, version: p.version, generatedUtc: p.generatedUtc, suite: p.suite, source: p.source, seed: p.seed, requestedCases: p.requestedCases, boundedRetries: p.boundedRetries,
+      readOnly: p.readOnly, deterministic: p.deterministic, bounded: p.bounded, executable: p.executable, progressMutation: p.progressMutation, estimatedDurationSeconds: p.estimatedDurationSeconds,
+      warnings: (p.warnings || []).slice(0, 16), limitations: (p.limitations || []).slice(0, 16),
+      cases: (p.cases || []).slice(0, 16).map(c => ({id: c.id, pattern: c.pattern, label: c.label, target: c.target, category: c.category, baselineId: c.baselineId, failurePolicy: c.failurePolicy, seed: c.seed, boundedRetries: c.boundedRetries, expectedFailure: c.expectedFailure, deterministic: c.deterministic, cleanupRequired: c.cleanupRequired, readOnlyPlan: c.readOnlyPlan, estimatedDurationSeconds: c.estimatedDurationSeconds, timeoutSeconds: c.timeoutSeconds, parametersJson: c.parametersJson, phaseCount: (c.phases || []).length, phases: (c.phases || []).slice(0, 6), measurementCount: (c.measurements || []).length, measurements: (c.measurements || []).slice(0, 12), assertionCount: (c.assertions || []).length, assertions: (c.assertions || []).slice(0, 12), prerequisites: (c.prerequisites || []).slice(0, 12), tags: (c.tags || []).slice(0, 12), primitiveCoverage: (c.primitiveCoverage || []).slice(0, 12)})), itemsOmitted: true};
+  }
   return {text: JSON.stringify(out), error: responseError(result)};
 }
 function teachingToolResult(result, args) {
@@ -436,7 +465,8 @@ function responseText(result) {
     }
     if (text.length <= MAX_RESULT) return text;
   } catch {}
-  return clip(full, MAX_RESULT);
+  const fallback = {id: result.response.id, status: result.response.status, detail: result.response.detail, truncated: true, originalChars: full.length, note: 'Result exceeded the MCP bound and could not be compacted; request a narrower scope or summary.'};
+  return JSON.stringify(fallback);
 }
 function responseError(result) {
   if (!result.response) return true;
@@ -473,6 +503,10 @@ const TOOLS = [
   {
     name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_verification', description: 'Read-only deterministic gameplay verification catalog or bounded plan: suites locomotion/jump/camera/input/all, 9 generic patterns, input primitives, measurements, assertions, prerequisites, expected-failure/retry/cleanup policy. Plans never execute input or change progress. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['catalog', 'plan'], default: 'catalog'}, suite: {type: 'string', enum: ['locomotion', 'jump', 'camera', 'input', 'all'], default: 'locomotion'}, pattern: {type: 'string', maxLength: 64}, target: {type: 'string', maxLength: 120}, seed: {type: 'integer', minimum: 0, maximum: 999999, default: 0}, retries: {type: 'integer', minimum: 0, maximum: 2, default: 0}, expectedFailure: {type: 'boolean', default: false}, baseline: {type: 'string', maxLength: 80}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, required: ['operation'], additionalProperties: false}
   },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -584,6 +618,19 @@ async function callTool(name, a = {}) {
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
   if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }
+  if (name === 'tutor_verification') {
+    const op = String(a.operation || 'catalog');
+    if (op === 'catalog') { const r = sendBridge({id: makeId(), action: 'verification.catalog'}, project); return verificationToolResult(r, a); }
+    if (op !== 'plan') throw new Error('operation must be catalog or plan');
+    const suite = String(a.suite || 'locomotion'); if (!['locomotion', 'jump', 'camera', 'input', 'all'].includes(suite)) throw new Error('suite must be locomotion, jump, camera, input or all');
+    const pattern = a.pattern === undefined ? '' : String(a.pattern); if (pattern.length > 64) throw new Error('pattern must be <= 64 characters');
+    const target = a.target === undefined ? 'Player' : String(a.target); if (!target.trim() || target.length > 120) throw new Error('target must be 1-120 characters');
+    const seed = a.seed === undefined ? 0 : Number(a.seed); if (!Number.isInteger(seed) || seed < 0 || seed > 999999) throw new Error('seed must be an integer 0-999999');
+    const retries = a.retries === undefined ? 0 : Number(a.retries); if (!Number.isInteger(retries) || retries < 0 || retries > 2) throw new Error('retries must be an integer 0-2');
+    const baseline = a.baseline === undefined ? 'none' : String(a.baseline); if (baseline.length > 80) throw new Error('baseline must be <= 80 characters');
+    const r = sendBridge({id: makeId(), action: 'verification.plan', suite, pattern, target, seed, retries, expectedFailure: a.expectedFailure === true, baseline}, project);
+    return verificationToolResult(r, a);
+  }
   if (name === 'tutor_teaching_plan') {
     const mode = String(a.mode || 'teaching'); if (!['teaching', 'practice', 'diagnostic', 'review', 'implement'].includes(mode)) throw new Error('mode must be teaching, practice, diagnostic, review or implement');
     const level = a.assistanceLevel === undefined ? 2 : Number(a.assistanceLevel); if (!Number.isInteger(level) || level < 0 || level > 5) throw new Error('assistanceLevel must be an integer 0-5');

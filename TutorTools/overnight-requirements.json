@@ -174,10 +174,35 @@
       "id": "X07",
       "release": "v1.18.0",
       "title": "Advanced gameplay verification primitives",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorGameplayVerification.cs read-only catalog/plan/outcome/comparison/history engine",
+        "LocalBridge.cs verification.catalog and verification.plan read-only actions with bounded structured reports",
+        "MCP v1.18.0 tutor_verification read-only tool, gameplay-verification docs topic, compact/full bounded JSON and tests",
+        "docs/tutor-gameplay-verification.md, package README v1.18.0, release audit/layered docs and overnight docs"
+      ],
+      "verification": [
+        "EditMode 131/131 (TutorV118Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 32/32 v1.18.0 (catalog 5 suites/9 patterns; plan deterministic read-only progressMutation=false, case be14c83d992516fb, compact 3710 chars/full 17481 valid bounded JSON; no trust key leak)",
+        "Fresh onboarding live 10/10 (28,719 chars ~7,180 tokens, no trust key leak)",
+        "Standalone v1.18.0 archive verification: verified on final archive (see final report)",
+        "Release audit 20 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox F:/UnityProjects/UnityTutorSandbox upgraded to v1.18.0 PackageCache com.tutorstudy.editor@6477ba600ae2 PID26244; trust/progress/editor/search hashes preserved; generated Settings noise restored"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.18.0.tgz",
+        "bytes": 209808,
+        "sha256": "8dd211a616598aabf2337a02f7ce3ff0b68d828c76072008998ac3d3cb1234be"
+      },
+      "remaining": [
+        "Packet execution remains through existing approved input.sequence/input.start runtime path; plan/catalog are read-only and not gameplay proof",
+        "Gamepad/touch/rebinding physical hardware acceptance remains external/bounded by existing runtime adapters"
+      ]
     },
     {
       "id": "X08",

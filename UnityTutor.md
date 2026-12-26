@@ -1352,3 +1352,8 @@ Tutor Study 1.16.0 is the interactive learning UI development release. The prima
 ## Sharing Tutor Study 1.17.0
 
 Tutor Study 1.17.0 adds portable read-only C# structural and heuristic source analysis through code.analyze and the dedicated MCP tool tutor_code_analysis. Reports are bounded, redact secrets, strip comments/strings, classify structural, heuristic and runtime-boundary findings with alternatives, and expose documented limits. No Roslyn/Microsoft.CodeAnalysis binary or end-user analyzer dependency is bundled. This is a private development release; independent external acceptance remains pending. Archive: com.tutorstudy.editor-1.17.0.tgz 199301 bytes SHA-256 bc8e85a39825fa992c923931f25f089c27646965196e3f74e8958533a6a98570.
+
+
+## Sharing Tutor Study 1.18.0
+
+Tutor Study 1.18.0 adds portable, read-only advanced gameplay verification primitives: a bounded catalog of suites, generic patterns, input primitives and measurement kinds, deterministic seeded read-only plans with validated phases/measurements/assertions and prerequisite warnings, outcome classification with cleanup/expected-failure/regression handling, bounded history/comparison, and dedicated MCP tool tutor_verification with progressive gameplay-verification guidance. Plans execute nothing and never mutate saves or progress; approved execution remains separate. Archive: com.tutorstudy.editor-1.18.0.tgz. Private development release; external acceptance remains pending.

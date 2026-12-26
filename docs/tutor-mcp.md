@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.17.0)
+# Tutor Study MCP (v1.18.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,9 +27,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (16). Read-only:
+- Tools (19). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
-  `tutor_teaching_plan`, `tutor_connectivity`, `tutor_inspect`,
+  `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
+  `tutor_code_analysis`, `tutor_verification`, `tutor_inspect`,
   `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`;
   approved state-changing tools: `tutor_window_control`, `tutor_lesson_action`,
   `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
@@ -39,9 +40,10 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 15 progressive docs entries (`tutor://docs/index` plus overview,
-  quickstart, teaching, adaptive-teaching, context, inspection, evidence,
-  collaboration, troubleshooting, environment, fallback, client-config, handoff,
+- Resources: 18 progressive docs entries (`tutor://docs/index` plus overview,
+  quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
+  gameplay-verification, context, inspection, evidence, collaboration,
+  troubleshooting, environment, fallback, client-config, handoff,
   bridge-protocol), summarized first and capped.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
   `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
@@ -80,3 +82,15 @@ index, mode (teaching/practice/diagnostic/review/implement), assistanceLevel
 The compact response omits duplicate item strings by default; pass
 `detail=full` for the complete bounded payload. It never reveals raw hidden
 hints, advances progress or changes lessons. See `docs/tutor-adaptive-teaching.md`.
+
+
+## v1.18.0 advanced gameplay verification
+
+Adds the read-only `tutor_verification` tool (19 tools total) and
+`tutor://docs/gameplay-verification` (18 resources total). Use operation
+`catalog` to list suites, generic patterns, input primitives and measurement
+kinds; use operation `plan` with suite, pattern, target, seed, retries,
+expectedFailure and baseline to receive a deterministic bounded read-only plan.
+The tool never executes input or mutates progress/saves; execution needs an
+explicitly approved input sequence, and results are bounded compact/full
+reports with prerequisite, cleanup and limitation fields.
