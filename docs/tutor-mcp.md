@@ -1,0 +1,52 @@
+# Tutor Study MCP (v1.8.0)
+
+The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
+packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
+standard MCP interface without Chat on Steroids, OpenCode or another Unity MCP
+package. Node.js is required for this adapter; the Unity Editor package does
+not install Node or open network connections.
+
+## Client setup
+
+Print a configuration template without editing any client config:
+
+```powershell
+node Tools/tutor-mcp.mjs --print-config --client claude-desktop --project C:\path\to\UnityProject
+```
+
+Clients: `claude-desktop`, `claude-code`, `cursor`, `vscode`, `windsurf`,
+`opencode`. Copy the printed JSON/command into the client configuration and
+restart that client. Local Trust in Tutor Study remains a separate permission.
+Never place trust keys in prompts, config templates, logs or shared documents.
+
+## Interface
+
+- Initialize returns onboarding instructions and negotiates MCP protocol
+  versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
+  latest supported version for unknown requests).
+- Tools (11): `tutor_status`, `tutor_guide`, `tutor_inspect`,
+  `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`,
+  `tutor_window_control`, `tutor_lesson_action`, `tutor_temp_lesson`,
+  `tutor_deferred_issue`, `tutor_task`. Read-only tools are annotated and first.
+- State-changing tools require explicit `approved=true` after learner approval;
+  raw project mutation actions are not exposed. Bridge permissions, local trust,
+  capability task scopes, expiration, collaboration guard and authorization
+  still apply to every request.
+- Resources: `tutor://docs/index` and progressive topics (overview, quickstart,
+  teaching, inspection, evidence, collaboration, troubleshooting, fallback,
+  client-config, handoff, bridge-protocol), summarized first and capped.
+- Prompts: `start_tutor_lesson`, `diagnose_unity_issue`, `review_unity_work`.
+
+## Fallback clients
+
+Clients with tool-only MCP support can use the tools; clients without MCP can
+use `node Tools/bridge.mjs discover --json`, `status --json`, `send --json ...`
+and `recover <id>` with the handoff prompt from `tutor://docs/handoff` or
+`tutor_guide(topic=fallback)`.
+
+## Verification and limitations
+
+Run `node TutorTools/test-mcp.mjs` for standard stdio protocol checks and add
+`--project F:\path\to\UnityProject` for live bridge inspections. This verifies
+the protocol harness and live bridge; independent live AI-client acceptance
+(A09) and fresh-conversation acceptance (A10) are tracked separately.

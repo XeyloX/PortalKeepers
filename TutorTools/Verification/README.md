@@ -122,3 +122,16 @@ diagnostic lessons without progress mutation, implementation-versus-knowledge
 assessment, measured explanations, per-developer isolation, deferred issue
 tracking and Study window control state. Live sandbox checks exercise the
 new bridge inspection/routine actions.
+
+## v1.8.0 dedicated MCP coverage
+
+Verify the dedicated MCP stdio server with node TutorTools/test-mcp.mjs
+(protocol initialize/negotiation, tool annotations, resources, prompts,
+progressive guide bounds, approval enforcement, client configuration templates
+and safe errors). With a live project add --project <Unity project> to test
+live status, inspect.input evidence, lesson current, hidden-hint filtering in
+window.state and structured runtime assertion handling. Run
+node TutorTools/check-analyzers.mjs for C# analyzer baselines and
+verify-standalone.mjs for standalone package/lifecycle regressions. This
+harness verifies standard MCP behavior and the live local bridge; independent
+AI client and fresh-conversation acceptance are tracked separately.

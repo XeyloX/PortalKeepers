@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.7.0',
-  description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.8.0',
+  description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
 const entries=new Map();
@@ -18,7 +18,7 @@ function add(name,data){
   assert(Buffer.byteLength('package/'+name)<100 && !name.includes('..'),'Invalid package path');
   assert(!/devquest|portalkeepers|xeylox|itays|cloudflare|workers\.dev|github\.com/i.test(bytes.toString()),'Project or service identifier in '+name);
   assert(!entries.has('package/'+name));
-  assert(!/https?:\/\/|UnityWebRequest|HttpClient|System\.Net|Application\.OpenURL|systemCopyBuffer|[a-z]:[\\/]|@\w+\.|api[_-]?key|Bearer |password|token\s*=|BEGIN .*PRIVATE KEY/i.test(bytes.toString()),'Unexpected external reference in '+name);
+  assert(!/https?:\/\/|UnityWebRequest|HttpClient|System\.Net|Application\.OpenURL|systemCopyBuffer|(?<![a-z])[a-z]:[\\/]|@\w+\.|api[_-]?key|Bearer |password|token\s*=|BEGIN .*PRIVATE KEY/i.test(bytes.toString()),'Unexpected external reference in '+name);
   entries.set('package/'+name,bytes);
 }
 add('package.json',JSON.stringify(metadata,null,2));
@@ -29,7 +29,12 @@ add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
 for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.7.0
+add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
+add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b12\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
+add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
+add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
+add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
+add('README.md',`# Tutor Study 1.8.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.7.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.8.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.7.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.8.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.7.0 in my local Unity project at
+    You are helping me use Tutor Study 1.8.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -876,6 +881,53 @@ preserving all legal checkpoints and saved learner progress.
 - Remote lesson window control: window.state reports open, view and focus
   state with filtered current-lesson lines; window.control supports lessons,
   review, focus and refresh commands without exposing hidden hints.
+
+## Dedicated Tutor MCP and AI interoperability (1.8.0)
+
+Tutor Study 1.8.0 ships an optional, dedicated MCP stdio server in
+Tools/tutor-mcp.mjs with the local bridge helper in Tools/bridge.mjs. The MCP
+adapter uses standard JSON-RPC MCP interfaces (initialize, tools, resources,
+prompts and ping) and requires Node.js on the developer machine. The Unity
+Editor package itself does not install Node, another Unity MCP package or any
+external service and does not require a network connection. No Chat on
+Steroids, OpenCode or other MCP package is required.
+
+Initialize returns discoverable onboarding and teaching instructions. Eleven
+tools are exposed: tutor_status, tutor_guide, tutor_inspect, tutor_lesson_info,
+tutor_window_state, tutor_runtime_assert, tutor_window_control,
+tutor_lesson_action, tutor_temp_lesson, tutor_deferred_issue and tutor_task.
+Read-only tools are annotated accordingly and first. State-changing tools
+require explicit learner approved=true, remain bounded by the local bridge
+permissions, trust, task scopes, collaboration guard and authorization rules,
+and never accept raw project mutation actions. Trust keys are read only by the
+bridge helper and are never printed by the MCP server or this documentation.
+
+Resources provide progressive documentation under tutor://docs/index with one
+readable topic per request (overview, quickstart, teaching, inspection,
+evidence, collaboration, troubleshooting, fallback, client-config, handoff and
+bridge-protocol). Summaries are small; full guides and tool results are capped
+to limit AI context consumption. Reusable prompts cover starting a lesson,
+diagnosing a Unity issue and reviewing learner work before confirmation.
+
+Protocol compatibility negotiation supports MCP protocol versions 2025-06-18,
+2025-03-26 and 2024-11-05, and tutor_status reports dynamic server tools,
+resources, prompts and live bridge protocol/capabilities/version. This is
+independent from the lower versioned Tutor file bridge protocol.
+
+Guided client setup: run
+node Tools/tutor-mcp.mjs --print-config --client claude-desktop --project <path>
+Supported templates: claude-desktop, claude-code, cursor, vscode, windsurf and
+opencode. For clients with partial MCP support, use only tools (status, guide,
+inspect, lesson info); for clients without MCP, follow the fallback guide and
+use Tools/bridge.mjs discover/status/send/recover commands with the handoff
+prompt. No client configuration file is edited automatically.
+
+Security and safeguards: read-only inspect and lesson diagnostics run without
+changing progress or scene objects; selection/temporary lesson/deferred issue/
+task tools require explicit approval and preserve existing bridge safeguards.
+Fresh-conversation independent acceptance and live AI client interoperability
+remain documented acceptance items; the included protocol harness exercises
+the standard stdio contract and live bridge.
 
 This is an incremental private development release. Later milestones cover
 remaining distribution, final acceptance and public-readiness requirements.

@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Standards-based stdio MCP verification harness for Tutor Study. Uses no third-party packages.
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawn, spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const server = process.env.TUTOR_MCP_SERVER || path.join(here, 'tutor-mcp.mjs');
+const argv = process.argv.slice(2);
+function arg(name) { const i = argv.indexOf('--' + name); return i >= 0 && i < argv.length - 1 ? argv[i + 1] : ''; }
+const project = arg('project');
+let passed = 0, failed = 0;
+async function check(name, fn) {
+  try { const r = await fn(); if (r === false) throw new Error('assertion returned false'); passed++; console.log('PASS ' + name + (typeof r === 'string' ? ' :: ' + r : '')); }
+  catch (e) { failed++; console.log('FAIL ' + name + ' :: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); }
+}
+function assert(cond, message) { if (!cond) throw new Error(message || 'assertion failed'); }
+
+class McpClient {
+  constructor(args) {
+    this.child = spawn(process.execPath, [server, ...args], {cwd: here, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+    this.nextId = 1; this.pending = new Map(); this.stderr = ''; this.buffer = '';
+    this.child.stdout.setEncoding('utf8');
+    this.child.stdout.on('data', chunk => {
+      this.buffer += chunk; let i;
+      while ((i = this.buffer.indexOf('\n')) >= 0) {
+        const line = this.buffer.slice(0, i).trim(); this.buffer = this.buffer.slice(i + 1); if (!line) continue;
+        let msg; try { msg = JSON.parse(line); } catch { continue; }
+        if (msg.id !== undefined && this.pending.has(msg.id)) { const p = this.pending.get(msg.id); this.pending.delete(msg.id); msg.error ? p.reject(new Error(msg.error.message + ' (' + msg.error.code + ')')) : p.resolve(msg.result); }
+      }
+    });
+    this.child.stderr.setEncoding('utf8'); this.child.stderr.on('data', d => { this.stderr += d; });
+  }
+  request(method, params = {}) { const id = this.nextId++; return new Promise((resolve, reject) => { this.pending.set(id, {resolve, reject}); this.child.stdin.write(JSON.stringify({jsonrpc: '2.0', id, method, params}) + '\n'); }); }
+  notify(method, params = {}) { this.child.stdin.write(JSON.stringify({jsonrpc: '2.0', method, params}) + '\n'); }
+  close() { try { this.child.stdin.end(); } catch {} try { this.child.kill(); } catch {} }
+}
+function textOf(result) { return (result.content || []).map(c => c.text || '').join('\n'); }
+
+async function main() {
+  const c = new McpClient(project ? ['--project', project] : []);
+  try {
+    const init = await c.request('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'tutor-mcp-test', version: '1.0.0'}});
+    c.notify('notifications/initialized');
+    await check('initialize negotiates 2025-06-18 and advertises capabilities', () => { assert(init.protocolVersion === '2025-06-18'); assert(init.serverInfo.name === 'tutor-study'); assert(init.capabilities.tools && init.capabilities.resources && init.capabilities.prompts); assert(/tutor_status/.test(init.instructions) && /approved=true/.test(init.instructions)); return init.serverInfo.version; });
+    await check('ping works', async () => { const p = await c.request('ping'); assert(p && typeof p === 'object'); return 'pong'; });
+    const tools = (await c.request('tools/list')).tools;
+    await check('tools/list exposes dedicated bounded Tutor tools with annotations', () => {
+      const names = tools.map(t => t.name);
+      for (const n of ['tutor_status', 'tutor_guide', 'tutor_inspect', 'tutor_lesson_info', 'tutor_window_state', 'tutor_runtime_assert', 'tutor_window_control', 'tutor_lesson_action', 'tutor_temp_lesson', 'tutor_deferred_issue', 'tutor_task']) assert(names.includes(n), 'missing tool ' + n);
+      for (const t of tools) { assert(t.description && t.inputSchema && t.inputSchema.type === 'object'); assert(typeof t.readOnlyHint === 'boolean'); }
+      assert(tools.find(t => t.name === 'tutor_status').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_inspect').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_task').readOnlyHint === false);
+      return names.length + ' tools';
+    });
+    const res = await c.request('resources/list');
+    await check('resources/list exposes indexed progressive topics and fallback/handoff', () => { const uris = res.resources.map(r => r.uri); for (const u of ['tutor://docs/index', 'tutor://docs/quickstart', 'tutor://docs/fallback', 'tutor://docs/handoff', 'tutor://docs/evidence']) assert(uris.includes(u), 'missing ' + u); return uris.length + ' resources'; });
+    await check('resources/read index, summary topic and fallback', async () => {
+      const idx = await c.request('resources/read', {uri: 'tutor://docs/index'}); assert(idx.contents[0].text.includes('tutor://docs/fallback')); assert(idx.contents[0].text.length < 4000);
+      const fb = await c.request('resources/read', {uri: 'tutor://docs/fallback'}); assert(fb.contents[0].text.includes('bridge.mjs') && fb.contents[0].text.includes('Handoff prompt')); assert(fb.contents[0].text.length <= 12000);
+      let rejected = false; try { await c.request('resources/read', {uri: 'tutor://docs/secret'}); } catch (e) { rejected = /Unknown document/.test(e.message); } assert(rejected);
+      return 'bounded';
+    });
+    const templates = await c.request('resources/templates/list');
+    await check('resources/templates/list exposes docs template', () => { assert(templates.resourceTemplates.some(t => t.uriTemplate === 'tutor://docs/{topic}')); return 'ok'; });
+    const prompts = (await c.request('prompts/list')).prompts;
+    await check('prompts/list and prompts/get provide reusable onboarding and diagnosis prompts', async () => { assert(prompts.length >= 3); const p = await c.request('prompts/get', {name: 'start_tutor_lesson', arguments: {}}); assert(p.messages[0].content.text.includes('tutor_status')); assert(p.messages[0].content.text.includes('approved=true')); const d = await c.request('prompts/get', {name: 'diagnose_unity_issue', arguments: {symptom: 'player slides'}}); assert(d.messages[0].content.text.includes('player slides') && d.messages[0].content.text.includes('hypotheses')); return prompts.map(x => x.name).join(','); });
+    await check('tutor_guide summary is concise and full is larger but bounded', async () => {
+      const s = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'quickstart', depth: 'summary'}}); const f = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'quickstart', depth: 'full'}});
+      assert(!s.isError && !f.isError); const st = textOf(s), ft = textOf(f); assert(st.length < 1500, 'summary too large ' + st.length); assert(ft.length >= st.length && ft.length <= 12000, 'full size ' + ft.length); return 'summary=' + st.length + ' full=' + ft.length;
+    });
+    await check('client configuration templates generated for six clients', async () => {
+      const names = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'opencode']; const sizes = [];
+      for (const client of names) { const r = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'client-config', depth: 'summary', client, project: project || 'F:\\ExampleProject'}}); assert(!r.isError); const text = textOf(r); assert(text.includes('tutor-mcp.mjs'), client + ' missing server path'); assert(text.includes('```json'), client + ' missing json'); sizes.push(client); }
+      const cli = spawnSync(process.execPath, [server, '--print-config', '--client', 'vscode', '--project', project || 'F:\\ExampleProject'], {encoding: 'utf8'});
+      assert(cli.status === 0); const cfg = JSON.parse(cli.stdout); assert(cfg.config.servers['tutor-study'].type === 'stdio'); return names.join(',');
+    });
+    await check('unknown method and invalid scope fail safely', async () => {
+      let unknown = false; try { await c.request('no/such/method'); } catch (e) { unknown = /Method not found/.test(e.message); } assert(unknown);
+      const bad = await c.request('tools/call', {name: 'tutor_inspect', arguments: {scope: 'secrets'}}); assert(bad.isError === true && /Invalid scope/.test(textOf(bad)));
+      const badPrompt = false; try { await c.request('prompts/get', {name: 'diagnose_unity_issue', arguments: {}}); } catch (e) { assert(/symptom is required/.test(e.message)); } return 'rejected';
+    });
+    await check('approval boundaries enforced before bridge send', async () => {
+      for (const call of [
+        {name: 'tutor_lesson_action', arguments: {operation: 'select', lesson: 'checkpoint'}},
+        {name: 'tutor_deferred_issue', arguments: {operation: 'add', category: 'tutor', summary: 'x'}},
+        {name: 'tutor_task', arguments: {operation: 'begin', capabilities: ['playmode']}},
+        {name: 'tutor_temp_lesson', arguments: {operation: 'set', lessonJson: '{}'}}
+      ]) { const r = await c.request('tools/call', call); assert(r.isError === true && /approved=true|explicit learner approval|explicit approval|learner approval/i.test(textOf(r)), call.name + ' did not enforce approval: ' + textOf(r)); }
+      return 'approval required';
+    });
+    const status = await c.request('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
+    await check('tutor_status returns server capability discovery and bridge state', async () => {
+      assert(!status.isError); const st = textOf(status); assert(st.length < 24000); const obj = JSON.parse(st); assert(obj.server.version === '1.8.0' && obj.server.protocolVersion === '2025-06-18'); assert(Array.isArray(obj.tools) && obj.tools.length >= 11 && Array.isArray(obj.resources) && Array.isArray(obj.prompts)); assert(obj.bridge && typeof obj.bridge === 'object'); return 'bridge health=' + obj.bridge.health + ' version=' + (obj.bridge.version || 'n/a');
+    });
+    if (project) {
+      const stObj = JSON.parse(textOf(status));
+      await check('live bridge is healthy and reports protocol/capabilities', () => { assert(['ok','healthy'].includes(stObj.bridge.health), 'bridge health=' + stObj.bridge.health + ' ' + JSON.stringify(stObj.bridge).slice(0, 300)); assert(stObj.bridge.protocolVersion); assert(Array.isArray(stObj.bridge.capabilities) && stObj.bridge.capabilities.length > 0); return 'version=' + stObj.bridge.version + ' state=' + stObj.bridge.state; });
+      const insp = await c.request('tools/call', {name: 'tutor_inspect', arguments: {scope: 'input', project}});
+      await check('live tutor_inspect input returns bounded structured evidence', () => { assert(!insp.isError, textOf(insp).slice(0, 500)); const r = JSON.parse(textOf(insp)); assert(r.status === 'OK' && r.inspection && r.inspection.schema === 'tutor-inspection-1'); assert(Array.isArray(r.inspection.items) && Array.isArray(r.inspection.evidence)); assert(typeof r.tutorVersion === 'string'); return 'version=' + r.tutorVersion + ' items=' + r.inspection.items.length + ' evidence=' + r.inspection.evidence.length; });
+      const cur = await c.request('tools/call', {name: 'tutor_lesson_info', arguments: {operation: 'current', project}});
+      await check('live tutor_lesson_info current returns lesson state without crashing', () => { assert(!cur.isError, textOf(cur).slice(0, 500)); const r = JSON.parse(textOf(cur)); assert(r.status === 'OK'); return (r.items || []).slice(0, 5).join('; '); });
+      const win = await c.request('tools/call', {name: 'tutor_window_state', arguments: {project}});
+      await check('live tutor_window_state hides hint text', () => { assert(!win.isError, textOf(win).slice(0, 500)); const r = JSON.parse(textOf(win)); assert(r.status === 'OK'); const t = textOf(win); assert(!/hint=/.test(t)); return r.detail; });
+      const rt = await c.request('tools/call', {name: 'tutor_runtime_assert', arguments: {steps: [{kind: 'exists', target: 'Main Camera'}], project}});
+      await check('live tutor_runtime_assert response is structured (PlayMode requirement handled)', () => { const r = JSON.parse(textOf(rt)); assert(r.status === 'OK' || r.status === 'ERROR' || r.status === 'FAIL'); return 'status=' + r.status; });
+    }
+  } finally { c.close(); }
+  console.log('MCP_TESTS passed=' + passed + ' failed=' + failed + (project ? ' project=' + project : ' offline'));
+  if (failed) process.exitCode = 1;
+}
+main().catch(e => { console.error(e && e.stack ? e.stack : e); process.exitCode = 1; });

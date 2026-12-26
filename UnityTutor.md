@@ -1278,3 +1278,17 @@ protection, measured runtime explanations, and remote Study window control.
 Install com.tutorstudy.editor-1.7.0.tgz or upgrade from an earlier private
 development archive; all existing release archives and progress remain.
 This remains a private development milestone, not a public release.
+
+## Sharing Tutor Study 1.8.0
+
+Tutor Study 1.8.0 adds a dedicated standard MCP stdio server bundled at
+Tools/tutor-mcp.mjs, independent of Chat on Steroids, OpenCode or other Unity
+MCP packages. It exposes bounded tools, progressive resources, reusable
+prompts, onboarding instructions and protocol/capability discovery for AI
+tutors. The core package still works locally with no service or network.
+Run node Tools/tutor-mcp.mjs --print-config --client <client> --project <path>
+for guided Claude Desktop, Claude Code, Cursor, VS Code, Windsurf or OpenCode
+configuration, or use the fallback bridge guide with partial/no-MCP clients.
+Existing lessons, progress, trust and v1.5.4-v1.7.0 release archives remain
+intact. Independent live AI-client and fresh-conversation acceptance remain
+follow-up milestones.
