@@ -76,3 +76,7 @@ phase timestamps and before/after transforms, separated measured explanations
 and inferred hypotheses, categories, prerequisites, blocked dependents,
 bounded follow-up checks and logs. The standalone WithInput sequence asserts
 completed phase evidence in its final response.
+
+## v1.6.2 collaboration safety coverage
+
+EditMode tests cover collaboration policy decisions, blocked request handling, safe read-only inspection, and independent developer credential/scope isolation. The WithInput PlayMode fixture simulates a connected collaboration probe and verifies that play.enter, play.exit, verify.run and input.sequence are rejected with COLLABORATION_BLOCKED while learner Play Mode is preserved and inspect.collaboration, runtime.assert and input.status remain available. Virtual-input cleanup now includes an independentRestoration live-state item.

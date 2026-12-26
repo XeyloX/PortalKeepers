@@ -1214,3 +1214,7 @@ traces, and input sequences add per-phase timestamps and before/after transform
 snapshots. This private development release preserves prior archives and
 lesson progress; dedicated Tutor MCP and final public-readiness acceptance
 remain in progress.
+
+## Sharing Tutor Study 1.6.2
+
+Tutor Study 1.6.2 adds collaboration safety guards for optional Scene Fusion sessions, safe-operation capability reporting, independent live-state input restoration checks, and verification of credential and scope isolation for a second independent developer environment. Blocked actions under collaboration are rejected with COLLABORATION_BLOCKED while read-only inspection and diagnostics remain available. Install com.tutorstudy.editor-1.6.2.tgz or upgrade from 1.6.1; existing release archives are preserved.

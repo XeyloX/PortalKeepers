@@ -114,6 +114,8 @@ namespace TutorStudy
                 capabilities.Add("input.cancel");
             }
             else capabilities.Add("input.unsupported");
+            foreach(string capability in TutorCollaboration.CapabilityNames)
+                if(!capabilities.Contains(capability)) capabilities.Add(capability);
             return capabilities.ToArray();
         }
 
@@ -511,6 +513,7 @@ namespace TutorStudy
         {
             try
             {
+                TutorCollaboration.Guard(q.action);
                 switch(q.action)
                 {
                     case "input.sequence":
@@ -607,6 +610,10 @@ namespace TutorStudy
                         break;
                     default: throw new ArgumentException("Unsupported action: " + q.action);
                 }
+            }
+            catch(TutorCollaboration.BlockedException e)
+            {
+                WriteResponse(q.id, Error(q, e, TutorCollaboration.BlockedCode, false), false);
             }
             catch(Exception e) {WriteResponse(q.id, Error(q, e), false);}
         }

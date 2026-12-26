@@ -126,6 +126,7 @@ public class TutorInputPlayTests
     public IEnumerator TearDown()
     {
         if(VirtualInput.Busy) VirtualInput.Cancel();
+        TutorAutomation.RegisterSceneFusionProbe(null);
         SetBridge(false, false);
         yield return null;
         if(playerObject != null) UnityEngine.Object.Destroy(playerObject);
@@ -277,6 +278,11 @@ public class TutorInputPlayTests
         Assert.IsTrue(ev.logs.Length > 0 && ev.logs.Length <= 24);
         StringAssert.Contains("tutor-evidence-1", ev.summary);
         Assert.Greater(playerObject.transform.position.z, .2f, "The W phase must move the driver object.");
+        Assert.IsNotNull(result.cleanup);
+        Assert.AreEqual("full", result.cleanup.overall);
+        var independent = result.cleanup.items.FirstOrDefault(i => i.name == "independentRestoration");
+        Assert.IsNotNull(independent, "Independent live-state restoration item expected.");
+        Assert.IsTrue(independent.restored, independent == null ? "missing item" : independent.detail);
         AssertRestored(before, "normal completion");
     }
 
@@ -844,6 +850,97 @@ public class TutorInputPlayTests
             }
         }
 
+
+    [UnityTest]
+    public IEnumerator CollaborationModeBlocksUnsafeRequestsWhileSafeOperationsAndLearnerPlayRemain()
+    {
+        SetBridge(true, true);
+        TutorAutomation.RegisterSceneFusionProbe(() => "connected");
+        try
+        {
+            LocalBridge.Response response = null;
+            var play = new LocalBridge.Request {id = NewId(), action = "play.enter", approved = true};
+            yield return SendFinal(play, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            Assert.AreEqual(TutorCollaboration.BlockedCode, response.errorCode);
+            StringAssert.Contains("Scene Fusion collaboration is connected", response.detail);
+            Assert.IsFalse(TutorAutomation.AutomationActive, "Blocked Play request must not start automation.");
+            Assert.IsTrue(EditorApplication.isPlaying, "Fixture Play Mode must remain active.");
+
+            response = null;
+            var sequence = new LocalBridge.Request
+            {
+                id = NewId(), action = "input.sequence", approved = true,
+                phases = new[] {new InputPhase {keys = new[] {"W"}, duration = .2f}}
+            };
+            yield return SendFinal(sequence, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            Assert.AreEqual(TutorCollaboration.BlockedCode, response.errorCode);
+            Assert.IsFalse(VirtualInput.Busy, "Blocked virtual input must not start.");
+
+            response = null;
+            var verify = new LocalBridge.Request
+            {
+                id = NewId(), action = "verify.run", approved = true,
+                steps = new[] {new RuntimeChecks.Step {label = "Player exists", kind = "exists", target = "Player"}}
+            };
+            yield return SendFinal(verify, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            Assert.AreEqual(TutorCollaboration.BlockedCode, response.errorCode);
+            Assert.IsFalse(TutorAutomation.AutomationActive);
+
+            response = null;
+            var exit = new LocalBridge.Request {id = NewId(), action = "play.exit", approved = true};
+            yield return SendFinal(exit, r => response = r);
+            Assert.AreEqual("ERROR", response.status, response.detail);
+            Assert.AreEqual(TutorCollaboration.BlockedCode, response.errorCode);
+            Assert.IsTrue(EditorApplication.isPlaying, "Learner-started Play Mode must be preserved.");
+            Assert.IsFalse(TutorAutomation.OwnedPlay);
+
+            response = null;
+            var collab = new LocalBridge.Request {id = NewId(), action = "inspect.collaboration"};
+            yield return SendFinal(collab, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            Assert.IsNotNull(response.inspection);
+            string text = string.Join("\n", response.inspection.items);
+            StringAssert.Contains("collaboration.sceneFusion=connected", text);
+            StringAssert.Contains("collaboration.mode=collaboration-safety", text);
+            StringAssert.Contains("collaboration.blockedActions=play.enter,play.exit,verify.run,input.sequence,input.start", text);
+            StringAssert.Contains("collaboration.safeOperations=status,", text);
+            StringAssert.Contains("runtime.assert", text);
+            StringAssert.Contains("input.status", text);
+            StringAssert.Contains("collaboration.playOwner=learner-or-external", text);
+            Assert.IsNotNull(response.evidence);
+            Assert.AreEqual("tutor-evidence-1", response.evidence.schema);
+            Assert.IsTrue(response.evidence.values.Any(v => v.target == "SceneFusion" && v.actual.Contains("collaboration-safety")));
+            Assert.IsTrue(response.evidence.values.Any(v => v.target == "SafeOperationPolicy"));
+
+            response = null;
+            var runtime = new LocalBridge.Request
+            {
+                id = NewId(), action = "runtime.assert",
+                steps = new[] {new RuntimeChecks.Step {label = "Player exists", kind = "exists", target = "Player"}}
+            };
+            yield return SendFinal(runtime, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            Assert.IsNotNull(response.checks);
+            Assert.AreEqual(1, response.checks.Length);
+            Assert.IsTrue(response.checks[0].passed, response.checks[0].detail);
+            Assert.IsNotNull(response.evidence);
+            Assert.IsTrue(response.evidence.values.Length >= 1);
+
+            response = null;
+            var inputStatus = new LocalBridge.Request {id = NewId(), action = "input.status"};
+            yield return SendFinal(inputStatus, r => response = r);
+            Assert.AreEqual("OK", response.status, response.detail);
+            Assert.IsNotNull(response.evidence);
+            Assert.IsTrue(response.evidence.prerequisites.Any(p => p.name == "editor" && p.satisfied));
+        }
+        finally
+        {
+            TutorAutomation.RegisterSceneFusionProbe(null);
+        }
+    }
 }
 
 public class TutorGameplayProbe : MonoBehaviour

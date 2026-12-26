@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.6.1',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.6.2',
   description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,10 +26,10 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.6.1
+add('README.md',`# Tutor Study 1.6.2
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +39,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.6.1.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.6.2.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.6.1 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.6.2 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +319,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.6.1 in my local Unity project at
+    You are helping me use Tutor Study 1.6.2 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -701,9 +701,9 @@ Stage B is an incremental development release. Full teaching maturity,
 dedicated Tutor MCP interoperability, distribution acceptance and final v2.0
 stabilization remain future milestones.
 
-## Structured diagnostic evidence (1.6.1)
+## Structured diagnostic evidence (1.6.2)
 
-Tutor Study 1.6.1 adds the bounded tutor-evidence-1 report to inspection,
+Tutor Study 1.6.2 adds the bounded tutor-evidence-1 report to inspection,
 runtime assertion, input and automation responses in the evidence field. Each
 report records schema, version, action, status, cleanup, summary, categories,
 bounded values and observations, measurements, measured explanations, inferred
@@ -719,6 +719,32 @@ Measured explanations remain separate from likely causes and inferred
 hypotheses. Reports are limited to 64 values, 64 observations, 32 measurements,
 64 checks, 32 phases, 8 follow-up checks, 16 prerequisites, 24 log entries and
 80 items. Evidence is read-only; it never enables input or edits scene objects.
+
+## Collaboration safety and independent input verification (1.6.2)
+
+Tutor Study 1.6.2 adds collaboration safety for optional Scene Fusion sessions
+and independent input restoration evidence. The optional collaboration state is
+detected by the existing reflection-only probe; no external service or package
+is required.
+
+While Scene Fusion reports connected, guarded actions play.enter, play.exit,
+verify.run, input.sequence and input.start are rejected with the
+COLLABORATION_BLOCKED error code before automation or virtual input starts.
+Read-only inspection, runtime assertions in an existing Play session,
+input.status, input.cancel, task scopes and local task/window/lesson management
+remain available. The policy never disconnects Scene Fusion, modifies scene
+objects or stops learner-started Play Mode. Direct bridge requests,
+inspect.collaboration, diagnostics and the discovery manifest report the active
+mode, Play ownership, blocked actions and safe operations.
+
+After every virtual-input sequence, cleanup now includes an independent live
+state check (independentRestoration) that verifies temporary virtual devices
+are absent, original Input System settings and hide flags are restored,
+Application.runInBackground and PlayerInput auto-switch/device pairing are
+restored, and the cleanup report remains bounded. Trust persists in
+UserSettings/TutorStudy/trust.json without exposing the key in discovery, and
+task scopes are isolated per client and session. External live Scene Fusion and
+two-developer acceptance remains a documented future acceptance item.
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

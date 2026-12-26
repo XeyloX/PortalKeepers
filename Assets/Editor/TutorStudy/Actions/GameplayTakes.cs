@@ -569,17 +569,17 @@ namespace TutorStudy
                     if(!until.All(x => x.passed))
                     {
                         if(now < sequenceNextPhase) return;
-                    TutorEvidence.EndPhase(phaseIndex + 1, CurrentClock());
-                if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
-                    TutorEvidence.EndPhase(phaseIndex + 1, CurrentClock());
-                    sequenceEvidence.AddRange(until);
-                    FinishSequence("FAIL", "Condition timed out");
+                        if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
+                        TutorEvidence.EndPhase(phaseIndex + 1, CurrentClock());
+                        sequenceEvidence.AddRange(until);
+                        FinishSequence("FAIL", "Condition timed out");
                         return;
                     }
                     sequenceEvidence.AddRange(until);
                 }
                 else if(now < sequenceNextPhase) return;
                 if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
+                TutorEvidence.EndPhase(phaseIndex + 1, CurrentClock());
                 if(phase.assertions != null && phase.assertions.Length > 0) sequenceEvidence.AddRange(EvaluateSequence(phase.assertions));
                 if(++phaseIndex >= inputPhases.Length)
                 {
@@ -724,6 +724,29 @@ namespace TutorStudy
                 () => cleanupPlayer != null && cleanupPlayer.neverAutoSwitchControlSchemes == cleanupAutoDisabled,
                 () => "Original PlayerInput auto-switch setting restored.",
                 () => cleanupPlayer == null ? "Player unavailable to restore auto-switch setting." : "Auto-switch setting not restored.");
+            bool independentOk = false;
+            try
+            {
+                bool virtualAbsent = cleanupKeys != null && cleanupMouse != null &&
+                    !InputSystem.devices.Contains(cleanupKeys) && !InputSystem.devices.Contains(cleanupMouse) &&
+                    InputSystem.devices.OfType<Keyboard>().Count() >= 1 && InputSystem.devices.OfType<Mouse>().Count() >= 1;
+                bool settingsRestored = cleanupOriginalSettings != null &&
+                    ReferenceEquals(InputSystem.settings, cleanupOriginalSettings) &&
+                    cleanupOriginalSettings.hideFlags == cleanupFlags && cleanupTemp == null;
+                bool backgroundRestored = Application.runInBackground == cleanupBackground;
+                bool playerRestored = cleanupPlayer == null ||
+                    (cleanupPlayer.neverAutoSwitchControlSchemes == cleanupAutoDisabled &&
+                     (cleanupOriginal == null || cleanupPlayer.devices.ToArray().SequenceEqual(cleanupOriginal)));
+                independentOk = virtualAbsent && settingsRestored && backgroundRestored && playerRestored;
+                AddItem("independentRestoration", independentOk,
+                    "Independent live-state verification: virtualDevicesAbsent=" + virtualAbsent +
+                    ";settingsRestored=" + settingsRestored + ";backgroundRestored=" + backgroundRestored +
+                    ";playerRestored=" + playerRestored);
+            }
+            catch(Exception e)
+            {
+                AddItem("independentRestoration", false, "Independent verification failed: " + e.GetType().Name + ": " + e.Message);
+            }
             cleanupReport = new CleanupReport {
                 overall = cleanupItems.All(i => i.restored) ? "full" :
                     cleanupItems.Any(i => i.restored) ? "partial" : "failed",

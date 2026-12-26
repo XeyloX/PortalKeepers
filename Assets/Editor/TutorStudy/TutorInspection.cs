@@ -530,13 +530,23 @@ namespace TutorStudy
         private static void CollaborationProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)
         {
             string status = TutorAutomation.SceneFusionStatus();
+            string mode = TutorCollaboration.Mode;
+            string owner = TutorCollaboration.PlayOwner;
             items.Add("collaboration.sceneFusion=" + status);
-            items.Add("collaboration.autoPlayPolicy=" + (status == "connected" ? "blocked while collaboration connected" : "allowed when other readiness checks pass"));
+            items.Add("collaboration.mode=" + mode);
+            items.Add("collaboration.connected=" + (TutorCollaboration.Connected ? "true" : "false"));
+            items.Add("collaboration.playOwner=" + owner);
+            items.Add("collaboration.autoPlayPolicy=" + (TutorCollaboration.Connected ? "blocked while collaboration connected" : "allowed when other readiness checks pass"));
+            items.Add("collaboration.blockedActions=" + string.Join(",", TutorCollaboration.BlockedActions));
+            items.Add("collaboration.safeOperations=" + string.Join(",", TutorCollaboration.SafeOperations));
+            items.Add("collaboration.policy=" + TutorCollaboration.Guideline);
+            items.Add("collaboration.capabilities=" + string.Join(",", TutorCollaboration.CapabilityNames));
             items.Add("collaboration.temporarySceneObjects=none created by Tutor inspection");
             items.Add("collaboration.safeAlternative=read-only inspection or learner-managed Play Mode while collaboration is connected");
-            if(status == "connected") limits.Add("Scene Fusion collaboration is connected; autonomous Play entry and verification remain blocked to avoid shared-session side effects.");
+            if(TutorCollaboration.Connected) limits.Add("Scene Fusion collaboration is connected; autonomous Play entry/exit, verification and virtual input are blocked to avoid shared-session side effects.");
             if(status != "not-installed") limits.Add("Scene Fusion compatibility has not been live-verified in this session; use the external collaboration acceptance checklist.");
-            AddEvidence(evidence, "collaboration", "Scene Fusion", "collaboration status observed", status, "installed/not-installed", "", status == "connected" ? "blocked" : "observed", "Probe is reflection-only and never disconnects or modifies collaboration safeguards.", "TutorAutomation.SceneFusionStatus");
+            AddEvidence(evidence, "collaboration", "SceneFusion", "collaboration policy and status observed", "mode=" + mode + ";status=" + status + ";playOwner=" + owner, "installed/not-installed", "", TutorCollaboration.Connected ? "blocked" : "observed", TutorCollaboration.Guideline, "TutorCollaboration");
+            AddEvidence(evidence, "collaboration", "SafeOperationPolicy", "safe and blocked operations reported", "blocked=" + string.Join(",", TutorCollaboration.BlockedActions) + ";safeCount=" + TutorCollaboration.SafeOperations.Length, "bounded policy", "operations", "observed", "Policy is read-only and never disconnects or modifies collaboration safeguards.", "TutorCollaboration");
         }
 
         private static void ExtensionProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits)

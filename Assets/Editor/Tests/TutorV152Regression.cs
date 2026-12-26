@@ -427,12 +427,12 @@ public sealed class TutorV152Regression
             TutorAutomation.AddScopes(config.clientId, new[] {"playmode"}, 60, NewId());
             Assert.IsTrue(LocalBridge.IsGated("play.enter"));
             Assert.IsTrue(LocalBridge.IsMutating("play.enter"));
-            var running = Send(new LocalBridge.Request {id = id, action = "play.enter", clientId = config.clientId, trustKey = config.trustKey});
-            Assert.AreEqual("RUNNING", running.status, running.detail);
-            AutomationTick();
-            var final = ReadResponse(id);
+            var final = Send(new LocalBridge.Request {id = id, action = "play.enter", clientId = config.clientId, trustKey = config.trustKey});
             Assert.AreEqual("ERROR", final.status, final.detail);
+            Assert.AreEqual(TutorCollaboration.BlockedCode, final.errorCode);
             StringAssert.Contains("Scene Fusion collaboration is connected", final.detail);
+            StringAssert.Contains("blocked", final.detail);
+            Assert.IsFalse(TutorAutomation.AutomationActive);
             Assert.IsFalse(TutorAutomation.OwnedPlay);
         }
         finally
@@ -448,4 +448,77 @@ public sealed class TutorV152Regression
             TutorAutomation.PublishDiscovery();
         }
     }
+    [Test]
+    public void CollaborationPolicyBlocksOnlyUnsafeActionsAndReportsCapabilities()
+    {
+        try
+        {
+            TutorAutomation.RegisterSceneFusionProbe(() => "not-installed");
+            Assert.IsFalse(TutorCollaboration.Connected);
+            Assert.IsNull(TutorCollaboration.Rejection("play.enter"));
+            TutorAutomation.RegisterSceneFusionProbe(() => "connected");
+            Assert.IsTrue(TutorCollaboration.Connected);
+            Assert.AreEqual("collaboration-safety", TutorCollaboration.Mode);
+            foreach(string action in TutorCollaboration.BlockedActions)
+            {
+                Assert.IsTrue(TutorCollaboration.IsUnsafeAction(action), action);
+                StringAssert.Contains("COLLABORATION_BLOCKED", TutorCollaboration.BlockedCode);
+                StringAssert.Contains("Scene Fusion collaboration is connected", TutorCollaboration.Rejection(action));
+            }
+            foreach(string action in new[] {"inspect.input", "inspect.camera", "inspect.collaboration", "input.status", "runtime.assert", "input.cancel", "task.begin", "lesson.select"})
+            {
+                Assert.IsFalse(TutorCollaboration.IsUnsafeAction(action), action);
+                Assert.IsNull(TutorCollaboration.Rejection(action), action);
+            }
+            CollectionAssert.Contains(TutorCollaboration.SafeOperations, "runtime.assert");
+            CollectionAssert.Contains(TutorCollaboration.SafeOperations, "input.status");
+            CollectionAssert.Contains(TutorCollaboration.CapabilityNames, "collaboration-safe-operations");
+            CollectionAssert.Contains(TutorCollaboration.CapabilityNames, "input-restoration-independent");
+            Assert.Throws<TutorCollaboration.BlockedException>(() => TutorCollaboration.Guard("verify.run"));
+            var inspect = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.collaboration"});
+            Assert.AreEqual("OK", inspect.status, inspect.detail);
+            string text = string.Join("\n", inspect.items);
+            StringAssert.Contains("collaboration.sceneFusion=connected", text);
+            StringAssert.Contains("collaboration.mode=collaboration-safety", text);
+            StringAssert.Contains("collaboration.blockedActions=play.enter,play.exit,verify.run,input.sequence,input.start", text);
+            StringAssert.Contains("collaboration.safeOperations=status,", text);
+            Assert.IsNotNull(inspect.evidence);
+            Assert.IsTrue(inspect.evidence.values.Any(v => v.target == "SafeOperationPolicy"));
+        }
+        finally { TutorAutomation.RegisterSceneFusionProbe(null); }
+    }
+
+    [Test]
+    public void IndependentSecondDeveloperCredentialsAndScopesAreIsolated()
+    {
+        string oldPath = TutorAutomation.TrustPathOverride;
+        string fileA = TempTrust(), fileB = TempTrust();
+        try
+        {
+            TutorAutomation.ClearAllScopes();
+            TutorAutomation.TrustPathOverride = fileA;
+            var envA = TutorAutomation.EnableTrust();
+            TutorAutomation.AddScopes(envA.clientId, new[] {"playmode"}, 60, NewId());
+            Assert.IsTrue(TutorAutomation.IsTrustedRequest(new LocalBridge.Request {clientId = envA.clientId, trustKey = envA.trustKey}));
+            Assert.IsFalse(TutorAutomation.IsTrustedRequest(new LocalBridge.Request {clientId = "second-assistant", trustKey = envA.trustKey}));
+            Assert.IsFalse(TutorAutomation.HasScope("second-assistant", "playmode"));
+            Assert.IsTrue(TutorAutomation.HasScope(envA.clientId, "playmode"));
+            TutorAutomation.TrustPathOverride = fileB;
+            TutorAutomation.ClearAllScopes();
+            var envB = TutorAutomation.EnableTrust();
+            Assert.AreNotEqual(envA.trustKey, envB.trustKey);
+            Assert.IsFalse(TutorAutomation.IsTrustedRequest(new LocalBridge.Request {clientId = envB.clientId, trustKey = envA.trustKey}));
+            Assert.IsTrue(TutorAutomation.IsTrustedRequest(new LocalBridge.Request {clientId = envB.clientId, trustKey = envB.trustKey}));
+            Assert.IsFalse(TutorAutomation.HasScope(envB.clientId, "playmode"), "Scopes from environment A must not authorize environment B.");
+        }
+        finally
+        {
+            TutorAutomation.ClearAllScopes();
+            TutorAutomation.TrustPathOverride = oldPath;
+            if(File.Exists(fileA)) File.Delete(fileA);
+            if(File.Exists(fileB)) File.Delete(fileB);
+            TutorAutomation.PublishDiscovery();
+        }
+    }
+
 }

@@ -206,3 +206,13 @@ Released as com.tutorstudy.editor-1.6.1 archive SHA-256 e8d83483333b731380a3b83b
 - E08-E10: bounded follow-up checks, bounded rolling trace logs (24 entries) and the bounded tutor-evidence-1 structured report embedded in bridge responses (64 values/observations/checks, 32 measurements/phases, 8 follow-ups, 12 prerequisites, 80 items).
 
 Verification: EditMode 109/109; standalone no-input 2/2, input 11/11 including confirmed phase evidence and measured explanations, PlayExit/Reload lifecycle OK, autonomy OK; live sandbox v1.6.1 inspect.input (11 values), inspect.camera (1 value), input.status (4 prerequisites, 1 blocked dependent, 1 follow-up) and bounded logs. Analyzer gate 18 baseline UNT, 0 new. Checklist counts: 44 verified complete, 0 awaiting acceptance, 5 partial, 93 not started, total 142.
+
+
+## v1.6.2 collaboration safety capabilities (S01-S10)
+
+Archive com.tutorstudy.editor-1.6.2.tgz SHA-256 b64812252a4b369506e1e92cb8f08bdb8eafff3c117e8d845041626e702d5dbe.
+
+- Added TutorCollaboration policy: when optional Scene Fusion reports connected, play.enter, play.exit, verify.run, input.sequence and input.start are rejected with COLLABORATION_BLOCKED before automation/input starts; read-only inspection, runtime diagnostics, input.status/cancel and local task/window/lesson management remain safe.
+- Reports mode, connection, play owner, blockedActions, safeOperations and capability names in inspect.collaboration, diagnostics and manifest. Learner-started Play is preserved and owned Play cleanup remains scoped.
+- Added independentRestoration to input cleanup, live-state verifying virtual device removal, Input System settings/hide flags, background behavior and PlayerInput scheme/devices.
+- Verification: EditMode 111/111; standalone no-input 2/2, input 12/12, lifecycle PlayExit/Reload OK, autonomy OK; analyzer 18 baseline/0 new; live sandbox 1.6.2 inspect.collaboration and input.status OK. S02-S08/S10 verified; S01/S09 implemented with live external two-developer Scene Fusion acceptance documented as pending.

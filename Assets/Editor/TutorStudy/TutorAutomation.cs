@@ -42,7 +42,8 @@ namespace TutorStudy
             public bool readsEnabled, actionsEnabled, inputSystem;
             public long heartbeatUnix;
             public int taskScopeCount;
-            public string[] capabilities, optionalDependencies, pendingRequests;
+            public string[] capabilities, optionalDependencies, pendingRequests, blockedUnderCollaboration, safeOperations;
+            public string collaborationMode, playOwner;
         }
         [Serializable] private class Driver
         {
@@ -362,6 +363,9 @@ namespace TutorStudy
                 "trustedClient=" + (LoadTrust() != null ? LoadTrust().clientId : "none"),
                 "inputSystem=" + (VirtualInput.Available ? "available" : "unavailable"),
                 "sceneFusion=" + SceneFusionStatus(),
+                "collaborationMode=" + TutorCollaboration.Mode,
+                "playOwner=" + TutorCollaboration.PlayOwner,
+                "collaborationPolicy=" + TutorCollaboration.Guideline,
                 "automation=" + (driver != null && driver.active ? driver.id + ":" + driver.action + ":" + driver.stage : "idle"),
                 "lastTimeoutCause=" + (string.IsNullOrEmpty(lastTimeoutCause) ? "none" : lastTimeoutCause),
                 "recovery=" + RecoveryHint()
@@ -484,6 +488,10 @@ namespace TutorStudy
                 heartbeatUnix = heartbeatUnix,
                 taskScopeCount = scopes.Length,
                 capabilities = LocalBridge.CapabilityList(),
+                collaborationMode = TutorCollaboration.Mode,
+                playOwner = TutorCollaboration.PlayOwner,
+                blockedUnderCollaboration = TutorCollaboration.BlockedActions,
+                safeOperations = TutorCollaboration.SafeOperations,
                 optionalDependencies = new[] {"inputSystem=" + (VirtualInput.Available ? "available" : "unavailable"),
                     "sceneFusion=" + SceneFusionStatus()},
                 pendingRequests = PendingRequests()
@@ -543,9 +551,10 @@ namespace TutorStudy
                 Complete(driver.finalStatus ?? "ERROR", driver.finalDetail ?? "Automation stopped.", driver.checks);
                 return;
             }
-            if(driver.action == "play.enter" || driver.action == "verify.run")
+            if(driver.action == "play.enter" || driver.action == "verify.run" ||
+               (driver.action == "play.exit" && driver.force))
             {
-                if(string.Equals(SceneFusionStatus(), "connected", StringComparison.OrdinalIgnoreCase))
+                if(TutorCollaboration.Connected)
                 {
                     Fail("Scene Fusion collaboration is connected; automatic Play Mode entry and verification are blocked " +
                         "to avoid affecting shared state. Finish the collaborative session or use read-only checks in an " +
