@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.6.6',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.7.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,10 +26,10 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.6.6
+add('README.md',`# Tutor Study 1.7.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +39,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.6.6.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.7.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.6.6 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.7.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +319,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.6.6 in my local Unity project at
+    You are helping me use Tutor Study 1.7.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -746,9 +746,9 @@ UserSettings/TutorStudy/trust.json without exposing the key in discovery, and
 task scopes are isolated per client and session. External live Scene Fusion and
 two-developer acceptance remains a documented future acceptance item.
 
-## Unity-wide project settings inspection (1.6.6)
+## Unity-wide project settings inspection (1.7.0)
 
-Tutor Study 1.6.6 adds the read-only tutor-project-settings-1 report to the
+Tutor Study 1.7.0 adds the read-only tutor-project-settings-1 report to the
 inspect.settings scope. A unified project.* interface exposes up to 160 bounded
 entries for Player, Editor, Application, build, Physics, Physics2D, Time,
 Quality, Graphics, tags, layers and package metadata. Each entry records key,
@@ -778,9 +778,9 @@ satisfy the assertion. Settings are never changed by inspection or assertions.
 Project settings reports have bounded evidence items with source and timestamp,
 and are available through inspect.settings and inspect.all.
 
-## Unity-wide performance inspection (1.6.6)
+## Unity-wide performance inspection (1.7.0)
 
-Tutor Study 1.6.6 adds the read-only tutor-performance-1 report exposed through
+Tutor Study 1.7.0 adds the read-only tutor-performance-1 report exposed through
 inspect.performance. It captures bounded point-in-time performance diagnostics:
 current FPS, frame time, frame count, scaled/unscaled/fixed/smooth/maximum delta
 time, timeScale and time counters; optional CPU main-thread, GPU present-wait
@@ -805,9 +805,9 @@ evidence rather than fabricated values.
 
 
 
-## Unity-wide Editor inspection (1.6.6)
+## Unity-wide Editor inspection (1.7.0)
 
-Tutor Study 1.6.6 extends the read-only inspection surface with bounded Editor
+Tutor Study 1.7.0 extends the read-only inspection surface with bounded Editor
 diagnostics exposed through inspect.editor and included structurally in
 inspect.all. The tutor-editor-inspection-1 report observes console warnings,
 errors and exceptions (bounded ring with totals), compilation state and recent
@@ -821,9 +821,9 @@ All lists are fixed-bound snapshots; the reports remain read-only evidence for
 local assistant diagnosis and do not edit scenes, assets, settings or undo.
 
 
-## Subsystem inspection adapters (1.6.6)
+## Subsystem inspection adapters (1.7.0)
 
-Tutor Study 1.6.6 adds the bounded tutor-subsystems-1 read-only inventory
+Tutor Study 1.7.0 adds the bounded tutor-subsystems-1 read-only inventory
 through inspect.subsystems and compactly in inspect.all. Adapters cover
 Input System devices and update mode, optional Cinemachine, Animator
 controllers/layers, NavMesh agents and settings, Rigidbody and
@@ -834,6 +834,51 @@ status, version, summary, object count and at most ten detail lines.
 Registration is process-local and bounded; missing optional packages are
 reported as unavailable rather than errors. Presence observations do not
 prove gameplay behavior, and all sampling remains read-only.
+
+## Teaching workflow and authoring quality (1.7.0)
+
+Tutor Study 1.7.0 adds the read-only tutor-teaching-1 teaching workflow. It
+keeps lesson authoring, assessment and collaboration safety practical while
+preserving all legal checkpoints and saved learner progress.
+
+- Authoring audit: lesson.audit validates a saved lesson or a supplied
+  lessonJson pack (bounded to 64 KB) without scene writes. It checks portable
+  ids, relative non-escaping targets, supported check kinds, property and
+  hint length, and reports bounded issues. Hints are counted but redacted;
+  audit output never reveals hidden hint text.
+- Diagnostic lessons: lesson.diagnostic evaluates a saved or supplied lesson
+  as a temporary diagnostic pack without changing progress entries. Report
+  items separate passed and needs-work steps, set progressMutation=false,
+  and never expose hint text.
+- Assessment: lesson.assessment separates verified implementation from
+  assessed knowledge. A passed check is implementation verification, not a
+  knowledge assessment. Review checkpoints remain external-review until a
+  learner manually confirms review. Partial, ready-to-advance, complete,
+  in-progress and prerequisite-blocked states are explicit.
+- Deferred issue tracking: lesson.issue.add records gameplay, tutor, lesson
+  or content issues separately from lesson progress; lesson.issue.resolve
+  records a resolution and timestamp; lesson.issues lists bounded results.
+  Issue data is stored atomically in UserSettings/TutorDeferredIssues-v1.json
+  and never advances or rewinds lesson progress.
+- Portable validators: lesson checks remain project-specific and portable;
+  reusable checks do not depend on project gameplay classes or private APIs.
+- Developer isolation: lesson.developer reports the active client scope.
+  Supplying a clientId to lesson or window inspect/routine requests selects
+  an isolated per-developer progress file under
+  UserSettings/TutorTeaching-Profiles; the default legacy progress file is
+  preserved for existing users.
+- Hint protection: lesson.current, window.state and audit diagnostics never
+  include an unrevealed hint value. A revealed hint is shown only through
+  the existing learner hint control.
+- Measured explanations: RuntimeChecks checks can be explained with
+  TutorTeaching.ExplainRuntime, separating measured actual/expected values
+  from inferred likely-cause hypotheses.
+- Remote lesson window control: window.state reports open, view and focus
+  state with filtered current-lesson lines; window.control supports lessons,
+  review, focus and refresh commands without exposing hidden hints.
+
+This is an incremental private development release. Later milestones cover
+remaining distribution, final acceptance and public-readiness requirements.
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

@@ -114,3 +114,11 @@ v1.6.6 adds EditMode coverage for tutor-subsystems-1 and all ten adapters,
 bounded details/objects, safe optional-package handling, process-local
 extension adapter registration and read-only fixture inventory. Standalone
 and live inspect.subsystems checks verify the packaged adapters.
+
+## v1.7.0 teaching coverage
+
+EditMode TutorV17Regression covers portable audits, redacted hints,
+diagnostic lessons without progress mutation, implementation-versus-knowledge
+assessment, measured explanations, per-developer isolation, deferred issue
+tracking and Study window control state. Live sandbox checks exercise the
+new bridge inspection/routine actions.

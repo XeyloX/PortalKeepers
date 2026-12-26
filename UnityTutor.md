@@ -1267,3 +1267,14 @@ are read-only, bounded to ten details each and report unavailable optional
 packages explicitly. Install com.tutorstudy.editor-1.6.6.tgz or upgrade from
 1.6.5; existing artifacts are preserved. This remains a private development
 release.
+
+## Sharing Tutor Study 1.7.0
+
+Tutor Study 1.7.0 is the teaching workflow and authoring-quality development
+release. It adds portable lesson audits and temporary diagnostic lessons
+without progress advancement, implementation-versus-knowledge assessment,
+separate deferred issue tracking, per-developer progress isolation, hint
+protection, measured runtime explanations, and remote Study window control.
+Install com.tutorstudy.editor-1.7.0.tgz or upgrade from an earlier private
+development archive; all existing release archives and progress remain.
+This remains a private development milestone, not a public release.

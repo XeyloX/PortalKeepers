@@ -75,6 +75,9 @@ namespace TutorStudy
         private static readonly string FileName=Path.Combine(Root,"UserSettings","TutorLessons-v1.json");
         private static readonly string[] LegacyKinds={"exists","selected","active","component","enabled","trigger","position","saved"};
         private static readonly string[] Kinds=LegacyKinds.Concat(new[]{"tag","layer","parent","componentAbsent","scale","rotation","prefabInstance","script","mesh","property","asset","folder","package","inputSystem","sceneOpen","scriptAsset","inputAction","inputBinding","inputComposite","reviewCheckpoint"}).ToArray();
+        private static string activeFile=FileName;
+        public static string ActiveDeveloper {get; private set;}="default";
+        public static string ActiveDeveloperStorage => activeFile;
         private static Pack[] packs;
         private static Pack temporary;
         private static Book book;
@@ -226,14 +229,14 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 var folder=Path.Combine(Root,"TutorialPacks","Lessons");
                 var custom=Directory.Exists(folder)?Directory.GetFiles(folder,"*.json").OrderBy(x=>x).Select(f=>JsonUtility.FromJson<Pack>(File.ReadAllText(f))).ToArray():Array.Empty<Pack>();
                 packs=Validate(Starter().Concat(custom).ToArray());
-                book=ProgressStore.Load<Book>(FileName,ProgressStore.ValidBook);
+                book=ProgressStore.Load<Book>(activeFile,ProgressStore.ValidBook);
                 if(book?.items==null || book.items.Any(x=>x==null)) throw new InvalidDataException("Unreadable lesson progress");
                 problem=null;
             }catch(Exception e){problem=e.Message;}
         }
         private static void Save()
         {
-            ProgressStore.Save(FileName,book,ProgressStore.ValidBook);
+            ProgressStore.Save(activeFile,book,ProgressStore.ValidBook);
         }
         public static string[] Catalog()
         {
@@ -241,6 +244,38 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(problem!=null) throw new InvalidDataException(problem);
             return packs.Select(p=>p.id+" "+book.For(p).index+"/"+p.steps.Length).ToArray();
         }
+        public static void UseDeveloper(string developer)
+        {
+            string id=(developer??"").Trim();
+            string target;
+            if(id.Length==0){
+                id="default"; target=FileName;
+            }else{
+                if(id.Length>64 || !id.All(c=>char.IsLetterOrDigit(c)||c=='.'||c=='_'||c=='-'||c=='@'))
+                    throw new ArgumentException("Developer id must be 1-64 portable characters.");
+                using var hash=SHA256.Create();
+                string key=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes("tutor-developer:"+id))).Replace("-","").Substring(0,16).ToLowerInvariant();
+                target=Path.Combine(Root,"UserSettings","TutorTeaching-Profiles","TutorLessons-"+key+".json");
+            }
+            if(ActiveDeveloper==id && activeFile==target) return;
+            ActiveDeveloper=id; activeFile=target;
+            temporary=null; packs=null; book=null; problem=null;
+            Reload();
+        }
+        public static Pack FindPack(string id)
+        {
+            Catalog();
+            var pack=(temporary!=null && temporary.id==id?temporary:null) ?? packs.FirstOrDefault(p=>p.id==id);
+            return pack ?? throw new ArgumentException("Unknown lesson");
+        }
+        public static Progress ProgressFor(Pack pack)=>book.For(pack);
+        public static bool PrerequisitePending(Pack pack)
+        {
+            if(string.IsNullOrEmpty(pack.requires)) return false;
+            var previous=packs.FirstOrDefault(p=>p.id==pack.requires);
+            return previous!=null && book.For(previous).index<previous.steps.Length;
+        }
+        public static int ProgressEntryCount()=>book?.items?.Count??0;
         public static bool TemporaryActive => temporary!=null;
         public static string SetTemporary(Pack pack)
         {

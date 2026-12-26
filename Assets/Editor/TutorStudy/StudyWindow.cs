@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using System.Linq;
 
 namespace TutorStudy
 {
@@ -50,6 +51,42 @@ namespace TutorStudy
         [SerializeField] private bool lessons;
         [MenuItem("Tools/Unity Tutor/Guided Lessons")]
         private static void Guided() => ShowView(true);
+        public static string[] StateItems()
+        {
+            bool open=HasOpenInstances<StudyWindow>();
+            bool focused=false;
+            string view="closed";
+            if(open){
+                var existing=Resources.FindObjectsOfTypeAll<StudyWindow>().FirstOrDefault();
+                if(existing!=null){
+                    focused=UnityEditor.EditorWindow.focusedWindow==existing;
+                    view=existing.lessons?"lessons":"review";
+                }
+            }
+            var items=new List<string>{"window=Tutor Study","open="+(open?"true":"false"),"view="+view,"focused="+(focused?"true":"false")};
+            try{
+                var current=Lessons.Current();
+                foreach(var value in current.items)
+                    if(value.StartsWith("id=",StringComparison.Ordinal)||value.StartsWith("index=",StringComparison.Ordinal)||
+                       value.StartsWith("total=",StringComparison.Ordinal)||value.StartsWith("complete=",StringComparison.Ordinal)||
+                       value.StartsWith("hintAvailable=",StringComparison.Ordinal)||value.StartsWith("hintRevealed=",StringComparison.Ordinal))
+                        items.Add(value);
+            }catch(Exception e){ items.Add("lessonStatus=error:"+e.Message); }
+            return items.ToArray();
+        }
+        public static string[] RemoteControl(string command)
+        {
+            string action=(command??"").Trim().ToLowerInvariant();
+            if(action=="lessons" || action=="review") ShowView(action=="lessons");
+            else if(action=="focus") FocusWindow();
+            else if(action=="refresh"){
+                if(HasOpenInstances<StudyWindow>()){
+                    var existing=Resources.FindObjectsOfTypeAll<StudyWindow>().FirstOrDefault();
+                    if(existing!=null) existing.Repaint();
+                }
+            }else throw new ArgumentException("Window control must be lessons, review, focus or refresh.");
+            return StateItems();
+        }
         public static StudyWindow ShowView(bool lessonsView)
         {
             var window=GetWindow<StudyWindow>("Tutor Study");

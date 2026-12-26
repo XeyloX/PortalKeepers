@@ -15,7 +15,7 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category;
             public int index, ttlSeconds;
             public bool approved, force, exit;
             public string[] capabilities;
@@ -44,13 +44,15 @@ namespace TutorStudy
         public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
+            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
-            "task.begin", "task.end", "window.open", "window.focus",
-            "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary"
+            "task.begin", "task.end", "window.open", "window.focus", "window.control",
+            "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
+            "lesson.issue.add", "lesson.issue.resolve"
         };
         private static readonly HashSet<string> GatedActions = new HashSet<string>(StringComparer.Ordinal) {
             "input.sequence", "input.start", "input.cancel", "play.enter", "play.exit", "verify.run"
@@ -103,6 +105,8 @@ namespace TutorStudy
                 "runtime.assert", "catalog", "lesson.current", "bridge.reads", "bridge.actions",
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
+                "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -151,9 +155,18 @@ namespace TutorStudy
             return true;
         }
 
+        private static Lessons.Pack ParsePack(string json)
+        {
+            if(string.IsNullOrWhiteSpace(json)) throw new ArgumentException("lessonJson is required.");
+            if(json.Length > 65536) throw new ArgumentException("Lesson JSON is too large.");
+            try { return JsonUtility.FromJson<Lessons.Pack>(json); }
+            catch(Exception e) { throw new ArgumentException("Invalid lesson JSON: " + e.Message); }
+        }
         public static Response Inspect(Request q)
         {
             var scene = SceneManager.GetActiveScene();
+            if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal)))
+                Lessons.UseDeveloper(q.clientId);
             var r = State(q, "OK", scene.isLoaded ? "Scene loaded" : "Waiting for scene");
             switch(q.action)
             {
@@ -177,6 +190,39 @@ namespace TutorStudy
                     var result = Lessons.Inspect(q.lesson, q.index);
                     r.status = result.passed ? "OK" : "PENDING";
                     r.detail = result.detail;
+                    break;
+                case "lesson.issues":
+                    var issues = TutorTeaching.Issues();
+                    r.items = issues.items.Select(i => "issue=" + i.id + ";category=" + i.category + ";status=" + i.status +
+                        ";summary=" + i.summary + (string.IsNullOrEmpty(i.resolution) ? "" : ";resolution=" + i.resolution)).ToArray();
+                    if(r.items.Length == 0) r.items = new[]{"issues=none"};
+                    r.detail = "Deferred issues: " + issues.open + " open, " + issues.resolved + " resolved";
+                    break;
+                case "lesson.developer":
+                    var dev = TutorTeaching.Developer();
+                    r.items = dev.items;
+                    r.detail = "Active progress developer scope: " + dev.developer;
+                    break;
+                case "lesson.assessment":
+                    var assessment = TutorTeaching.Assess(q.lesson, q.index);
+                    r.items = assessment.items;
+                    r.detail = assessment.lesson + " step " + assessment.index + ": " + assessment.status;
+                    break;
+                case "lesson.audit":
+                    var auditPack = string.IsNullOrWhiteSpace(q.lessonJson) ? Lessons.FindPack(q.lesson) : ParsePack(q.lessonJson);
+                    var audit = TutorTeaching.Audit(auditPack);
+                    r.items = audit.items;
+                    r.detail = "Portable audit: " + audit.lesson + " (" + audit.issues.Length + " issues)";
+                    break;
+                case "lesson.diagnostic":
+                    var diagPack = string.IsNullOrWhiteSpace(q.lessonJson) ? Lessons.FindPack(q.lesson) : ParsePack(q.lessonJson);
+                    var diag = TutorTeaching.Diagnose(diagPack);
+                    r.items = diag.items;
+                    r.detail = "Diagnostic only: " + diag.passedCount + "/" + diag.stepCount + " passed; progress unchanged";
+                    break;
+                case "window.state":
+                    r.items = StudyWindow.StateItems();
+                    r.detail = "Tutor Study window state";
                     break;
                 case "navigation":
                     var agent = Selection.activeGameObject ?
@@ -513,6 +559,8 @@ namespace TutorStudy
         {
             try
             {
+                if(!string.IsNullOrEmpty(q.action) && (q.action.StartsWith("lesson.", StringComparison.Ordinal) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action=="catalog" || q.action=="check"))
+                    Lessons.UseDeveloper(q.clientId);
                 TutorCollaboration.Guard(q.action);
                 switch(q.action)
                 {
@@ -569,6 +617,24 @@ namespace TutorStudy
                         var focusResponse = State(q, "OK", "Focused Tutor Study window");
                         focusResponse.items = new[] {"window=Tutor Study"};
                         WriteResponse(q.id, focusResponse, false);
+                        break;
+                    case "window.control":
+                        var controlled = StudyWindow.RemoteControl(q.target);
+                        var controlResponse = State(q, "OK", "Applied Tutor Study window control");
+                        controlResponse.items = controlled;
+                        WriteResponse(q.id, controlResponse, false);
+                        break;
+                    case "lesson.issue.add":
+                        var addedIssue = TutorTeaching.AddDeferredIssue(q.category, q.summary, q.lesson, q.index);
+                        var issueResponse = State(q, "OK", "Deferred " + addedIssue.category + " issue recorded");
+                        issueResponse.items = new[] {"issue=" + addedIssue.id, "category=" + addedIssue.category, "status=" + addedIssue.status, "progressMutation=false"};
+                        WriteResponse(q.id, issueResponse, false);
+                        break;
+                    case "lesson.issue.resolve":
+                        var resolvedIssue = TutorTeaching.ResolveDeferredIssue(q.target, q.summary);
+                        var resolveResponse = State(q, "OK", "Deferred issue resolved");
+                        resolveResponse.items = new[] {"issue=" + resolvedIssue.id, "status=" + resolvedIssue.status, "progressMutation=false"};
+                        WriteResponse(q.id, resolveResponse, false);
                         break;
                     case "lesson.select":
                         if(string.IsNullOrWhiteSpace(q.lesson)) throw new ArgumentException("lesson is required");
