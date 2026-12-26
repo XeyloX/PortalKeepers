@@ -89,6 +89,12 @@ node TutorTools/install-maintenance.mjs rollback --backup-root C:\path\to\UnityP
   `claude-code` and command-configured clients remain manual.
 - Offline focused tests: `node TutorTools/test-install-maintenance.mjs`
   (isolated temporary fixtures only; no Unity sandbox or host config touched).
+- Uninstall-independence release gate: run
+  `node TutorTools/test-uninstall-independence.mjs` for negative offline
+  regression checks and `node TutorTools/verify-uninstall-independence.mjs
+  --evidence <dir>` on a disposable fixture project using the actual archive.
+  Missing Unity editor/StandaloneWindows64 support reports blocked (exit 2), not
+  passed. See `docs/tutor-uninstall-independence.md`; required before v2.0.
 
 ## Troubleshooting
 

@@ -24,10 +24,15 @@ if (has('--help') || has('-h')) {
   --approve-mcp-playmode Explicit acknowledgement for --run-mcp-playmode
   --mcp-playmode-archive <path> Release tarball (default: versioned archive under TutorTools/Releases)
   --mcp-playmode-evidence <path> Evidence directory for sanitized summary.json/transcript
+  --run-uninstall-independence Run the live disposable uninstall-independence gate
+                     (local Windows player; missing build support reports blocked, never passed)
+  --uninstall-archive <path> Release tarball for uninstall-independence (default: current version archive)
+  --uninstall-evidence <path> Evidence directory for uninstall-independence evidence
   --keep             Keep standalone/verifier projects
   --run-benchmarks   Run the bounded overhead benchmark against --project
   --benchmark-out <path>  Benchmark JSON output path
   --skip-audit --skip-requirements --skip-mcp --skip-analyzer --skip-standalone --skip-live --skip-editmode
+  --skip-uninstall-independence  Skip the offline uninstall-independence regression suite
   --report <path>    Write a JSON summary report`);
   process.exit(0);
 }
@@ -60,6 +65,9 @@ if (!has('--skip-mcp')) {
 run('distribution package/maintenance suite', process.execPath, ['TutorTools/test-distribution.mjs']);
 run('deterministic benchmark fixture corpus', process.execPath, ['TutorTools/test-fixtures.mjs']);
   run('compatibility path harness offline', process.execPath, ['TutorTools/test-compatibility.mjs']);
+}
+if (!has('--skip-uninstall-independence')) {
+  run('uninstall independence offline regression suite', process.execPath, ['TutorTools/test-uninstall-independence.mjs']);
 }
 if (project && !has('--skip-mcp')) {
   run('MCP live bridge suite', process.execPath, ['TutorTools/test-mcp.mjs', '--project', project]);
@@ -106,6 +114,43 @@ if (has('--run-mcp-playmode') || has('--approve-mcp-playmode')) {
     results.push({name: 'dedicated MCP PlayMode evidence summary', ok: summaryOk, detail: summaryDetail, evidence: mcpEvidence});
     console.log((summaryOk ? 'PASS ' : 'FAIL ') + 'dedicated MCP PlayMode evidence summary (' + summaryDetail + '; evidence=' + mcpEvidence + ')');
   }
+}
+if (has('--run-uninstall-independence')) {
+  const uninstallVersionSource = fs.readFileSync(path.join(root, 'TutorTools', 'package.mjs'), 'utf8');
+  const uninstallVersion = (uninstallVersionSource.match(/version:\s*'([^']+)'/) || [])[1] || 'unknown';
+  const uninstallStamp = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);
+  const uninstallArchive = path.resolve(option('--uninstall-archive',
+    path.join(root, 'TutorTools', 'Releases', 'com.tutorstudy.editor-' + uninstallVersion + '.tgz')));
+  const uninstallEvidence = path.resolve(option('--uninstall-evidence',
+    evidence ? path.join(path.resolve(evidence), 'uninstall-independence')
+      : path.join(root, 'Library', 'UnityTutor', 'Verification', 'verify-acceptance-uninstall-independence-' + uninstallStamp)));
+  const uninstallArgs = ['TutorTools/verify-uninstall-independence.mjs', '--archive', uninstallArchive, '--evidence', uninstallEvidence];
+  if (unity) uninstallArgs.push('--unity', path.resolve(unity));
+  if (work) uninstallArgs.push('--work', path.resolve(work));
+  if (has('--keep')) uninstallArgs.push('--keep');
+  const started = Date.now();
+  process.stdout.write('\n=== uninstall independence gate ===\n');
+  const r = spawnSync(process.execPath, uninstallArgs, {cwd: root, stdio: 'inherit', timeout: 1200000});
+  const elapsedSec = Math.round((Date.now() - started) / 100) / 10;
+  let summaryOk = false;
+  let summaryStatus = 'missing';
+  let summaryDetail = 'evidence unreadable';
+  try {
+    const evidenceDoc = JSON.parse(fs.readFileSync(path.join(uninstallEvidence, 'uninstall-independence-evidence.json'), 'utf8'));
+    summaryStatus = evidenceDoc.status || 'unknown';
+    summaryOk = r.status === 0 && evidenceDoc.schema === 'tutor-uninstall-independence-evidence-1' &&
+      evidenceDoc.status === 'passed' && evidenceDoc.checkSummary && evidenceDoc.checkSummary.failed === 0 &&
+      Array.isArray(evidenceDoc.checks) && evidenceDoc.checks.length > 0 && evidenceDoc.checks.every(c => c.passed === true);
+    summaryDetail = 'status=' + summaryStatus + ' checks=' + (evidenceDoc.checkSummary ? evidenceDoc.checkSummary.passed + '/' + evidenceDoc.checkSummary.total : 'n/a');
+  } catch (e) {
+    summaryDetail = 'evidence unreadable: ' + (e && e.message ? e.message : String(e));
+  }
+  const blocked = r.status === 2 || summaryStatus === 'blocked';
+  const ok = summaryOk && !blocked;
+  results.push({name: 'uninstall independence gate', ok, blocked, exit: r.status, status: summaryStatus,
+    detail: summaryDetail, elapsedSec, evidence: uninstallEvidence});
+  console.log((ok ? 'PASS ' : blocked ? 'BLOCKED ' : 'FAIL ') + 'uninstall independence gate (' +
+    summaryDetail + '; exit=' + r.status + '; evidence=' + uninstallEvidence + ')');
 }
 if (has('--run-editmode') && !has('--skip-editmode')) {
   const ed = option('--project', '');

@@ -26,12 +26,23 @@ private development archives.
    - `node TutorTools/test-mcp.mjs` (offline) and with live sandbox project
    - `node TutorTools/test-lesson-packs.mjs` (offline MCP lesson package mapping/approval/redaction)
    - `node TutorTools/test-mcp-playmode.mjs` (offline dedicated-MCP Play Mode harness checks)
+   - `node TutorTools/test-uninstall-independence.mjs` (offline negative regression
+     suite for the disposable uninstall independence gate; no Unity launched)
+   - `node TutorTools/verify-uninstall-independence.mjs --evidence <dir>`
+     (disposable project installs the actual archive, runs Tutor inspection/verification,
+     builds/runs a local Windows player smoke, applies approved safe uninstall only to the
+     fixture, cleans fixture-owned transient caches, reimports/recompiles/rebuilds, and
+     verifies equivalent behavior/assets/references/build dependencies/canaries;
+     missing editor/build support exits 2 as blocked, never passed)
    - `node TutorTools/check-analyzers.mjs` (18-baseline UNT gate, 0 new)
    - `node TutorTools/verify-standalone.mjs --work <temp> --evidence <temp> --keep`
    - `node TutorTools/verify-acceptance.mjs` orchestrates these and optionally
      EditMode/live checks; use focused flags where appropriate. The live dedicated-MCP
      Play Mode stage requires both `--run-mcp-playmode` and `--approve-mcp-playmode`
-     and writes sanitized `summary.json` evidence; it never auto-approves.
+     and writes sanitized `summary.json` evidence; it never auto-approves. The offline
+     uninstall-independence regression suite is included and may be skipped only with
+     `--skip-uninstall-independence`; the live gate is opt-in with
+     `--run-uninstall-independence` and writes structured evidence for v2.0 readiness.
 7. **Upgrade the sandbox** by copying the archive to a stable temp directory,
    backing up `Packages/manifest.json`, switching the local package path, then
    `UnityEditor.PackageManager.Client.Resolve()`. Verify the live bridge version,
@@ -45,11 +56,17 @@ private development archives.
    sandbox settings changes. Append push evidence to the checklist.
 10. **Continue** to the next private development release unless genuinely
     blocked. Document noncritical limitations; fix discovered bugs in a patch.
+    Before promoting to v2.0, require a retained passing evidence file from
+    `node TutorTools/verify-uninstall-independence.mjs --evidence <dir>` against
+    the candidate archive. A `blocked` (exit code 2) result from missing Unity
+    editor/StandaloneWindows64 support is a limitation that must be resolved or
+    explicitly accepted as external evidence—never rewritten as pass.
 
 ## Preconditions for any future public release
 
 Public publication requires separate explicit authorization plus independent
 security/licensing/package-isolation audit, cross-platform/version
 compatibility testing, clean-install independent acceptance, multi-client and
-collaboration acceptance, and final v2.0 stabilization. This checklist does not
+collaboration acceptance, a passing uninstall-independence release gate for
+the candidate archive, and final v2.0 stabilization. This checklist does not
 authorize public release.

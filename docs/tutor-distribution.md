@@ -103,6 +103,18 @@ MCP adapter usage.
   the manifest. `UserSettings/`, trust files and all release archives are kept.
   Lockfile/cache refreshes remain a Unity resolve step (manual `claude-code`
   configs and any client config changed after Tutor apply stay manual).
+- Uninstall independence release gate (development-only, disposable projects
+  only): `node TutorTools/verify-uninstall-independence.mjs --evidence <dir>`
+  installs the actual archive, runs Tutor inspection/verification, builds and
+  smoke-tests a local Windows player, applies approved safe uninstall to that
+  fixture only, cleans fixture-owned transient caches, reimports/recompiles/
+  rebuilds, and verifies equivalent behavior, preserved game asset hashes,
+  zero missing scripts/broken references, matching build dependencies, and no
+  Tutor build residue or synthetic canary leak. Missing editor or
+  StandaloneWindows64 support reports `blocked` (exit 2). Run the offline
+  negative regression suite with `node TutorTools/test-uninstall-independence.mjs`.
+  See `docs/tutor-uninstall-independence.md`; a passing retained evidence file
+  is required before v2.0.
 
 ## Dependency and license inventory
 
@@ -121,9 +133,13 @@ MCP adapter usage.
 
 Private local distribution is ready for incremental development/testing when
 release-audit, deterministic reproducible rebuild, package-only layout,
-dependency inventory, smoke tests and sandbox upgrade preservation pass. Public
-readiness is **not** claimed: owner licensing, independent security review,
-independent new-user acceptance (D09/UX10), non-Windows/older Unity validation
-(D03/D04), live AI-client/fresh-conversation acceptance (A09/A10) and
-two-developer Scene Fusion acceptance (S01/S09) remain external.
+dependency inventory, smoke tests and sandbox upgrade preservation pass. Before
+v2.0, a passing `node TutorTools/verify-uninstall-independence.mjs` gate with
+retained structured evidence for the candidate archive is required; a blocked
+result from missing Unity editor/StandaloneWindows64 support is an unresolved
+external limitation, not acceptance. Public readiness is **not** claimed: owner
+licensing, independent security review, independent new-user acceptance
+(D09/UX10), non-Windows/older Unity validation (D03/D04), live
+AI-client/fresh-conversation acceptance (A09/A10) and two-developer Scene
+Fusion acceptance (S01/S09) remain external.
 \n## v1.31.0 readiness correction (F20)\n\nDistribution reports internalReady separately from external blockers: internal failures classify internal-blockers, external license/acceptance blockers classify private-ready-external-blockers.\n
