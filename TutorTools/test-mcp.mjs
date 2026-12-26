@@ -7,6 +7,8 @@ import {fileURLToPath} from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const server = process.env.TUTOR_MCP_SERVER || path.join(here, 'tutor-mcp.mjs');
+const serverVersion = (fs.readFileSync(server, 'utf8').match(/const VERSION = '([^']+)'/) || [])[1];
+if (!serverVersion) throw new Error('Unable to read Tutor MCP server version from ' + server);
 const argv = process.argv.slice(2);
 function arg(name) { const i = argv.indexOf('--' + name); return i >= 0 && i < argv.length - 1 ? argv[i + 1] : ''; }
 const project = arg('project');
@@ -91,7 +93,7 @@ async function main() {
     });
     const status = await c.request('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
     await check('tutor_status returns server capability discovery and bridge state', async () => {
-      assert(!status.isError); const st = textOf(status); assert(st.length < 24000); const obj = JSON.parse(st); assert(obj.server.version === '1.8.0' && obj.server.protocolVersion === '2025-06-18'); assert(Array.isArray(obj.tools) && obj.tools.length >= 11 && Array.isArray(obj.resources) && Array.isArray(obj.prompts)); assert(obj.bridge && typeof obj.bridge === 'object'); return 'bridge health=' + obj.bridge.health + ' version=' + (obj.bridge.version || 'n/a');
+      assert(!status.isError); const st = textOf(status); assert(st.length < 24000); const obj = JSON.parse(st); assert(obj.server.version === serverVersion && obj.server.protocolVersion === '2025-06-18'); assert(Array.isArray(obj.tools) && obj.tools.length >= 11 && Array.isArray(obj.resources) && Array.isArray(obj.prompts)); assert(obj.bridge && typeof obj.bridge === 'object'); return 'bridge health=' + obj.bridge.health + ' version=' + (obj.bridge.version || 'n/a');
     });
     if (project) {
       const stObj = JSON.parse(textOf(status));

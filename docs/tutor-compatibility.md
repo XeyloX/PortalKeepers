@@ -1,0 +1,24 @@
+# Tutor Study compatibility matrix
+
+Development releases are private tarballs installed in Unity Package Manager.
+This matrix distinguishes verified environments from untested ones and does not
+claim public distribution support.
+
+| Area | Verified here | Untested / limitations |
+| --- | --- | --- |
+| Operating system | Windows (Unity Editor on Windows) | macOS and Linux builds are not tested; bridge paths and file locking are Windows-verified only |
+| Unity version | Unity `6000.3.28f1` | Older Unity 6 versions and pre-6000 versions are untested |
+| Package installation | Local `.tgz` via Package Manager manifest in Windows sandbox | Public registry installation is not available |
+| Render pipeline | Built-in/Core RP-dependent values inspected read-only where available | No render-pipeline-specific execution tests beyond inspection |
+| Input System | Optional `com.unity.inputsystem`; present in WithInput standalone fixture and sandbox | No Input System version matrix; absent-package mode verified in NoInput fixture |
+| Cinemachine | Reflection-only optional probe with fixture stubs and package cache detection | No real Cinemachine package execution matrix; fields are optional |
+| Optional subsystems | Reflection/API probes for Physics, Animator, NavMesh, UI, Audio, Terrain, Scene Fusion | Presence is reported; gameplay behavior is not validated by inspection alone |
+| Node.js tooling | Node `v26.15.1` used for MCP/bridge scripts on Windows | Older Node versions are untested; Editor package does not install Node |
+
+## Support statement
+
+Windows with Unity `6000.3.28f1` is the only fully verified development
+environment. macOS, Linux and other Unity versions must be treated as
+unverified compatibility targets until tested. The bridge protocol version
+(`tutor-study-bridge-2`) and MCP negotiation versions are documented in
+`docs/tutor-protocol.md`.

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.8.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.9.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.8.0
+add('README.md',`# Tutor Study 1.9.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.8.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.9.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.8.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.9.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.8.0 in my local Unity project at
+    You are helping me use Tutor Study 1.9.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -931,6 +931,28 @@ the standard stdio contract and live bridge.
 
 This is an incremental private development release. Later milestones cover
 remaining distribution, final acceptance and public-readiness requirements.
+## Cross-cutting release integrity and distribution documentation (1.9.0)
+
+Tutor Study 1.9.0 adds private-release integrity and acceptance tooling. The
+repository release manifest (TutorTools/release-manifest.json) records every
+private development archive with its commit, byte size and SHA-256 hash and
+keeps publicRegistryPublished=false. TutorTools/release-audit.mjs checks the
+manifest, reachable release commits, archive hashes/sizes, path safety, package
+metadata and version agreement, layered packaged files, obvious secret shapes
+and required documentation. TutorTools/verify-acceptance.mjs composes the audit,
+MCP protocol tests, analyzer gate, standalone package verification and optional
+EditMode/live checks into one reproducible milestone run.
+
+Documentation now defines the bridge and MCP protocol versions and authorization
+boundaries (docs/tutor-protocol.md), units/time/sampling/evidence semantics
+(docs/tutor-units-semantics.md), an honest compatibility matrix
+(docs/tutor-compatibility.md; Windows Unity 6000.3.28f1 verified, macOS/Linux
+and older Unity versions untested), documented known limitations
+(docs/tutor-known-limitations.md), a milestone release checklist
+(docs/tutor-release-checklist.md) and private installation/upgrade/AI
+connection steps (docs/tutor-installation.md). These materials do not claim
+public release readiness; independent acceptance items remain pending.
+
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

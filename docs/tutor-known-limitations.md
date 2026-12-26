@@ -1,0 +1,37 @@
+# Tutor Study known limitations
+
+These are documented noncritical limitations of the private development
+releases. Critical security, authorization, data-integrity, collaboration-safety
+and destructive-operation safeguards are not relaxed.
+
+- Public release readiness is not claimed. Packages are installed from local
+  tarballs; there is no public registry publication, independent security
+  audit, or public support commitment.
+- Only Windows with Unity `6000.3.28f1` is verified. macOS, Linux and other
+  Unity versions remain untested (see compatibility matrix).
+- An unfocused Unity Editor on Windows can route Input System updates to Editor
+  update types, so raw hardware-key actuation inside an unfocused sandbox Editor
+  may not advance runtime `InputAction` values. Actuated values are verified in
+  the standalone PlayMode test runner using the real virtual-input pipeline.
+- Inspection probes are bounded (for example first 8 cameras, 64 devices, 24
+  action values, 8 motion snapshots, 200 evidence items) and may intentionally
+  omit entries beyond their bounds.
+- Optional subsystem probes use reflection and API fallbacks. Missing packages
+  produce explicit limitations; reported presence is an inventory, not proof
+  that gameplay uses a subsystem correctly.
+- Serialized/runtime property comparison is approximate and bounded; it is not
+  a full serialization serializer or diff engine.
+- Performance numbers are instantaneous/bounded samples, not sustained
+  benchmark guarantees. Memory, GC and profiler markers depend on platform and
+  Editor availability.
+- Cinemachine fields are read by reflection only and are optional; safe fallback
+  is Camera transform and field of view.
+- The MCP adapter requires Node.js and a client that supports stdio MCP.
+  Unsupported clients can use bridge/JSON handoff documentation and manual
+  approval boundaries instead.
+- Task scopes are bounded and expire; mutating or privileged requests still
+  require explicit authorization. Collaboration mode intentionally blocks
+  unsafe Play/input/verification actions.
+- Independent new-user acceptance, multi-client interoperability acceptance and
+  live external Scene Fusion acceptance are not complete; those items remain
+  pending acceptance rather than silently verified.

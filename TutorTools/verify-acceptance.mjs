@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// Reusable milestone acceptance runner for private Tutor Study development releases.
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const args = process.argv.slice(2);
+function has(flag) { return args.includes(flag); }
+function option(name, fallback) {
+  const i = args.indexOf(name);
+  return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
+}
+if (has('--help') || has('-h')) {
+  console.log(`Usage: node TutorTools/verify-acceptance.mjs [options]
+  --project <path>   Live Unity project for MCP interoperability checks
+  --evidence <path>  Directory for standalone verifier evidence
+  --work <path>      Disposable project parent for standalone verification
+  --unity <path>     Unity Editor executable for standalone verification
+  --run-editmode     Also run the full Unity EditMode suite in batch mode for this project
+  --keep             Keep standalone verifier projects
+  --skip-audit --skip-mcp --skip-analyzer --skip-standalone --skip-live --skip-editmode
+  --report <path>    Write a JSON summary report`);
+  process.exit(0);
+}
+const project = option('--project', '');
+const evidence = option('--evidence', '');
+const work = option('--work', '');
+const unity = option('--unity', '');
+const reportPath = option('--report', '');
+const results = [];
+function run(name, command, commandArgs, timeout = 600000) {
+  const started = Date.now();
+  process.stdout.write('\n=== ' + name + ' ===\n');
+  const r = spawnSync(command, commandArgs, {cwd: root, stdio: 'inherit', timeout});
+  const ok = r.status === 0 && !r.error;
+  const row = {name, ok, exit: r.status, elapsedSec: Math.round((Date.now() - started) / 100) / 10,
+    command: [command, ...commandArgs].join(' ')};
+  if (r.error) row.error = String(r.error.message || r.error);
+  results.push(row);
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + ' (' + row.elapsedSec + 's)');
+  return ok;
+}
+if (!has('--skip-audit')) run('release audit', process.execPath, ['TutorTools/release-audit.mjs']);
+if (!has('--skip-mcp')) run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
+if (project && !has('--skip-mcp')) run('MCP live bridge suite', process.execPath, ['TutorTools/test-mcp.mjs', '--project', project]);
+if (!has('--skip-analyzer')) run('Microsoft.Unity.Analyzers gate', process.execPath, ['TutorTools/check-analyzers.mjs']);
+if (!has('--skip-standalone')) {
+  const sa = ['TutorTools/verify-standalone.mjs'];
+  if (evidence) sa.push('--evidence', evidence);
+  if (work) sa.push('--work', work);
+  if (unity) sa.push('--unity', unity);
+  if (has('--keep')) sa.push('--keep');
+  run('standalone package verification', process.execPath, sa, 900000);
+}
+if (has('--run-editmode') && !has('--skip-editmode')) {
+  const ed = option('--project', '');
+  const unityPath = unity || process.env.UNITY_PATH || 'C:/Program Files/Unity/Hub/Editor/6000.3.28f1/Editor/Unity.exe';
+  if (!ed) {
+    results.push({name: 'EditMode suite', ok: false, skippedReason: 'no --project supplied'});
+    console.log('SKIP EditMode suite: no --project supplied');
+  } else {
+    const outDir = evidence ? path.resolve(evidence) : path.resolve(root, 'Temp');
+    fs.mkdirSync(outDir, {recursive: true});
+    run('EditMode suite', unityPath, ['-batchmode', '-nographics', '-projectPath', path.resolve(ed),
+      '-runTests', '-testPlatform', 'EditMode', '-testResults', path.join(outDir, 'acceptance-editmode.xml'),
+      '-logFile', path.join(outDir, 'acceptance-editmode.log')], 900000);
+  }
+}
+if (project && !has('--skip-live')) {
+  const server = path.join(root, 'TutorTools', 'bridge.mjs');
+  const liveScript = `const {spawnSync}=require('node:child_process'); const r=spawnSync(process.execPath,[${JSON.stringify(path.join(root,'TutorTools','bridge.mjs'))},'status','--project',process.argv[1]],{encoding:'utf8'}); process.stdout.write((r.stdout||'')+(r.stderr||'')); process.exit(r.status===0?0:1);`;
+  run('live bridge health', process.execPath, ['-e', liveScript, project]);
+}
+const failed = results.filter(r => !r.ok);
+const versionSource = fs.readFileSync(path.join(root, 'TutorTools', 'package.mjs'), 'utf8');
+const version = (versionSource.match(/version:\s*'([^']+)'/) || [])[1] || 'unknown';
+console.log('\nACCEPTANCE ' + (failed.length ? 'FAILED' : 'PASSED') + ' version=' + version +
+  ' steps=' + results.length + ' failed=' + failed.length);
+if (reportPath) {
+  fs.mkdirSync(path.dirname(path.resolve(reportPath)), {recursive: true});
+  fs.writeFileSync(reportPath, JSON.stringify({schema: 'tutor-acceptance-1', version, generatedUtc: new Date().toISOString(),
+    project: project || null, passed: failed.length === 0, results}, null, 2) + '\n');
+}
+if (failed.length) process.exit(1);

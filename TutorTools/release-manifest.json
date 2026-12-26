@@ -1,0 +1,96 @@
+{
+  "schema": "tutor-release-manifest-1",
+  "package": "com.tutorstudy.editor",
+  "channel": "private-development",
+  "publicRegistryPublished": false,
+  "releases": [
+    {
+      "version": "1.5.4",
+      "commit": "d436d5ee0d1656a9210619f0dac8d67aa0d5d829",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.5.4.tgz",
+      "bytes": 81618,
+      "sha256": "0e99086ed819ff631219fa3a140e224c66a19e391e15258b390c19f61a611dcd",
+      "milestone": "Stage A reliability baseline"
+    },
+    {
+      "version": "1.6.0",
+      "commit": "d894e99e1e62578623b028a5a6ec474d7428748a",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.0.tgz",
+      "bytes": 94599,
+      "sha256": "b48f6ddbc6687cde67baef3e54e31a35f5c4f0b3423aacd3dca05867b8639665",
+      "milestone": "Input and camera diagnostics"
+    },
+    {
+      "version": "1.6.1",
+      "commit": "42af834ef03d4ceb48adcb2c3ee7a5b98931b685",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.1.tgz",
+      "bytes": 100317,
+      "sha256": "e8d83483333b731380a3b83b227901b1d1c26817010fb696855226f2044321c6",
+      "milestone": "Structured diagnostic evidence"
+    },
+    {
+      "version": "1.6.2",
+      "commit": "e6fc2e1c68137da0293ef344a0a0734452ff61eb",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.2.tgz",
+      "bytes": 102551,
+      "sha256": "b64812252a4b369506e1e92cb8f08bdb8eafff3c117e8d845041626e702d5dbe",
+      "milestone": "Collaboration safety capabilities"
+    },
+    {
+      "version": "1.6.3",
+      "commit": "6241a6335e6b1d2423782fbaf9e96b81328b0f3f",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.3.tgz",
+      "bytes": 111933,
+      "sha256": "cdd81e2b7865d425e97e33ac96a9e1924154cff9ea2b04a855205516ae1d9d46",
+      "milestone": "Unity-wide project settings inspection"
+    },
+    {
+      "version": "1.6.4",
+      "commit": "bf0b874153a293f6bb1a187ce4ffce1ba5a40879",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.4.tgz",
+      "bytes": 117279,
+      "sha256": "e4a3f4c17a38bd51e8f5b0872d034092cf3ebf8ba724c27d609937da27a92d8c",
+      "milestone": "Performance inspection capabilities"
+    },
+    {
+      "version": "1.6.5",
+      "commit": "827a533e7c48cad43a53e23b95c832fe40120c7d",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.5.tgz",
+      "bytes": 124288,
+      "sha256": "e6295e9c4e139ebd1d71ffc08e2c58742b01b0c19f018ee3420c18b825ae6aae",
+      "milestone": "Unity-wide Editor diagnostics inspection"
+    },
+    {
+      "version": "1.6.6",
+      "commit": "4269f682fe839009bcef998aab089800c22cc9d4",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.6.tgz",
+      "bytes": 128519,
+      "sha256": "4b6da20848e8c6893a7981e0e4f101cc0aed7fc71ebc64facb5c2e0936a7f9b5",
+      "milestone": "Unity-wide subsystem adapters"
+    },
+    {
+      "version": "1.7.0",
+      "commit": "6ebbebe80d4e1b1ca812ee1f3b9cbe0fa9c896d1",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.7.0.tgz",
+      "bytes": 134843,
+      "sha256": "50df89bd66336d8863458ea7087712db124f07903665c73aac9e870147f4fe94",
+      "milestone": "Teaching workflow and authoring quality"
+    },
+    {
+      "version": "1.8.0",
+      "commit": "748605b921b2fef73f72db411179d064f320eec2",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.8.0.tgz",
+      "bytes": 151028,
+      "sha256": "6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "milestone": "Dedicated Tutor MCP interoperability"
+    },
+    {
+      "version": "1.9.0",
+      "commit": "748605b921b2fef73f72db411179d064f320eec2",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.9.0.tgz",
+      "bytes": 151532,
+      "sha256": "166c3861457fee031fc034432e41a258c663ebb11968e89330b83bf060b28ab3",
+      "milestone": "Release integrity, compatibility and acceptance tooling"
+    }
+  ]
+}

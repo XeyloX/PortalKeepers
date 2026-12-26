@@ -1292,3 +1292,17 @@ configuration, or use the fallback bridge guide with partial/no-MCP clients.
 Existing lessons, progress, trust and v1.5.4-v1.7.0 release archives remain
 intact. Independent live AI-client and fresh-conversation acceptance remain
 follow-up milestones.
+
+
+## Sharing Tutor Study 1.9.0
+
+Tutor Study 1.9.0 is a private cross-cutting release-integrity and
+documentation milestone. It adds the hashed release manifest for prior
+archives, a read-only release audit, and a reusable acceptance runner while
+preserving all v1.5.4 and v1.6.0-v1.8.0 archives. Documentation now covers
+protocol versions and authorization, units/time/sampling semantics, an honest
+compatibility matrix, known limitations, installation/upgrade/AI connection and
+the milestone checklist. No public publication is made. Independent external
+acceptance, remaining UX consolidation and final v2.0 stabilization remain
+future work.
+

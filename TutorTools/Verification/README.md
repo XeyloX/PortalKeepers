@@ -135,3 +135,17 @@ node TutorTools/check-analyzers.mjs for C# analyzer baselines and
 verify-standalone.mjs for standalone package/lifecycle regressions. This
 harness verifies standard MCP behavior and the live local bridge; independent
 AI client and fresh-conversation acceptance are tracked separately.
+
+
+## v1.9.0 cross-cutting release integrity coverage
+
+Run `node TutorTools/release-audit.mjs` to verify the private release manifest,
+archive exact sizes/hashes, reachable commits, archive path safety, versions,
+layered packaged files and documentation presence. Use
+`node TutorTools/verify-acceptance.mjs --project <Sandbox> --evidence <dir> --work <dir>`
+as a reusable milestone orchestrator (audit, MCP offline/live, analyzer gate and
+standalone verification; add `--run-editmode` for the full EditMode suite).
+Documentation: `docs/tutor-protocol.md`, `docs/tutor-units-semantics.md`,
+`docs/tutor-compatibility.md`, `docs/tutor-known-limitations.md`,
+`docs/tutor-release-checklist.md`, `docs/tutor-installation.md`.
+
