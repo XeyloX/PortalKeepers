@@ -1218,3 +1218,16 @@ remain in progress.
 ## Sharing Tutor Study 1.6.2
 
 Tutor Study 1.6.2 adds collaboration safety guards for optional Scene Fusion sessions, safe-operation capability reporting, independent live-state input restoration checks, and verification of credential and scope isolation for a second independent developer environment. Blocked actions under collaboration are rejected with COLLABORATION_BLOCKED while read-only inspection and diagnostics remain available. Install com.tutorstudy.editor-1.6.2.tgz or upgrade from 1.6.1; existing release archives are preserved.
+
+## Sharing Tutor Study 1.6.3
+
+Tutor Study 1.6.3 is the Unity-wide project settings inspection development
+release. It adds the unified tutor-project-settings-1 report under
+inspect.settings for Player, Editor, Physics, Physics2D, Time, Quality,
+Graphics, build targets and profiles, tags/layers/collision matrix and package
+metadata, plus read-only projectSetting, projectSettingAtLeast and
+projectSettingAtMost runtime assertions. It preserves 1.6.2 collaboration
+safety, structured diagnostic evidence and existing release archives. Install
+com.tutorstudy.editor-1.6.3.tgz with Package Manager. Dedicated Tutor MCP,
+further Unity-wide subsystem adapters and final v2.0 stabilization remain in
+progress.

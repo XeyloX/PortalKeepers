@@ -80,3 +80,11 @@ completed phase evidence in its final response.
 ## v1.6.2 collaboration safety coverage
 
 EditMode tests cover collaboration policy decisions, blocked request handling, safe read-only inspection, and independent developer credential/scope isolation. The WithInput PlayMode fixture simulates a connected collaboration probe and verifies that play.enter, play.exit, verify.run and input.sequence are rejected with COLLABORATION_BLOCKED while learner Play Mode is preserved and inspect.collaboration, runtime.assert and input.status remain available. Virtual-input cleanup now includes an independentRestoration live-state item.
+
+## v1.6.3 Unity-wide settings coverage
+
+EditMode coverage verifies the bounded unified project settings report,
+platform override summary, physics/physics2d/time/quality/graphics/player/editor
+entries, tags/layers and package listing, projectSetting equality and numeric
+at-least/at-most assertions, missing-key causes, and inspect.settings evidence.
+The report and assertions remain read-only and optional APIs degrade safely.

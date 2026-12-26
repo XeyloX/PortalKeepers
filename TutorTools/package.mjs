@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.6.2',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.6.3',
   description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,10 +26,10 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.6.2
+add('README.md',`# Tutor Study 1.6.3
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +39,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.6.2.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.6.3.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.6.2 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.6.3 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +319,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.6.2 in my local Unity project at
+    You are helping me use Tutor Study 1.6.3 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -745,6 +745,38 @@ restored, and the cleanup report remains bounded. Trust persists in
 UserSettings/TutorStudy/trust.json without exposing the key in discovery, and
 task scopes are isolated per client and session. External live Scene Fusion and
 two-developer acceptance remains a documented future acceptance item.
+
+## Unity-wide project settings inspection (1.6.3)
+
+Tutor Study 1.6.3 adds the read-only tutor-project-settings-1 report to the
+inspect.settings scope. A unified project.* interface exposes up to 160 bounded
+entries for Player, Editor, Application, build, Physics, Physics2D, Time,
+Quality, Graphics, tags, layers and package metadata. Each entry records key,
+value, value kind, source, scope and active state.
+
+Active platform, active build target and target group are reported alongside a
+bounded summary of serialized platform and quality overrides. Non-active target
+overrides are not evaluated; runtime values remain active Editor values. Physics
+and Physics2D gravity, solver iterations, thresholds and contact offsets are
+observed. Time configuration and live timing values are reported separately.
+Quality levels, vSync, anti-aliasing, shadows, GraphicsSettings and
+QualitySettings render pipelines, color space and graphics device details are
+observed. Player settings include product, company, version, application
+identifier, color space and background behavior, with reflection-safe scripting
+backend, API compatibility and optional Build Profile metadata. Editor
+serialization, enter-play-mode options, project namespace and line endings are
+reported. Tags, layers, sorting layers and up to 32 serialized layer collision
+matrix rows are exposed without modifying them. Package metadata lists up to 64
+records with version, source, direct dependency and dependency count from the
+registered package API or Packages/packages-lock.json fallback.
+
+Runtime assertion kinds projectSetting, projectSettingAtLeast and
+projectSettingAtMost compare a named project setting with exact/string or
+numeric values and tolerances. Results carry target, expected, actual, unit,
+source context and a likely cause when the setting is missing or does not
+satisfy the assertion. Settings are never changed by inspection or assertions.
+Project settings reports have bounded evidence items with source and timestamp,
+and are available through inspect.settings and inspect.all.
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

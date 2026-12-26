@@ -79,7 +79,7 @@ namespace TutorStudy
                 if(scope == "inspect.capabilities" || all) AddCapabilityItems(items, evidence);
                 if(scope == "inspect.input" || all) InputProbe(items, evidence, limits);
                 if(scope == "inspect.camera" || all) CameraProbe(items, evidence, limits);
-                if(scope == "inspect.settings" || all) SettingsProbe(items, evidence);
+                if(scope == "inspect.settings" || all) SettingsProbe(items, evidence, limits, scope == "inspect.settings");
                 if(scope == "inspect.performance" || all) PerformanceProbe(items, evidence);
                 if(scope == "inspect.editor" || all) EditorProbe(items, evidence);
                 if(scope == "inspect.assets" || all) AssetProbe(items, evidence, limits);
@@ -378,7 +378,7 @@ namespace TutorStudy
             items.Add("camera.safeAlternative=use Camera transform and field of view before relying on optional Cinemachine internals.");
         }
 
-        private static void SettingsProbe(List<string> items, List<EvidenceItem> evidence)
+        private static void SettingsProbe(List<string> items, List<EvidenceItem> evidence, List<string> limits, bool detailed)
         {
             items.Add("player.productName=" + PlayerSettings.productName);
             items.Add("player.companyName=" + PlayerSettings.companyName);
@@ -394,6 +394,7 @@ namespace TutorStudy
             items.Add("physics.gravity=" + Fmt(Physics.gravity));
             items.Add("physics.defaultSolverIterations=" + Physics.defaultSolverIterations);
             items.Add("build.sceneCount=" + EditorBuildSettings.scenes.Length);
+            TutorProjectInspection.Probe(items, evidence, limits, detailed);
             AddEvidence(evidence, "settings", "ProjectSettings", "bounded player, quality, time, physics and build settings captured", "values above", "read-only", "", "observed", "Settings are summarized without modifying project or quality assets.", "UnityEditor/UnityEngine");
         }
 

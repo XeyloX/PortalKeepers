@@ -43,7 +43,7 @@ namespace TutorStudy
         }
 
         private static readonly string[] Kinds = {
-            "movement", "grounded", "navigation", "waiting", "measurement", "cameraMovement",
+            "movement", "grounded", "navigation", "waiting", "measurement", "cameraMovement", "projectSetting", "projectSettingAtLeast", "projectSettingAtMost",
             "cursorLock", "cursorVisible", "applicationFocus", "gameViewFocus",
             "exists", "object", "selected", "active",
             "component", "componentAbsent", "componentEnabled", "enabled", "trigger",
@@ -170,9 +170,12 @@ namespace TutorStudy
             if(s == null || check == null) return check;
             string written = (s.kind ?? "").Trim().ToLowerInvariant();
             check.kind = string.IsNullOrWhiteSpace(written) ? "" : written;
-            check.property = !string.IsNullOrWhiteSpace(s.property) ? s.property : check.kind;
+            check.property = !string.IsNullOrWhiteSpace(s.property) ? s.property :
+                (check.kind.StartsWith("projectsetting", StringComparison.Ordinal) ? (s.target ?? "") : check.kind);
             if(!string.IsNullOrWhiteSpace(s.component)) check.component = s.component;
-            else if(check.kind == "movement" || check.kind == "position" || check.kind == "rotation" ||
+            else if(check.kind.StartsWith("projectsetting", StringComparison.Ordinal)) check.component = "ProjectSettings";
+            else
+            if(check.kind == "movement" || check.kind == "position" || check.kind == "rotation" ||
                 check.kind == "scale" || check.kind == "facing" || check.kind == "cameramovement") check.component = "Transform";
             else if(check.kind == "grounded" || check.kind == "trigger") check.component = "Collider";
             else if(check.kind == "navigation" || check.kind == "waiting") check.component = "NavMeshAgent";
@@ -242,6 +245,10 @@ namespace TutorStudy
                     return FocusState(label, s, "applicationFocus");
                 case "gameViewFocus":
                     return FocusState(label, s, "gameViewFocus");
+                case "projectSetting":
+            case "projectSettingAtLeast":
+            case "projectSettingAtMost":
+                return ProjectSetting(label, s);
                 case "cameraMovement":
                 return CameraMovement(label, s, context, baselineMode);
             case "exists":
@@ -848,6 +855,15 @@ namespace TutorStudy
                 case "averageinterval": unit = "s"; value = r.averageInterval; return true;
                 default: value = 0f; return false;
             }
+        }
+        private static Check ProjectSetting(string label, Step s)
+        {
+            string actual, detail;
+            bool passed;
+            bool known = TutorProjectInspection.Evaluate(s.target, s.kind, s.expected, s.tolerance, out actual, out passed, out detail);
+            if(!known) return Result(label, false, detail, s.target ?? "", s.kind + " " + s.expected, "", s.tolerance, "", "Check the project setting key; use inspect.settings for available keys and scopes.");
+            string likely = passed ? null : "Project setting " + s.target + " does not satisfy " + s.kind + " expected " + s.expected + "; inspect scope/override source and change the project setting deliberately.";
+            return Result(label, passed, detail, s.target ?? "", s.kind + " " + s.expected, actual, s.tolerance, "", likely);
         }
         private static Check CameraMovement(string label, Step s, Context context, string baselineMode)
         {

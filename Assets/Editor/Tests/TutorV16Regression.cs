@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using TutorStudy;
+using UnityEditor;
 using UnityEngine;
 
 public sealed class TutorV16Regression
@@ -300,6 +301,63 @@ public sealed class TutorV16Regression
                 Assert.IsTrue(r.logs.Length > 0);
             }
             finally { UnityEngine.Object.DestroyImmediate(rot); }
+        }
+
+        [Test]
+        public void ProjectSettingsUnifiedInspectionAndConfigurationAssertionsWork()
+        {
+            var report = TutorProjectInspection.Build();
+            Assert.AreEqual("tutor-project-settings-1", report.schema);
+            Assert.IsTrue(report.readOnly && report.bounded);
+            Assert.Greater(report.entries.Length, 30);
+            Assert.LessOrEqual(report.entries.Length, TutorProjectInspection.MaxEntries);
+            string text = string.Join("\n", report.entries.Select(e => e.key + "=" + e.value));
+            StringAssert.Contains("player.productName=", text);
+            StringAssert.Contains("physics.gravity=", text);
+            StringAssert.Contains("physics2d.gravity=", text);
+            StringAssert.Contains("time.fixedDeltaTime=", text);
+            StringAssert.Contains("quality.currentName=", text);
+            StringAssert.Contains("graphics.currentRenderPipeline=", text);
+            StringAssert.Contains("build.activeTarget=", text);
+            StringAssert.Contains("editor.enterPlayModeOptionsEnabled=", text);
+            StringAssert.Contains("tags.count=", text);
+            StringAssert.Contains("packages.registeredCount=", text);
+            Assert.IsTrue(report.platformOverrides.Length > 0);
+            Assert.LessOrEqual(report.platformOverrides.Length, TutorProjectInspection.MaxOverrides);
+            Assert.LessOrEqual(report.packages.Length, TutorProjectInspection.MaxPackages);
+            Assert.IsTrue(TutorProjectInspection.Keys.Contains("player.productName"));
+            Assert.IsTrue(TutorProjectInspection.TryValue("time.fixedDeltaTime", out string fixedStep, out string scope, out string source));
+            Assert.AreEqual("time", scope);
+            Assert.AreEqual("Time", source);
+            Assert.IsTrue(float.TryParse(fixedStep, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _));
+
+            var eq = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "projectSetting", target = "player.productName", expected = PlayerSettings.productName});
+            Assert.IsTrue(eq.passed, eq.detail);
+            Assert.AreEqual("ProjectSettings", eq.component);
+            Assert.AreEqual("projectsetting", eq.kind);
+            Assert.AreEqual("player.productName", eq.property);
+            var min = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "projectSettingAtLeast", target = "time.fixedDeltaTime", expected = "0.00001", tolerance = 0.00001f});
+            Assert.IsTrue(min.passed, min.detail);
+            var max = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "projectSettingAtMost", target = "quality.nameCount", expected = "100"});
+            Assert.IsTrue(max.passed, max.detail);
+            var missing = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "projectSetting", target = "no.such.setting", expected = "x"});
+            Assert.IsFalse(missing.passed);
+            Assert.IsFalse(string.IsNullOrEmpty(missing.likelyCause));
+            var numeric = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "projectSettingAtLeast", target = "time.fixedDeltaTime", expected = "999"});
+            Assert.IsFalse(numeric.passed);
+            Assert.IsFalse(string.IsNullOrEmpty(numeric.likelyCause));
+
+            var inspection = LocalBridge.Inspect(new LocalBridge.Request {id = "v163-settings", action = "inspect.settings"});
+            Assert.AreEqual("OK", inspection.status, inspection.detail);
+            Assert.IsNotNull(inspection.evidence);
+            string settingsText = string.Join("\n", inspection.inspection.items);
+            StringAssert.Contains("project.schema=tutor-project-settings-1", settingsText);
+            StringAssert.Contains("project.entryCount=", settingsText);
+            StringAssert.Contains("project.platformOverrideCount=", settingsText);
+            StringAssert.Contains("project.activePlatform=", settingsText);
+            StringAssert.Contains("project.package[0]=", settingsText);
+            Assert.IsTrue(inspection.inspection.evidence.Any(e => e.category == "settings" && e.subject == "ProjectSettings"));
+            Assert.IsTrue(inspection.inspection.evidence.Any(e => e.category == "settings" && e.subject == "Packages"));
         }
 
 }
