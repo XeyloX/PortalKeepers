@@ -1,0 +1,53 @@
+# Tutor Study universal AI connectivity and client setup (v1.13.0)
+
+Tutor Study's optional MCP server (`Tools/tutor-mcp.mjs`, source
+`TutorTools/tutor-mcp.mjs`) now supports discovery and guided configuration for
+nine AI client targets without depending on Chat on Steroids, OpenCode or
+another Unity MCP package. Transport remains local stdio with no network
+listener; Node.js is required only for this adapter.
+
+## Connectivity discovery
+
+- `tutor_connectivity` (read-only MCP tool) reports server version/transport,
+  `networkListener:false`, Node path, project scope, discovered Tutor Editors
+  and their health/heartbeat, multi-editor conflict when no project was selected,
+  selected editor, discovered AI client config candidates, config root,
+  config-write capability and recovery guidance.
+- If exactly one Editor is live it is selected automatically. If several are
+  live without `--project`, `conflict:true` is reported and no mutation is
+  attempted. If a project was supplied and no Editor matches it, recovery
+  explains that no live Editor matches the requested project.
+
+## Guided client setup
+
+- Supported clients: `claude-desktop`, `claude-code`, `cursor`, `vscode`,
+  `windsurf`, `opencode`, `codex`, `gemini-cli` and `generic-stdio`.
+- `--print-config --client <name> --project <path>` and
+  `tutor_guide(topic=client-config, client=<name>)` generate snippets. JSON and
+  TOML (managed Codex block) are supported; `claude-code` uses a CLI command.
+- `tutor_client_setup` operations:
+  - `discover` and `plan` list candidate targets and show the exact snippet and
+    path without writing.
+  - `validate` checks an existing JSON/TOML target for a valid `tutor-study`
+    entry and `tutor-mcp.mjs` launch path (or managed TOML markers).
+  - `apply` and `rollback` are refused unless the MCP server was started with
+    `--allow-config-write` and the request carries explicit `approved=true`.
+  - JSON targets preserve unrelated keys. Existing files are backed up beside
+    the target as `<target>.tutor-backup` with a rollback marker; a rollback
+    restores the exact original or deletes a newly created file. Codex TOML
+    uses idempotent `# >>> tutor-study managed MCP >>>` markers.
+  - Targets must stay inside `--config-root` (or the platform default user
+    config root); traversal, symlinks, command-configured clients, invalid
+    existing JSON/TOML and unsupported clients are rejected safely.
+- `tutor_connectivity`/`tutor_client_setup` never print trust keys. Local Trust
+  in Tutor Study remains a separate per-project authorization.
+
+## Verification boundary
+
+`node TutorTools/test-mcp.mjs` (offline 13 checks) and
+`node TutorTools/test-client-setup.mjs` (7 isolated checks) verify discovery,
+all nine mappings, validation, backup, idempotence, rollback and rejection
+paths against temporary config roots. Live Editor/client connection uses
+`test-mcp.mjs --project <path>` and `test-fresh-onboarding.mjs --project <path>`.
+No real external AI client configuration is modified by tests or installation
+steps; independent desktop/client acceptance remains external.

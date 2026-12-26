@@ -50,9 +50,9 @@ async function main() {
     const tools = (await c.request('tools/list')).tools;
     await check('tools/list exposes dedicated bounded Tutor tools with annotations', () => {
       const names = tools.map(t => t.name);
-      for (const n of ['tutor_status', 'tutor_environment', 'tutor_guide', 'tutor_inspect', 'tutor_lesson_info', 'tutor_window_state', 'tutor_runtime_assert', 'tutor_window_control', 'tutor_lesson_action', 'tutor_temp_lesson', 'tutor_deferred_issue', 'tutor_task']) assert(names.includes(n), 'missing tool ' + n);
+      for (const n of ['tutor_status', 'tutor_connectivity', 'tutor_client_setup', 'tutor_environment', 'tutor_guide', 'tutor_inspect', 'tutor_lesson_info', 'tutor_window_state', 'tutor_runtime_assert', 'tutor_window_control', 'tutor_lesson_action', 'tutor_temp_lesson', 'tutor_deferred_issue', 'tutor_task']) assert(names.includes(n), 'missing tool ' + n);
       for (const t of tools) { assert(t.description && t.inputSchema && t.inputSchema.type === 'object'); assert(typeof t.readOnlyHint === 'boolean'); }
-      assert(tools.find(t => t.name === 'tutor_status').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_environment').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_inspect').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_task').readOnlyHint === false);
+      assert(tools.find(t => t.name === 'tutor_status').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_connectivity').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_client_setup').readOnlyHint === false); assert(tools.find(t => t.name === 'tutor_environment').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_inspect').readOnlyHint === true); assert(tools.find(t => t.name === 'tutor_task').readOnlyHint === false);
       return names.length + ' tools';
     });
     const res = await c.request('resources/list');
@@ -71,11 +71,11 @@ async function main() {
       const s = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'quickstart', depth: 'summary'}}); const f = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'quickstart', depth: 'full'}});
       assert(!s.isError && !f.isError); const st = textOf(s), ft = textOf(f); assert(st.length < 1500, 'summary too large ' + st.length); assert(ft.length >= st.length && ft.length <= 12000, 'full size ' + ft.length); return 'summary=' + st.length + ' full=' + ft.length;
     });
-    await check('client configuration templates generated for six clients', async () => {
-      const names = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'opencode']; const sizes = [];
-      for (const client of names) { const r = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'client-config', depth: 'summary', client, project: project || 'F:\\ExampleProject'}}); assert(!r.isError); const text = textOf(r); assert(text.includes('tutor-mcp.mjs'), client + ' missing server path'); assert(text.includes('```json'), client + ' missing json'); sizes.push(client); }
+    await check('client configuration templates generated for nine clients', async () => {
+      const names = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'opencode', 'codex', 'gemini-cli', 'generic-stdio']; const sizes = [];
+      for (const client of names) { const r = await c.request('tools/call', {name: 'tutor_guide', arguments: {topic: 'client-config', depth: 'summary', client, project: project || 'F:\\ExampleProject'}}); assert(!r.isError); const text = textOf(r); assert(text.includes('tutor-mcp.mjs'), client + ' missing server path'); assert(text.includes('```json'), client + ' missing json'); if (client === 'codex') assert(text.includes('mcp_servers.tutor-study'), 'codex missing TOML block'); sizes.push(client); }
       const cli = spawnSync(process.execPath, [server, '--print-config', '--client', 'vscode', '--project', project || 'F:\\ExampleProject'], {encoding: 'utf8'});
-      assert(cli.status === 0); const cfg = JSON.parse(cli.stdout); assert(cfg.config.servers['tutor-study'].type === 'stdio'); return names.join(',');
+      assert(cli.status === 0); const cfg = JSON.parse(cli.stdout); assert(cfg.config.servers['tutor-study'].type === 'stdio'); return names.length + ' templates';
     });
     await check('unknown method and invalid scope fail safely', async () => {
       let unknown = false; try { await c.request('no/such/method'); } catch (e) { unknown = /Method not found/.test(e.message); } assert(unknown);
@@ -91,12 +91,27 @@ async function main() {
       ]) { const r = await c.request('tools/call', call); assert(r.isError === true && /approved=true|explicit learner approval|explicit approval|learner approval/i.test(textOf(r)), call.name + ' did not enforce approval: ' + textOf(r)); }
       return 'approval required';
     });
+    await check('read-only connectivity and client setup discovery work without writes', async () => {
+      const con = await c.request('tools/call', {name: 'tutor_connectivity', arguments: project ? {project} : {}});
+      assert(!con.isError, textOf(con).slice(0, 300)); const cObj = JSON.parse(textOf(con)); assert(cObj.schema === 'tutor-connectivity-1' && cObj.transport === 'stdio' && cObj.networkListener === false); assert(Array.isArray(cObj.editors) && Array.isArray(cObj.clients) && cObj.supportedClients.length === 9); assert(cObj.configWriteEnabled === false || typeof cObj.configWriteEnabled === 'boolean');
+      const disc = await c.request('tools/call', {name: 'tutor_client_setup', arguments: {operation: 'discover'}});
+      assert(!disc.isError); const dObj = JSON.parse(textOf(disc)); assert(dObj.schema === 'tutor-client-setup-1' && dObj.clients.length === 9); assert(dObj.configWriteEnabled === false);
+      const plan = await c.request('tools/call', {name: 'tutor_client_setup', arguments: {operation: 'plan', client: 'codex', project: project || 'X'}});
+      assert(!plan.isError); const pObj = JSON.parse(textOf(plan)); assert(pObj.target.endsWith('config.toml') && pObj.config.toml.includes('mcp_servers.tutor-study')); assert(pObj.applyRequirements.serverFlag === '--allow-config-write' && pObj.applyRequirements.approved === true);
+      const denied = await c.request('tools/call', {name: 'tutor_client_setup', arguments: {operation: 'apply', client: 'vscode', approved: true}});
+      assert(denied.isError === true && /disabled|--allow-config-write/i.test(textOf(denied)));
+      return 'editors=' + cObj.editorCount + ' clients=' + cObj.clients.length;
+    });
     const status = await c.request('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
     await check('tutor_status returns server capability discovery and bridge state', async () => {
       assert(!status.isError); const st = textOf(status); assert(st.length < 24000); const obj = JSON.parse(st); assert(obj.server.version === serverVersion && obj.server.protocolVersion === '2025-06-18'); assert(Array.isArray(obj.tools) && obj.tools.length >= 11 && Array.isArray(obj.resources) && Array.isArray(obj.prompts)); assert(obj.bridge && typeof obj.bridge === 'object'); return 'bridge health=' + obj.bridge.health + ' version=' + (obj.bridge.version || 'n/a');
     });
     if (project) {
       const stObj = JSON.parse(textOf(status));
+      await check('live tutor_connectivity targets the requested Editor without conflict', async () => {
+        const con = await c.request('tools/call', {name: 'tutor_connectivity', arguments: {project}}); assert(!con.isError, textOf(con).slice(0,300));
+        const o = JSON.parse(textOf(con)); assert(o.editorCount >= 1 && !o.conflict && o.selected && o.selected.projectPath); assert(o.supportedClients.length === 9 && o.transport === 'stdio' && o.networkListener === false); return 'editors=' + o.editorCount + ' selected=' + o.selected.projectName;
+      });
       await check('live bridge is healthy and reports protocol/capabilities', () => { assert(['ok','healthy'].includes(stObj.bridge.health), 'bridge health=' + stObj.bridge.health + ' ' + JSON.stringify(stObj.bridge).slice(0, 300)); assert(stObj.bridge.protocolVersion); assert(Array.isArray(stObj.bridge.capabilities) && stObj.bridge.capabilities.length > 0); return 'version=' + stObj.bridge.version + ' state=' + stObj.bridge.state; });
       const insp = await c.request('tools/call', {name: 'tutor_inspect', arguments: {scope: 'input', project}});
       await check('live tutor_inspect input returns bounded structured evidence', () => { assert(!insp.isError, textOf(insp).slice(0, 500)); const r = JSON.parse(textOf(insp)); assert(r.status === 'OK' && r.inspection && r.inspection.schema === 'tutor-inspection-1'); assert(Array.isArray(r.inspection.items) && Array.isArray(r.inspection.evidence)); assert(typeof r.tutorVersion === 'string'); return 'version=' + r.tutorVersion + ' items=' + r.inspection.items.length + ' evidence=' + r.inspection.evidence.length; });

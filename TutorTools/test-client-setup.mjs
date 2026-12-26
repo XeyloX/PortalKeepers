@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Offline config setup lifecycle tests against an isolated temporary config root.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const server = process.env.TUTOR_MCP_SERVER || path.join(here, 'tutor-mcp.mjs');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-mcp-config-'));
+let passed = 0, failed = 0;
+async function check(name, fn) {
+  try { const v = await fn(); if (v === false) throw new Error('false'); passed++; console.log('PASS ' + name + (typeof v === 'string' ? ' :: ' + v : '')); }
+  catch (e) { failed++; console.log('FAIL ' + name + ' :: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); }
+}
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+function textOf(r) { return (r.content || []).map(c => c.text || '').join('\n'); }
+class McpClient {
+  constructor(args) {
+    this.child = spawn(process.execPath, [server, ...args], {cwd: here, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+    this.id = 1; this.pending = new Map(); this.buf = '';
+    this.child.stdout.setEncoding('utf8');
+    this.child.stdout.on('data', c => { this.buf += c; let i; while ((i = this.buf.indexOf('\n')) >= 0) { const line = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1); if (!line) continue; let m; try { m = JSON.parse(line); } catch { continue; } if (m.id !== undefined && this.pending.has(m.id)) { const p = this.pending.get(m.id); this.pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); } } });
+  }
+  req(method, params = {}) { const id = this.id++; return new Promise((resolve, reject) => { this.pending.set(id, {resolve, reject}); this.child.stdin.write(JSON.stringify({jsonrpc: '2.0', id, method, params}) + '\n'); }); }
+  notify(method, params = {}) { this.child.stdin.write(JSON.stringify({jsonrpc: '2.0', method, params}) + '\n'); }
+  call(name, args) { return this.req('tools/call', {name, arguments: args}); }
+  close() { try { this.child.stdin.end(); } catch {} try { this.child.kill(); } catch {} }
+}
+async function main() {
+  const c = new McpClient(['--config-root', root, '--allow-config-write']);
+  try {
+    const init = await c.req('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'tutor-config-test', version: '1.0.0'}});
+    c.notify('notifications/initialized');
+    await check('initialize reports 1.13.0 and opt-in config write mode', () => { assert(init.serverInfo.version === '1.13.0'); return init.serverInfo.version; });
+    await check('discover finds candidates under isolated root without writing', async () => {
+      const r = await c.call('tutor_client_setup', {operation: 'discover'}); assert(!r.isError, textOf(r)); const o = JSON.parse(textOf(r));
+      assert(o.configRoot === root && o.configWriteEnabled === true && o.clients.length === 9); assert(o.clients.every(x => x.configPresent === false)); return o.clients.length + ' clients';
+    });
+    await check('json apply preserves unrelated keys, validation, backup and rollback', async () => {
+      const target = 'existing-cursor.json'; const original = JSON.stringify({keep: true, mcpServers: {other: {command: 'other'}}}, null, 2) + '\n';
+      fs.writeFileSync(path.join(root, target), original);
+      const before = await c.call('tutor_client_setup', {operation: 'validate', client: 'cursor', target});
+      assert(!before.isError); assert(JSON.parse(textOf(before)).valid === false);
+      const denied = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target});
+      assert(denied.isError && /approved=true/i.test(textOf(denied)));
+      const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target, project: 'X:/Example Project', approved: true});
+      assert(!applied.isError, textOf(applied)); const a = JSON.parse(textOf(applied)); assert(a.validated === true && a.backupPath && fs.existsSync(a.backupPath));
+      const doc = JSON.parse(fs.readFileSync(path.join(root, target), 'utf8'));
+      assert(doc.keep === true && doc.mcpServers.other.command === 'other' && doc.mcpServers['tutor-study'].command === 'node');
+      assert(doc.mcpServers['tutor-study'].args.includes('--project') && doc.mcpServers['tutor-study'].args.some(x => x.endsWith('tutor-mcp.mjs')));
+      const good = JSON.parse(textOf(await c.call('tutor_client_setup', {operation: 'validate', client: 'cursor', target})));
+      assert(good.exists === true && good.valid === true);
+      const rolled = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target, approved: true});
+      assert(!rolled.isError, textOf(rolled)); assert(JSON.parse(textOf(rolled)).restored === true);
+      assert(fs.readFileSync(path.join(root, target), 'utf8') === original, 'rollback must restore exact original');
+      assert(!fs.existsSync(path.join(root, target + '.tutor-backup')) && !fs.existsSync(path.join(root, target + '.tutor-rollback.json')));
+      const secondRollback = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target, approved: true});
+      assert(secondRollback.isError === true);
+      return 'exact original restored';
+    });
+    await check('new vscode config apply creates stdio entry and rollback removes created file', async () => {
+      const target = '.vscode/mcp.json';
+      const applied = await c.call('tutor_client_setup', {operation: 'apply', client: 'vscode', target, approved: true});
+      assert(!applied.isError, textOf(applied)); const a = JSON.parse(textOf(applied)); assert(a.created === true && a.backupPath === null);
+      const doc = JSON.parse(fs.readFileSync(path.join(root, target), 'utf8'));
+      assert(doc.servers['tutor-study'].type === 'stdio' && doc.servers['tutor-study'].command === 'node');
+      const rolled = await c.call('tutor_client_setup', {operation: 'rollback', client: 'vscode', target, approved: true});
+      assert(!rolled.isError, textOf(rolled)); assert(!fs.existsSync(path.join(root, target))); assert(!fs.existsSync(path.join(root, target + '.tutor-rollback.json')));
+      return 'created then removed';
+    });
+    await check('opencode and claude-desktop JSON shapes validate with expected map keys', async () => {
+      for (const [client, target, mapKey, checkFn] of [
+        ['opencode', '.config/opencode/opencode.json', 'mcp', e => e.type === 'local' && Array.isArray(e.command)],
+        ['claude-desktop', 'claude/claude_desktop_config.json', 'mcpServers', e => e.command === 'node' && Array.isArray(e.args)],
+        ['gemini-cli', '.gemini/settings.json', 'mcpServers', e => e.command === 'node'],
+        ['windsurf', '.codeium/windsurf/mcp_config.json', 'mcpServers', e => e.command === 'node'],
+        ['generic-stdio', '.tutor-study-mcp.json', 'mcpServers', e => e.command === 'node']
+      ]) {
+        const a = await c.call('tutor_client_setup', {operation: 'apply', client, target, approved: true});
+        assert(!a.isError, client + ': ' + textOf(a));
+        const doc = JSON.parse(fs.readFileSync(path.join(root, target), 'utf8'));
+        assert(doc[mapKey] && checkFn(doc[mapKey]['tutor-study']), client + ' entry mismatch');
+        const v = JSON.parse(textOf(await c.call('tutor_client_setup', {operation: 'validate', client, target})));
+        assert(v.valid === true, client + ' invalid');
+        const rb = await c.call('tutor_client_setup', {operation: 'rollback', client, target, approved: true}); assert(!rb.isError, client + ' rollback');
+      }
+      return '5 client mappings';
+    });
+    await check('codex TOML managed block applies idempotently and rolls back exactly', async () => {
+      const target = '.codex/config.toml'; fs.mkdirSync(path.join(root, path.dirname(target)), {recursive: true});
+      const original = 'model = "example"\napproval_policy = "on-request"\n';
+      fs.writeFileSync(path.join(root, target), original);
+      const plan = JSON.parse(textOf(await c.call('tutor_client_setup', {operation: 'plan', client: 'codex', target, project: 'Example'})));
+      assert(plan.config.toml.includes('[mcp_servers.tutor-study]') && plan.config.toml.includes('tutor-mcp.mjs'));
+      for (let i = 0; i < 2; i++) { const a = await c.call('tutor_client_setup', {operation: 'apply', client: 'codex', target, approved: true}); assert(!a.isError, textOf(a)); }
+      const text = fs.readFileSync(path.join(root, target), 'utf8');
+      assert(text.startsWith(original.trimEnd())); assert((text.match(/\[mcp_servers\.tutor-study\]/g) || []).length === 1);
+      const v = JSON.parse(textOf(await c.call('tutor_client_setup', {operation: 'validate', client: 'codex', target}))); assert(v.valid === true);
+      const rb = await c.call('tutor_client_setup', {operation: 'rollback', client: 'codex', target, approved: true}); assert(!rb.isError, textOf(rb));
+      assert(fs.readFileSync(path.join(root, target), 'utf8') === original);
+      return 'single managed block';
+    });
+    await check('path traversal, command client apply, invalid JSON and unsupported client fail safely', async () => {
+      const outside = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target: '../escape.json', approved: true});
+      assert(outside.isError && /inside the configured root/i.test(textOf(outside))); assert(!fs.existsSync(path.join(root, '..', 'escape.json')));
+      const cmd = await c.call('tutor_client_setup', {operation: 'apply', client: 'claude-code', approved: true});
+      assert(cmd.isError && /command-configured|command/i.test(textOf(cmd)));
+      fs.writeFileSync(path.join(root, 'bad.json'), '{not json');
+      const bad = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target: 'bad.json', approved: true});
+      assert(bad.isError && /not valid JSON/i.test(textOf(bad))); assert(fs.readFileSync(path.join(root, 'bad.json'), 'utf8') === '{not json');
+      assert(!fs.existsSync(path.join(root, 'bad.json.tutor-rollback.json')));
+      const unsupported = await c.call('tutor_client_setup', {operation: 'plan', client: 'unknown-client'});
+      assert(unsupported.isError && /Unsupported client/i.test(textOf(unsupported)));
+      return '4 rejections';
+    });
+  } finally { c.close(); }
+  try { fs.rmSync(root, {recursive: true, force: true}); } catch {}
+  console.log('CLIENT_SETUP_TESTS passed=' + passed + ' failed=' + failed);
+  if (failed) process.exitCode = 1;
+}
+main().catch(e => { console.error(e && e.stack ? e.stack : e); process.exitCode = 1; });

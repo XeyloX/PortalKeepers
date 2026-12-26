@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.8.0)
+# Tutor Study MCP (v1.13.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -15,7 +15,10 @@ node Tools/tutor-mcp.mjs --print-config --client claude-desktop --project C:\pat
 ```
 
 Clients: `claude-desktop`, `claude-code`, `cursor`, `vscode`, `windsurf`,
-`opencode`. Copy the printed JSON/command into the client configuration and
+`opencode`, `codex`, `gemini-cli`, `generic-stdio`. Use `tutor_connectivity` for
+multi-editor/client discovery and `tutor_client_setup` for plan/validate and
+opted-in (`--allow-config-write` + `approved=true`) backup/apply/rollback; see
+`docs/tutor-connectivity.md`. Copy the printed JSON/command into the client configuration and
 restart that client. Local Trust in Tutor Study remains a separate permission.
 Never place trust keys in prompts, config templates, logs or shared documents.
 

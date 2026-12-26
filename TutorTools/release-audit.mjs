@@ -139,7 +139,7 @@ if (manifest) {
   need(currentInManifest, 'current version ' + currentVersion + ' is not in release manifest');
 }
 for (const doc of ['tutor-mcp.md', 'tutor-protocol.md', 'tutor-units-semantics.md', 'tutor-compatibility.md',
-  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md'])
+  'tutor-known-limitations.md', 'tutor-release-checklist.md', 'tutor-environment.md', 'tutor-connectivity.md'])
   need(fs.existsSync(path.join(root, 'docs', doc)), 'missing documentation: docs/' + doc);
 
 for (const row of rows) console.log(row);

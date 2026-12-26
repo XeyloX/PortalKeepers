@@ -46,10 +46,32 @@
       "id": "X02",
       "release": "v1.13.0",
       "title": "Universal AI connectivity and client setup",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorMCP v1.13.0 connectivity report and read-only discovery/plan/validate across 9 AI client configurations",
+        "Approval- and flag-gated atomic client config apply/rollback with backups, managed TOML markers, unrelated content preservation and traversal/symlink validation",
+        "Overnight requirements/docs/test-client-setup/package/README updates; no real external client configs modified"
+      ],
+      "verification": [
+        "MCP offline 13/13 (14 tools, 13 resources, 3 prompts, 9 client templates, read-only connectivity/plan, apply denied without flag)",
+        "client setup isolated-root harness 7/7 (JSON/TOML apply/idempotence/rollback/preservation/rejection)",
+        "fresh onboarding offline 7/7 and live 8/8 bounded 15024 chars",
+        "packaged live MCP 21/21 v1.13.0 on sandbox PackageCache com.tutorstudy.editor@cb723ed8bace; inspect.all valid compacted JSON",
+        "standalone v1.13.0 no-input 2/2, input 12/12, lifecycle/autonomy OK; release audit 15 private archives; original 142 audit OK",
+        "sandbox upgrade v1.13.0 with UserSettings/trust hashes preserved"
+      ],
+      "remaining": "Independent live external AI clients/fresh human acceptance remain under A09/A10/UX10; no public release.",
+      "evidence": {
+        "archive": "TutorTools/Releases/com.tutorstudy.editor-1.13.0.tgz",
+        "bytes": 168385,
+        "sha256": "b3880affd2ba37adc7ac211e89d769099912470c90e67a9655fbfea60100ee2c",
+        "standaloneEvidence": "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor1130-evidence",
+        "liveMCP": "21/21",
+        "freshOnboarding": "8/8 15024 chars"
+      }
     },
     {
       "id": "X03",

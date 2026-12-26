@@ -1314,3 +1314,7 @@ Tutor Study 1.10.0 is the private AI-first interface consolidation release. The 
 ## Sharing Tutor Study 1.12.0
 
 Tutor Study 1.12.0 adds tutor-environment-1 diagnostics through environment.status and the dedicated MCP tutor_environment read-only tool. It reports package resolution/source/version, manifest/lock consistency, Node 18+ runtime discovery, MCP script path/existence, bridge freshness/state/protocol/version, trust/read/action readiness booleans without exposing credentials, and optional dependency availability for Input System, Cinemachine, uGUI, Test Framework, URP and Pipeline. Eight actionable checks include recovery next steps. Existing archives and learner data are preserved; no public release.
+
+## Sharing Tutor Study 1.13.0
+
+Tutor Study 1.13.0 adds universal AI connectivity discovery and guided client setup through the dedicated MCP server. Nine client mappings (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, OpenCode, Codex, Gemini CLI and generic stdio) are discoverable and validated locally. Config writes are opt-in only with explicit server flag and learner approval, confined to a config root, backed up and reversible. Existing themes, lessons, progress, trust and archives remain. This is a private development release.

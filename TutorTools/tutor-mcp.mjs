@@ -3,11 +3,12 @@
 // It is an independent adapter over the local Tutor file bridge and never prints trust keys.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -17,6 +18,9 @@ const argv = process.argv.slice(2);
 function arg(name, fallback) { const i = argv.indexOf('--' + name); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : fallback; }
 function flag(name) { return argv.includes('--' + name); }
 const projectArg = arg('project', '');
+const configRootArg = arg('config-root', '');
+const allowConfigWriteFlag = flag('allow-config-write');
+function configRoot() { return path.resolve(configRootArg || os.homedir()); }
 function resolveBridge() {
   const candidates = [path.join(here, 'bridge.mjs'), path.join(here, '..', 'TutorTools', 'bridge.mjs')];
   return candidates.find(p => fs.existsSync(p)) || candidates[0];
@@ -28,7 +32,7 @@ const INSTRUCTIONS = [
   'Tutor Study is a local, read-only-first Unity teaching and diagnostics companion.',
   'Start with tutor_status, then tutor_guide with topic=quickstart and depth=summary. Use tutor_environment for read-only package, Node runtime, MCP script, bridge and dependency diagnostics and self-service next steps.',
   'Use tutor_lesson_info catalog/current/assessment before suggesting a lesson step; never bypass hidden hints or claim a learner completed a step without evidence.',
-  'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration).',
+  'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration). Use tutor_connectivity for multi-editor/client discovery and tutor_client_setup for guided config plans, validation and opted-in backup/rollback.',
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
@@ -82,8 +86,8 @@ const DOCS = {
   },
   'client-config': {
     title: 'MCP client configuration guide',
-    summary: 'Generate client-specific JSON with `node tutor-mcp.mjs --print-config --client <claude-desktop|claude-code|cursor|vscode|windsurf|opencode> --project <unity-project>` or call tutor_guide with topic=client-config and client=<name>.',
-    full: ['All supported clients launch this stdio server with Node and pass the Unity project path if configured. If the project is omitted, the server discovers the single live Tutor Editor.', 'claude-desktop/cursor/windsurf use an mcpServers entry with command and args.', 'vscode uses .vscode/mcp.json with servers and type=stdio.', 'claude-code prints a `claude mcp add` command.', 'opencode uses an mcp entry with type=local and a command array.', 'Copy the printed path to the packaged Tools/tutor-mcp.mjs or the repository TutorTools/tutor-mcp.mjs. Restart the AI client after changing config. Local trust remains separate from client configuration.'].join('\n')
+    summary: 'Generate client-specific snippets for claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli or generic-stdio with --print-config or tutor_guide(topic=client-config). Use tutor_client_setup to discover, plan, validate and optionally apply/rollback managed configs with explicit approval.',
+    full: ['All supported clients launch this stdio server with Node and pass the Unity project path if configured. Supported templates: claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli and generic-stdio. If the project is omitted, the server discovers the single live Tutor Editor.', 'claude-desktop, cursor, windsurf, gemini-cli and generic-stdio use an mcpServers entry with command and args.', 'vscode uses mcp.json with servers and type=stdio.', 'claude-code prints a claude mcp add command instead of a JSON config file.', 'opencode uses an mcp entry with type=local and a command array.', 'codex uses a managed [mcp_servers.tutor-study] TOML block.', 'tutor_connectivity lists live Editors, flags multi-editor ambiguity without a project, and lists client config candidates. tutor_client_setup plan/validate are read-only; apply/rollback require server flag --allow-config-write and approved=true, back up the original, validate JSON/TOML, and refuse targets outside config root.', 'Restart the AI client after changing config. Local trust remains separate from client configuration; never paste trust keys into configs.'].join('\n')
   },
   handoff: {
     title: 'Fresh-conversation handoff prompt',
@@ -97,20 +101,199 @@ const DOCS = {
   }
 };
 
-function clientConfig(client, project) {
+const CLIENT_META = {
+  'claude-desktop': {format: 'json', mapKey: 'mcpServers', command: 'claude', target: process.platform === 'win32' ? 'AppData/Roaming/Claude/claude_desktop_config.json' : process.platform === 'darwin' ? 'Library/Application Support/Claude/claude_desktop_config.json' : '.config/Claude/claude_desktop_config.json'},
+  'claude-code': {format: 'command', command: 'claude', target: null},
+  'cursor': {format: 'json', mapKey: 'mcpServers', command: 'cursor', target: '.cursor/mcp.json'},
+  'vscode': {format: 'json', mapKey: 'servers', command: 'code', target: process.platform === 'win32' ? 'AppData/Roaming/Code/User/mcp.json' : process.platform === 'darwin' ? 'Library/Application Support/Code/User/mcp.json' : '.config/Code/User/mcp.json'},
+  'windsurf': {format: 'json', mapKey: 'mcpServers', command: 'windsurf', target: '.codeium/windsurf/mcp_config.json'},
+  'opencode': {format: 'json', mapKey: 'mcp', command: 'opencode', target: '.config/opencode/opencode.json'},
+  'codex': {format: 'toml', mapKey: null, command: 'codex', target: '.codex/config.toml'},
+  'gemini-cli': {format: 'json', mapKey: 'mcpServers', command: 'gemini', target: '.gemini/settings.json'},
+  'generic-stdio': {format: 'json', mapKey: 'mcpServers', command: null, target: '.tutor-study-mcp.json'}
+};
+const CLIENT_IDS = Object.keys(CLIENT_META);
+const TOML_START = '# >>> tutor-study managed MCP >>>';
+const TOML_END = '# <<< tutor-study managed MCP <<<';
+function clientEntry(client, project) {
+  const script = path.resolve(fileURLToPath(import.meta.url));
+  const launch = [script]; if (project) launch.push('--project', path.resolve(project));
+  const c = String(client || '').toLowerCase();
+  const entry = {command: 'node', args: launch};
+  if (c === 'vscode') return {type: 'stdio', ...entry};
+  if (c === 'opencode') return {type: 'local', command: ['node', ...launch], enabled: true};
+  return entry;
+}
+function tomlBlock(project) {
   const script = path.resolve(fileURLToPath(import.meta.url));
   const args = [script]; if (project) args.push('--project', path.resolve(project));
-  const entry = {command: 'node', args};
+  return TOML_START + '\n[mcp_servers.tutor-study]\ncommand = "node"\nargs = [' + args.map(x => JSON.stringify(x)).join(', ') + ']\n' + TOML_END;
+}
+function clientConfig(client, project) {
   const c = String(client || '').toLowerCase();
-  if (c === 'claude-code') return {client: c, command: 'claude mcp add tutor-study -- node ' + args.map(a => JSON.stringify(a)).join(' '), note: 'Run once; restart the conversation afterward.'};
-  if (c === 'vscode') return {client: c, target: '.vscode/mcp.json', config: {servers: {'tutor-study': {type: 'stdio', ...entry}}}};
-  if (c === 'opencode') return {client: c, target: 'opencode.json', config: {mcp: {'tutor-study': {type: 'local', command: ['node', ...args], enabled: true}}}};
-  if (c === 'claude-desktop' || c === 'cursor' || c === 'windsurf') return {client: c, target: c === 'claude-desktop' ? 'claude_desktop_config.json' : c === 'cursor' ? '~/.cursor/mcp.json' : 'mcp_config.json', config: {mcpServers: {'tutor-study': entry}}};
-  throw new Error('Unsupported client. Choose claude-desktop, claude-code, cursor, vscode, windsurf or opencode.');
+  const meta = CLIENT_META[c];
+  if (!meta) throw new Error('Unsupported client. Choose ' + CLIENT_IDS.join(', ') + '.');
+  const launch = [path.resolve(fileURLToPath(import.meta.url))]; if (project) launch.push('--project', path.resolve(project));
+  if (c === 'claude-code') return {client: c, command: 'claude mcp add tutor-study -- node ' + launch.map(a => JSON.stringify(a)).join(' '), note: 'Run once; restart the conversation afterward. This client does not use a JSON config file for this command.'};
+  if (c === 'codex') return {client: c, target: meta.target, format: 'toml', toml: tomlBlock(project), note: 'Append or merge the managed TOML block into config.toml; keep unrelated keys.'};
+  const entry = clientEntry(c, project);
+  const doc = {};
+  doc[meta.mapKey] = {'tutor-study': entry};
+  return {client: c, target: meta.target, config: doc};
+}
+function clientTarget(client, explicit) {
+  const c = String(client || '').toLowerCase();
+  const meta = CLIENT_META[c];
+  if (!meta) throw new Error('Unsupported client. Choose ' + CLIENT_IDS.join(', ') + '.');
+  if (meta.format === 'command') throw new Error('Client ' + c + ' is command-configured; use --print-config or the generated command instead of a file.');
+  const root = configRoot();
+  const raw = explicit || meta.target;
+  if (!raw) throw new Error('A target path is required for ' + c + '.');
+  const abs = path.resolve(root, raw);
+  const rel = path.relative(root, abs);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Config target must remain inside the configured root. Use --config-root for isolated config directories.');
+  try { if (fs.existsSync(abs) && fs.lstatSync(abs).isSymbolicLink()) throw new Error('Refusing symbolic-link config target.'); } catch (e) { if (/symbolic-link/.test(e.message)) throw e; }
+  return abs;
+}
+function validationOf(client, text) {
+  const c = String(client || '').toLowerCase();
+  const meta = CLIENT_META[c];
+  if (!meta) return {valid: false, issues: ['unsupported client']};
+  if (!String(text || '').includes('tutor-mcp.mjs')) return {valid: false, issues: ['tutor-mcp.mjs entry missing']};
+  if (meta.format === 'toml') {
+    const ok = text.includes(TOML_START) && text.includes(TOML_END) && text.includes('[mcp_servers.tutor-study]');
+    return {valid: ok, issues: ok ? [] : ['managed tutor-study TOML block missing']};
+  }
+  if (meta.format === 'command') return {valid: false, issues: ['command-configured client has no config file to validate']};
+  try {
+    const doc = JSON.parse(text);
+    const entry = doc && typeof doc === 'object' && doc[meta.mapKey] && doc[meta.mapKey]['tutor-study'];
+    const ok = !!entry && typeof entry === 'object' && JSON.stringify(entry).includes('tutor-mcp.mjs');
+    return {valid: ok, issues: ok ? [] : ['expected ' + meta.mapKey + '.tutor-study entry with tutor-mcp.mjs']};
+  } catch (e) { return {valid: false, issues: ['invalid JSON: ' + e.message]}; }
+}
+function onPath(command) {
+  if (!command) return false;
+  const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const exts = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat', '.ps1'] : [''];
+  for (const d of dirs) for (const e of exts) { try { if (fs.existsSync(path.join(d, command + e))) return true; } catch {} }
+  return false;
+}
+function discoverClients() {
+  const root = configRoot();
+  return CLIENT_IDS.map(client => {
+    const meta = CLIENT_META[client];
+    const target = meta.target ? path.join(root, meta.target) : null;
+    const configPresent = !!target && fs.existsSync(target);
+    const parentPresent = !!target && fs.existsSync(path.dirname(target));
+    let configured = false;
+    if (configPresent) { try { const b = fs.readFileSync(target); if (b.length <= 131072) configured = validationOf(client, b.toString('utf8')).valid; } catch {} }
+    return {client, format: meta.format, target: meta.target || null, detected: configPresent || parentPresent || onPath(meta.command), commandOnPath: onPath(meta.command), configPresent, configured, canWriteConfig: allowConfigWriteFlag && meta.format !== 'command'};
+  });
+}
+function discoverEditors(project) {
+  const a = ['discover', '--json']; if (project || projectArg) a.push('--project', project || projectArg);
+  const r = runBridge(a); const parsed = parseJson(r.stdout);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.map(e => ({projectPath: e.projectPath, projectName: e.projectName, version: e.version, protocolVersion: e.protocolVersion, health: e.health, state: e.state, editorPid: e.editorPid, heartbeatAgeSeconds: e.heartbeatAgeSeconds, trusted: e.auth ? !!e.auth.localTrustFile : false, readsEnabled: !!e.readsEnabled, actionsEnabled: !!e.actionsEnabled})).sort((a, b) => String(a.projectPath).localeCompare(String(b.projectPath)));
+}
+function connectivity(a) {
+  const project = a.project || projectArg;
+  const editors = discoverEditors(a.project || '');
+  let selected = null;
+  if (project) selected = editors.find(e => path.resolve(e.projectPath || '').toLowerCase() === path.resolve(project).toLowerCase()) || null;
+  else if (editors.length === 1) selected = editors[0];
+  const conflict = editors.length > 1 && !project;
+  let recovery = 'OK';
+  if (!editors.length) recovery = 'No live Tutor Editor discovered. Open the Unity project with Tutor Study installed and wait for a fresh bridge heartbeat.';
+  else if (conflict) recovery = 'Multiple live Editors discovered. Pass --project to this MCP server or to tutor_connectivity to select the intended project explicitly; never send actions to an ambiguous target.';
+  else if (project && !selected) recovery = 'No live Tutor Editor matches the requested project. Open that Unity project with Tutor Study installed and wait for a fresh heartbeat; inspect tutor_connectivity editors.';
+  else if (selected && selected.health !== 'healthy') recovery = 'Selected Editor is not healthy. Check its state/heartbeat and restart the Editor or bridge if stale; do not resend state-changing requests without approval.';
+  return {schema: 'tutor-connectivity-1', serverVersion: VERSION, transport: 'stdio', networkListener: false, nodePath: process.execPath, projectScope: project || null, editorCount: editors.length, conflict, selected, editors, clients: discoverClients(), configRoot: configRoot(), configWriteEnabled: allowConfigWriteFlag, supportedClients: CLIENT_IDS, recovery};
+}
+function validateExisting(client, target) {
+  const abs = clientTarget(client, target);
+  if (!fs.existsSync(abs)) return {client, target: abs, exists: false, valid: false, issues: ['target config file does not exist']};
+  const b = fs.readFileSync(abs);
+  if (b.length > 131072) return {client, target: abs, exists: true, valid: false, issues: ['config file exceeds 131072 bytes']};
+  const v = validationOf(client, b.toString('utf8'));
+  return {client, target: abs, exists: true, valid: v.valid, issues: v.issues};
+}
+function atomicWrite(target, text) {
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  const tmp = target + '.tutor-tmp-' + process.pid;
+  fs.writeFileSync(tmp, text, 'utf8');
+  if (!fs.existsSync(target)) { fs.renameSync(tmp, target); return; }
+  const old = target + '.tutor-old-' + process.pid;
+  fs.renameSync(target, old);
+  try { fs.renameSync(tmp, target); try { fs.unlinkSync(old); } catch {} }
+  catch (e) { try { if (!fs.existsSync(target)) fs.renameSync(old, target); } catch {} try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {} throw e; }
+}
+function setupConfig(a) {
+  const op = String(a.operation || '');
+  const client = String(a.client || '').toLowerCase();
+  if (op === 'discover') return {schema: 'tutor-client-setup-1', operation: op, configRoot: configRoot(), configWriteEnabled: allowConfigWriteFlag, clients: discoverClients(), recovery: 'Use plan with a client and project to preview; apply and rollback additionally require server --allow-config-write and approved=true.'};
+  if (!CLIENT_META[client]) throw new Error('Unsupported client. Choose ' + CLIENT_IDS.join(', ') + '.');
+  const project = a.project || projectArg;
+  if (op === 'plan') {
+    const meta = CLIENT_META[client];
+    const cfg = clientConfig(client, project);
+    const target = meta.format === 'command' ? null : clientTarget(client, a.target);
+    return {schema: 'tutor-client-setup-1', operation: op, client, target, targetExists: target ? fs.existsSync(target) : false, backupPath: target ? target + '.tutor-backup' : null, rollbackMarker: target ? target + '.tutor-rollback.json' : null, config: cfg, applyRequirements: {serverFlag: '--allow-config-write', approved: true}, note: 'Plan only; no files were changed. Apply backs up the original config and rollback restores it.'};
+  }
+  if (op === 'validate') return {schema: 'tutor-client-setup-1', operation: op, ...validateExisting(client, a.target)};
+  if (op === 'apply') {
+    if (a.approved !== true) throw new Error('Config apply requires explicit approved=true after learner confirmation.');
+    if (!allowConfigWriteFlag) throw new Error('Config writes are disabled. Start the MCP server with --allow-config-write after reviewing the plan.');
+    const meta = CLIENT_META[client]; if (meta.format === 'command') throw new Error('Command-configured client cannot be applied to a file; copy the printed command manually.');
+    const target = clientTarget(client, a.target);
+    const existed = fs.existsSync(target);
+    let original = null; if (existed) { const b = fs.readFileSync(target); if (b.length > 131072) throw new Error('Existing config exceeds 131072 bytes.'); original = b.toString('utf8'); }
+    const marker = target + '.tutor-rollback.json'; const backup = target + '.tutor-backup';
+    let hadOriginal = existed, backupPath = null;
+    if (existed) {
+      let previousMarker = null; try { if (fs.existsSync(marker)) previousMarker = JSON.parse(fs.readFileSync(marker, 'utf8')); } catch {}
+      if (previousMarker && previousMarker.hadOriginal && fs.existsSync(backup)) { hadOriginal = true; backupPath = backup; }
+      else { fs.copyFileSync(target, backup); hadOriginal = true; backupPath = backup; }
+    }
+    let text;
+    if (meta.format === 'toml') {
+      const block = tomlBlock(project); const base = original || '';
+      const a0 = base.indexOf(TOML_START), b0 = base.indexOf(TOML_END, a0 >= 0 ? a0 : 0); text = a0 >= 0 && b0 >= a0 ? base.slice(0, a0) + block + base.slice(b0 + TOML_END.length) : (base.trimEnd() ? base.trimEnd() + '\n\n' : '') + block + '\n';
+    } else {
+      let doc = {}; if (existed) { if (!original.trim()) doc = {}; else { try { doc = JSON.parse(original); } catch (e) { throw new Error('Existing target is not valid JSON: ' + e.message); } } }
+      if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('Existing JSON config must be an object.');
+      if (!doc[meta.mapKey] || typeof doc[meta.mapKey] !== 'object' || Array.isArray(doc[meta.mapKey])) doc[meta.mapKey] = {};
+      doc[meta.mapKey]['tutor-study'] = clientEntry(client, project);
+      text = JSON.stringify(doc, null, 2) + '\n';
+    }
+    const check = validationOf(client, text); if (!check.valid) throw new Error('Generated config failed validation: ' + check.issues.join('; '));
+    const markerTemp = marker + '.tmp-' + process.pid;
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(markerTemp, JSON.stringify({target, backupPath, hadOriginal, createdUtc: new Date().toISOString()}, null, 2) + '\n');
+    try { atomicWrite(target, text); fs.renameSync(markerTemp, marker); }
+    catch (e) { try { if (fs.existsSync(markerTemp)) fs.unlinkSync(markerTemp); } catch {} throw e; }
+    return {schema: 'tutor-client-setup-1', operation: op, client, target, backupPath, created: !existed, validated: true, bytesWritten: Buffer.byteLength(text), message: 'Config updated atomically. Use rollback with approved=true to restore the original config.'};
+  }
+  if (op === 'rollback') {
+    if (a.approved !== true) throw new Error('Config rollback requires explicit approved=true after learner confirmation.');
+    if (!allowConfigWriteFlag) throw new Error('Config writes are disabled. Start the MCP server with --allow-config-write after reviewing the plan.');
+    if (CLIENT_META[client].format === 'command') throw new Error('Command-configured client has no managed config file.');
+    const target = clientTarget(client, a.target); const marker = target + '.tutor-rollback.json'; const backup = target + '.tutor-backup';
+    if (!fs.existsSync(marker)) throw new Error('No Tutor rollback marker exists for this target.');
+    const info = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    if (info.hadOriginal) { if (!info.backupPath || !fs.existsSync(info.backupPath)) throw new Error('Backup file is missing; original config cannot be restored automatically.'); const original = fs.readFileSync(info.backupPath, 'utf8'); atomicWrite(target, original); }
+    else if (fs.existsSync(target)) fs.unlinkSync(target);
+    try { if (fs.existsSync(backup)) fs.unlinkSync(backup); } catch {}
+    try { fs.unlinkSync(marker); } catch {}
+    const v = validateExisting(client, a.target);
+    return {schema: 'tutor-client-setup-1', operation: op, client, target, restored: true, validatedAfterRestore: v.valid};
+  }
+  throw new Error('Client setup operation must be discover, plan, validate, apply or rollback.');
 }
 
 if (flag('help') || flag('h')) {
-  console.log('Tutor Study MCP stdio server ' + VERSION + '\nUsage: node tutor-mcp.mjs [--project <UnityProject>] [--print-config --client <name> [--project <path>]]\nSpeaks MCP JSON-RPC over stdio. No trust key is ever printed.');
+  console.log('Tutor Study MCP stdio server ' + VERSION + '\nUsage: node tutor-mcp.mjs [--project <UnityProject>] [--config-root <dir>] [--allow-config-write] [--print-config --client <name> [--project <path>]]\nSpeaks MCP JSON-RPC over stdio. Config apply/rollback require --allow-config-write plus approved=true. No trust key is ever printed.');
   process.exit(0);
 }
 if (flag('print-config')) {
@@ -216,6 +399,14 @@ function responseError(result) {
 const scopes = ['all', 'capabilities', 'input', 'camera', 'settings', 'performance', 'editor', 'assets', 'subsystems', 'collaboration'];
 const TOOLS = [
   {
+    name: 'tutor_connectivity', description: 'Read-only multi-Editor and AI-client discovery: editor count, project ownership/conflicts, selected target, heartbeat/health, recovery guidance, installed client config candidates and config-write capability. No secrets.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {project: {type: 'string', description: 'Optional Unity project path to select one Editor among several.'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_client_setup', description: 'Guided AI client setup: discover client config candidates, plan a config snippet/target, validate an existing config, or atomically apply/rollback a managed tutor-study entry. apply/rollback require explicit approved=true AND the server started with --allow-config-write; paths must stay inside config root; originals are backed up for rollback. No trust keys.', readOnlyHint: false, destructiveHint: false, idempotentHint: false,
+    inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['discover', 'plan', 'validate', 'apply', 'rollback']}, client: {type: 'string', enum: CLIENT_IDS}, project: {type: 'string'}, target: {type: 'string', description: 'Optional config path relative to config root.'}, approved: {type: 'boolean'}}, required: ['operation'], additionalProperties: false}
+  },
+  {
     name: 'tutor_environment', description: 'Read-only package, dependency, Node/MCP runtime, bridge freshness and self-service diagnostics with actionable next steps. Never returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {project: {type: 'string'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary'}}, additionalProperties: false}
   },
@@ -290,6 +481,8 @@ const lessonOps = {
 };
 async function callTool(name, a = {}) {
   const project = a.project || '';
+  if (name === 'tutor_connectivity') return {text: JSON.stringify(connectivity(a), null, 2), error: false};
+  if (name === 'tutor_client_setup') return {text: JSON.stringify(setupConfig(a), null, 2), error: false};
   if (name === 'tutor_status') {
     const st = bridgeStatus(project);
     const bridge = {health: st.health, error: st.error, version: st.version, protocolVersion: st.protocolVersion, state: st.state, projectPath: st.projectPath, projectName: st.projectName, editorPid: st.editorPid, heartbeatAgeSeconds: st.heartbeatAgeSeconds, readsEnabled: st.readsEnabled, actionsEnabled: st.actionsEnabled, capabilities: st.capabilities, optionalDependencies: st.optionalDependencies, pendingRequestCount: (st.pendingRequests || []).length, trusted: st.auth ? !!st.auth.localTrustFile : undefined};

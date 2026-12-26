@@ -49,6 +49,7 @@ if (!has('--skip-requirements')) run('requirements audit', process.execPath, ['T
 if (!has('--skip-mcp')) {
   run('MCP offline protocol suite', process.execPath, ['TutorTools/test-mcp.mjs']);
   run('fresh-context onboarding offline', process.execPath, ['TutorTools/test-fresh-onboarding.mjs']);
+  run('client setup isolated config suite', process.execPath, ['TutorTools/test-client-setup.mjs']);
 }
 if (project && !has('--skip-mcp')) {
   run('MCP live bridge suite', process.execPath, ['TutorTools/test-mcp.mjs', '--project', project]);
