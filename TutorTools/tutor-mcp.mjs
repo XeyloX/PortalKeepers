@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -35,13 +35,19 @@ const INSTRUCTIONS = [
   'Start with tutor_status, then tutor_guide with topic=quickstart and depth=summary. Use tutor_environment for read-only package, Node runtime, MCP script, bridge and dependency diagnostics and self-service next steps.',
   'Start or resume with tutor_context (read-only, bounded, revisioned; use sinceRevision for incremental updates). Observed context facts expire quickly; never infer hidden hints or learner knowledge from check passes alone.',
   'Use tutor_lesson_info catalog/current/assessment before suggesting a lesson step; never bypass hidden hints or claim a learner completed a step without evidence.',
+  'Use tutor_teaching_plan for read-only adaptive guidance: choose mode (teaching/practice/diagnostic/review/implement) and assistanceLevel 0-5; it returns one next step, alternatives and redacted support without revealing hidden hints or advancing progress. Never infer mastery from tests alone.',
   'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration). Use tutor_connectivity for multi-editor/client discovery and tutor_client_setup for guided config plans, validation and opted-in backup/rollback.',
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
+  'adaptive-teaching': {
+    title: 'Adaptive teaching intelligence and assistance levels',
+    summary: 'Read-only tutor_teaching_plan chooses one next step for teaching/practice/diagnostic/review/implement modes with assistanceLevel 0-5 strictly enforced, redacted hint strategy, alternatives, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge separation. Never reveals hidden hint text or advances progress.',
+    full: ['Call tutor_teaching_plan with optional lesson, index, mode (teaching, practice, diagnostic, review or implement), assistanceLevel 0-5 and optional independent flag and prior attempt notes (history max 8, 120 chars each). Inputs are validated; invalid modes/levels fail.', 'Levels: 0 Socratic objective-only, 1 concept cue, 2 targeted nudge, 3 scaffold/checkpoint guidance, 4 guided comparison, 5 verbal walkthrough allowed. Higher levels never disclose raw hidden hint text: hint.rawHintDisclosed is false and hint.redacted is true; only the learner-facing hint control shows revealed hints.', 'The plan always returns oneNextStep, alternatives (up to 3), progressiveSupport up to the selected level, partialObjective and learnerControlledAdvancement=true. automaticProgressMutation and automaticAdvance are false; the tool never advances lessons.', 'Guidance is adaptive from prior failed attempts/observed failures/recurring mistakes and prerequisite status, recommending practice difficulty and a project-aware generic exercise. Report each fact as observed or reported, not proof of mastery.', 'assessmentBoundary separates implementation evidence from learner knowledge; classification distinguishes prerequisite gaps, diagnostic-only observation, knowledge evidence required, implementation practice needed or complete awaiting independent review. explanationBoundary separates independent practice from AI-assisted practice.', 'Read-only and privacy-safe: no trust keys, hidden hints, raw history echo beyond bounded facts, or project absolute paths. Use with tutor_context/tutor_lesson_info and ask the learner before any approved=true action.'].join('\n')
+  },
   environment: {
     title: 'Environment, dependency and self-service diagnostics',
     summary: 'tutor_environment reports the installed package path/version, manifest/lock consistency, Node runtime, MCP script path, bridge freshness/state/protocol, trust/read/action configuration flags, dependency inventory and read-only checks with next steps. No secrets are printed.',
@@ -373,6 +379,16 @@ function environmentText(result) {
       checks: (e.checks || []).slice(0, 12).map(c => ({id: c.id, ok: c.ok, status: c.status}))}};
   return JSON.stringify(compact);
 }
+function teachingToolResult(result, args) {
+  if (!result.response || !result.response.teaching) return {text: responseText(result), error: responseError(result)};
+  const r = result.response;
+  if (args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  const full = JSON.stringify(r);
+  const t = {...r.teaching}; delete t.items; t.itemsOmitted = true;
+  t.note = 'Structured teaching plan returned without duplicate item strings. Pass detail=full for the complete bounded bridge payload.';
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full.length, teaching: t};
+  return {text: JSON.stringify(out), error: responseError(result)};
+}
 function responseText(result) {
   if (!result.response) return 'Bridge returned no JSON response. ' + (result.stderr || '').trim() + '\n' + (result.exitCode === 0 ? '' : 'Check Unity Editor connection with tutor_status.');
   const full = JSON.stringify(result.response);
@@ -421,6 +437,10 @@ const TOOLS = [
   {
     name: 'tutor_context', description: 'Read-only private bounded onboarding/resume context snapshot: environment, project architecture/references, current lesson assessment, issues counts, last checks and preferences. Revisioned; supports incremental sinceRevision and expected lesson/project revision conflict detection. Never returns hints or secrets.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {sinceRevision: {type: 'string', description: 'Revision from a prior tutor_context snapshot; returns unchanged or changed sections when cached.'}, expectedLessonRevision: {type: 'string', description: 'Expected lesson section revision; mismatch reports a conflict.'}, expectedProjectRevision: {type: 'string', description: 'Expected project section revision; mismatch reports a conflict.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_teaching_plan', description: 'Read-only adaptive teaching guidance: validates mode (teaching/practice/diagnostic/review/implement) and assistanceLevel 0-5, returns one next step, alternatives, redacted support plan, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge boundaries. Never reveals raw hidden hints or advances progress.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {lesson: {type: 'string', description: 'Optional lesson id; defaults to current lesson.'}, index: {type: 'integer', minimum: 0, description: 'Optional step index; defaults to current progress index.'}, mode: {type: 'string', enum: ['teaching', 'practice', 'diagnostic', 'review', 'implement'], default: 'teaching'}, assistanceLevel: {type: 'integer', minimum: 0, maximum: 5, default: 2}, independent: {type: 'boolean', default: false}, history: {type: 'array', items: {type: 'string', maxLength: 120}, maxItems: 8, description: 'Optional prior attempt/mistake notes reported by the learner.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -479,12 +499,14 @@ const PROMPTS = [
   {name: 'start_tutor_lesson', title: 'Start a guided Tutor Study lesson', description: 'Onboard an AI tutor to discover status and guide the current Unity lesson.', arguments: [{name: 'lesson', description: 'Optional lesson id.', required: false}]},
   {name: 'diagnose_unity_issue', title: 'Diagnose a Unity issue with evidence', description: 'Guide bounded inspection and separate measured facts from hypotheses.', arguments: [{name: 'symptom', description: 'What the learner observes.', required: true}]},
   {name: 'review_unity_work', title: 'Review learner work before confirmation', description: 'Check implementation and ask the learner to explain before any review checkpoint confirmation.', arguments: [{name: 'focus', description: 'Optional focus area.', required: false}]},
+  {name: 'guide_next_teaching_step', title: 'Guide the next adaptive teaching step', description: 'Choose a teaching mode and bounded assistance level, then explain one next step without revealing hidden hints or advancing progress.', arguments: [{name: 'lesson', description: 'Optional lesson id.', required: false}, {name: 'mode', description: 'Optional teaching mode.', required: false}, {name: 'assistanceLevel', description: 'Optional assistance level 0-5.', required: false}]},
   {name: 'resume_tutor_session', title: 'Resume or start an onboarding context session', description: 'Re-prime a fresh or interrupted AI conversation with bounded context, obstacles and next-step guidance.', arguments: [{name: 'focus', description: 'Optional learner focus area.', required: false}]}
 ];
 
 function promptText(name, a) {
   if (name === 'start_tutor_lesson') return 'You are helping me learn Unity with Tutor Study. Start with tutor_status and tutor_guide(topic=quickstart, depth=summary).' + (a.lesson ? ' Select or inspect lesson "' + a.lesson + '".' : ' Read the lesson catalog/current lesson and assessment.') + ' Explain one small next step, wait for me to try it, then verify with read-only tools and evidence. Ask before any approved=true action; never reveal hidden hints or claim success without evidence.';
   if (name === 'diagnose_unity_issue') return 'Help me diagnose this Unity issue using Tutor Study: "' + String(a.symptom || '').slice(0, 500) + '". First check tutor_status. Run only relevant bounded read-only inspections, cite actual values/evidence, separate measured facts from inferred hypotheses, consider collaboration/focus/input limits, and propose one small test. Ask before any approved=true action.';
+  if (name === 'guide_next_teaching_step') return 'Help me take one next step in Tutor Study' + (a.lesson ? ' for lesson "' + String(a.lesson).slice(0, 80) + '"' : '') + '. Call tutor_teaching_plan with mode=' + String(a.mode || 'teaching').slice(0, 24) + ' and assistanceLevel=' + String(a.assistanceLevel ?? 2).slice(0, 2) + ', then read tutor_lesson_info assessment if needed. Explain only the returned one next step and redacted support; never reveal hidden hints, do not treat check passes as mastery, and wait for me to ask before any approved=true action.';
   if (name === 'resume_tutor_session') return 'Resume helping me learn Unity with Tutor Study' + (a.focus ? ' with focus on ' + String(a.focus).slice(0, 200) : '') + '. First call tutor_context with no sinceRevision (add expected revisions if previously known), then tutor_lesson_info current and assessment. Use tutor_status/tutor_environment only if context indicates a connection or setup problem. Summarize observed facts as point-in-time, separate them from hypotheses, do not infer knowledge from tests, do not reveal hidden hints, and ask me before any approved=true action.';
   if (name === 'review_unity_work') return 'Review my current Tutor Study work' + (a.focus ? ' with focus on ' + String(a.focus).slice(0, 200) : '') + '. Use read-only assessment, diagnostic and relevant inspection scopes; distinguish implementation checks from my knowledge. Ask me to explain key choices. Do not auto-confirm a reviewCheckpoint; I must confirm external review. Ask before any approved=true action.';
   return '';
@@ -528,6 +550,16 @@ function contextToolResult(result, args, project) {
 async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
+  if (name === 'tutor_teaching_plan') {
+    const mode = String(a.mode || 'teaching'); if (!['teaching', 'practice', 'diagnostic', 'review', 'implement'].includes(mode)) throw new Error('mode must be teaching, practice, diagnostic, review or implement');
+    const level = a.assistanceLevel === undefined ? 2 : Number(a.assistanceLevel); if (!Number.isInteger(level) || level < 0 || level > 5) throw new Error('assistanceLevel must be an integer 0-5');
+    const payload = {id: makeId(), action: 'teaching.plan', mode, assistanceLevel: level, independent: a.independent === true};
+    if (a.lesson) payload.lesson = String(a.lesson);
+    if (a.index !== undefined) payload.index = Number(a.index);
+    if (Array.isArray(a.history)) payload.history = a.history.slice(0, 8).map(x => String(x).slice(0, 120));
+    const r = sendBridge(payload, project);
+    return teachingToolResult(r, a);
+  }
   if (name === 'tutor_connectivity') return {text: JSON.stringify(connectivity(a), null, 2), error: false};
   if (name === 'tutor_client_setup') return {text: JSON.stringify(setupConfig(a), null, 2), error: false};
   if (name === 'tutor_status') {

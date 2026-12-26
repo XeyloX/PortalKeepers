@@ -170,3 +170,14 @@ and project-change invalidation. MCP offline/live harness checks the 15th tool
 tutor_context, 14 docs resources, resume_tutor_session prompt, hidden hints and
 trust-key redaction, unchanged refresh and expected-revision conflicts in the
 fresh-session onboarding harness. Original requirement audits remain 142/142.
+
+## v1.15.0 adaptive teaching coverage
+
+EditMode TutorV115Regression verifies five modes across assistance levels 0-5,
+strict invalid mode/level rejection, read-only progress invariants, redacted
+hint planning with no hidden text, alternatives, progressive support, adaptive
+difficulty, prior attempt/recurring mistake handling, prerequisite gaps,
+independent vs AI-assisted explanation boundary, LocalBridge teaching.plan and
+structured evidence. MCP tests verify 16 tools, 15 resources, 5 prompts and
+offline/live tutor_teaching_plan behavior; fresh onboarding exercises a
+read-only diagnostic plan.

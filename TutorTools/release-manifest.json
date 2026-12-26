@@ -131,6 +131,14 @@
       "bytes": 174932,
       "sha256": "feaa9642c2ccbd52c9cc4719789995f4c027a338709525405db99f954ca095aa",
       "milestone": "AI onboarding and bounded project context"
+    },
+    {
+      "version": "1.15.0",
+      "commit": "41cfef381fbd727667d8779e1d71fe7fc219feb5",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.15.0.tgz",
+      "bytes": 180703,
+      "sha256": "ca3f24e382668ede7aaf7071b9b18317fe0c4a31ce0d610b23b78b27afa58f04",
+      "milestone": "Adaptive teaching intelligence"
     }
   ]
 }

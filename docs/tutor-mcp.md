@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.14.0)
+# Tutor Study MCP (v1.15.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,18 +27,24 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (11): `tutor_status`, `tutor_guide`, `tutor_inspect`,
-  `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`,
-  `tutor_window_control`, `tutor_lesson_action`, `tutor_temp_lesson`,
-  `tutor_deferred_issue`, `tutor_task`. Read-only tools are annotated and first.
+- Tools (16). Read-only:
+  `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
+  `tutor_teaching_plan`, `tutor_connectivity`, `tutor_inspect`,
+  `tutor_lesson_info`, `tutor_window_state`, `tutor_runtime_assert`;
+  approved state-changing tools: `tutor_window_control`, `tutor_lesson_action`,
+  `tutor_temp_lesson`, `tutor_deferred_issue`, `tutor_task`,
+  `tutor_client_setup` (apply/rollback additionally requires
+  `--allow-config-write`).
 - State-changing tools require explicit `approved=true` after learner approval;
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: `tutor://docs/index` and progressive topics (overview, quickstart,
-  teaching, inspection, evidence, collaboration, troubleshooting, fallback,
-  client-config, handoff, bridge-protocol), summarized first and capped.
-- Prompts: `start_tutor_lesson`, `diagnose_unity_issue`, `review_unity_work`.
+- Resources: 15 progressive docs entries (`tutor://docs/index` plus overview,
+  quickstart, teaching, adaptive-teaching, context, inspection, evidence,
+  collaboration, troubleshooting, environment, fallback, client-config, handoff,
+  bridge-protocol), summarized first and capped.
+- Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
+  `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
 
 ## Fallback clients
 
@@ -62,3 +68,15 @@ Adds the read-only `tutor_context` tool (15 tools total), `tutor://docs/context`
 `sinceRevision` for incremental context and `expectedLessonRevision` or
 `expectedProjectRevision` for stale-state conflict detection. Hidden hints,
 trust keys, raw client ids, absolute paths and issue summaries are excluded.
+
+
+## v1.15.0 adaptive teaching plan
+
+Adds the read-only `tutor_teaching_plan` tool (16 tools total),
+`tutor://docs/adaptive-teaching` (15 resources total) and
+`guide_next_teaching_step` prompt (5 prompts total). Accepts optional lesson,
+index, mode (teaching/practice/diagnostic/review/implement), assistanceLevel
+0-5, independent and bounded history; rejected levels/modes fail before bridge.
+The compact response omits duplicate item strings by default; pass
+`detail=full` for the complete bounded payload. It never reveals raw hidden
+hints, advances progress or changes lessons. See `docs/tutor-adaptive-teaching.md`.

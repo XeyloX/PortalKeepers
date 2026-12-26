@@ -1329,3 +1329,17 @@ context documentation. It preserves original 142 requirements, all prior
 v1.5.4-v1.13.0 archives, learner progress, trust and settings. No public
 release or registry publication. Install com.tutorstudy.editor-1.14.0.tgz or
 upgrade from 1.13.0; independent human acceptance remains deferred.
+
+## Sharing Tutor Study 1.15.0
+
+Tutor Study 1.15.0 adds read-only adaptive teaching intelligence: modes
+teaching, practice, diagnostic, review and implement; enforced assistance
+levels 0-5; one next step, alternatives, progressive support, partial objective,
+learner-controlled advancement, prerequisite-aware adaptive difficulty and
+practice exercises, recurring mistakes or attempts from bounded history,
+implementation-vs-knowledge assessment boundaries, measured explanation
+boundaries and redacted hint planning. The MCP server exposes
+tutor_teaching_plan, topic adaptive-teaching and prompt guide_next_teaching_step.
+Existing lesson progress, trust, settings and archives remain untouched. Install
+com.tutorstudy.editor-1.15.0.tgz or upgrade from 1.14.0; private development
+release only, not public-ready.

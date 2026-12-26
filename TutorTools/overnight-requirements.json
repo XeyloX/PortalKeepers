@@ -102,10 +102,26 @@
       "id": "X04",
       "release": "v1.15.0",
       "title": "Adaptive teaching intelligence",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorAdaptiveTeaching.cs tutor-teaching-plan-1 read-only guidance: modes teaching/practice/diagnostic/review/implement, assistance levels 0-5 strictly enforced, one next step, 3 alternatives, progressive support, partial objective, learner-controlled advancement, prerequisite-aware adaptive difficulty and practice, recurring mistakes/prior attempts/observed failures, implementation-vs-knowledge and independent-vs-AI-assisted boundaries, redacted hint plan",
+        "LocalBridge teaching.plan request mode/assistanceLevel/independent/history + Response.teaching; ReadOnlyActions/CapabilityList; no progress mutation or hidden hint text",
+        "MCP v1.15.0 16 tools (tutor_teaching_plan), 15 docs resources (adaptive-teaching), 5 prompts (guide_next_teaching_step); compact teaching response omits duplicate items unless detail=full",
+        "TutorV115Regression.cs EditMode 126/126; docs/tutor-adaptive-teaching.md; package/README/UnityTutor/Verification/matrix docs"
+      ],
+      "verification": [
+        "EditMode 126/126 passed after fixing history recurring grouping/count and temp lesson dev scope",
+        "MCP offline 14/14 (16 tools, 15 resources, 5 prompts, level validation); client setup 7/7; fresh onboarding offline 7/7",
+        "live packaged MCP v1.15.0 on sandbox PackageCache com.tutorstudy.editor@1cfe53279569 26/26: teaching plan mode=teaching level=5 classification=implementation-practice-needed compact chars=3552; hint rawHintDisclosed=false, automaticProgressMutation=false",
+        "fresh onboarding live 10/10: teaching plan diagnostic level=2 chars=2985, transcript 25,670 chars (~6,418 estimated tokens) within 36,000 bound; no trust key/hint leak",
+        "standalone v1.15.0 archive 180,703 bytes SHA-256 ca3f24e382668ede7aaf7071b9b18317fe0c4a31ce0d610b23b78b27afa58f04: no-input 2/2 (30.4s), input 12/12 (43.7s), PlayExit/Reload OK, autonomy OK, exit0",
+        "release audit 17 private archives; original 142 requirements audit clean (132 verified, 7 awaiting acceptance, 3 external-blocked); analyzer 18 baseline UNT/0 new",
+        "sandbox upgraded v1.14.0->v1.15.0 PID36620 via unity CLI close/open; PackageCache com.tutorstudy.editor@1cfe53279569; trust/progress/editor/search hashes unchanged except Unity layout default-6000.dwlt state file rewritten by Editor; generated Settings noise restored"
+      ],
+      "remaining": "Internal adaptive teaching is locally verified; independent AI-client/human fresh-conversation acceptance remains A09/A10/UX10. Continue X05 v1.16.0 interactive learning UI."
     },
     {
       "id": "X05",
