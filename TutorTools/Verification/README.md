@@ -57,3 +57,14 @@ Before running source-based verification after C# changes, run the development-o
     node TutorTools/check-analyzers.mjs
 
 This requires the tracked Microsoft.Unity.Analyzers restore project (TutorTools/DevAnalyzers) to be restored once into the developer NuGet cache. It rebuilds the three source-controlled development projects deterministically with analyzers enabled, compares Unity-specific UNT diagnostics with TutorTools/analyzers-baseline.json, and fails only on new diagnostics. It is not part of the distributed Unity package and does not add end-user dependencies. Pass --update-baseline only for an intentional, reviewed baseline change.
+
+## v1.6.0 Stage B coverage
+
+Stage B 1.6.0 verification adds EditMode coverage for yaw, pitch and roll
+assertions, camera-relative movement assertions, bounded inspection evidence,
+mouse and motion snapshots and optional Cinemachine diagnostics. The standalone
+WithInput fixture asserts runtime action instance selection, mouse state
+presence, bounded motion history, observation bounds and the inspect.camera
+report. Run node TutorTools/check-analyzers.mjs as the development analyzer
+gate, then verify the release archive with verify-standalone.mjs; its summary
+now derives the tested package version from the selected archive.

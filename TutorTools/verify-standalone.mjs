@@ -31,6 +31,14 @@ function sha256(file){
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 const packageSource=fs.readFileSync(path.join(root,'TutorTools/package.mjs'),'utf8');
+function archivePackageVersion(file){
+  try{
+    const payload=gunzipSync(fs.readFileSync(file));
+    const size=parseInt(payload.toString('ascii',124,136).replace(/\0.*$/s,'').trim(),8);
+    const pkg=JSON.parse(payload.toString('utf8',512,512+size));
+    return pkg&&pkg.name==='com.tutorstudy.editor'?pkg.version:null;
+  }catch{return null;}
+}
 const packageVersion=(packageSource.match(/version:\s*'([^']+)'/)||[])[1];
 assert(packageVersion,'Could not read package version from TutorTools/package.mjs');
 const projectVersionFile=fs.readFileSync(path.join(root,'ProjectSettings/ProjectVersion.txt'),'utf8');
@@ -38,6 +46,7 @@ const editorVersion=(projectVersionFile.match(/^m_EditorVersion:\s*(\S+)/m)||[])
 assert(editorVersion,'Could not read Editor version from ProjectSettings/ProjectVersion.txt');
 const archive=path.resolve(root,option('--archive',path.join('TutorTools/Releases',`com.tutorstudy.editor-${packageVersion}.tgz`)));
 assert(fs.existsSync(archive),'Missing package archive: '+archive);
+const effectiveVersion=archivePackageVersion(archive)||packageVersion;
 function defaultUnity(){
   const home=os.homedir();
   const candidates=process.platform==='win32'?[
@@ -59,7 +68,7 @@ const evidenceDir=path.resolve(root,option('--evidence',path.join('Library/Unity
 const keep=args.includes('--keep');
 const archiveHash=sha256(archive);
 fs.mkdirSync(evidenceDir,{recursive:true});
-console.log(`Tutor Study ${packageVersion} on Unity ${editorVersion}`);
+console.log(`Tutor Study ${effectiveVersion} on Unity ${editorVersion}`);
 console.log(`Archive: ${archive}`);
 console.log(`SHA-256: ${archiveHash}`);
 console.log(`Evidence: ${evidenceDir}`);
@@ -167,7 +176,7 @@ try{
   runLifecycle(withInput,'PlayExit','BeginPlayExit');
   runLifecycle(withInput,'Reload','BeginReload');
   runAutonomy(withInput);
-  const summary=`OK Tutor Study ${packageVersion} archive ${archiveHash}\n`+results.join('\n')+'\n';
+  const summary=`OK Tutor Study ${effectiveVersion} archive ${archiveHash}\n`+results.join('\n')+'\n';
   fs.writeFileSync(path.join(evidenceDir,'summary.txt'),summary);
   console.log('Standalone verification passed.');
   if(!keep) fs.rmSync(workRoot,{recursive:true,force:true});

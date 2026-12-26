@@ -1191,3 +1191,15 @@ The command node TutorTools/smart.mjs coach gives review questions and
 verified gameplay evidence from the last matching source fingerprint.
 Add --hints for suggested approaches. Successful automated checks show
 game behavior only. They do not score a learner's understanding.
+## Sharing Tutor Study 1.6.0
+
+Tutor Study 1.6.0 is the Stage B inspection and diagnostics development
+release. It adds the read-only inspect scopes and the tutor-inspection-1
+evidence report described in the package README, including Input System focus,
+model value, runtime action and mouse snapshot diagnostics; runtime yaw, pitch
+and roll assertions; cameraMovement assertions; bounded motion history; and
+optional reflection-only Cinemachine diagnostics. Existing lesson progress,
+review history and v1.5.4 archives are preserved. Install
+com.tutorstudy.editor-1.6.0.tgz with Package Manager or upgrade from 1.5.4.
+The release is a private development milestone; dedicated Tutor MCP,
+distribution acceptance and final v2.0 stabilization remain in progress.

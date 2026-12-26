@@ -157,4 +157,62 @@ public sealed class TutorV16Regression
             }
         }
 
+        [Test]
+        public void YawPitchRollAndCameraRelativeMovementAssertionsWork()
+        {
+            var camGo = new GameObject("AuditCamera");
+            var player = new GameObject("AuditPlayer");
+            var rot = new GameObject("AuditRot");
+            try
+            {
+                camGo.transform.position = new Vector3(0, 2, -4);
+                camGo.transform.rotation = Quaternion.identity;
+                rot.transform.eulerAngles = new Vector3(10, 350, 25);
+                Assert.IsTrue(RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "rotation", target = "AuditRot", mode = "yaw", expected = "350", tolerance = 1}).passed);
+                Assert.IsTrue(RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "rotation", target = "AuditRot", mode = "pitch", expected = "10", tolerance = 1}).passed);
+                Assert.IsTrue(RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "rotation", target = "AuditRot", mode = "roll", expected = "25", tolerance = 1}).passed);
+                var wrongYaw = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "rotation", target = "AuditRot", mode = "yaw", expected = "10", tolerance = 1});
+                Assert.IsFalse(wrongYaw.passed);
+                Assert.AreEqual("degrees", wrongYaw.unit);
+                var vectorYaw = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "rotation", target = "AuditRot", mode = "yaw", vector = new Vector3(0, 350, 0), tolerance = 1});
+                Assert.IsTrue(vectorYaw.passed, vectorYaw.detail);
+                var start = new Vector3(10, 0, 0);
+                player.transform.position = start + camGo.transform.forward * .5f;
+                var forward = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cameraMovement", target = "AuditPlayer", reference = "AuditCamera", mode = "forward", vector = start, distance = .4f, maxDistance = 1f, tolerance = .05f, directionTolerance = 5f});
+                Assert.IsTrue(forward.passed, forward.detail);
+                Assert.AreEqual("m", forward.unit);
+                StringAssert.Contains("AuditCamera", forward.detail);
+                var wrong = RuntimeChecks.Evaluate(new RuntimeChecks.Step {kind = "cameraMovement", target = "AuditPlayer", reference = "AuditCamera", mode = "right", vector = start, distance = .4f, tolerance = .05f, directionTolerance = 5f});
+                Assert.IsFalse(wrong.passed);
+                Assert.IsFalse(string.IsNullOrEmpty(wrong.likelyCause));
+                Assert.Throws<ArgumentException>(() => RuntimeChecks.Validate(new[] {new RuntimeChecks.Step {kind = "cameraMovement", target = "AuditPlayer", mode = "sideways"}}));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(camGo);
+                UnityEngine.Object.DestroyImmediate(player);
+                UnityEngine.Object.DestroyImmediate(rot);
+            }
+        }
+
+        [Test]
+        public void InputAndCameraInspectionExposeBoundedMotionAndOptionalRigEvidence()
+        {
+            var input = LocalBridge.Inspect(new LocalBridge.Request {id = "v161-input", action = "inspect.input"});
+            Assert.AreEqual("OK", input.status, input.detail);
+            var inputText = string.Join("\n", input.inspection.items);
+            StringAssert.Contains("input.motionHistory.count=", inputText);
+            StringAssert.Contains("input.motionPattern=", inputText);
+            StringAssert.Contains("input.observationBound=64 devices, 24 action values, 8 motion samples", inputText);
+            var motion = input.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "InputMotion");
+            Assert.IsNotNull(motion, "Expected bounded motion evidence");
+            Assert.AreEqual("observed", motion.status);
+            var camera = LocalBridge.Inspect(new LocalBridge.Request {id = "v161-camera", action = "inspect.camera"});
+            Assert.AreEqual("OK", camera.status, camera.detail);
+            var cameraText = string.Join("\n", camera.inspection.items);
+            StringAssert.Contains("cinemachine.package=", cameraText);
+            StringAssert.Contains("camera.rotationSemantics=", cameraText);
+            StringAssert.Contains("camera.safeAlternative=", cameraText);
+        }
+
 }

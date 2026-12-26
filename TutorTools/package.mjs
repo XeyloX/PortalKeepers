@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.5.4',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.6.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded runtime checks, virtual input and local bridge discovery.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -26,10 +26,10 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','RuntimeMeasurements.cs','TutorAutomation.cs','Actions/GameplayTakes.cs','Actions/TutorStudy.Input.Editor.asmdef',
   'Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
-add('README.md',`# Tutor Study 1.5.4
+add('README.md',`# Tutor Study 1.6.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -39,14 +39,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.5.4.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.6.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.5.4 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.6.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -319,7 +319,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.5.4 in my local Unity project at
+    You are helping me use Tutor Study 1.6.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -438,9 +438,9 @@ Mutating requests need local actions enabled and explicit approval; interrupted
 mutating claims are never replayed. Input, captures and changes to play state
 are unavailable over the local read toggle alone.
 
-## Trusted local automation, discovery and autonomous matching (1.5.4)
+## Trusted local automation, discovery and autonomous matching (1.6.0)
 
-Unity Tutor 1.5.4 adds optional persistent local authorization and autonomous
+Unity Tutor 1.6.0 adds optional persistent local authorization and autonomous
 Play Mode operations for an assistant running in the same developer workspace.
 It still uses only local files. No server, port, network endpoint, account or
 external service is opened or required.
@@ -523,7 +523,7 @@ lessonJson, keeps it in memory only, never writes lesson files or progress,
 and makes its steps available to check and inspect. lesson.clearTemporary
 removes it. Invalid or duplicate temporary lesson definitions return ERROR.
 
-## Gameplay verification extensions (1.5.4)
+## Gameplay verification extensions (1.6.0)
 
 ### Virtual mouse buttons and scrolling
 
@@ -579,7 +579,7 @@ autoSwitch. Each item records name, status, restored and detail. A cleanup
 failure changes the final status to ERROR. input.status also exposes the
 latest cleanup and measurements.
 
-## Scene Fusion collaboration compatibility (1.5.4)
+## Scene Fusion collaboration compatibility (1.6.0)
 
 An optional reflection-only probe detects the installed Scene Fusion package
 when present without modifying its internals, disconnecting a session or
@@ -612,9 +612,9 @@ Report any external network, platform, live CoS or live Scene Fusion limit
 that was not exercised instead of claiming it passed.
 
 
-## Reliability and measurement correctness (1.5.4)
+## Reliability and measurement correctness (1.6.0)
 
-Version 1.5.4 adds a versioned bridge protocol and safer recovery. Requests and
+Version 1.6.0 adds a versioned bridge protocol and safer recovery. Requests and
 responses carry protocolVersion tutor-study-bridge-2 and focused errorCode and
 retryable fields. Incompatible protocol versions fail with PROTOCOL_INCOMPATIBLE
 and never modify an existing terminal response.
@@ -646,6 +646,60 @@ runtime assertions can assert measurement values using comparison operators,
 tolerance slack and units; an invalid or missing measurement always fails and
 never passes silently. Aggregate samples stay bounded and invalid inputs return
 ERROR.
+
+## Stage B inspection and diagnostics (1.6.0)
+
+Tutor Study 1.6.0 adds optional read-only inspection scopes for AI-directed
+diagnostics. The installable package still requires no external service,
+account or network connection. The ten inspect scopes are inspect.all,
+inspect.capabilities, inspect.input, inspect.camera, inspect.settings,
+inspect.performance, inspect.editor, inspect.assets, inspect.subsystems and
+inspect.collaboration. inspect.input and inspect.camera cover the Stage B input
+and camera diagnostics; the other scopes are a bounded foundation for later
+Unity-wide capability adapters.
+
+Each response contains the tutor-inspection-1 report in the inspection field,
+with bounded items, limitations, capabilities and structured evidence. Every
+evidence item records category, subject, observation, actual, expected, unit,
+status, detail, source and timestampUtc. Evidence is read-only; it never
+enables actions, modifies scene objects or advances lesson progress. Inspect
+actions are read-only bridge requests and run automatically for a trusted local
+assistant after one-time trust enablement.
+
+Input diagnostics cover cursor lock and visibility assertions, application and
+Game view focus assertions, Input System package and device availability,
+current Keyboard, Mouse, Gamepad and Touchscreen presence, PlayerInput schemes,
+default maps and paired devices, and runtime InputAction type, enabled state,
+bound-control count and values. Runtime action values use the active PlayerInput
+actions instance; pressed values are read from the active control and
+unactuated or released enabled actions fall back to a typed default value.
+Values are read without enabling or modifying actions. Mouse diagnostics report
+current delta, position, scroll and left, right and middle button state, with a
+bounded history of at most eight recent snapshots and an active, idle or
+unobserved pattern label. Delivered input is evidence of delivery, not proof
+that gameplay consumed it; compare action values and resulting transforms.
+
+Camera diagnostics cover Camera count, enabled state, depth, field of view,
+position, Euler angles and forward direction for up to eight cameras, plus
+Camera.main and a rotation convention note (yaw Y, pitch X, roll Z). Optional
+Cinemachine is read through reflection only. When present, up to four brains
+report enabled, blending and active virtual camera state, and up to four
+virtual cameras report name, enabled, priority, field of view, near and far clip
+planes, with optional-package limitations when absent. Camera transform and
+field of view remain the portable fallback.
+
+Runtime assertions add rotation modes yaw, pitch and roll using wrapped angle
+differences with a tolerance in degrees, and a cameraMovement assertion. A
+cameraMovement check requires a target, an optional reference camera or
+transform (Camera.main otherwise), a direction mode forward, back, right, left,
+up or down, and a phase or sequence baseline or explicit nonzero start vector.
+It checks distance bounds, direction tolerance and structured expected, actual
+and target evidence. Development-only Microsoft Unity Analyzers are not part of
+this package and are not installed for end users.
+
+Stage B is an incremental development release. Full teaching maturity,
+dedicated Tutor MCP interoperability, distribution acceptance and final v2.0
+stabilization remain future milestones.
 `);
 
 // Canonical USTAR headers contain no owner, host, absolute path or file timestamps.

@@ -573,6 +573,64 @@ public class TutorInputPlayTests
     }
 
     [UnityTest]
+    public IEnumerator InspectionReportsActuatedVirtualMouseButtonsScrollAndMotionHistory()
+    {
+        var before = CaptureState();
+        VirtualInput.Start(playerObject, new[] {
+            new InputPhase { buttons = new[] {"left", "middle"}, dx = 4f, dy = 2f, scroll = 2f, duration = 1.5f }
+        }, true);
+        Assert.IsTrue(VirtualInput.Busy, "Virtual mouse sequence should start.");
+        float end = Time.realtimeSinceStartup + 4f;
+        LocalBridge.Response response = null;
+        string text = null;
+        while(Time.realtimeSinceStartup < end && VirtualInput.Busy)
+        {
+            yield return null;
+            var mouse = Mouse.current;
+            if(mouse == null || !mouse.leftButton.isPressed || !mouse.middleButton.isPressed ||
+               mouse.scroll.ReadValue().y <= .01f) continue;
+            response = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.input"});
+            if(response == null || response.inspection == null) continue;
+            text = string.Join("\n", response.inspection.items);
+            if(text.Contains("left=true") && text.Contains("middle=true") &&
+               text.Contains("input.motionPattern=active")) break;
+        }
+        Assert.IsNotNull(response, "Timed out waiting for inspect.input during virtual mouse actuation.");
+        Assert.AreEqual("OK", response.status, response.detail);
+        Assert.IsNotNull(response.inspection);
+        Assert.IsNotNull(text, "Expected mouse inspection items.");
+        StringAssert.Contains("mouse.current=available", text);
+        StringAssert.Contains("mouse.state=delta=", text);
+        StringAssert.Contains("left=true", text);
+        StringAssert.Contains("middle=true", text);
+        StringAssert.Contains("input.motionPattern=active", text);
+        Assert.IsFalse(text.Contains("mouse.state=delta=(0.00, 0.00);position"), text);
+        var mouseEvidence = response.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "Mouse" && e.unit == "mouse-state");
+        Assert.IsNotNull(mouseEvidence);
+        Assert.AreEqual("observed", mouseEvidence.status, mouseEvidence.detail);
+        StringAssert.Contains("left=true", mouseEvidence.actual);
+        var motionEvidence = response.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "InputMotion");
+        Assert.IsNotNull(motionEvidence);
+        StringAssert.Contains("active", motionEvidence.actual);
+
+        float releaseEnd = Time.realtimeSinceStartup + 5f;
+        while(VirtualInput.Busy && Time.realtimeSinceStartup < releaseEnd) yield return null;
+        Assert.IsFalse(VirtualInput.Busy, "Virtual mouse sequence should finish and clean up.");
+        yield return null;
+        yield return null;
+        Assert.IsFalse(Mouse.current.leftButton.isPressed, "Virtual left button should release.");
+        Assert.IsFalse(Mouse.current.middleButton.isPressed, "Virtual middle button should release.");
+        var released = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.input"});
+        Assert.IsNotNull(released.inspection);
+        Assert.AreEqual("OK", released.status, released.detail);
+        string releasedText = string.Join("\n", released.inspection.items);
+        StringAssert.Contains("left=false", releasedText);
+        StringAssert.Contains("middle=false", releasedText);
+        StringAssert.Contains("mouse.consumptionNote=", releasedText);
+        AssertRestored(before, "virtual mouse inspection");
+    }
+
+    [UnityTest]
     public IEnumerator InspectionReportsPlayerInputActionsValuesAndControls()
     {
         Assert.AreSame(actions, player.actions, "Inspection must use the runtime PlayerInput actions instance.");
@@ -624,6 +682,20 @@ public class TutorInputPlayTests
         StringAssert.Contains("defaultMap=Gameplay", text);
         StringAssert.Contains("pairedDevices=2", text);
         StringAssert.Contains("playerInput.actionCount=3", text);
+        StringAssert.Contains("actionsSelection=runtime", text);
+        StringAssert.Contains("playerInput.actionsInstance=", text);
+        StringAssert.Contains("mouse.current=available", text);
+        StringAssert.Contains("mouse.state=delta=", text);
+        StringAssert.Contains("input.motionHistory.count=", text);
+        StringAssert.Contains("input.motionPattern=", text);
+        StringAssert.Contains("input.observationBound=64 devices, 24 action values, 8 motion samples", text);
+        var cameraResponse = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.camera"});
+        Assert.IsNotNull(cameraResponse.inspection);
+        Assert.AreEqual("OK", cameraResponse.status, cameraResponse.detail);
+        string cameraText = string.Join("\n", cameraResponse.inspection.items);
+        StringAssert.Contains("cinemachine.package=", cameraText);
+        StringAssert.Contains("camera.rotationSemantics=", cameraText);
+        StringAssert.Contains("camera.safeAlternative=", cameraText);
         StringAssert.Contains("type=Button", moveLine);
         StringAssert.Contains("enabled=true", moveLine);
         StringAssert.Contains("controls=1", moveLine);
@@ -701,6 +773,52 @@ public class TutorInputPlayTests
         }
         Assert.Fail("Timed out waiting for response " + request.id + " action " + request.action);
     }
+        [UnityTest]
+        public IEnumerator InspectionReportsOptionalCinemachineBrainAndCameraFieldsWithFixtureStubs()
+        {
+            var brainGo = new GameObject("FixtureBrain");
+            var camGo = new GameObject("FixtureCineCamera");
+            try
+            {
+                var vcam = camGo.AddComponent<Cinemachine.CinemachineCamera>();
+                vcam.Priority = 7;
+                vcam.Lens.FieldOfView = 55f;
+                vcam.Lens.NearClipPlane = .2f;
+                vcam.Lens.FarClipPlane = 500f;
+                var brain = brainGo.AddComponent<Cinemachine.CinemachineBrain>();
+                brain.IsBlending = true;
+                brain.ActiveVirtualCamera = vcam;
+                yield return null;
+                var response = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.camera"});
+                Assert.AreEqual("OK", response.status, response.detail);
+                Assert.IsNotNull(response.inspection);
+                string text = string.Join("\n", response.inspection.items);
+                StringAssert.Contains("cinemachine.package=available", text);
+                StringAssert.Contains("cinemachine.brainCount=1", text);
+                StringAssert.Contains("cinemachine.cameraCount=1", text);
+                var brainLine = text.Split('\n').FirstOrDefault(l => l.StartsWith("cinemachine.brain[", StringComparison.Ordinal));
+                Assert.IsNotNull(brainLine, text);
+                StringAssert.Contains("enabled=True", brainLine);
+                StringAssert.Contains("blending=True", brainLine);
+                StringAssert.Contains("activeVirtualCamera=FixtureCineCamera", brainLine);
+                var camLine = text.Split('\n').FirstOrDefault(l => l.StartsWith("cinemachine.camera[", StringComparison.Ordinal));
+                Assert.IsNotNull(camLine, text);
+                StringAssert.Contains("name=FixtureCineCamera", camLine);
+                StringAssert.Contains("enabled=True", camLine);
+                StringAssert.Contains("priority=7", camLine);
+                StringAssert.Contains("fov=55", camLine);
+                StringAssert.Contains("near=0.2", camLine);
+                StringAssert.Contains("far=500", camLine);
+                Assert.IsTrue(response.inspection.evidence.Any(e => e.subject == "CinemachineBrain" && e.status == "observed"));
+                Assert.IsTrue(response.inspection.evidence.Any(e => e.subject == "CinemachineCamera" && e.status == "observed"));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(brainGo);
+                UnityEngine.Object.Destroy(camGo);
+            }
+        }
+
 }
 
 public class TutorGameplayProbe : MonoBehaviour
@@ -755,5 +873,23 @@ public class TutorGameplayProbe : MonoBehaviour
         }
         wasGrounded = grounded;
         peakHeight = Mathf.Max(peakHeight, transform.position.y - startY);
+    }
+}
+
+namespace Cinemachine
+{
+    public class CinemachineBrain : MonoBehaviour
+    {
+        public bool IsBlending;
+        public CinemachineCamera ActiveVirtualCamera;
+    }
+    public class LensSettings
+    {
+        public float FieldOfView = 60f, NearClipPlane = .3f, FarClipPlane = 1000f;
+    }
+    public class CinemachineCamera : MonoBehaviour
+    {
+        public int Priority = 10;
+        public LensSettings Lens = new LensSettings();
     }
 }

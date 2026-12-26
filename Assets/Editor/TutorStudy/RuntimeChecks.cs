@@ -18,7 +18,7 @@ namespace TutorStudy
             public Vector3 vector;
             public float tolerance = .01f, distance, maxDistance;
             public bool manual;
-            public string baseline, mode, relativeTo;
+            public string baseline, mode, relativeTo, reference;
             public Vector3 direction;
             public float directionTolerance = 5f;
             public string measurement, metric, comparison;
@@ -42,7 +42,7 @@ namespace TutorStudy
         }
 
         private static readonly string[] Kinds = {
-            "movement", "grounded", "navigation", "waiting", "measurement",
+            "movement", "grounded", "navigation", "waiting", "measurement", "cameraMovement",
             "cursorLock", "cursorVisible", "applicationFocus", "gameViewFocus",
             "exists", "object", "selected", "active",
             "component", "componentAbsent", "componentEnabled", "enabled", "trigger",
@@ -55,7 +55,7 @@ namespace TutorStudy
             "false", "none", "no", "still", "stationary", "stay", "staystill",
             "notmoved", "didnotmove", "nomove", "unmoved"
         };
-        private static readonly string[] RotationModes = {"local", "world", "delta", "facing", "relative"};
+        private static readonly string[] RotationModes = {"local", "world", "delta", "facing", "relative", "yaw", "pitch", "roll"};
         private static readonly string[] RotationChanged = {"moved", "changed", "rotated", "rotate", "any"};
         private static readonly string[] RotationStayed = {"still", "none", "stationary", "notrotated", "norotation", "unchanged"};
 
@@ -98,6 +98,13 @@ namespace TutorStudy
                     throw new ArgumentException("Invalid runtime baseline");
                 if(string.Equals(normalizedKind, "measurement", StringComparison.OrdinalIgnoreCase))
                     ValidateMeasurementStep(s);
+                if(string.Equals(normalizedKind, "cameraMovement", StringComparison.OrdinalIgnoreCase))
+                {
+                    string cameraMode = string.IsNullOrWhiteSpace(s.mode) ? "forward" : s.mode.Trim().ToLowerInvariant();
+                    if(cameraMode != "forward" && cameraMode != "back" && cameraMode != "backward" && cameraMode != "right" &&
+                       cameraMode != "left" && cameraMode != "up" && cameraMode != "down")
+                        throw new ArgumentException("Invalid runtime camera movement mode");
+                }
             }
         }
         private static readonly string[] ComparisonOperators = {"gt", ">", "ge", "gte", ">=", "lt", "<", "le", "lte", "<=", "eq", "==", "ne", "!=", "between"};
@@ -214,7 +221,9 @@ namespace TutorStudy
                     return FocusState(label, s, "applicationFocus");
                 case "gameViewFocus":
                     return FocusState(label, s, "gameViewFocus");
-                case "exists":
+                case "cameraMovement":
+                return CameraMovement(label, s, context, baselineMode);
+            case "exists":
                     case "object":
                     case "selected":
                     case "active":
@@ -566,6 +575,23 @@ namespace TutorStudy
             bool passed;
             string detail;
             string likely = null;
+            if(mode == "yaw" || mode == "pitch" || mode == "roll")
+            {
+                Vector3 euler = go.transform.eulerAngles;
+                float actualAngle = mode == "yaw" ? euler.y : mode == "pitch" ? euler.x : euler.z;
+                float desired;
+                if(!float.TryParse(s.expected, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out desired))
+                    desired = mode == "yaw" ? s.vector.y : mode == "pitch" ? s.vector.x : s.vector.z;
+                float error = Mathf.Abs(Mathf.DeltaAngle(actualAngle, desired));
+                bool ok = error <= tolerance;
+                string textExpected = mode + "=" + desired.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                string textActual = mode + "=" + actualAngle.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) +
+                    " (error " + error.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " deg)";
+                return Result(label, ok, go.name + " " + mode + " rotation error " +
+                    error.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " deg", go.name,
+                    textExpected, textActual, tolerance, "degrees", ok ? null :
+                    "Rotation about " + mode + " differs from expected; check the transform or camera rig.");
+            }
             if(mode == "local" || mode == "world")
             {
                 Quaternion target = Quaternion.Euler(s.vector);
@@ -801,6 +827,57 @@ namespace TutorStudy
                 case "averageinterval": unit = "s"; value = r.averageInterval; return true;
                 default: value = 0f; return false;
             }
+        }
+        private static Check CameraMovement(string label, Step s, Context context, string baselineMode)
+        {
+            var go = Resolve(s.target);
+            if(!go.activeInHierarchy) return Result(label, false, go.name + " is inactive.", go.name);
+            Vector3 start;
+            if(s.vector.sqrMagnitude > 1e-7f) start = s.vector;
+            else
+            {
+                var snapshot = BaselinePosition(go, context, baselineMode);
+                if(!snapshot.HasValue) return Result(label, false, "Camera-relative movement requires a phase baseline or explicit start vector.", go.name);
+                start = snapshot.Value;
+            }
+            GameObject reference = null;
+            if(!string.IsNullOrWhiteSpace(s.reference))
+            {
+                try { reference = Resolve(s.reference); }
+                catch(Exception e) { return Result(label, false, e.Message, go.name); }
+            }
+            else if(Camera.main != null) reference = Camera.main.gameObject;
+            if(reference == null) return Result(label, false, "Camera-relative movement requires a reference camera/transform.", go.name);
+            string mode = string.IsNullOrWhiteSpace(s.mode) ? "forward" : s.mode.Trim().ToLowerInvariant();
+            Vector3 axis = mode == "forward" ? reference.transform.forward :
+                mode == "back" || mode == "backward" ? -reference.transform.forward :
+                mode == "right" ? reference.transform.right :
+                mode == "left" ? -reference.transform.right :
+                mode == "up" ? reference.transform.up : -reference.transform.up;
+            float minimum = s.distance > 0f ? s.distance : 0.1f;
+            float parsed;
+            if(float.TryParse(s.expected, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out parsed) && parsed > 0f) minimum = parsed;
+            if(minimum <= 0f || minimum > 10000f) return Result(label, false, "Camera-relative movement minimum must be positive and <=10000.", go.name);
+            if(s.maxDistance > 0f && s.maxDistance < minimum) return Result(label, false, "Maximum movement must be >= minimum.", go.name);
+            Vector3 delta = go.transform.position - start;
+            float moved = delta.magnitude;
+            float angle = moved > 1e-5f ? Vector3.Angle(delta, axis) : 180f;
+            float slack = Mathf.Clamp(s.tolerance, 0f, minimum);
+            bool directionOk = moved > 1e-5f && angle <= s.directionTolerance;
+            bool distanceOk = moved + slack >= minimum && (s.maxDistance <= 0f || moved <= s.maxDistance + s.tolerance);
+            string detail = go.name + " moved " + moved.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                " m relative to " + reference.name + " " + mode + ", expected at least " +
+                minimum.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m" +
+                (s.maxDistance > 0f ? " and at most " + s.maxDistance.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m" : "") +
+                " within " + s.directionTolerance.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " deg (angle " +
+                angle.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " deg).";
+            string likely = !directionOk ?
+                "Movement is not aligned with the reference transform's " + mode + " axis; check camera-relative input mapping and camera transform." :
+                (!distanceOk ? "Movement distance does not match the expected camera-relative amount." : null);
+            return Result(label, directionOk && distanceOk, detail, go.name,
+                mode + " >= " + minimum.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m",
+                moved.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m at " +
+                angle.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " deg", s.tolerance, "m", likely);
         }
         private static Check Generic(string label, Step s, string kind)
         {

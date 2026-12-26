@@ -30,6 +30,7 @@ namespace TutorStudy
         private static readonly Dictionary<string, int> LogCounts = new Dictionary<string, int> {
             {"log", 0}, {"warning", 0}, {"error", 0}, {"exception", 0}
         };
+        private static readonly List<string> MotionHistory = new List<string>();
         private static string lastLogLevel = "none";
         private static string lastLogUtc = "";
         private static bool hooked;
@@ -176,7 +177,37 @@ namespace TutorStudy
             {
                 items.Add("mouse.displacementSemantics=per-frame pixel delta reported through the pointing device delta control");
                 items.Add("mouse.scrollSemantics=scroll delta vector; positive y is upward wheel scroll");
+                object mouse = ReadStatic(mouseType, "current");
+                if(mouse == null)
+                {
+                    items.Add("mouse.current=unavailable");
+                    AddEvidence(evidence, "input", "Mouse", "current mouse state observed", "unavailable", "live device", "", "unavailable", "No current mouse device is present.", "reflection");
+                }
+                else
+                {
+                    string delta = ControlValue(mouse, "delta");
+                    string position = ControlValue(mouse, "position");
+                    string scroll = ControlValue(mouse, "scroll");
+                    string left = ButtonPressed(mouse, "leftButton");
+                    string right = ButtonPressed(mouse, "rightButton");
+                    string middle = ButtonPressed(mouse, "middleButton");
+                    string state = "delta=" + delta + ";position=" + position + ";scroll=" + scroll + ";left=" + left + ";right=" + right + ";middle=" + middle;
+                    items.Add("mouse.current=available");
+                    items.Add("mouse.state=" + state);
+                    items.Add("mouse.consumptionNote=delivered deltas and button states are observable here; verify InputAction values and gameplay transforms for consumption.");
+                    AddEvidence(evidence, "input", "Mouse", "mouse delta, position, scroll and buttons observed", state, "read-only snapshot", "mouse-state", "observed", "Pointer values are read without enabling or modifying devices. Delivered input is not proof gameplay consumed it; compare action values and transforms.", "reflection");
+                    if(MotionHistory.Count >= 8) MotionHistory.RemoveAt(0);
+                    MotionHistory.Add(Time.realtimeSinceStartup.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + ":" + state);
+                }
             }
+            items.Add("input.motionHistory.count=" + MotionHistory.Count);
+            for(int i = 0; i < MotionHistory.Count; i++) items.Add("input.motionHistory[" + i + "]=" + MotionHistory[i]);
+            bool motionActive = false;
+            for(int i = 0; i < MotionHistory.Count; i++)
+                if(!MotionHistory[i].Contains("delta=(0.00, 0.00);position") || MotionHistory[i].Contains("left=true") || MotionHistory[i].Contains("right=true") || MotionHistory[i].Contains("middle=true")) { motionActive = true; break; }
+            items.Add("input.motionPattern=" + (MotionHistory.Count == 0 ? "unobserved" : motionActive ? "active" : "idle"));
+            AddEvidence(evidence, "input", "InputMotion", "bounded recent pointer motion history", MotionHistory.Count + " samples; pattern=" + (motionActive ? "active" : MotionHistory.Count == 0 ? "unobserved" : "idle"), "max 8", "samples", "observed", "Bounded rolling snapshot only; not a continuous event log and not proof of gameplay consumption.", "TutorInspection.InputProbe");
+            items.Add("input.observationBound=64 devices, 24 action values, 8 motion samples");
             Type playerInputType = Type("UnityEngine.InputSystem.PlayerInput");
             if(playerInputType != null)
             {
@@ -197,12 +228,14 @@ namespace TutorStudy
                         object devs = GetMember(pi, "devices");
                         int paired = 0;
                         if(devs is System.Collections.IEnumerable de) foreach(var unused in de) paired++;
-                        lines.Add("active=" + active + ";scheme=" + scheme + ";defaultMap=" + map + ";pairedDevices=" + paired);
+                        lines.Add("active=" + active + ";scheme=" + scheme + ";defaultMap=" + map + ";pairedDevices=" + paired + ";actionsSelection=runtime");
                         try
                         {
                             object asset = GetMember(pi, "actions");
                             if(asset != null)
                             {
+                                string assetName = Convert.ToString(GetMember(asset, "name"));
+                                items.Add("playerInput.actionsInstance=" + (string.IsNullOrEmpty(assetName) ? "InputActionAsset" : assetName) + "#" + asset.GetHashCode() + ";selection=runtime");
                                 object mapsObj = GetMember(asset, "actionMaps");
                                 if(mapsObj is System.Collections.IEnumerable maps)
                                     foreach(var mapState in maps)
@@ -294,9 +327,53 @@ namespace TutorStudy
             Type brainType = Type("Cinemachine.CinemachineBrain");
             Type vcamType = Type("Cinemachine.CinemachineCamera");
             if(vcamType == null) vcamType = Type("Cinemachine.CinemachineVirtualCamera");
-            if(brainType != null) items.Add("cinemachine.brainCount=" + CountObjects(brainType, 32));
+            items.Add("cinemachine.package=" + ((brainType != null || vcamType != null) ? "available" : "unavailable"));
+            if(brainType != null)
+            {
+                var brains = Resources.FindObjectsOfTypeAll(brainType);
+                int shownBrains = 0;
+                for(int b = 0; b < brains.Length; b++)
+                {
+                    var brain = brains[b];
+                    if(brain == null) continue;
+                    if(shownBrains >= 4) break;
+                    string enabled = Convert.ToString(GetMember(brain, "enabled"));
+                    string blending = Convert.ToString(GetMember(brain, "IsBlending"));
+                    object activeCam = GetMember(brain, "ActiveVirtualCamera");
+                    string activeName = activeCam != null ? Convert.ToString(GetMember(activeCam, "name")) : "none";
+                    string brainLine = "enabled=" + enabled + ";blending=" + blending + ";activeVirtualCamera=" + activeName;
+                    items.Add("cinemachine.brain[" + shownBrains + "]=" + brainLine);
+                    AddEvidence(evidence, "camera", "CinemachineBrain", "optional Cinemachine brain observed", brainLine, "read-only snapshot", "brain", "observed", "Cinemachine internals are optional and read by reflection; Camera values remain available without Cinemachine.", brainType.FullName);
+                    shownBrains++;
+                }
+                items.Add("cinemachine.brainCount=" + brains.Length);
+                if(brains.Length > shownBrains) limits.Add("Cinemachine brain listing bounded to 4 entries.");
+            }
             else limits.Add("Optional Cinemachine package not detected; Cinemachine-specific fields are unavailable.");
-            if(vcamType != null) items.Add("cinemachine.cameraCount=" + CountObjects(vcamType, 32));
+            if(vcamType != null)
+            {
+                var vcams = Resources.FindObjectsOfTypeAll(vcamType);
+                int shownCams = 0;
+                for(int c = 0; c < vcams.Length; c++)
+                {
+                    var vcam = vcams[c];
+                    if(vcam == null) continue;
+                    if(shownCams >= 4) break;
+                    string camName = Convert.ToString(GetMember(vcam, "name"));
+                    string camEnabled = Convert.ToString(GetMember(vcam, "enabled"));
+                    string priority = Convert.ToString(GetMember(vcam, "Priority"));
+                    object lens = GetMember(vcam, "Lens");
+                    object fovObj = lens != null ? GetMember(lens, "FieldOfView") : GetMember(vcam, "FieldOfView");
+                    object nearObj = lens != null ? GetMember(lens, "NearClipPlane") : GetMember(vcam, "NearClipPlane");
+                    object farObj = lens != null ? GetMember(lens, "FarClipPlane") : GetMember(vcam, "FarClipPlane");
+                    string camLine = "name=" + camName + ";enabled=" + camEnabled + ";priority=" + priority + ";fov=" + Convert.ToString(fovObj, System.Globalization.CultureInfo.InvariantCulture) + ";near=" + Convert.ToString(nearObj, System.Globalization.CultureInfo.InvariantCulture) + ";far=" + Convert.ToString(farObj, System.Globalization.CultureInfo.InvariantCulture);
+                    items.Add("cinemachine.camera[" + shownCams + "]=" + camLine);
+                    AddEvidence(evidence, "camera", "CinemachineCamera", "optional Cinemachine virtual camera fields observed", camLine, "read-only snapshot", "camera", "observed", "Optional Cinemachine fields are read by reflection; no Cinemachine package is required.", vcamType.FullName);
+                    shownCams++;
+                }
+                items.Add("cinemachine.cameraCount=" + vcams.Length);
+                if(vcams.Length > shownCams) limits.Add("Cinemachine camera listing bounded to 4 entries.");
+            }
             items.Add("camera.rotationSemantics=yaw is Y, pitch is X, roll is Z unless a project uses a different rig convention.");
             items.Add("camera.safeAlternative=use Camera transform and field of view before relying on optional Cinemachine internals.");
         }
@@ -499,6 +576,28 @@ namespace TutorStudy
             foreach(var word in sensitive)
                 if(lower.Contains(word)) return "[redacted]";
             return text;
+        }
+        private static string ControlValue(object device, string name)
+        {
+            object control = GetMember(device, name);
+            if(control == null) return "missing";
+            try
+            {
+                var read = control.GetType().GetMethod("ReadValue", BindingFlags.Instance | BindingFlags.Public, null, System.Type.EmptyTypes, null);
+                if(read != null && !read.IsGenericMethodDefinition)
+                {
+                    object value = read.Invoke(control, null);
+                    return value == null ? "null" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+            catch { }
+            return "unreadable";
+        }
+        private static string ButtonPressed(object device, string name)
+        {
+            object button = GetMember(device, name);
+            object pressed = button != null ? GetMember(button, "isPressed") : null;
+            return pressed is bool b ? b.ToString().ToLowerInvariant() : "unknown";
         }
         private static Type Type(string fullName)
         {
