@@ -137,6 +137,7 @@ if (manifest) {
       ['1.25.0', 'package/Editor/TutorCompatibility.cs'],
         ['1.27.0', 'package/Editor/TutorSecurityPrivacy.cs'],
         ['1.28.0', 'package/Editor/TutorDistribution.cs'],
+        ['1.30.0', 'package/Editor/TutorCodeAnalysis.cs'],
         ['1.29.0', 'package/Editor/TutorAcceptanceMatrix.cs']
       ];
       for (const [minVersion, file] of layered)

@@ -453,5 +453,15 @@
       "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283",
       "remaining": "Synthetic fixtures/single-host benchmarks do not replace external acceptance; no public registry/license/public v2.0 claim."
     }
-  ]
+  ],
+  "postAudit": {
+    "release": "v1.30.0",
+    "status": "verified-local",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.30.0.tgz",
+    "bytes": 280115,
+    "sha256": "68a7f216785e3ad95d906ce246801288785ba00c33e9b4f09cbc455748b49a2f",
+    "scope": "Full original prompt and X01-X18 reconciliation; v1.17/v1.18/v1.20/v1.22 audit; code-analysis teaching fields concept/explanation/verification",
+    "doc": "docs/tutor-full-prompt-audit.md",
+    "verification": "EditMode 146/146; analyzer 18 baseline/0 new; requirements audit 142/142 clean; release audit 32 archives; MCP offline 15/15 live 48/48; fresh offline 8/8 live 11/11 (minimal 3200 chars/~800 tokens); client setup 7/7; compatibility 5/5; distribution offline 5/5 live 6/6; fixtures 5/5; standalone v1.30 OK; sandbox 1.30 PackageCache 4ba29a32f16f PID41104, UserSettings/trust hashes preserved 5/5"
+  }
 }

@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.29.0)
+# Tutor Study MCP (v1.30.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -164,3 +164,7 @@ Adds read-only tutor_distribution (schema tutor-distribution-1; 33 tools total) 
 ## v1.29.0 benchmark fixtures and acceptance matrix
 
 Adds read-only `tutor_acceptance_matrix` (schema `tutor-acceptance-matrix-1`; 34 tools total) and `tutor://docs/acceptance-matrix` (28 resources total). The snapshot reports original 142 requirement counts (132 verified, 7 awaiting acceptance, 0 partial/not-started, 3 external-blocked), X01-X18 verified-local expansion, fixture/benchmark targets, harness inventory and explicit external blockers; publicReady=false. `TutorTools/test-fixtures.mjs` generates deterministic 9-category/69-file fixtures (clean/error/large C#, Unicode/space paths, valid/injected/credential/corrupt lessons, optional package stubs). `TutorTools/acceptance-matrix.mjs` validates snapshots and generates `docs/tutor-acceptance-matrix.json/.md`. Never launches tests, writes project data or claims public readiness.
+
+## v1.30.0 code-analysis teaching guidance
+
+No tool/resource/prompt count change (34 tools/28 docs resources/5 prompts). Findings now include deterministic concept/explanation/verification teaching fields in full analysis output and compact/full MCP code analysis summaries. See docs/tutor-code-analysis.md and docs/tutor-full-prompt-audit.md (full original prompt/X01-X18 reconciliation).

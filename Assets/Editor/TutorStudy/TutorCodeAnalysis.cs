@@ -37,7 +37,7 @@ namespace TutorStudy
 
         [Serializable] public class Finding
         {
-            public string file, code, severity, analysisLevel, message, alternative, symbol;
+            public string file, code, severity, analysisLevel, message, alternative, symbol, concept, explanation, verification;
             public int line;
         }
         [Serializable] public class TypeInfo
@@ -460,16 +460,58 @@ namespace TutorStudy
             if(scan.findings.Count >= MaxPerFileFindings) return;
             int line = lineStarts != null ? LineAt(lineStarts, Math.Max(0, Math.Min(indexOrLine, scan.sanitized != null ? scan.sanitized.Length : 0))) : Math.Max(1, indexOrLine);
             if(line <= 1 && lineHint > 1) line = lineHint;
+            string concept, explanation, verification;
+            Teaching(code, out concept, out explanation, out verification);
             scan.findings.Add(new Finding {
                 file = scan.path, code = code, severity = severity, analysisLevel = level, message = message,
-                alternative = alternative ?? "", symbol = symbol ?? "", line = line
+                alternative = alternative ?? "", symbol = symbol ?? "", line = line,
+                concept = concept, explanation = explanation, verification = verification
             });
         }
 
+        public static void Teaching(string code, out string concept, out string explanation, out string verification)
+        {
+            switch(code ?? "")
+            {
+                case "serialized-reference-uninitialized":
+                    concept = "Serialized dependency wiring"; explanation = "Inspector-assigned references are null until wired in scene/prefab data; runtime code must fail safely."; verification = "Run the scene and assert missing required references are handled or reported clearly."; break;
+                case "async-void":
+                    concept = "Asynchronous lifecycle control"; explanation = "async void exceptions cannot be awaited or caught by callers and complicate scene teardown."; verification = "Exercise completion, cancellation and failure paths under Play Mode and confirm no orphaned work."; break;
+                case "hot-path-component-lookup":
+                    concept = "Frame-loop allocations and lookups"; explanation = "Repeated component searches in per-frame callbacks add avoidable work and hide dependencies."; verification = "Compare Profiler frames before/after caching and keep behavior checks identical."; break;
+                case "hot-path-camera-main":
+                    concept = "Global scene lookup cost"; explanation = "Camera.main performs tag lookup; per-frame repeated calls are usually wasted work."; verification = "Verify cached camera remains valid through scene/state changes using observed frame behavior."; break;
+                case "hot-path-debug-log":
+                    concept = "Runtime diagnostics cost"; explanation = "Per-frame logging allocates and floods output; use it for development evidence sparingly."; verification = "Confirm gameplay result with logging disabled and targeted logs only around repro."; break;
+                case "hot-path-allocation":
+                    concept = "Managed allocation discipline"; explanation = "Frequent allocations in frame callbacks can trigger GC spikes and inconsistent feel."; verification = "Use Profiler samples plus repeatable input run to check frame pacing and GC spikes."; break;
+                case "tag-string-comparison":
+                    concept = "Stable identity checks"; explanation = "String tag comparisons are brittle and costlier than explicit component/state checks."; verification = "Test the gameplay branch with renamed tags and multiple objects in disposable practice scene."; break;
+                case "linq-usage":
+                    concept = "Readable vs hot-path data processing"; explanation = "LINQ can clarify one-time setup but adds allocation/lookup overhead in repeated loops."; verification = "Measure the affected loop and keep behavior parity with a simple stored collection."; break;
+                case "unused-script-candidate":
+                    concept = "Asset/scene reference awareness"; explanation = "Unreferenced source text is only a candidate; scene, prefab, Inspector or reflection wiring is not scanned."; verification = "Search scenes/prefabs and AddComponent/reflection usage before any deletion decision."; break;
+                case "unchecked-getcomponent-dereference":
+                    concept = "Null-safe component contracts"; explanation = "GetComponent may return null when setup differs from the expected hierarchy."; verification = "Create a negative fixture without the component and verify clear failure or graceful fallback."; break;
+                case "coroutine-unresolved":
+                    concept = "Coroutine lifetime and cancellation"; explanation = "Coroutine results/handles can outlive objects or silently stop on disable/destroy."; verification = "Test completion, disable and scene teardown paths in Play Mode."; break;
+                case "instantiate-without-destroy":
+                    concept = "Lifetime ownership"; explanation = "Instanced objects accumulate unless ownership and cleanup are explicit."; verification = "Run the spawn/repeat path and confirm bounded object count after cleanup."; break;
+                case "destroy-without-ondestroy":
+                    concept = "Cleanup invariants"; explanation = "Owned resources may leak when destruction paths are not symmetric."; verification = "Repeat enter/exit and destroy paths while checking owned objects and state reset."; break;
+                default:
+                    concept = "Heuristic structural review"; explanation = "This is a local structural reminder, not compiler proof or a runtime verdict."; verification = "Confirm the behavior with a focused play-mode check and relevant Unity diagnostics before changing code."; break;
+            }
+        }
         private static Finding MakeFinding(string file, FileScan scan, string code, string severity, string level, string message,
-            string alternative, string symbol, int line) =>
-            new Finding {file = file, code = code, severity = severity, analysisLevel = level, message = message,
-                alternative = alternative ?? "", symbol = symbol ?? "", line = line};
+            string alternative, string symbol, int line)
+        {
+            string concept, explanation, verification;
+            Teaching(code, out concept, out explanation, out verification);
+            return new Finding {file = file, code = code, severity = severity, analysisLevel = level, message = message,
+                alternative = alternative ?? "", symbol = symbol ?? "", line = line,
+                concept = concept, explanation = explanation, verification = verification};
+        }
 
         private static string StripCommentsAndStrings(string source, out bool unterminated)
         {
@@ -579,7 +621,8 @@ namespace TutorStudy
             {
                 if(items.Count >= MaxItems - 16) break;
                 items.Add("code.finding[" + (fi++) + "]=" + x.severity + "/" + x.analysisLevel + "/" + x.code + "@" + x.file + ":" + x.line +
-                    ";symbol=" + x.symbol + ";message=" + x.message + ";alternative=" + x.alternative);
+                    ";symbol=" + x.symbol + ";message=" + x.message + ";alternative=" + x.alternative +
+                    ";concept=" + x.concept + ";explanation=" + x.explanation + ";verification=" + x.verification);
             }
             foreach(var a in r.alternatives ?? Array.Empty<string>())
                 if(items.Count < MaxItems - 8) items.Add("code.alternative=" + a);

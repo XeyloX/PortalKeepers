@@ -31,6 +31,8 @@ All releases are private local tarballs; no public registry publication.
 - v1.25.0 Compatibility architecture.
 - v1.27.0 Security, privacy and recovery.
 - v1.28.0 Distribution, reproducibility, maintenance and readiness reporting.
+- v1.29.0 Benchmark fixtures and acceptance matrix.
+- v1.30.0 Code-analysis teaching guidance and full-prompt reconciliation audit.
 - v1.29.0 Benchmark fixture corpus, acceptance matrix snapshot and validation harness.
 
 Compatibility/known limitations: WindowsEditor + Unity 6000.3.28f1 verified;

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.29.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.30.0',
   description:'Local lessons, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -34,7 +34,7 @@ add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad30
 add('Tools/bridge.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b13\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.mjs')));
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
-add('README.md',`# Tutor Study 1.29.0
+add('README.md',`# Tutor Study 1.30.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -44,14 +44,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.29.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.30.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.29.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.30.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -324,7 +324,7 @@ enable those switches remotely.
 
 ### Reusable ChatGPT handoff prompt
 
-    You are helping me use Tutor Study 1.29.0 in my local Unity project at
+    You are helping me use Tutor Study 1.30.0 in my local Unity project at
     <PROJECT_ROOT>. Work only inside this project folder. First confirm the
     workspace is the active Unity project root by checking that Assets and
     ProjectSettings exist. Do not assume another developer's path, scene names
@@ -1299,9 +1299,9 @@ during diagnostics. A bounded error manifest with recovery guidance covers
 unverified Unity/platform/pipeline, optional unavailable, invalid/long paths,
 package root, unsupported Node and bridge protocol mismatch. The MCP result is
 compact by default (absolute normalized paths omitted) with bounded full detail.
-## Performance and context efficiency (1.29.0)
+## Performance and context efficiency (1.30.0)
 
-Tutor Study 1.29.0 reduces MCP onboarding context without removing access to
+Tutor Study 1.30.0 reduces MCP onboarding context without removing access to
 full capabilities. A compact tutor_onboarding response returns four first
 steps, six recommended tools, three resources, three prompts, approval and
 privacy rules and context-efficiency guidance in a bounded onboarding schema
@@ -1320,23 +1320,29 @@ Editor working set/CPU deltas. Results are observations, not universal
 performance guarantees; optional package availability and host load affect
 latency. See docs/tutor-benchmarks.md and TutorTools/benchmark.mjs.
 
-## Security, privacy and recovery audit (1.29.0)
+## Security, privacy and recovery audit (1.30.0)
 
-Tutor Study 1.29.0 adds read-only tutor-security-audit-1 through security.audit and MCP tutor_security_audit. The metadata-only report covers trust/read/action automation state, project binding hash (no absolute path), bounded store existence/size/backup metadata without reading contents, advisory recovery actions (automatic=false, never automatic deletion/repair), dependency/license inventory, and privacy/validation policies. It never prints trust keys, enables telemetry or network calls, or mutates trust, progress, scene or store data. Defensive helpers redact credential-like values and absolute paths and validate bounded untrusted lesson JSON against injection, control characters and traversal. See docs/tutor-security-recovery.md and docs/tutor-security-audit.md.
+Tutor Study 1.30.0 adds read-only tutor-security-audit-1 through security.audit and MCP tutor_security_audit. The metadata-only report covers trust/read/action automation state, project binding hash (no absolute path), bounded store existence/size/backup metadata without reading contents, advisory recovery actions (automatic=false, never automatic deletion/repair), dependency/license inventory, and privacy/validation policies. It never prints trust keys, enables telemetry or network calls, or mutates trust, progress, scene or store data. Defensive helpers redact credential-like values and absolute paths and validate bounded untrusted lesson JSON against injection, control characters and traversal. See docs/tutor-security-recovery.md and docs/tutor-security-audit.md.
 
-## Distribution and maintenance readiness (1.29.0)
+## Distribution and maintenance readiness (1.30.0)
 
-Tutor Study 1.29.0 keeps distribution as a private local Unity Package Manager tarball with no public registry publication. The package-only archive excludes private workspace/docs/reports and is reproducibly rebuilt byte-for-byte by TutorTools/package.mjs, verified by release-audit.mjs and test-distribution.mjs (package layout, integrity/checksum, dependency/license inventory, guidance inventory and live installed layout).
+Tutor Study 1.30.0 keeps distribution as a private local Unity Package Manager tarball with no public registry publication. The package-only archive excludes private workspace/docs/reports and is reproducibly rebuilt byte-for-byte by TutorTools/package.mjs, verified by release-audit.mjs and test-distribution.mjs (package layout, integrity/checksum, dependency/license inventory, guidance inventory and live installed layout).
 
 Adds read-only tutor-distribution-1 through distribution.status / MCP tutor_distribution: package identity/source, package-only/private-file checks, README/tools/node-adapter presence, checks and maintenance guidance, explicit licenseFilePresent=false blocker and external-acceptance blocker, publicRegistryPublished=false/privateDevelopment=true/publicReady=false. It never publishes, auto-updates, writes/deletes files or reveals secrets.
 
 Maintenance guidance is documented in docs/tutor-distribution.md and CHANGELOG.md: private quickstart, upgrade/migration preserving UserSettings trust/progress/config, troubleshooting, AI and instructor guides, bug report template, diagnostics, offline/uninstall behavior, dependency/license inventory and release readiness. Actual public readiness remains blocked by absent LICENSE, independent security review and external acceptance.
 
-## Benchmark fixtures and acceptance matrix (1.29.0)
+## Benchmark fixtures and acceptance matrix (1.30.0)
 
-Tutor Study 1.29.0 adds a read-only acceptance matrix snapshot (tutor-acceptance-matrix-1) through acceptance.matrix and MCP tutor_acceptance_matrix, plus deterministic benchmark fixtures (TutorTools/test-fixtures.mjs) and an acceptance matrix generator/validator (TutorTools/acceptance-matrix.mjs). The report tracks original 142 requirement counts (132 verified complete, 7 awaiting external acceptance, 0 partial/not-started, 3 external-blocked), X01-X18 verified-local expansion, 9 fixture categories, 9 benchmark envelope targets, local harness availability (development checkout) and explicit external blockers; publicReady=false and externalAcceptanceRequired=true. It never runs tests, writes project files, publishes publicly or exposes trust keys/absolute paths.
+Tutor Study 1.30.0 adds a read-only acceptance matrix snapshot (tutor-acceptance-matrix-1) through acceptance.matrix and MCP tutor_acceptance_matrix, plus deterministic benchmark fixtures (TutorTools/test-fixtures.mjs) and an acceptance matrix generator/validator (TutorTools/acceptance-matrix.mjs). The report tracks original 142 requirement counts (132 verified complete, 7 awaiting external acceptance, 0 partial/not-started, 3 external-blocked), X01-X18 verified-local expansion, 9 fixture categories, 9 benchmark envelope targets, local harness availability (development checkout) and explicit external blockers; publicReady=false and externalAcceptanceRequired=true. It never runs tests, writes project files, publishes publicly or exposes trust keys/absolute paths.
 
 The fixture corpus deterministically materializes 69 files across nine categories in disposable Unicode/space temporary roots: clean script, compile-error script, 60-source large project, Unicode/space data path, valid/injected/credential/corrupt lesson JSON and optional package manifest/lock stubs. The acceptance matrix generator validates original requirement counts/sets, X01-X18 evidence, release archive bytes/hash, benchmark checks and emits docs/tutor-acceptance-matrix.json and docs/tutor-acceptance-matrix.md. Synthetic fixtures and single-host benchmarks do not replace independent external acceptance, cross-platform validation or owner licensing review.
+
+## Code-analysis teaching guidance (1.30.0)
+
+Tutor Study 1.30.0 enriches every structural/heuristic code-analysis finding with deterministic teaching fields concept, explanation and verification alongside the existing alternative and message. Mapping covers serialized wiring, async-void, hot-path lookup/camera/log/allocation, tag strings, LINQ, unused candidates, unchecked GetComponent, coroutine lifetime and instancing/destroy symmetry, with an explicit generic heuristic fallback.
+
+Bridge code.analyze items append concept/explanation/verification and MCP codeToolResult compact/full payloads include them automatically. No new dependencies, Roslyn, compiler proof, runtime mutation or network call is added; findings remain review hints that require focused Play Mode/runtime evidence. See docs/tutor-code-analysis.md and docs/tutor-full-prompt-audit.md.
 
 `);
 

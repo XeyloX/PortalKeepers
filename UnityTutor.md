@@ -1437,3 +1437,7 @@ Tutor Study 1.28.0 is the distribution, reproducibility and maintenance-readines
 ## Sharing Tutor Study 1.29.0
 
 Tutor Study 1.29.0 adds the read-only acceptance matrix snapshot (tutor-acceptance-matrix-1 via acceptance.matrix / MCP tutor_acceptance_matrix), deterministic nine-category benchmark fixture corpus (TutorTools/test-fixtures.mjs), and acceptance matrix validator/generator (TutorTools/acceptance-matrix.mjs, docs/tutor-acceptance-matrix.json/.md). Original 142 counts remain 132 verified, 7 awaiting external acceptance, 0 partial/not-started, 3 external-blocked; X01-X18 are verified-local; publicReady=false. Private local tarball only; no public release or external acceptance claim. Install com.tutorstudy.editor-1.29.0.tgz or upgrade privately.
+
+## Sharing Tutor Study 1.30.0
+
+Tutor Study 1.30.0 adds deterministic per-finding teaching fields (concept, explanation, verification) to the bounded structural/heuristic code analysis, plus the full original-prompt/X01-X18 reconciliation audit. No compiler/Roslyn dependency, runtime proof or public readiness is claimed. Install com.tutorstudy.editor-1.30.0.tgz or upgrade privately; external acceptance remains deferred.

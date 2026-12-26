@@ -51,3 +51,8 @@ or type names. The MCP default returns a bounded valid-JSON summary
 (`compacted=true` when condensed); `detail=full` returns the full bounded
 bridge report still subject to the 24,000-character MCP result cap. Empty
 filtered results report zero files and a matching limitation.
+
+
+## v1.30.0 teaching guidance fields
+
+Each finding now carries concept, explanation and verification alongside the structural alternative. The mapping is deterministic by finding code (serialized wiring, async-void, hot-path lookup/camera/log/allocation, tag strings, LINQ, unused candidate, unchecked GetComponent, coroutine lifetime and instancing/destroy symmetry) with a generic heuristic fallback. Items include ;concept=;explanation=;verification= and compact/full MCP findings include the fields. These are teaching hints, not compiler proof or runtime verdicts; confirm with focused Play Mode/Unity checks.
