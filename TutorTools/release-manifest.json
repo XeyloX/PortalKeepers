@@ -243,6 +243,14 @@
       "bytes": 274038,
       "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
       "milestone": "Distribution, reproducibility and maintenance readiness"
+    },
+    {
+      "version": "1.29.0",
+      "commit": "8ee0c840c08d41c06004b58ac4da8729af296694",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.29.0.tgz",
+      "bytes": 278369,
+      "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283",
+      "milestone": "Benchmark fixtures and acceptance matrix"
     }
   ]
 }

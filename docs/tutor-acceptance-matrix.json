@@ -1,0 +1,321 @@
+{
+  "schema": "tutor-acceptance-matrix-1",
+  "generatedUtc": "2026-12-26T07:51:43.738Z",
+  "version": "1.29.0",
+  "privateOnly": true,
+  "publicReady": false,
+  "externalAcceptanceRequired": true,
+  "original": {
+    "total": 142,
+    "counts": {
+      "Partially implemented": 0,
+      "Not started": 0,
+      "Verified complete": 132,
+      "Implemented, awaiting acceptance": 7,
+      "Blocked by external acceptance": 3
+    },
+    "nonVerified": [
+      {
+        "id": "A09",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "Independent live tests across major AI clients (Claude Desktop/Code, Cursor, VS Code, Windsurf, OpenCode) not performed"
+      },
+      {
+        "id": "A10",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "Independent fresh-conversation human/LLM acceptance not performed"
+      },
+      {
+        "id": "D01",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "Public registry publication not authorized"
+      },
+      {
+        "id": "D03",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "External platform testing required"
+      },
+      {
+        "id": "D04",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "External version matrix pending"
+      },
+      {
+        "id": "D09",
+        "status": "Blocked by external acceptance",
+        "limitations": "Cannot self-certify"
+      },
+      {
+        "id": "D10",
+        "status": "Blocked by external acceptance",
+        "limitations": "No public publication"
+      },
+      {
+        "id": "S01",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "External live Scene Fusion two-developer session not available; acceptance blocked pending real collaboration environment."
+      },
+      {
+        "id": "S09",
+        "status": "Implemented, awaiting acceptance",
+        "limitations": "Live second developer machine/session and Scene Fusion collaboration not exercised; awaiting external acceptance."
+      },
+      {
+        "id": "UX10",
+        "status": "Blocked by external acceptance",
+        "limitations": "Blocked on independent human acceptance without developer intervention"
+      }
+    ]
+  },
+  "expansion": {
+    "total": 18,
+    "verifiedLocal": 18,
+    "items": [
+      {
+        "id": "X01",
+        "release": "v1.12.0",
+        "title": "Installation and dependency self-service",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X02",
+        "release": "v1.13.0",
+        "title": "Universal AI connectivity and client setup",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X03",
+        "release": "v1.14.0",
+        "title": "AI onboarding and bounded project context",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X04",
+        "release": "v1.15.0",
+        "title": "Adaptive teaching intelligence",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X05",
+        "release": "v1.16.0",
+        "title": "Interactive learning UI and highlighting",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X06",
+        "release": "v1.17.0",
+        "title": "C# structural and semantic analysis",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X07",
+        "release": "v1.18.0",
+        "title": "Advanced gameplay verification primitives",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X08",
+        "release": "v1.19.0",
+        "title": "Comprehensive Unity-wide adapters",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X09",
+        "release": "v1.20.0",
+        "title": "Visual debugging evidence",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X10",
+        "release": "v1.21.0",
+        "title": "Collaborative learning and profiles",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X11",
+        "release": "v1.22.0",
+        "title": "Visual lesson authoring and sharing",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X12",
+        "release": "v1.23.0",
+        "title": "Knowledge and mastery assessment",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X13",
+        "release": "v1.24.0",
+        "title": "Permission-controlled Editor implementation",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X14",
+        "release": "v1.25.0",
+        "title": "Compatibility architecture",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X15",
+        "release": "v1.26.0",
+        "title": "Performance and context efficiency",
+        "status": "verified-local",
+        "sha256": ""
+      },
+      {
+        "id": "X16",
+        "release": "v1.27.0",
+        "title": "Security, privacy and recovery",
+        "status": "verified-local",
+        "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92"
+      },
+      {
+        "id": "X17",
+        "release": "v1.28.0",
+        "title": "Distribution and maintenance",
+        "status": "verified-local",
+        "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8"
+      },
+      {
+        "id": "X18",
+        "release": "v1.29.0",
+        "title": "Benchmark fixtures and acceptance matrix",
+        "status": "verified-local",
+        "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283"
+      }
+    ]
+  },
+  "fixtures": {
+    "categories": 9,
+    "generator": "TutorTools/test-fixtures.mjs",
+    "corpusSchema": "tutor-fixture-corpus-1"
+  },
+  "benchmark": {
+    "schema": "tutor-benchmark-1",
+    "checks": [
+      {
+        "name": "MCP startup median < 1000ms",
+        "passed": true
+      },
+      {
+        "name": "MCP RSS < 100 MiB",
+        "passed": true
+      },
+      {
+        "name": "Minimal onboarding < 2000 tokens",
+        "passed": true
+      },
+      {
+        "name": "Compact status < 500 tokens",
+        "passed": true
+      },
+      {
+        "name": "MCP result caps",
+        "passed": true
+      },
+      {
+        "name": "Guide document caps",
+        "passed": true
+      },
+      {
+        "name": "Inspection item/evidence bounds",
+        "passed": true
+      },
+      {
+        "name": "Local-only transport (0 external calls)",
+        "passed": true
+      },
+      {
+        "name": "Live status/inspect latency targets",
+        "passed": true
+      }
+    ],
+    "startupMedianMs": 91.9,
+    "minimalOnboardingChars": 3133,
+    "compactStatusChars": 1994,
+    "liveCalls": 12,
+    "liveMedianMs": 438.53,
+    "liveMaxResponseChars": 23946,
+    "externalNetworkCalls": 0
+  },
+  "releases": {
+    "count": 31,
+    "latest": {
+      "version": "1.29.0",
+      "bytes": 278369,
+      "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283",
+      "commit": "8ee0c840c08d41c06004b58ac4da8729af296694"
+    }
+  },
+  "rows": [
+    {
+      "id": "original",
+      "area": "Original 142 requirements",
+      "total": 142,
+      "complete": 132,
+      "pending": 10,
+      "status": "local-audited-external-pending",
+      "boundary": "External acceptance/testing and public-release decisions remain external"
+    },
+    {
+      "id": "expansion",
+      "area": "X01-X18 expansion",
+      "total": 18,
+      "complete": 18,
+      "pending": 0,
+      "status": "verified-local",
+      "boundary": "Per-milestone external boundaries documented"
+    },
+    {
+      "id": "fixtures",
+      "area": "Benchmark fixture corpus",
+      "total": 9,
+      "complete": 9,
+      "pending": 0,
+      "status": "local-corpus",
+      "boundary": "Synthetic fixtures do not replace customer/legacy projects"
+    },
+    {
+      "id": "benchmark",
+      "area": "Benchmark envelope checks",
+      "total": 9,
+      "complete": 9,
+      "pending": 0,
+      "status": "measured-local",
+      "boundary": "Single-host point-in-time observations"
+    },
+    {
+      "id": "release",
+      "area": "Private release archive manifest",
+      "total": 31,
+      "complete": 31,
+      "pending": 0,
+      "status": "private-integrity-verified",
+      "boundary": "No registry publication; LICENSE absent"
+    },
+    {
+      "id": "external",
+      "area": "External acceptance blockers",
+      "total": 4,
+      "complete": 0,
+      "pending": 4,
+      "status": "blocked-external",
+      "boundary": "Independent new-user/UX10, live AI clients/A09/A10, Scene Fusion/S01/S09, cross-platform/public/legal review"
+    }
+  ],
+  "checks": []
+}

@@ -243,3 +243,7 @@ v1.27.0 EditMode coverage (TutorV127Regression, 143/143 total) verifies tutor-se
 ## v1.28.0 distribution and maintenance coverage
 
 v1.28.0 adds TutorV128Regression (EditMode 144/144 total) for tutor-distribution-1 read-only/bounded/package-only/private-release safety, license and external blocker checks, source-checkout handling, and deterministic distribution readiness. TutorTools/test-distribution.mjs verifies reproducible rebuild hash, package-only tar layout/private-file exclusion, manifest integrity/checksum, dependency/license inventory, guidance sections/changelog and live installed layout. MCP test-mcp.mjs checks 33 tools/27 docs resources including tutor_distribution; run test-distribution, test-mcp, test-fresh-onboarding, test-client-setup, test-compatibility, benchmark, release-audit, requirements-audit, check-analyzers and verify-standalone.
+
+## v1.29.0 benchmark fixtures and acceptance matrix coverage
+
+v1.29.0 EditMode coverage (TutorV129Regression, 145/145 total) verifies read-only tutor-acceptance-matrix-1 schema/flags/counts/rows/harnesses/blockers and bridge inspection. TutorTools/test-fixtures.mjs verifies deterministic 9-category/69-file fixture generation across Unicode/space temp roots plus config preservation. TutorTools/acceptance-matrix.mjs validates original 142 counts/set, X01-X18 verification, manifest latest bytes/hash and benchmark checks and generates docs/tutor-acceptance-matrix.json/.md. MCP test-mcp.mjs checks 34 tools/28 docs resources including compact/full tutor_acceptance_matrix and invalid details.

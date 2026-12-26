@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.28.0)
+# Tutor Study MCP (v1.29.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,14 +27,14 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (33). Read-only:
+- Tools (34). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
   `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
   `tutor_visual_evidence`, `tutor_collab_learning`,
   `tutor_lesson_share_preview`, `tutor_mastery_assessment`,
   `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
-  `tutor_window_state`, `tutor_runtime_assert`, `tutor_security_audit`, `tutor_distribution`;
+  `tutor_window_state`, `tutor_runtime_assert`, `tutor_security_audit`, `tutor_distribution`, `tutor_acceptance_matrix`;
   approved state-changing tools: `tutor_collab_action`,
   `tutor_lesson_share_export`, `tutor_mastery_record`,
   `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
@@ -48,12 +48,12 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 27 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 28 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, unity-adapters, visual-evidence, collab-learning,
   lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
   evidence, collaboration, troubleshooting, environment, fallback, client-config,
-  handoff, bridge-protocol, security-recovery, distribution-maintenance), summarized first and capped.
+  handoff, bridge-protocol, security-recovery, distribution-maintenance, acceptance-matrix), summarized first and capped.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
   `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
 
@@ -159,3 +159,8 @@ Adds read-only tutor_security_audit (schema tutor-security-audit-1; 32 tools tot
 ## v1.28.0 distribution and maintenance
 
 Adds read-only tutor_distribution (schema tutor-distribution-1; 33 tools total) and tutor://docs/distribution-maintenance (27 resources total). Reports private local tarball mode, package-only layout/private-file exclusion, README/tools/node adapter presence, bounded checks, license and external-acceptance blockers, maintenance guidance; never publishes publicly, writes/deletes files or exposes secrets. Adds deterministic/package-only/maintenance harness TutorTools/test-distribution.mjs and docs/tutor-distribution.md + CHANGELOG.md (quickstart, upgrade/migration, troubleshooting, AI/instructor guides, bug template, diagnostics, offline/uninstall, dependency/license inventory and readiness report).
+
+
+## v1.29.0 benchmark fixtures and acceptance matrix
+
+Adds read-only `tutor_acceptance_matrix` (schema `tutor-acceptance-matrix-1`; 34 tools total) and `tutor://docs/acceptance-matrix` (28 resources total). The snapshot reports original 142 requirement counts (132 verified, 7 awaiting acceptance, 0 partial/not-started, 3 external-blocked), X01-X18 verified-local expansion, fixture/benchmark targets, harness inventory and explicit external blockers; publicReady=false. `TutorTools/test-fixtures.mjs` generates deterministic 9-category/69-file fixtures (clean/error/large C#, Unicode/space paths, valid/injected/credential/corrupt lessons, optional package stubs). `TutorTools/acceptance-matrix.mjs` validates snapshots and generates `docs/tutor-acceptance-matrix.json/.md`. Never launches tests, writes project data or claims public readiness.

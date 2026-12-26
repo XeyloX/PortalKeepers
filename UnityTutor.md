@@ -1433,3 +1433,7 @@ Tutor Study 1.27.0 adds a read-only metadata-only security, privacy and recovery
 ## Sharing Tutor Study 1.28.0
 
 Tutor Study 1.28.0 is the distribution, reproducibility and maintenance-readiness development release. It adds read-only tutor-distribution-1 via distribution.status / MCP tutor_distribution, reproducible package-only archive verification, dependency/license inventory and complete maintenance guidance (quickstart, upgrade/migration, changelog, troubleshooting, AI/instructor guides, bug template, diagnostics, offline/uninstall, readiness). Distribution remains a private local tarball; no public registry publication, LICENSE or v2.0 public-ready claim. Install com.tutorstudy.editor-1.28.0.tgz or upgrade privately.
+
+## Sharing Tutor Study 1.29.0
+
+Tutor Study 1.29.0 adds the read-only acceptance matrix snapshot (tutor-acceptance-matrix-1 via acceptance.matrix / MCP tutor_acceptance_matrix), deterministic nine-category benchmark fixture corpus (TutorTools/test-fixtures.mjs), and acceptance matrix validator/generator (TutorTools/acceptance-matrix.mjs, docs/tutor-acceptance-matrix.json/.md). Original 142 counts remain 132 verified, 7 awaiting external acceptance, 0 partial/not-started, 3 external-blocked; X01-X18 are verified-local; publicReady=false. Private local tarball only; no public release or external acceptance claim. Install com.tutorstudy.editor-1.29.0.tgz or upgrade privately.

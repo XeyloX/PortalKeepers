@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -35,13 +35,13 @@ const INSTRUCTIONS = [
   'Start with tutor_onboarding (minimal context) or tutor_status (add detail=full only when needed), then tutor_guide topic=quickstart depth=summary.',
   'Use tutor_context for revisioned project/editor/lesson facts; use sinceRevision for incremental refresh and never infer hidden hints or learner mastery from checks alone.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
-  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
+  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations.',
   'State changes (task authorization, lesson select/temporary, deferred issues, mastery records, sharing/collab, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
   'tutor_editor_plan is dry-run only for owned TutorStudyPractice_ fixtures; use tutor_editor_action only with approved=true and trusted edit scope. Never bypass guards or auto-save scenes.',
   'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'collab-learning', 'lesson-sharing', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'security-recovery': {
     title: 'Security, privacy and recovery audit',
@@ -52,6 +52,11 @@ const DOCS = {
     title: 'Distribution and maintenance readiness',
     summary: 'Read-only tutor_distribution returns tutor-distribution-1: private local tarball mode, package-only layout, README/tools presence, LICENSE blocker, external acceptance blocker and maintenance guidance. Never publishes publicly or mutates files.',
     full: ['Call tutor_distribution with optional detail=compact|full and optional project. Report schema tutor-distribution-1 includes package identity/source, package-only/private-file checks, README/tools/node adapter presence, licenseFilePresent, publicRegistryPublished=false, privateDevelopment=true, publicReady=false, top-level entries, checks and guidance.', 'Distribution is a private local tarball only. No public registry publication occurs. Absent LICENSE blocks public release and requires owner licensing review. External independent new-user, non-Windows/older Unity, live AI-client and two-developer acceptance remain pending.', 'Use TutorTools/test-distribution.mjs and release-audit.mjs for deterministic rebuild, archive checksum/layout, private-file exclusion, changelog/docs and dependency inventory checks. See docs/tutor-distribution.md. Never auto-publish, auto-update remote services or expose secrets.']
+  },
+  'acceptance-matrix': {
+    title: 'Benchmark fixtures and acceptance matrix',
+    summary: 'Read-only tutor_acceptance_matrix returns tutor-acceptance-matrix-1: audited snapshot counts for original 142 requirements (132 verified, 7 awaiting acceptance, 0 partial/not-started, 3 external-blocked), X01-X18 verified-local expansion, 9 fixture categories, 9 benchmark targets, local harness inventory, external blockers and explicit publicReady=false.',
+    full: ['Call tutor_acceptance_matrix with optional detail=compact|full and optional project. Report schema tutor-acceptance-matrix-1 is read-only/bounded/privateDevelopment=true/publicReady=false/externalAcceptanceRequired=true and lists original requirement snapshot counts, fixture categories, benchmark targets, verification rows, harness file presence (development checkout only) and external blockers.', 'Acceptance evidence combines EditMode, MCP offline/live, fresh onboarding token budgets, standalone PlayMode/lifecycle, analyzer baseline, release archive manifest/integrity/safety, requirements audit, compatibility/distribution checks, deterministic fixture corpus and bounded benchmark targets. Reports observe files only; they do not execute tests or claim public readiness.', 'External blockers are explicit: independent fresh-human/UX10 and live AI-client acceptance (A09/A10/D09), two-developer Scene Fusion collaboration (S01/S09), non-Windows/older Unity and public registry audits (D01/D03/D04/D10), owner LICENSE selection and independent security review. Never expose trust keys, absolute paths or hidden hints.', 'Use node TutorTools/test-fixtures.mjs (9 fixture categories, 69 deterministic files), node TutorTools/acceptance-matrix.mjs (generates docs/tutor-acceptance-matrix.json/.md and asserts counts), node TutorTools/benchmark.mjs and release/requirements audits. Synthetic fixtures/benchmarks and local harnesses do not replace external acceptance.'].join('\n')
   },
   'unity-adapters': {
     title: 'Comprehensive Unity-wide read-only adapters',
@@ -516,6 +521,21 @@ function distributionToolResult(result, args) {
   if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
   return {text, error: responseError(result)};
 }
+function acceptanceToolResult(result, args) {
+  const r = result.response, a = r && r.acceptance;
+  if (!a || typeof a !== 'object') return {text: responseText(result), error: responseError(result)};
+  const full = JSON.stringify(r);
+  if (args.detail === 'full' && full.length <= MAX_RESULT) return {text: full, error: responseError(result)};
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: full.length,
+    note: 'Bounded read-only acceptance/fixture matrix snapshot; detail=full returns raw bounded report when it fits. No tests executed, writes, publishing, secrets or public-readiness claim.',
+    acceptance: {schema: a.schema, version: a.version, generatedUtc: a.generatedUtc, overall: a.overall, readOnly: a.readOnly, bounded: a.bounded, privateDevelopment: a.privateDevelopment, publicReady: a.publicReady, externalAcceptanceRequired: a.externalAcceptanceRequired,
+      originalRequirementCount: a.originalRequirementCount, verifiedCompleteCount: a.verifiedCompleteCount, awaitingAcceptanceCount: a.awaitingAcceptanceCount, partialOrNotStartedCount: a.partialOrNotStartedCount, externalBlockedCount: a.externalBlockedCount,
+      expansionVerifiedLocalCount: a.expansionVerifiedLocalCount, benchmarkTargetCount: a.benchmarkTargetCount, fixtureCategoryCount: a.fixtureCategoryCount, rowCount: a.rowCount, harnessCount: a.harnessCount, blockerCount: a.blockerCount,
+      fixtureCategories: (a.fixtureCategories || []).slice(0, 12), rows: (a.rows || []).slice(0, 8), harnesses: (a.harnesses || []).slice(0, 16), blockers: (a.blockers || []).slice(0, 8), limitations: (a.limitations || []).slice(0, 8), items: (a.items || []).slice(0, 24)}};
+  const text = JSON.stringify(out);
+  if (text.length > MAX_RESULT) return {text: responseText(result), error: responseError(result)};
+  return {text, error: responseError(result)};
+}
 function adaptersToolResult(result, args) {
   const a = result.response && result.response.adapters;
   if (!a || !Array.isArray(a.adapters)) return {text: responseText(result), error: responseError(result)};
@@ -674,6 +694,10 @@ const TOOLS = [
   },
   {
     name: 'tutor_distribution', description: 'Read-only distribution and maintenance readiness: private local tarball mode, package-only layout/meta inventory, README/tools/presence, checksum/reproducibility guidance, LICENSE/public-release blockers, dependency inventory, update/uninstall constraints and readiness guidance. Never publishes publicly, writes files or exposes secrets.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_acceptance_matrix', description: 'Read-only benchmark fixture and acceptance matrix snapshot: original 142 requirement counts (132 verified/7 awaiting acceptance/0 partial-notstarted/3 external-blocked), X01-X18 verified-local expansion, fixture/benchmark harness inventory, external blockers and publicReady=false. Never runs tests, writes files or claims public readiness.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
@@ -943,6 +967,10 @@ async function callTool(name, a = {}) {
   if (name === 'tutor_distribution') {
     const detail = a.detail === undefined ? 'compact' : String(a.detail); if (!['compact', 'full'].includes(detail)) throw new Error('detail must be compact or full');
     const r = sendBridge({id: makeId(), action: 'distribution.status'}, project); return distributionToolResult(r, {detail});
+  }
+  if (name === 'tutor_acceptance_matrix') {
+    const detail = a.detail === undefined ? 'compact' : String(a.detail); if (!['compact', 'full'].includes(detail)) throw new Error('detail must be compact or full');
+    const r = sendBridge({id: makeId(), action: 'acceptance.matrix'}, project); return acceptanceToolResult(r, {detail});
   }
   if (name === 'tutor_compatibility') {
     const runtimePath = a.runtimePath === undefined ? '' : String(a.runtimePath); if (runtimePath.length > 240) throw new Error('runtimePath must be <= 240 characters');

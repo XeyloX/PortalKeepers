@@ -56,6 +56,7 @@ namespace TutorStudy
             public TutorCompatibility.Report compatibility;
             public TutorSecurityPrivacy.Report security;
             public TutorDistribution.Report distribution;
+            public TutorAcceptanceMatrix.Report acceptance;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -65,7 +66,7 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status",
+            "verification.catalog", "verification.plan", "adapters.query", "mastery.assessment", "mastery.export", "visual.evidence", "collab.learning", "lesson.share.preview", "edit.preview", "edit.history", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix",
             "mastery.assessment", "mastery.export",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
@@ -130,7 +131,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "collab.participant", "collab.objective", "collab.learning", "lesson.share.preview", "lesson.share.export", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze", "verification.catalog", "verification.plan", "adapters.query", "compatibility.report", "security.audit", "distribution.status", "acceptance.matrix",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -333,6 +334,11 @@ namespace TutorStudy
                     var exportedMastery = TutorMasteryAssessment.Export(q.student);
                     r.items = new[] {"mastery.export.schema=" + exportedMastery.schema, "mastery.export.student=" + exportedMastery.student, "mastery.export.evidence=" + exportedMastery.evidence.Length, "mastery.export.readOnly=true"};
                     r.detail = "Mastery bundle " + exportedMastery.schema + " for " + exportedMastery.student + " (" + exportedMastery.evidence.Length + " evidence entries)";
+                    break;
+                case "acceptance.matrix":
+                    r.acceptance = TutorAcceptanceMatrix.Capture();
+                    r.items = r.acceptance.items;
+                    r.detail = "Acceptance " + r.acceptance.schema + ": " + r.acceptance.overall + "; original=" + r.acceptance.originalRequirementCount + "; verified=" + r.acceptance.verifiedCompleteCount + "; awaiting=" + r.acceptance.awaitingAcceptanceCount + "; publicReady=false";
                     break;
                 case "distribution.status":
                     r.distribution = TutorDistribution.Capture();

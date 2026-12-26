@@ -64,3 +64,7 @@ Host: Windows, Node v26.15.1, Unity 6000.3.28f1, packaged server v1.26.0 in sand
 | Network | 0 external calls | 0 |
 
 Full fresh acceptance transcript live: 31,862 chars (~7966 tokens), session 95b85aad-4099-443b-ac2e-3a3b3dfdf69a; minimal onboarding 3133 chars/784 tokens. The full transcript includes every acceptance check and remains under 40000 chars; minimal first contact is separately measured. Results are single-host observations, not universal guarantees.
+
+## v1.29.0 fixture corpus and acceptance matrix
+
+TutorTools/test-fixtures.mjs deterministically generates 69 files in 9 categories (clean C#, compile-error C#, 60-source large project, Unicode/space data path, valid/injected/credential/corrupt lesson JSON, optional package manifest/lock) into Unicode/space temporary roots and verifies stable manifest hashes (5/5 checks). TutorTools/acceptance-matrix.mjs validates original 142 counts/set, X01-X18 verified-local, latest release archive bytes/hash and benchmark 9/9 checks, and emits docs/tutor-acceptance-matrix.json and .md. Synthetic fixtures and single-host measurements are bounded local evidence, not external acceptance or universal performance guarantees.
