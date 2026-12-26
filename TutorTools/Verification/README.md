@@ -68,3 +68,11 @@ presence, bounded motion history, observation bounds and the inspect.camera
 report. Run node TutorTools/check-analyzers.mjs as the development analyzer
 gate, then verify the release archive with verify-standalone.mjs; its summary
 now derives the tested package version from the selected archive.
+
+## v1.6.1 structured evidence coverage
+
+v1.6.1 verification covers tutor-evidence-1 reports: component/property values,
+phase timestamps and before/after transforms, separated measured explanations
+and inferred hypotheses, categories, prerequisites, blocked dependents,
+bounded follow-up checks and logs. The standalone WithInput sequence asserts
+completed phase evidence in its final response.

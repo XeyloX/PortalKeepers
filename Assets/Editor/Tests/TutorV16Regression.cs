@@ -215,4 +215,91 @@ public sealed class TutorV16Regression
             StringAssert.Contains("camera.safeAlternative=", cameraText);
         }
 
+        [Test]
+        public void StructuredDiagnosticEvidenceSeparatesMeasuredObservedInferredAndBlocked()
+        {
+            var response = new LocalBridge.Response
+            {
+                status = "FAIL", detail = "one failed check", trusted = false, actionsEnabled = false,
+                items = new[] {"runtime.assert"},
+                checks = new[]
+                {
+                    new RuntimeChecks.Check {label = "Measured delta", kind = "movement", component = "Transform", property = "position",
+                        target = "Player", expected = ">= 1", actual = "1.5", unit = "m", passed = true,
+                        explanation = "Measured displacement was 1.5 m.", explanationBasis = "measured"},
+                    new RuntimeChecks.Check {label = "Blocked path", kind = "navigation", target = "Agent", expected = "moving",
+                        actual = "stopped", passed = false, explanation = "Agent has no path", explanationBasis = "inferred",
+                        likelyCause = "NavMesh not baked"}
+                },
+                measurements = new[] {new RuntimeMeasurements.Result {kind = "movement", target = "Player", unit = "m",
+                    valid = true, minimum = 1.5f, maximum = 1.5f, average = 1.5f, first = 1.5f, last = 1.5f,
+                    phase = "phase 1", sampleCount = 3, frameCount = 10}}
+            };
+            var report = TutorEvidence.Build("input.sequence", response);
+            Assert.AreEqual("tutor-evidence-1", report.schema);
+            Assert.AreEqual(LocalBridge.Version, report.version);
+            Assert.IsTrue(report.bounded);
+            Assert.IsTrue(report.bounds.Length > 0);
+            Assert.IsNotNull(report.generatedUtc);
+            Assert.IsNotNull(report.summary);
+            Assert.AreEqual(2, report.checks.Length);
+            Assert.IsTrue(report.checks[0].passed);
+            Assert.AreEqual("movement", report.checks[0].category);
+            Assert.AreEqual("Transform", report.checks[0].component);
+            Assert.AreEqual("position", report.checks[0].property);
+            Assert.AreEqual("m", report.checks[0].unit);
+            Assert.AreEqual("measured", report.checks[0].explanationBasis);
+            Assert.AreEqual("navigation", report.checks[1].category);
+            Assert.IsTrue(report.checks[1].category != report.checks[0].category);
+            Assert.IsTrue(report.categories.Contains("movement") && report.categories.Contains("navigation"));
+            Assert.IsTrue(report.values.Any(v => v.component == "Transform" && v.property == "position" && v.actual == "1.5"));
+            Assert.IsTrue(report.observations.Any(o => o.Contains("component=Transform") && o.Contains("property=position")));
+            Assert.IsTrue(report.explanations.Any(e => e.Contains("Measured displacement")));
+            Assert.IsFalse(report.explanations.Any(e => e.Contains("Agent has no path")), "Inferred explanations must not be presented as measurements.");
+            Assert.IsTrue(report.hypotheses.Any(h => h.Contains("NavMesh not baked")));
+            Assert.AreEqual(1, report.measurements.Length);
+            StringAssert.Contains("minimum=1.500", report.measurements[0]);
+            Assert.IsTrue(report.prerequisites.Any(x => x.name == "editor" && x.satisfied));
+            Assert.IsTrue(report.prerequisites.Any(x => x.name == "scene" && x.satisfied));
+            Assert.IsTrue(report.prerequisites.Any(x => x.name == "trusted-request" && !x.satisfied));
+            Assert.IsTrue(report.blockedDependents.Any(b => b.prerequisite == "trusted-request"));
+            Assert.IsTrue(report.followUpChecks.Any(f => f.label.Contains("Blocked path")));
+            Assert.IsTrue(report.followUpChecks.Any(f => f.kind == "prerequisite"));
+            Assert.IsTrue(report.followUpChecks.Length <= TutorEvidence.MaxFollowUps);
+            Assert.IsTrue(report.logs.Length > 0 && report.logs.Length <= TutorEvidence.MaxLogs);
+            Assert.IsTrue(report.values.Length <= TutorEvidence.MaxValues);
+            Assert.IsTrue(report.observations.Length <= TutorEvidence.MaxObservations);
+        }
+
+        [Test]
+        public void RuntimeAssertionInspectionReportsStructuredEvidenceFields()
+        {
+            var rot = new GameObject("AuditEvidenceRot");
+            try
+            {
+                rot.transform.eulerAngles = new Vector3(0, 90, 0);
+                var check = RuntimeChecks.Evaluate(new RuntimeChecks.Step {label = "Yaw evidence", kind = "rotation", target = "AuditEvidenceRot",
+                    mode = "yaw", expected = "90", tolerance = 1});
+                Assert.IsTrue(check.passed, check.detail);
+                Assert.AreEqual("rotation", check.kind);
+                Assert.AreEqual("Transform", check.component);
+                Assert.AreEqual("rotation", check.property);
+                Assert.AreEqual("degrees", check.unit);
+                var r = TutorEvidence.Build("runtime.assert", new LocalBridge.Response {status = "OK", checks = new[] {check}});
+                Assert.AreEqual("runtime.assert", r.action);
+                Assert.AreEqual("OK", r.status);
+                Assert.AreEqual(1, r.checks.Length);
+                Assert.AreEqual("rotation", r.checks[0].kind);
+                Assert.AreEqual("Transform", r.checks[0].component);
+                Assert.AreEqual("rotation", r.checks[0].property);
+                Assert.AreEqual("transform", r.checks[0].category);
+                Assert.AreEqual("degrees", r.checks[0].unit);
+                Assert.AreEqual("measured", r.checks[0].explanationBasis);
+                Assert.IsTrue(r.values.Any(v => v.kind == "rotation" && v.target == "AuditEvidenceRot" && v.actual != null));
+                Assert.IsTrue(r.prerequisites.Any(p => p.name == "scene" && p.satisfied));
+                Assert.IsTrue(r.logs.Length > 0);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rot); }
+        }
+
 }

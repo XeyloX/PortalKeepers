@@ -354,6 +354,7 @@ namespace TutorStudy
                 }
             }
             mode = "sequence";
+            TutorEvidence.ResetSequence(inputPhases == null ? 0 : inputPhases.Length);
             motion = null;
             Findings = Array.Empty<string>();
             player = p;
@@ -424,6 +425,31 @@ namespace TutorStudy
                 FinishSequence("ERROR", "Start failed: " + e.Message);
                 throw;
             }
+        }
+        private static GameObject[] PhaseObjects(InputPhase phase)
+        {
+            var set = new HashSet<GameObject>();
+            if(player != null) set.Add(player.gameObject);
+            void Add(InputPhase item)
+            {
+                if(item == null) return;
+                var steps = new List<RuntimeChecks.Step>();
+                if(item.assertions != null) steps.AddRange(item.assertions);
+                if(item.until != null) steps.AddRange(item.until);
+                foreach(var step in steps)
+                {
+                    if(step == null || string.IsNullOrWhiteSpace(step.target)) continue;
+                    try { set.Add(RuntimeChecks.Resolve(step.target)); }
+                    catch { }
+                }
+            }
+            Add(phase);
+            if(phase != null && phase.until != null && phase.until.Length > 0)
+            {
+                var probe = new InputPhase { assertions = phase.until };
+                Add(probe);
+            }
+            return set.Where(g => g != null).Take(12).ToArray();
         }
         private static Dictionary<GameObject, Vector3> CapturePhasePositions(InputPhase phase)
         {
@@ -504,6 +530,7 @@ namespace TutorStudy
             phaseBaseline = CapturePhasePositions(phase);
             phaseBaselineRotation = CapturePhaseRotations(phase);
             if(measurementSession != null) measurementSession.BeginPhase(phaseIndex + 1, phaseLabel, clock, phase.duration);
+            TutorEvidence.BeginPhase(phaseIndex + 1, phaseLabel, clock, PhaseObjects(phase));
             frame = Time.frameCount;
             sequenceNextPhase = EditorApplication.timeSinceStartup + phase.duration;
             sequenceNextUntil = 0;
@@ -542,7 +569,9 @@ namespace TutorStudy
                     if(!until.All(x => x.passed))
                     {
                         if(now < sequenceNextPhase) return;
-                    if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
+                    TutorEvidence.EndPhase(phaseIndex + 1, CurrentClock());
+                if(measurementSession != null) measurementSession.EndPhase(phaseIndex + 1, CurrentClock());
+                    TutorEvidence.EndPhase(phaseIndex + 1, CurrentClock());
                     sequenceEvidence.AddRange(until);
                     FinishSequence("FAIL", "Condition timed out");
                         return;
@@ -565,6 +594,7 @@ namespace TutorStudy
         {
             if(!Busy || mode != "sequence") return;
             Busy = false;
+            TutorEvidence.CloseSequence();
             InputSystem.onBeforeUpdate -= SequenceTick;
             EditorApplication.update -= Guard;
             var checks = sequenceEvidence != null ? sequenceEvidence.ToArray() : NoChecks;
@@ -723,6 +753,7 @@ namespace TutorStudy
             mode = null;
             measurementSession = null;
             measurementConfigs = null;
+            TutorEvidence.CommitSequence();
             VirtualInput.NotifyFinished(status, detail, checks);
         }
 

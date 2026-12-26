@@ -30,6 +30,7 @@ namespace TutorStudy
             public string target, expected, actual, unit;
             public float tolerance;
             public string explanation, explanationBasis, likelyCause;
+            public string kind, component, property;
         }
 
         public class Context
@@ -161,6 +162,26 @@ namespace TutorStudy
         public static Check Evaluate(Step s, Func<GameObject, Vector3?> baseline) =>
             Evaluate(s, new Context {Position = baseline, SequencePosition = baseline});
         public static Check Evaluate(Step s, Context context)
+        {
+            return Complete(s, EvaluateCore(s, context));
+        }
+        private static Check Complete(Step s, Check check)
+        {
+            if(s == null || check == null) return check;
+            string written = (s.kind ?? "").Trim().ToLowerInvariant();
+            check.kind = string.IsNullOrWhiteSpace(written) ? "" : written;
+            check.property = !string.IsNullOrWhiteSpace(s.property) ? s.property : check.kind;
+            if(!string.IsNullOrWhiteSpace(s.component)) check.component = s.component;
+            else if(check.kind == "movement" || check.kind == "position" || check.kind == "rotation" ||
+                check.kind == "scale" || check.kind == "facing" || check.kind == "cameramovement") check.component = "Transform";
+            else if(check.kind == "grounded" || check.kind == "trigger") check.component = "Collider";
+            else if(check.kind == "navigation" || check.kind == "waiting") check.component = "NavMeshAgent";
+            else if(check.kind == "measurement") check.component = "RuntimeMeasurements";
+            else if(check.kind == "cursorlock" || check.kind == "cursorvisible" || check.kind == "applicationfocus" || check.kind == "gameviewfocus") check.component = "InputSystem/Editor focus";
+            else check.component = "RuntimeChecks";
+            return check;
+        }
+        private static Check EvaluateCore(Step s, Context context)
         {
             if(s == null) return new Check {
                 label = "Invalid check", detail = "Missing runtime assertion",
@@ -975,7 +996,7 @@ namespace TutorStudy
                 target = c.target, expected = c.expected, actual = c.actual,
                 tolerance = c.tolerance, unit = c.unit,
                 explanation = c.explanation, explanationBasis = c.explanationBasis,
-                likelyCause = c.likelyCause
+                likelyCause = c.likelyCause, kind = c.kind, component = c.component, property = c.property
             };
         public static void Validate(Step[] steps) => RuntimeChecks.Validate(steps);
         public static Check Evaluate(Step s) => Convert(RuntimeChecks.Evaluate(s));

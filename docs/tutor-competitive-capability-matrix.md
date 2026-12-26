@@ -193,3 +193,16 @@ Keep Unity MCP connected for live Editor/runtime verification. Use Roslyn-Backed
 - Live sandbox: upgraded to v1.6.0. inspect.input OK (25 items/11 evidence, version 1.6.0); inspect.camera OK (6 items/1 evidence/1 optional-package limitation in the absence of Cinemachine). The verifier header/summary now derives the effective version from the selected archive package.json.
 - Limitations carried into dev release: hardware pointer/key actuation in the unfocused sandbox Editor remains blocked by InputSystem update routing, so actuated values use the standalone PlayMode virtual-input pipeline; the real Cinemachine package is not installed (reflection fields verified with fixture stub types, absence path verified live); I14 uses a fixture-level camera/player rig rather than a full game third-person controller. These are noncritical for this development release and do not change mandatory security/read-only/trust safeguards.
 - Requirement reconciliation: Verified complete 34; awaiting acceptance 0; Partially implemented 5 (UX03, UX06-UX09); Not started 103; external-blocked 0; Total 142. Remaining: E01-E10, S01-S10, U01-U40, Stage C T/R, A/D and UX items.
+
+
+## v1.6.1 structured diagnostic evidence (E01-E10)
+
+Released as com.tutorstudy.editor-1.6.1 archive SHA-256 e8d83483333b731380a3b83b227901b1d1c26817010fb696855226f2044321c6.
+
+- E01: actual runtime component/property values in structured checks/values/observations (stamped kind/component/property/unit).
+- E02-E03: GameplayTakes sequence phase lifecycle records index, label, frame and scaled/real timestamps plus before/after target position and Euler snapshots.
+- E04-E05: measured explanations, observed values and inferred hypotheses are separate collections with explicit explanationBasis; result categories are distinct and bounded.
+- E06-E07: prerequisites (editor, scene, Play mode, Input System, trusted/approved request) report satisfied state and produce dependent blocked results when unsatisfied.
+- E08-E10: bounded follow-up checks, bounded rolling trace logs (24 entries) and the bounded tutor-evidence-1 structured report embedded in bridge responses (64 values/observations/checks, 32 measurements/phases, 8 follow-ups, 12 prerequisites, 80 items).
+
+Verification: EditMode 109/109; standalone no-input 2/2, input 11/11 including confirmed phase evidence and measured explanations, PlayExit/Reload lifecycle OK, autonomy OK; live sandbox v1.6.1 inspect.input (11 values), inspect.camera (1 value), input.status (4 prerequisites, 1 blocked dependent, 1 follow-up) and bounded logs. Analyzer gate 18 baseline UNT, 0 new. Checklist counts: 44 verified complete, 0 awaiting acceptance, 5 partial, 93 not started, total 142.

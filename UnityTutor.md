@@ -1203,3 +1203,14 @@ review history and v1.5.4 archives are preserved. Install
 com.tutorstudy.editor-1.6.0.tgz with Package Manager or upgrade from 1.5.4.
 The release is a private development milestone; dedicated Tutor MCP,
 distribution acceptance and final v2.0 stabilization remain in progress.
+
+## Sharing Tutor Study 1.6.1
+
+Tutor Study 1.6.1 packages bounded structured diagnostic evidence in the
+evidence field of inspection, runtime assertion, input and automation
+responses. Reports separate observations, measured values, explanations,
+hypotheses, prerequisites, blocked dependents, bounded follow-ups and log
+traces, and input sequences add per-phase timestamps and before/after transform
+snapshots. This private development release preserves prior archives and
+lesson progress; dedicated Tutor MCP and final public-readiness acceptance
+remain in progress.

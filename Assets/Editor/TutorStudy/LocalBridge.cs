@@ -35,6 +35,7 @@ namespace TutorStudy
             public RuntimeMeasurements.Result[] measurements;
             public TutorInspection.Report inspection;
             public TutorAutomation.ScopeView[] taskScopes;
+            public TutorEvidence.Report evidence;
         }
         private const string Menu = "Tools/Unity Tutor/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Local actions this session";
@@ -61,7 +62,7 @@ namespace TutorStudy
             "play.enter", "play.exit", "verify.run"
         };
         private static double next;
-        private static string activeInputId;
+        private static string activeInputId, activeInputAction;
         private static string currentProcessingId;
         public static string CurrentProcessingId => currentProcessingId ?? "";
         private static string activeInputClientId = "";
@@ -217,11 +218,12 @@ namespace TutorStudy
                     }
                     throw new ArgumentException("Unsupported read-only action");
             }
+            r.evidence = TutorEvidence.Build(q?.action, r);
             return r;
         }
         private static Response State(Request q, string status, string detail)
         {
-            return new Response {
+            var r = new Response {
                 id = q?.id, status = status, detail = detail, unity = Application.unityVersion,
                 tutorVersion = Version, projectPath = ProjectPath,
                 state = TutorAutomation.EditorState(),
@@ -241,6 +243,8 @@ namespace TutorStudy
                 cleanup = VirtualInput.Cleanup,
                 measurements = VirtualInput.Measurements
             };
+            r.evidence = TutorEvidence.Build(q?.action, r);
+            return r;
         }
         private static Response Error(Request q, Exception e, string errorCode = null, bool retryable = false)
         {
@@ -521,6 +525,7 @@ namespace TutorStudy
                         var target = RuntimeChecks.Resolve(string.IsNullOrWhiteSpace(q.target) ? "Player" : q.target);
                         VirtualInput.Start(target, q.phases, true, q.measurements);
                         activeInputId = q.id;
+                        activeInputAction = q.action ?? "input";
                         activeInputClientId = q.clientId ?? "";
                         WriteResponse(q.id, State(q, "RUNNING", VirtualInput.Status), false);
                         break;
@@ -610,11 +615,14 @@ namespace TutorStudy
             if(string.IsNullOrEmpty(activeInputId)) return;
             var id = activeInputId;
             activeInputId = null;
+            string finishedAction = string.IsNullOrWhiteSpace(activeInputAction) ? "input" : activeInputAction;
+            activeInputAction = null;
             activeInputClientId = "";
             try
             {
                 var r = State(new Request {id = id}, result, detail);
                 r.checks = checks ?? Array.Empty<RuntimeChecks.Check>();
+                r.evidence = TutorEvidence.Build(finishedAction, r);
                 WriteResponse(id, r, true);
             }
             catch(Exception e) {Debug.LogWarning("Tutor local input result failed: " + e.GetType().Name);}
@@ -628,6 +636,7 @@ namespace TutorStudy
                 r.trusted = trusted;
                 if(checks != null) r.checks = checks;
                 r.lastResponseMs = (float)(DateTime.UtcNow - started).TotalMilliseconds;
+                r.evidence = TutorEvidence.Build("automation", r);
                 WriteResponse(id, r, true);
                 TutorAutomation.RecordResponse(r.lastResponseMs);
             }
