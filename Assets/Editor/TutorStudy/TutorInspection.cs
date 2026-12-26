@@ -227,6 +227,32 @@ namespace TutorStudy
                                                 {
                                                     var read = action.GetType().GetMethod("ReadValueAsObject", BindingFlags.Instance | BindingFlags.Public, null, System.Type.EmptyTypes, null);
                                                     if(read != null) value = read.Invoke(action, null);
+                                                    if(value == null)
+                                                    {
+                                                        System.Type valueType = GetMember(action, "valueType") as System.Type;
+                                                        if(valueType == null)
+                                                        {
+                                                            string expectedType = Convert.ToString(GetMember(action, "expectedControlType"));
+                                                            if(expectedType == "Button" || expectedType == "Axis" || expectedType == "float" || string.IsNullOrEmpty(expectedType)) valueType = typeof(float);
+                                                            else if(expectedType == "Vector2") valueType = typeof(Vector2);
+                                                            else if(expectedType == "Vector3") valueType = typeof(Vector3);
+                                                            else if(expectedType == "Quaternion") valueType = typeof(Quaternion);
+                                                            else if(expectedType == "Vector2Int") valueType = typeof(Vector2Int);
+                                                            else if(expectedType == "Vector3Int") valueType = typeof(Vector3Int);
+                                                            else if(expectedType == "Integer") valueType = typeof(int);
+                                                            else if(expectedType == "Double") valueType = typeof(double);
+                                                            else valueType = typeof(float);
+                                                        }
+                                                        System.Reflection.MethodInfo genericRead = null;
+                                                        foreach(var method in action.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public))
+                                                            if(method.Name == "ReadValue" && method.IsGenericMethodDefinition &&
+                                                               method.GetGenericArguments().Length == 1 && method.GetParameters().Length == 0)
+                                                            {
+                                                                genericRead = method;
+                                                                break;
+                                                            }
+                                                        if(genericRead != null) value = genericRead.MakeGenericMethod(valueType).Invoke(action, null);
+                                                    }
                                                 }
                                                 catch { }
                                                 string valueText = value == null ? "null" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);

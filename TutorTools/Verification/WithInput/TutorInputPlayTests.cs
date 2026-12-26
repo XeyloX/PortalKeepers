@@ -9,6 +9,7 @@ using TutorStudy;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 
 public class TutorMoveDriver : MonoBehaviour
@@ -80,6 +81,14 @@ public class TutorInputPlayTests
         actions = ScriptableObject.CreateInstance<InputActionAsset>();
         var map = actions.AddActionMap("Gameplay");
         map.AddAction("Move", InputActionType.Button, "<Keyboard>/w", groups: "Keyboard&Mouse");
+        map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space", groups: "Keyboard&Mouse");
+        var walk = map.AddAction("Walk", InputActionType.Value);
+        walk.expectedControlType = "Vector2";
+        walk.AddCompositeBinding("2DVector")
+            .With("Up", "<Keyboard>/w", "Keyboard&Mouse")
+            .With("Down", "<Keyboard>/s", "Keyboard&Mouse")
+            .With("Left", "<Keyboard>/a", "Keyboard&Mouse")
+            .With("Right", "<Keyboard>/d", "Keyboard&Mouse");
         actions.AddControlScheme("Keyboard&Mouse")
             .WithBindingGroup("Keyboard&Mouse")
             .WithRequiredDevice<Keyboard>()
@@ -327,10 +336,10 @@ public class TutorInputPlayTests
         LocalBridge.Response status = null;
         yield return SendFinal(request, r => status = r);
         Assert.AreEqual("OK", status.status, status.detail);
-        Assert.AreEqual("1.5.4", status.tutorVersion);
+        Assert.AreEqual(LocalBridge.Version, status.tutorVersion);
         Assert.AreEqual(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), status.projectPath);
         Assert.IsTrue(status.supported);
-        StringAssert.Contains("Tutor Study 1.5.4", status.detail);
+        StringAssert.Contains("Tutor Study " + LocalBridge.Version, status.detail);
         Assert.IsNotNull(status.capabilities);
         CollectionAssert.Contains(status.capabilities, "runtime.assert");
         CollectionAssert.Contains(status.capabilities, "lesson.current");
@@ -566,28 +575,103 @@ public class TutorInputPlayTests
     [UnityTest]
     public IEnumerator InspectionReportsPlayerInputActionsValuesAndControls()
     {
-        var response = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.input"});
-        Assert.IsNotNull(response.inspection);
-        Assert.AreEqual("OK", response.status, response.detail);
-        string text = string.Join("\n", response.inspection.items);
+        Assert.AreSame(actions, player.actions, "Inspection must use the runtime PlayerInput actions instance.");
+        var move = player.actions.FindAction("Move", false);
+        var jump = player.actions.FindAction("Jump", false);
+        var walk = player.actions.FindAction("Walk", false);
+        Assert.IsNotNull(move);
+        Assert.IsNotNull(jump);
+        Assert.IsNotNull(walk);
+        Assert.IsTrue(move.enabled && jump.enabled && walk.enabled,
+            "Runtime actions should be enabled before verification.");
+        Assert.Less(Mathf.Abs(move.ReadValue<float>()), .01f);
+        Assert.Less(Mathf.Abs(jump.ReadValue<float>()), .01f);
+        Assert.Less(walk.ReadValue<Vector2>().magnitude, .01f);
+
+        VirtualInput.Start(playerObject, new[] {
+            new InputPhase { keys = new[] {"W", "Space"}, duration = 1.2f }
+        }, true);
+        Assert.IsTrue(VirtualInput.Busy, "Virtual input sequence should start.");
+        float end = Time.realtimeSinceStartup + 3f;
+        bool observed = false;
+        LocalBridge.Response pressedResponse = null;
+        while(Time.realtimeSinceStartup < end && VirtualInput.Busy)
+        {
+            yield return null;
+            if(move.ReadValue<float>() > .5f && jump.ReadValue<float>() > .5f && walk.ReadValue<Vector2>().y > .5f)
+            {
+                observed = true;
+                pressedResponse = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.input"});
+                break;
+            }
+        }
+        Assert.IsTrue(observed, "Timed out waiting for W+Space virtual input to actuate Move, Jump and Walk.");
+        Assert.IsNotNull(pressedResponse);
+        Assert.IsNotNull(pressedResponse.inspection);
+        Assert.AreEqual("OK", pressedResponse.status, pressedResponse.detail);
+        string text = string.Join("\n", pressedResponse.inspection.items);
+        var actionLines = text.Split('\n').Where(l => l.StartsWith("playerInput.action[", StringComparison.Ordinal)).ToArray();
+        Assert.AreEqual(3, actionLines.Length, text);
+        var moveLine = actionLines.FirstOrDefault(l => l.Contains("Gameplay.Move"));
+        var jumpLine = actionLines.FirstOrDefault(l => l.Contains("Gameplay.Jump"));
+        var walkLine = actionLines.FirstOrDefault(l => l.Contains("Gameplay.Walk"));
+        Assert.IsNotNull(moveLine, text);
+        Assert.IsNotNull(jumpLine, text);
+        Assert.IsNotNull(walkLine, text);
         StringAssert.Contains("playerInput.count=1", text);
         StringAssert.Contains("active=true", text);
         StringAssert.Contains("scheme=Keyboard&Mouse", text);
         StringAssert.Contains("defaultMap=Gameplay", text);
         StringAssert.Contains("pairedDevices=2", text);
-        StringAssert.Contains("playerInput.actionCount=1", text);
-        StringAssert.Contains("Gameplay.Move", text);
-        StringAssert.Contains("type=Button", text);
-        StringAssert.Contains("enabled=true", text);
-        StringAssert.Contains("controls=", text);
-        StringAssert.Contains("value=", text);
-        var actionEvidence = response.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "PlayerInputActions");
+        StringAssert.Contains("playerInput.actionCount=3", text);
+        StringAssert.Contains("type=Button", moveLine);
+        StringAssert.Contains("enabled=true", moveLine);
+        StringAssert.Contains("controls=1", moveLine);
+        StringAssert.Contains("value=", moveLine);
+        Assert.IsFalse(moveLine.Contains("value=null"), moveLine);
+        StringAssert.Contains("type=Button", jumpLine);
+        StringAssert.Contains("controls=1", jumpLine);
+        StringAssert.Contains("value=", jumpLine);
+        Assert.IsFalse(jumpLine.Contains("value=null"), jumpLine);
+        StringAssert.Contains("type=Value", walkLine);
+        StringAssert.Contains("controls=4", walkLine);
+        StringAssert.Contains("value=(", walkLine);
+        Assert.IsFalse(walkLine.Contains("value=null"), walkLine);
+        var actionEvidence = pressedResponse.inspection.evidence.FirstOrDefault(e => e.category == "input" && e.subject == "PlayerInputActions");
         Assert.IsNotNull(actionEvidence, "Expected structured PlayerInputActions evidence. Items:\n" + text);
         Assert.AreEqual("observed", actionEvidence.status, actionEvidence.detail);
-        Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.actual));
+        StringAssert.Contains("3 actions", actionEvidence.actual);
         Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.source));
         Assert.IsFalse(string.IsNullOrEmpty(actionEvidence.timestampUtc));
+
+        float releaseEnd = Time.realtimeSinceStartup + 5f;
+        while(VirtualInput.Busy && Time.realtimeSinceStartup < releaseEnd) yield return null;
+        Assert.IsFalse(VirtualInput.Busy, "Virtual input sequence should finish and clean up.");
         yield return null;
+        yield return null;
+        Assert.Less(Mathf.Abs(move.ReadValue<float>()), .01f, "Move should release to zero.");
+        Assert.Less(Mathf.Abs(jump.ReadValue<float>()), .01f, "Jump should release to zero.");
+        Assert.Less(walk.ReadValue<Vector2>().magnitude, .01f, "Walk should release to zero.");
+        Assert.AreEqual("Keyboard&Mouse", player.currentControlScheme);
+        Assert.AreEqual(2, player.devices.Count);
+        Assert.IsTrue(player.isActiveAndEnabled && player.inputIsActive);
+        var releasedResponse = LocalBridge.Inspect(new LocalBridge.Request {id = NewId(), action = "inspect.input"});
+        Assert.IsNotNull(releasedResponse.inspection);
+        Assert.AreEqual("OK", releasedResponse.status, releasedResponse.detail);
+        string releasedText = string.Join("\n", releasedResponse.inspection.items);
+        var releasedLines = releasedText.Split('\n').Where(l => l.StartsWith("playerInput.action[", StringComparison.Ordinal)).ToArray();
+        Assert.AreEqual(3, releasedLines.Length, releasedText);
+        var rMove = releasedLines.FirstOrDefault(l => l.Contains("Gameplay.Move"));
+        var rJump = releasedLines.FirstOrDefault(l => l.Contains("Gameplay.Jump"));
+        var rWalk = releasedLines.FirstOrDefault(l => l.Contains("Gameplay.Walk"));
+        Assert.IsNotNull(rMove, releasedText);
+        Assert.IsNotNull(rJump, releasedText);
+        Assert.IsNotNull(rWalk, releasedText);
+        StringAssert.Contains("value=0", rMove);
+        StringAssert.Contains("value=0", rJump);
+        StringAssert.Contains("value=(", rWalk);
+        StringAssert.Contains("0", rWalk);
+        Assert.IsFalse(releasedText.Contains("Gameplay.Move") && rMove.Contains("value=null"), rMove);
     }
 
     private IEnumerator SendFinalRaw(LocalBridge.Request request, Action<LocalBridge.Response> found)
