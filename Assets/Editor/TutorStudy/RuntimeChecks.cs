@@ -39,6 +39,7 @@ namespace TutorStudy
             public Func<GameObject, Quaternion?> Rotation;
             public Func<GameObject, Vector3?> SequencePosition;
             public Func<GameObject, Quaternion?> SequenceRotation;
+            public Func<GameObject, bool?> Grounded;
             public RuntimeMeasurements.Result[] Measurements;
         }
 
@@ -230,7 +231,7 @@ namespace TutorStudy
                 switch(kind)
                 {
                     case "grounded":
-                        return Grounded(label, s);
+                        return Grounded(label, s, context);
                     case "navigation":
                         return Navigation(label, s);
                     case "waiting":
@@ -333,9 +334,30 @@ namespace TutorStudy
             return Result(label, actual == expected, detail, s.target ?? "", expected.ToString().ToLowerInvariant(),
                 actual.ToString().ToLowerInvariant(), s.tolerance, "bool", actual != expected ? cause : null);
         }
-        private static Check Grounded(string label, Step s)
+        private static Check Grounded(string label, Step s, Context context)
         {
             var go = Resolve(s.target);
+            if(context?.Grounded != null)
+            {
+                bool? observed = context.Grounded(go);
+                if(observed.HasValue)
+                {
+                    if(!bool.TryParse(s.expected, out bool expectedObserved))
+                        return Result(label, false, "Expected true or false.", s.target, s.expected,
+                            observed.Value.ToString().ToLowerInvariant(), null, "bool");
+                    if(!go.activeInHierarchy)
+                        return Result(label, false, go.name + " is inactive.", s.target,
+                            expectedObserved.ToString().ToLowerInvariant(), "inactive", null, "bool",
+                            "The target GameObject is inactive.");
+                    bool groundedObserved = observed.Value;
+                    return Result(label, groundedObserved == expectedObserved,
+                        $"{s.target} observed grounded={groundedObserved}", s.target,
+                        expectedObserved.ToString().ToLowerInvariant(), groundedObserved.ToString().ToLowerInvariant(),
+                        s.tolerance, "bool",
+                        groundedObserved != expectedObserved ?
+                            "The observed grounding state differs from expected." : null);
+                }
+            }
             var cc = go.GetComponent<CharacterController>();
             if(!cc) return Result(label, false, "Missing CharacterController on " + s.target, s.target,
                 s.expected, "missing", null, "bool",
@@ -826,16 +848,54 @@ namespace TutorStudy
                 default: return "last";
             }
         }
+        private static readonly string[] SessionMetrics = {
+            "samplecount", "framecount", "actualduration", "simulatedduration", "realduration",
+            "minimuminterval", "maximuminterval", "averageinterval"
+        };
+        private static readonly string[] GenericMetrics = {
+            "minimum", "maximum", "peak", "average", "avg", "first", "last", "final"
+        };
+        private static bool IsMetricSupported(string kind, string key)
+        {
+            if(SessionMetrics.Contains(key, StringComparer.Ordinal)) return true;
+            bool generic = GenericMetrics.Contains(key, StringComparer.Ordinal);
+            switch(kind)
+            {
+                case "displacement":
+                    return generic;
+                case "speed":
+                case "velocity":
+                    return generic || key == "speedhorizontalmaximum" || key == "horizontal" ||
+                        key == "speedverticalmaximum" || key == "vertical" ||
+                        key == "speedtotalmaximum" || key == "total";
+                case "rotation":
+                    return generic || key == "cumulativerotation" || key == "cumulative" ||
+                        key == "netrotation" || key == "net";
+                case "peakheight":
+                case "jumpheight":
+                    return generic || key == "landingtime" || key == "airtime" || key == "takeofftime";
+                case "landingtime":
+                    // Adapter populates maximum/peak from landing time; minimum/average/first/last are unrelated.
+                    return key == "maximum" || key == "peak" ||
+                        key == "landingtime" || key == "airtime" || key == "takeofftime";
+                case "grounding":
+                case "groundedtransitions":
+                    // Adapter populates maximum/peak from transition count; generic statistics are unrelated.
+                    return key == "maximum" || key == "peak" ||
+                        key == "transitions" || key == "transitioncount";
+                default:
+                    return false;
+            }
+        }
         private static bool TryMetric(RuntimeMeasurements.Result r, string metric, out float value, out string unit)
         {
             string key = (metric ?? "").Trim().ToLowerInvariant();
             string kind = (r.kind ?? "").Trim().ToLowerInvariant();
-            bool groundAware = kind == "landingtime" || kind == "peakheight" || kind == "jumpheight" || kind == "grounding" || kind == "groundedtransitions";
-            if((key == "landingtime" || key == "airtime" || key == "takeofftime") && !groundAware) { value = 0f; unit = ""; return false; }
-            if((key == "transitions" || key == "transitioncount") && !(kind == "grounding" || kind == "groundedtransitions")) { value = 0f; unit = ""; return false; }
-            if((key == "cumulativerotation" || key == "cumulative" || key == "netrotation" || key == "net") && kind != "rotation") { value = 0f; unit = ""; return false; }
-            if((key == "speedhorizontalmaximum" || key == "horizontal" || key == "speedverticalmaximum" || key == "vertical" || key == "speedtotalmaximum" || key == "total") && !(kind == "speed" || kind == "velocity")) { value = 0f; unit = ""; return false; }
-
+            if(!IsMetricSupported(kind, key))
+            {
+                value = 0f; unit = "";
+                return false;
+            }
             unit = string.IsNullOrEmpty(r.unit) ? "" : r.unit;
             switch(key)
             {

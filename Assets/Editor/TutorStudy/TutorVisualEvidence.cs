@@ -105,7 +105,11 @@ namespace TutorStudy
                 progressMutation = false
             };
             var limits = new List<string>();
-            if(sourceFrames.Length > MaxSamples) limits.Add("Frames sampled uniformly to " + MaxSamples + " points including first and last frame.");
+            if(sourceFrames.Length > MaxSamples)
+                limits.Add("Frames sampled uniformly to " + MaxSamples + " of " + sourceFrames.Length +
+                    " source frames including first and last; graphs, path, speed, height, frame-time and sample payload use the sampled subset, while contactEvents, groundedTransitions and slowFrames count every source frame.");
+            else if(sourceFrames.Length > 0)
+                limits.Add("All " + sourceFrames.Length + " source frames are included; no sampling was applied.");
             if(signals != null)
                 foreach(var signal in signals.Where(s => !string.IsNullOrEmpty(s)).Take(MaxSignalRows))
                     if(!string.IsNullOrEmpty(signal)) limits.Add("");
@@ -124,10 +128,17 @@ namespace TutorStudy
                 report.items = Summarize(report);
                 return report;
             }
+            int sourceContacts = 0, sourceGroundedTransitions = 0, sourceSlowFrames = 0;
+            for(int i = 0; i < sourceFrames.Length; i++)
+            {
+                var f = sourceFrames[i];
+                if(!string.IsNullOrEmpty(f.contact)) sourceContacts++;
+                if(f.ms > 1000f / 60f) sourceSlowFrames++;
+                if(i > 0 && sourceFrames[i - 1].grounded != f.grounded) sourceGroundedTransitions++;
+            }
             var samples = new List<Sample>();
             float path = 0f, maxSpeed = 0f, sumSpeed = 0f, minHeight = float.MaxValue, maxHeight = float.MinValue;
             float maxMs = 0f, sumMs = 0f, maxAlloc = -1f, minYaw = float.MaxValue, maxYaw = float.MinValue;
-            int groundedTransitions = 0, contacts = 0, slow = 0;
             for(int i = 0; i < all.Length; i++)
             {
                 var f = all[i];
@@ -137,14 +148,10 @@ namespace TutorStudy
                 maxMs = Mathf.Max(maxMs, f.ms); sumMs += f.ms;
                 maxAlloc = Mathf.Max(maxAlloc, f.allocated);
                 minYaw = Mathf.Min(minYaw, f.yaw); maxYaw = Mathf.Max(maxYaw, f.yaw);
-                if(f.ms > 1000f / 60f) slow++;
-                bool contact = !string.IsNullOrEmpty(f.contact);
-                if(contact) contacts++;
                 if(i > 0)
                 {
                     var prev = all[i - 1];
                     path += Vector3.Distance(prev.position, f.position);
-                    if(prev.grounded != f.grounded) groundedTransitions++;
                 }
                 samples.Add(new Sample {
                     index = i, frame = f.number, time = f.time, timeMs = f.ms, speed = speed, yaw = f.yaw,
@@ -170,15 +177,15 @@ namespace TutorStudy
             report.p95FrameMs = sortedMs[Mathf.Clamp(Mathf.CeilToInt(.95f * sortedMs.Length) - 1, 0, sortedMs.Length - 1)];
             report.maxAllocationBytes = maxAlloc;
             report.yawSpan = all.Length > 1 ? Mathf.Abs(Mathf.DeltaAngle(minYaw, maxYaw)) : 0f;
-            report.groundedTransitions = groundedTransitions;
-            report.contactEvents = contacts;
-            report.slowFrames = slow;
+            report.groundedTransitions = sourceGroundedTransitions;
+            report.contactEvents = sourceContacts;
+            report.slowFrames = sourceSlowFrames;
             report.graphs = new[] {
                 BuildPathGraph(samples),
                 BuildTimeGraph(samples)
             };
             report.limitations = limits.ToArray();
-            report.verdict = slow > 0 ? "slow-frames-observed" : contacts > 0 ? "contacts-observed" : "bounded-trace";
+            report.verdict = sourceSlowFrames > 0 ? "slow-frames-observed" : sourceContacts > 0 ? "contacts-observed" : "bounded-trace";
             report.items = Summarize(report);
             return report;
         }

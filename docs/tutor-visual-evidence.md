@@ -34,4 +34,13 @@ and console/state correlation without generating screenshots or image files.
 - No absolute project paths, trust keys, raw client ids or image files are
   emitted. MCP default summary omits SVG bodies and item strings; `detail=full`
   includes bounded samples/items/SVG under the 24,000-character cap.
-\n## v1.31.0 sampling correction (F05)\n\nFrame sampling is uniform across the whole trace including first and final frame so late contact/events are not dropped by truncation.\n
+## v1.31.0 sampling correction (F05)
+
+Frame sampling is uniform across the whole trace including first and final frame so late contact/events are not dropped by truncation.
+
+## v1.32 runtime audit sampling guarantee (F05)
+
+- Up to 64 uniformly spaced source frames are retained including first and last; every source frame is represented when the trace has 64 frames or fewer.
+- Contact event, grounded transition and slow-frame counts scan every source `FrameTrace.Frame`, including interior frames skipped by uniform sample thinning.
+- Path, displacement, speed, height, yaw span, allocation, frame-time statistics, graphs and per-sample rows still use the sampled subset and can miss short interior extrema. Use the source-frame counters or targeted runtime assertions for sparse events.
+- Every non-empty report includes a limitation line stating whether sampling was applied and which metrics count all source frames versus the sampled subset.
