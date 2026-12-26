@@ -126,23 +126,23 @@ namespace TutorStudy
                 IsDark = true,
                 Background = Color(0x1E, 0x1E, 0x1E),
                 Panel = Color(0x25, 0x25, 0x26),
-                Text = Color(0xF2, 0xF2, 0xF2),
-                MutedText = Color(0xD4, 0xD4, 0xD4),
-                Accent = Color(0x4F, 0xC3, 0xF7),
-                OnAccent = Color(0x00, 0x13, 0x1F),
+                Text = Color(0xEC, 0xEC, 0xEC),
+                MutedText = Color(0xC4, 0xC4, 0xC4),
+                Accent = Color(0xC8, 0xC8, 0xC8),
+                OnAccent = Color(0x11, 0x11, 0x11),
                 ButtonBackground = Color(0x33, 0x33, 0x37),
                 ButtonText = Color(0xFF, 0xFF, 0xFF),
-                ButtonDisabledText = Color(0xA6, 0xA6, 0xA6),
-                Border = Color(0x8A, 0x8A, 0x8A),
-                FocusRing = Color(0xFF, 0xD4, 0x00),
-                SuccessText = Color(0xC8, 0xF7, 0xC5),
-                SuccessBackground = Color(0x14, 0x33, 0x14),
-                WarningText = Color(0xFF, 0xE8, 0xA3),
-                WarningBackground = Color(0x3D, 0x2E, 0x00),
-                ErrorText = Color(0xFF, 0xD0, 0xD0),
-                ErrorBackground = Color(0x4A, 0x10, 0x10),
-                InfoText = Color(0xD0, 0xE8, 0xFF),
-                InfoBackground = Color(0x0D, 0x2A, 0x4A)
+                ButtonDisabledText = Color(0x9A, 0x9A, 0x9A),
+                Border = Color(0x6C, 0x6C, 0x6C),
+                FocusRing = Color(0xE0, 0xE0, 0xE0),
+                SuccessText = Color(0xC8, 0xE6, 0xC9),
+                SuccessBackground = Color(0x22, 0x33, 0x22),
+                WarningText = Color(0xF1, 0xDD, 0xB5),
+                WarningBackground = Color(0x3A, 0x30, 0x20),
+                ErrorText = Color(0xF2, 0xC8, 0xC8),
+                ErrorBackground = Color(0x3D, 0x22, 0x22),
+                InfoText = Color(0xD5, 0xDE, 0xE8),
+                InfoBackground = Color(0x28, 0x32, 0x3B)
             };
         }
 
@@ -153,23 +153,23 @@ namespace TutorStudy
                 IsDark = false,
                 Background = Color(0xF5, 0xF5, 0xF5),
                 Panel = Color(0xFF, 0xFF, 0xFF),
-                Text = Color(0x11, 0x11, 0x11),
-                MutedText = Color(0x33, 0x33, 0x33),
-                Accent = Color(0x00, 0x5A, 0x9E),
+                Text = Color(0x1A, 0x1A, 0x1A),
+                MutedText = Color(0x4A, 0x4A, 0x4A),
+                Accent = Color(0x3A, 0x3A, 0x3A),
                 OnAccent = Color(0xFF, 0xFF, 0xFF),
-                ButtonBackground = Color(0xE9, 0xE9, 0xE9),
-                ButtonText = Color(0x11, 0x11, 0x11),
-                ButtonDisabledText = Color(0x55, 0x55, 0x55),
-                Border = Color(0x5A, 0x5A, 0x5A),
-                FocusRing = Color(0x00, 0x5A, 0x9E),
-                SuccessText = Color(0x0B, 0x4A, 0x1A),
-                SuccessBackground = Color(0xDD, 0xF3, 0xE1),
-                WarningText = Color(0x5A, 0x3A, 0x00),
-                WarningBackground = Color(0xFF, 0xF0, 0xC2),
-                ErrorText = Color(0x7A, 0x12, 0x12),
-                ErrorBackground = Color(0xFB, 0xE0, 0xE0),
-                InfoText = Color(0x0A, 0x3D, 0x68),
-                InfoBackground = Color(0xDC, 0xEE, 0xFF)
+                ButtonBackground = Color(0xE8, 0xE8, 0xE8),
+                ButtonText = Color(0x1A, 0x1A, 0x1A),
+                ButtonDisabledText = Color(0x66, 0x66, 0x66),
+                Border = Color(0x76, 0x76, 0x76),
+                FocusRing = Color(0x1A, 0x1A, 0x1A),
+                SuccessText = Color(0x1B, 0x4D, 0x24),
+                SuccessBackground = Color(0xE4, 0xF0, 0xE4),
+                WarningText = Color(0x5A, 0x3D, 0x00),
+                WarningBackground = Color(0xF5, 0xEC, 0xD8),
+                ErrorText = Color(0x6E, 0x1C, 0x1C),
+                ErrorBackground = Color(0xF3, 0xE2, 0xE2),
+                InfoText = Color(0x33, 0x41, 0x4D),
+                InfoBackground = Color(0xE7, 0xED, 0xF2)
             };
         }
 
@@ -266,6 +266,83 @@ namespace TutorStudy
                 default: symbol = "•"; label = "Status"; break;
             }
             return new AccessibleStatus { Tone = tone, Symbol = symbol, Label = label, Message = message ?? "" };
+        }
+    }
+
+    public static class AccessibilityStatusPresentation
+    {
+        public static string Glyph(AccessibleStatus status)
+        {
+            if(status == null) return "";
+            switch(status.Tone)
+            {
+                case AccessibilityTone.Success: return "✓";
+                case AccessibilityTone.Warning: return "!";
+                case AccessibilityTone.Error: return "×";
+                default: return "•";
+            }
+        }
+
+        public static string Text(AccessibleStatus status)
+        {
+            if(status == null) return "";
+            string message = string.IsNullOrWhiteSpace(status.Message) ? status.Label : status.Message;
+            string glyph = Glyph(status);
+            return string.IsNullOrEmpty(glyph) ? message : glyph + "  " + message;
+        }
+    }
+
+    public enum AccessibilityInputModality
+    {
+        Pointer,
+        Keyboard
+    }
+
+    public sealed class InputModalityModel
+    {
+        public AccessibilityInputModality Modality { get; private set; } = AccessibilityInputModality.Pointer;
+        public bool ShowKeyboardFocus => Modality == AccessibilityInputModality.Keyboard;
+
+        public void ObservePointer()
+        {
+            Modality = AccessibilityInputModality.Pointer;
+        }
+
+        public void ObserveKeyboardNavigation()
+        {
+            Modality = AccessibilityInputModality.Keyboard;
+        }
+
+        public bool ShouldDrawFocus(bool focused, bool enabled) => focused && enabled && ShowKeyboardFocus;
+    }
+
+    public sealed class LessonDetailsState
+    {
+        public bool Expanded { get; private set; }
+        public string StepKey { get; private set; }
+
+        public bool Sync(string packId, int index)
+        {
+            string next = (packId ?? "") + "|" + index.ToString(CultureInfo.InvariantCulture);
+            bool changed = !string.Equals(StepKey, next, StringComparison.Ordinal);
+            if(changed)
+            {
+                StepKey = next;
+                Expanded = false;
+            }
+            return changed;
+        }
+
+        public bool Toggle()
+        {
+            Expanded = !Expanded;
+            return Expanded;
+        }
+
+        public void Reset()
+        {
+            StepKey = null;
+            Expanded = false;
         }
     }
 

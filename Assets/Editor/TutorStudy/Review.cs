@@ -138,7 +138,7 @@ namespace TutorStudy
             var session=TutorAccessibilityUI.Active;
             if(session!=null) session.ConsumeCancel();
             if(!string.IsNullOrEmpty(ProgressStore.Notice))
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,ProgressStore.Notice));
+                TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,ProgressStore.Notice));
             if(cards==null && error==null) Reload();
             if(TutorAccessibilityUI.Button(session,"review.reload","Reload review decks",toolbar:true)) Reload();
             if(error!=null){
@@ -174,14 +174,14 @@ namespace TutorStudy
                             history.selected=c.id; Answer(c,r,i,now); Save();
                         }
                     if(!r.solved && r.last>=0 && r.last<c.feedback.Length)
-                        TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(r.last==c.answer?AccessibilityTone.Success:AccessibilityTone.Warning,c.feedback[r.last]));
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(r.last==c.answer?AccessibilityTone.Success:AccessibilityTone.Neutral,c.feedback[r.last]));
                     for(int i=0;i<r.hints;i++)
-                        TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"Hint: "+c.hints[i]));
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,"Hint: "+c.hints[i]));
                     if(!r.solved && r.hints<2 && TutorAccessibilityUI.Button(session,"review.reveal-hint","Reveal hint "+(r.hints+1))){
                         history.selected=c.id; r.hints++; Save();
                     }
                 }else{
-                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,c.explanation));
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,c.explanation));
                     TutorAccessibilityUI.Label(session,"Try it",bold:true);
                     TutorAccessibilityUI.Label(session,c.exercise);
                     if(r.streak==0) TutorAccessibilityUI.Label(session,"Walk through one example with a hint, then repeat without it.",mini:true);

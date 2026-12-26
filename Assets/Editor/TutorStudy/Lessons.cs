@@ -93,6 +93,8 @@ namespace TutorStudy
         private static string problem;
         private static Vector2 scroll;
         private static readonly ConfirmationModel confirmation = new ConfirmationModel();
+        private static readonly ConfirmationModel closeConfirmation = new ConfirmationModel();
+        private static readonly LessonDetailsState details = new LessonDetailsState();
         private static Pack pendingPack;
         private static int pendingIndex=-1;
         private static string confirmationNotice;
@@ -272,6 +274,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         public static void Reload()
         {
             ClearPendingConfirmation();
+            ClearCloseConfirmation();
+            details.Reset();
             temporary=null;
             autoHighlightKey=null;
             try{
@@ -309,6 +313,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             }
             if(ActiveDeveloper==id && activeFile==target) return;
             ClearPendingConfirmation();
+            ClearCloseConfirmation();
+            details.Reset();
             ActiveDeveloper=id; activeFile=target;
             temporary=null; packs=null; book=null; problem=null;
             autoHighlightKey=null;
@@ -386,12 +392,16 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             ProgressStore.Save(TemporaryFile,record,ValidTemporaryRecord);
             temporary=copy;
             ClearPendingConfirmation();
+            ClearCloseConfirmation();
+            details.Reset();
             ResetAutoHighlight();
             return copy.id;
         }
         public static void ClearTemporary()
         {
             ClearPendingConfirmation();
+            ClearCloseConfirmation();
+            details.Reset();
             temporary=null;
             ResetAutoHighlight();
             DeleteTemporaryFiles();
@@ -400,6 +410,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         {
             Catalog();
             var pack=packs.FirstOrDefault(p=>p.id==id) ?? throw new ArgumentException("Unknown lesson");
+            ClearCloseConfirmation();
+            details.Reset();
             if(temporary!=null){
                 ClearPendingConfirmation();
                 temporary=null;
@@ -506,7 +518,39 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             return Evaluate(pack.steps[index]);
         }
         public static bool ConfirmationPending => confirmation.Pending;
+        public static bool CloseConfirmationPending => closeConfirmation.Pending;
+        public static bool DetailsExpanded => details.Expanded;
         public static string ConfirmationNotice => confirmationNotice ?? "";
+        public static bool RequestCloseTemporary()
+        {
+            if(temporary==null || string.IsNullOrWhiteSpace(temporary.id)) return false;
+            if(confirmation.Pending) ClearPendingConfirmation();
+            string key="close|"+temporary.id;
+            return closeConfirmation.Request(key,"Close this temporary lesson? Your previous lesson stays selected.");
+        }
+        public static bool CancelCloseTemporary()
+        {
+            return closeConfirmation.Cancel();
+        }
+        public static bool ConfirmCloseTemporary()
+        {
+            if(temporary==null || !closeConfirmation.Pending) return false;
+            string key="close|"+temporary.id;
+            if(!string.Equals(closeConfirmation.Key,key,StringComparison.Ordinal))
+            {
+                closeConfirmation.Invalidate();
+                return false;
+            }
+            if(!closeConfirmation.Confirm(key)) return false;
+            ClearTemporary();
+            return true;
+        }
+        public static bool CancelPendingUi()
+        {
+            if(closeConfirmation.Pending) return CancelCloseTemporary();
+            if(confirmation.Pending) return CancelPendingConfirmation();
+            return false;
+        }
         public static bool RequestReviewCheckpointConfirmation()
         {
             if(!TryCurrentStep(out var pack,out var progress)) return false;
@@ -520,6 +564,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             Pack active=null;
             try{active=ResolveActivePack(out bool hasPack); if(!hasPack) active=null;}catch{return false;}
             if(active==null || !SamePack(active,pack)) return false;
+            ClearCloseConfirmation();
             string key=pack.id+"|"+index;
             if(!confirmation.Request(key,"Confirm that your tutor reviewed your work. This is a learner attestation, not automated verification.")) return false;
             pendingPack=pack;
@@ -575,7 +620,10 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             pendingIndex=-1;
             confirmationNotice=null;
         }
-        private static bool showDetails;
+        private static void ClearCloseConfirmation()
+        {
+            if(closeConfirmation.Pending) closeConfirmation.Invalidate();
+        }
         private const string StarterPrompt="Help me learn in this Unity project with Tutor Study. Read my current lesson and progress first. If no lesson is active, ask what I want to learn and create one short, hands-on lesson for this project. Give me one step at a time, wait for my attempt, and explain any failed check in plain language. Ask for my approval before changing anything in Unity.";
         private static void DrawWelcome(TutorAccessibilitySession session)
         {
@@ -595,11 +643,11 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         public static void Draw()
         {
             var session=TutorAccessibilityUI.Active;
-            if(session!=null && session.ConsumeCancel() && confirmation.Pending) CancelPendingConfirmation();
+            if(session!=null && session.ConsumeCancel()) CancelPendingUi();
             if(!string.IsNullOrEmpty(ProgressStore.Notice))
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,ProgressStore.Notice));
+                TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,ProgressStore.Notice));
             if(!string.IsNullOrEmpty(confirmationNotice))
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmationNotice));
+                TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmationNotice));
             if(packs==null && problem==null) Reload();
             if(problem!=null){
                 TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Ask your AI tutor to check the lesson files."));
@@ -620,96 +668,111 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             scroll=EditorGUILayout.BeginScrollView(scroll);
             try{
                 TutorAccessibilityUI.Label(session,pack.title,bold:true);
-                if(TemporaryActive){
-                    TutorAccessibilityUI.Label(session,"Temporary lesson",muted:true);
-                    if(TutorAccessibilityUI.Button(session,"lessons.clear-temporary","Close temporary lesson")){
-                        ClearTemporary();
-                        return;
-                    }
-                }
+                GUILayout.Space(4);
                 if(busy){
-                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"An automated check is running. You can cancel it safely."));
-                    if(TutorAccessibilityUI.Button(session,"lessons.cancel-busy","Cancel running check")){
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,"An automated check is running. You can cancel it safely."));
+                    if(TutorAccessibilityUI.Button(session,"lessons.cancel-busy","Cancel running check",toolbar:true)){
                         try { LocalBridge.StopDependentOperations("Cancelled by learner."); }
                         catch(Exception) { }
                     }
+                    GUILayout.Space(4);
                 }
                 var pre=packs.FirstOrDefault(p=>p.id==pack.requires);
                 if(pre!=null && book.For(pre).index<pre.steps.Length){
-                    TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Info,"Complete “"+pre.title+"” first. You can open it from the lesson library or ask your tutor to resume it."));
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,"Complete \"" + pre.title + "\" first. You can open it from the lesson library or ask your tutor to resume it."));
                     return;
                 }
                 if(progress.index>=pack.steps.Length){
                     TutorAccessibilityUI.Label(session,"Lesson complete",bold:true);
-                    TutorAccessibilityUI.Label(session,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Success,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
                         ?"You finished all steps. Review confirmations are saved as your own learner attestations."
-                        :"You finished all steps.");
-                    if(TutorAccessibilityUI.Button(session,"lessons.practice-again","Practice again")){
-                        progress.index=0;progress.hint=false;Save();ClearPendingConfirmation();
+                        :"You finished all steps."));
+                    if(TutorAccessibilityUI.Button(session,"lessons.practice-again","Practice again",toolbar:true)){
+                        progress.index=0;progress.hint=false;Save();ClearPendingConfirmation();ClearCloseConfirmation();
                     }
                     return;
                 }
                 var step=pack.steps[progress.index];
-                TutorAccessibilityUI.Label(session,"Step "+(progress.index+1)+" of "+pack.steps.Length,muted:true);
-                GUILayout.Space(4);
-                TutorAccessibilityUI.Label(session,step.text,bold:true);
+                details.Sync(pack.id,progress.index);
+                TutorAccessibilityUI.Progress(session,progress.index,pack.steps.Length);
                 GUILayout.Space(6);
                 var result=Evaluate(step);
                 TryAutoHighlight(pack,progress.index);
-                AccessibilityTone tone=result.passed?AccessibilityTone.Success:
-                    step.kind=="reviewCheckpoint"?AccessibilityTone.Info:AccessibilityTone.Warning;
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(tone,TutorLearningPanel.Feedback(step,result)));
+                if(step.kind=="reviewCheckpoint"){
+                    TutorAccessibilityUI.Label(session,TutorLearningPanel.ReviewInstruction(pack,step),bold:true);
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+                }
+                else{
+                    TutorAccessibilityUI.Label(session,step.text,bold:true);
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,TutorLearningPanel.Feedback(step,result)));
+                }
                 GUILayout.Space(6);
                 var actions=new List<TutorAccessibilityButton>();
                 if(!string.IsNullOrEmpty(step.hint)){
-                    if(progress.hint) TutorAccessibilityUI.Label(session,"Hint: "+step.hint);
-                    else actions.Add(new TutorAccessibilityButton{Id="lessons.hint",Label="Show a hint",OnClick=()=>{progress.hint=true;Save();}});
+                    if(progress.hint) TutorAccessibilityUI.Label(session,"Hint: "+step.hint,muted:true);
+                    else actions.Add(new TutorAccessibilityButton{Id="lessons.hint",Label="Show a hint",Toolbar=true,OnClick=()=>{progress.hint=true;Save();}});
                 }
                 if(new[]{"asset","folder","scriptAsset","inputAction","inputBinding","inputComposite"}.Contains(step.kind)){
                     var asset=AssetDatabase.LoadMainAssetAtPath(step.target);
-                    if(asset) actions.Add(new TutorAccessibilityButton{Id="lessons.highlight-asset",Label="Highlight asset",OnClick=()=>EditorGUIUtility.PingObject(asset)});
+                    if(asset) actions.Add(new TutorAccessibilityButton{Id="lessons.highlight-asset",Label="Highlight asset",Toolbar=true,OnClick=()=>EditorGUIUtility.PingObject(asset)});
                 }
                 else if(!new[]{"saved","package","inputSystem","sceneOpen","reviewCheckpoint"}.Contains(step.kind)){
                     var objects=Matches(step.target);
-                    if(objects.Length==1) actions.Add(new TutorAccessibilityButton{Id="lessons.highlight-object",Label="Highlight object",OnClick=()=>EditorGUIUtility.PingObject(objects[0])});
+                    if(objects.Length==1) actions.Add(new TutorAccessibilityButton{Id="lessons.highlight-object",Label="Highlight object",Toolbar=true,OnClick=()=>EditorGUIUtility.PingObject(objects[0])});
                 }
                 if(actions.Count>0) TutorAccessibilityUI.ButtonRow(session,actions);
                 if(step.kind=="reviewCheckpoint" && !EditorApplication.isPlayingOrWillChangePlaymode){
                     string key=pack.id+"|"+progress.index;
                     if(confirmation.Pending && pendingPack!=null && SamePack(pendingPack,pack) && pendingIndex==progress.index && confirmation.Key==key){
-                        TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Warning,
-                            "Confirm that your tutor reviewed your work. This is your own confirmation, not automated verification. Escape cancels."));
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
+                            "Confirm you reviewed this work with your tutor. This is your own confirmation, not automated verification. Escape cancels."));
                         TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
-                            new TutorAccessibilityButton{Id="lessons.confirm-review",Label="Confirm review",OnClick=()=>ConfirmPendingReview()},
-                            new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",OnClick=()=>CancelPendingConfirmation()}
+                            new TutorAccessibilityButton{Id="lessons.confirm-review",Label="Confirm review complete",OnClick=()=>ConfirmPendingReview()},
+                            new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",Toolbar=true,OnClick=()=>CancelPendingConfirmation()}
                         });
                     }
-                    else if(TutorAccessibilityUI.Button(session,"lessons.request-review","I completed the review with my tutor")){
+                    else if(TutorAccessibilityUI.Button(session,"lessons.request-review","Review complete")){
                         RequestReviewCheckpointConfirmation(pack,progress.index);
                     }
+                    GUILayout.Space(4);
                 }
                 var nav=new List<TutorAccessibilityButton>();
-                if(progress.index>0) nav.Add(new TutorAccessibilityButton{Id="lessons.back",Label="Back",OnClick=()=>{
-                    if(progress.index>0){progress.index--;progress.hint=false;Save();ClearPendingConfirmation();}
+                if(progress.index>0) nav.Add(new TutorAccessibilityButton{Id="lessons.back",Label="Back",Toolbar=true,OnClick=()=>{
+                    if(progress.index>0){progress.index--;progress.hint=false;Save();ClearPendingConfirmation();ClearCloseConfirmation();}
                 }});
                 if(step.kind!="reviewCheckpoint" && result.passed && !EditorApplication.isPlayingOrWillChangePlaymode)
                     nav.Add(new TutorAccessibilityButton{Id="lessons.next",Label=progress.index==pack.steps.Length-1?"Finish":"Next",OnClick=()=>{
-                        if(result.passed && !EditorApplication.isPlayingOrWillChangePlaymode){progress.index++;progress.hint=false;Save();ClearPendingConfirmation();}
+                        if(result.passed && !EditorApplication.isPlayingOrWillChangePlaymode){progress.index++;progress.hint=false;Save();ClearPendingConfirmation();ClearCloseConfirmation();}
                     }});
                 if(nav.Count>0) TutorAccessibilityUI.ButtonRow(session,nav);
                 else if(step.kind!="reviewCheckpoint" && EditorApplication.isPlayingOrWillChangePlaymode)
                     TutorAccessibilityUI.Label(session,"Exit Play Mode when you are ready to continue.",muted:true);
-                GUILayout.Space(8);
-                if(TutorAccessibilityUI.Button(session,"lessons.details-toggle",showDetails?"Hide lesson details":"Lesson details",toolbar:true)) showDetails=!showDetails;
-                if(showDetails){
+                GUILayout.Space(10);
+                TutorAccessibilityUI.Divider(session);
+                var secondary=new List<TutorAccessibilityButton>{
+                    new TutorAccessibilityButton{Id="lessons.details-toggle",Label=details.Expanded?"Hide lesson details":"Lesson details",Toolbar=true,OnClick=()=>{details.Toggle();}}
+                };
+                if(TemporaryActive)
+                    secondary.Add(new TutorAccessibilityButton{Id="lessons.close-menu",Label="Close lesson…",Toolbar=true,OnClick=()=>{RequestCloseTemporary();}});
+                TutorAccessibilityUI.ButtonRow(session,secondary);
+                if(details.Expanded){
+                    GUILayout.Space(4);
                     var check=Evaluate(step);
-                    TutorAccessibilityUI.Label(session,"Expected: "+TutorLearningPanel.ExpectedText(step));
-                    TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check));
+                    TutorAccessibilityUI.Label(session,"Expected: "+TutorLearningPanel.ExpectedText(step),muted:true);
+                    TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check),muted:true);
                     try{
                         var assess=TutorTeaching.Assess(pack.id,progress.index);
-                        TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementation));
-                        TutorAccessibilityUI.Label(session,"Understanding evidence: "+TutorLearningPanel.EvidenceLabel(assess.knowledge));
+                        TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementation),muted:true);
+                        TutorAccessibilityUI.Label(session,"Understanding evidence: "+TutorLearningPanel.EvidenceLabel(assess.knowledge),muted:true);
                     }catch(Exception){ }
+                }
+                if(TemporaryActive && closeConfirmation.Pending){
+                    GUILayout.Space(8);
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,"Close this temporary lesson? Your previous lesson stays selected."));
+                    TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                        new TutorAccessibilityButton{Id="lessons.confirm-close",Label="Close lesson",OnClick=()=>{ConfirmCloseTemporary();}},
+                        new TutorAccessibilityButton{Id="lessons.cancel-close",Label="Keep lesson",Toolbar=true,OnClick=()=>{CancelCloseTemporary();}}
+                    });
                 }
             }finally{EditorGUILayout.EndScrollView();}
         }

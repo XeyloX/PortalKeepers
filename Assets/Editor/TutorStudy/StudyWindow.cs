@@ -119,21 +119,23 @@ namespace TutorStudy
             TutorAccessibilityUI.Begin(session, position.width);
             try
             {
-                if(session.ConsumeCancel() && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation();
+                if(session.ConsumeCancel()) Lessons.CancelPendingUi();
+                GUILayout.Space(4f);
                 TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton>
                 {
                     new TutorAccessibilityButton
                     {
-                        Id = "study.tab.lessons", Label = "Guided Lessons" + (lessons ? " (selected)" : ""), Selected = lessons, Toolbar = true,
-                        OnClick = () => { if(!lessons && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation(); lessons = true; }
+                        Id = "study.tab.lessons", Label = "Lesson", Selected = lessons, Toolbar = true,
+                        OnClick = () => { if(!lessons) Lessons.CancelPendingUi(); lessons = true; }
                     },
                     new TutorAccessibilityButton
                     {
-                        Id = "study.tab.review", Label = "Spaced Review" + (!lessons ? " (selected)" : ""), Selected = !lessons, Toolbar = true,
-                        OnClick = () => { if(lessons && Lessons.ConfirmationPending) Lessons.CancelPendingConfirmation(); lessons = false; }
+                        Id = "study.tab.review", Label = "Review", Selected = !lessons, Toolbar = true,
+                        OnClick = () => { if(lessons) Lessons.CancelPendingUi(); lessons = false; }
                     },
                     new TutorAccessibilityButton {Id = "study.nav.settings", Label = "Settings", Toolbar = true, OnClick = () => TutorSettingsWindow.Open()}
                 });
+                TutorAccessibilityUI.Divider(session);
                 if(lessons) Lessons.Draw(); else Review.Draw();
             }
             finally

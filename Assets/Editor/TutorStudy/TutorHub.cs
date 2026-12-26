@@ -337,7 +337,7 @@ namespace TutorStudy
                 if(window != null) window.Repaint();
             }
             foreach(string line in state.health ?? Array.Empty<string>())
-                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(ToneFor(line), line));
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(ToneFor(line), line));
             GUILayout.Space(6);
 
             TutorAccessibilityUI.Label(session, "1. Choose your AI client", bold: true);
@@ -378,7 +378,7 @@ namespace TutorStudy
                 }
             }
             if(!string.IsNullOrEmpty(state.previewError))
-                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Warning, state.previewError));
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Warning, state.previewError));
             if(!string.IsNullOrEmpty(state.preview))
             {
                 TutorAccessibilityUI.Label(session, "Preview or command (read-only; select and copy if you configure the client yourself):", muted: true);

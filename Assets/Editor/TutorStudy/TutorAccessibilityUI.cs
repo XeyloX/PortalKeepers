@@ -10,6 +10,7 @@ namespace TutorStudy
     public sealed class TutorAccessibilitySession
     {
         private readonly KeyboardFocusModel focus = new KeyboardFocusModel();
+        private readonly InputModalityModel modality = new InputModalityModel();
         private readonly List<FocusItem> passItems = new List<FocusItem>();
         private readonly HashSet<string> passIds = new HashSet<string>(StringComparer.Ordinal);
         private string pendingFocus;
@@ -24,6 +25,14 @@ namespace TutorStudy
         public float ContentWidth => AccessibilityLayout.UsableWidth(WindowWidth);
         public string FocusedId => focus.FocusedId;
         public bool CancelRequested => cancelRequested;
+        public AccessibilityInputModality InputModality => modality.Modality;
+        public bool IsKeyboardNavigation => modality.ShowKeyboardFocus;
+        public bool ShouldDrawFocus(string control) => modality.ShouldDrawFocus(IsFocused(control), true);
+
+        public void NotePointerInteraction()
+        {
+            modality.ObservePointer();
+        }
 
         public void BeginFrame(float windowWidth, Event currentEvent)
         {
@@ -35,6 +44,20 @@ namespace TutorStudy
             activationConsumed = false;
             cancelRequested = false;
 
+            if(currentEvent != null)
+            {
+                switch(currentEvent.type)
+                {
+                    case EventType.MouseMove:
+                    case EventType.MouseDown:
+                    case EventType.MouseDrag:
+                    case EventType.MouseUp:
+                    case EventType.ScrollWheel:
+                        modality.ObservePointer();
+                        break;
+                }
+            }
+
             string nativeFocus = GUI.GetNameOfFocusedControl();
             if(!string.IsNullOrEmpty(nativeFocus)) focus.Focus(nativeFocus);
 
@@ -42,30 +65,36 @@ namespace TutorStudy
             switch(currentEvent.keyCode)
             {
                 case KeyCode.Tab:
+                    modality.ObserveKeyboardNavigation();
                     pendingFocus = focus.Move(currentEvent.shift ? FocusMove.Previous : FocusMove.Next);
                     currentEvent.Use();
                     break;
                 case KeyCode.DownArrow:
                 case KeyCode.RightArrow:
+                    modality.ObserveKeyboardNavigation();
                     pendingFocus = focus.Move(FocusMove.Next);
                     currentEvent.Use();
                     break;
                 case KeyCode.UpArrow:
                 case KeyCode.LeftArrow:
+                    modality.ObserveKeyboardNavigation();
                     pendingFocus = focus.Move(FocusMove.Previous);
                     currentEvent.Use();
                     break;
                 case KeyCode.Home:
+                    modality.ObserveKeyboardNavigation();
                     pendingFocus = focus.Move(FocusMove.First);
                     currentEvent.Use();
                     break;
                 case KeyCode.End:
+                    modality.ObserveKeyboardNavigation();
                     pendingFocus = focus.Move(FocusMove.Last);
                     currentEvent.Use();
                     break;
                 case KeyCode.Return:
                 case KeyCode.KeypadEnter:
                 case KeyCode.Space:
+                    modality.ObserveKeyboardNavigation();
                     if(!string.IsNullOrEmpty(focus.FocusedId))
                     {
                         activationId = focus.FocusedId;
@@ -73,6 +102,7 @@ namespace TutorStudy
                     }
                     break;
                 case KeyCode.Escape:
+                    modality.ObserveKeyboardNavigation();
                     cancelRequested = true;
                     currentEvent.Use();
                     break;
@@ -152,9 +182,57 @@ namespace TutorStudy
             else GUILayout.Label(new GUIContent(plan.Text), style);
         }
 
+        public static void Status(TutorAccessibilitySession session, AccessibleStatus status, float width = 0f)
+        {
+            if(status == null) return;
+            var palette = PaletteFor(session);
+            var plan = AccessibilityText.Plan(AccessibilityStatusPresentation.Text(status), TutorLearningPanel.RightToLeft);
+            var style = TextStyle(EditorStyles.label, ScaleFor(session), palette.Text, true, plan.Alignment);
+            style.clipping = TextClipping.Clip;
+            style.padding = new RectOffset(0, 0, 0, 0);
+            float available = width > 0f ? width : ContentWidthFor(session);
+            float height = Mathf.Max(18f, style.CalcHeight(new GUIContent(plan.Text), Mathf.Max(40f, available)) + 2f);
+            Rect rect = GUILayoutUtility.GetRect(0f, height, GUILayout.ExpandWidth(true));
+            if(Event.current != null && Event.current.type == EventType.Repaint)
+                GUI.Label(rect, plan.Text, style);
+        }
+
+        public static void Progress(TutorAccessibilitySession session, int index, int total)
+        {
+            if(total <= 0) return;
+            var palette = PaletteFor(session);
+            int current = Mathf.Clamp(index, 0, total - 1);
+            Label(session, (current + 1).ToString() + " of " + total.ToString(), mini: true, muted: true);
+            Rect track = GUILayoutUtility.GetRect(0f, 3f, GUILayout.ExpandWidth(true), GUILayout.Height(3f));
+            if(Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                EditorGUI.DrawRect(track, ToColor(palette.ButtonBackground));
+                float fraction = (current + 1f) / total;
+                float fillWidth = Mathf.Max(2f, track.width * Mathf.Clamp01(fraction));
+                float fillX = TutorLearningPanel.RightToLeft ? track.x + track.width - fillWidth : track.x;
+                EditorGUI.DrawRect(new Rect(fillX, track.y, fillWidth, track.height), ToColor(palette.Accent));
+            }
+            GUILayout.Space(2f);
+        }
+
+        public static void Divider(TutorAccessibilitySession session)
+        {
+            var palette = PaletteFor(session);
+            GUILayout.Space(2f);
+            Rect rect = GUILayoutUtility.GetRect(0f, 1f, GUILayout.ExpandWidth(true), GUILayout.Height(1f));
+            if(Event.current != null && Event.current.type == EventType.Repaint)
+                EditorGUI.DrawRect(rect, ToColor(palette.ButtonBackground));
+            GUILayout.Space(4f);
+        }
+
         public static void Banner(TutorAccessibilitySession session, AccessibleStatus status, float width = 0f)
         {
             if(status == null) return;
+            if(status.Tone == AccessibilityTone.Neutral || status.Tone == AccessibilityTone.Info || status.Tone == AccessibilityTone.Success)
+            {
+                Status(session, status, width);
+                return;
+            }
             var palette = PaletteFor(session);
             AccessibilityColor foreground;
             AccessibilityColor background;
@@ -204,8 +282,9 @@ namespace TutorStudy
                 else if(fixedWidth > 0f)
                     clicked = GUILayout.Button(new GUIContent(plan.Text), style, GUILayout.Width(fixedWidth), GUILayout.MinHeight(minHeight));
                 else
-                    clicked = GUILayout.Button(new GUIContent(plan.Text), style, GUILayout.MinHeight(minHeight));
+                    clicked = GUILayout.Button(new GUIContent(plan.Text), style, GUILayout.ExpandWidth(false), GUILayout.MinHeight(minHeight));
             }
+            if(clicked && session != null) session.NotePointerInteraction();
             bool keyActivated = enabled && session != null && session.RegisterControl(control, label ?? "");
             bool activated = enabled && (clicked || keyActivated);
             if(activated && session != null) session.FocusControl(control);
@@ -213,8 +292,13 @@ namespace TutorStudy
             if(Event.current != null && Event.current.type == EventType.Repaint)
             {
                 if(palette.HighContrast) DrawBorder(rect, ToColor(enabled ? palette.Border : palette.ButtonDisabledText), 1f);
-                if(selected) DrawBorder(rect, ToColor(palette.Accent), 2f);
-                if(enabled && session != null && session.IsFocused(control)) DrawFocusRing(rect, ToColor(palette.FocusRing), 3f);
+                if(selected)
+                {
+                    float underline = palette.HighContrast ? 3f : 2f;
+                    EditorGUI.DrawRect(new Rect(rect.x + 1f, rect.y + rect.height - underline, Mathf.Max(0f, rect.width - 2f), underline), ToColor(palette.Accent));
+                }
+                if(enabled && session != null && session.ShouldDrawFocus(control))
+                    DrawFocusRing(rect, ToColor(palette.FocusRing), palette.HighContrast ? 2f : 1.5f);
             }
             return activated;
         }
@@ -296,6 +380,10 @@ namespace TutorStudy
             style.onHover.textColor = textColor;
             style.onActive.textColor = textColor;
             style.onFocused.textColor = textColor;
+            style.focused.background = style.normal.background;
+            style.focused.scaledBackgrounds = style.normal.scaledBackgrounds;
+            style.onFocused.background = style.onNormal.background;
+            style.onFocused.scaledBackgrounds = style.onNormal.scaledBackgrounds;
             if(selected) style.fontStyle = FontStyle.Bold;
             return style;
         }
@@ -316,8 +404,6 @@ namespace TutorStudy
         private static void DrawFocusRing(Rect rect, Color color, float thickness)
         {
             DrawBorder(rect, color, thickness);
-            Rect outer = new Rect(rect.x - 1f, rect.y - 1f, rect.width + 2f, rect.height + 2f);
-            DrawBorder(outer, color, 1f);
         }
     }
 }

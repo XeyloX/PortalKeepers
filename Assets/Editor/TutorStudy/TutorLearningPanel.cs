@@ -177,7 +177,7 @@ namespace TutorStudy
                         view.blocked = assess.blocked; view.checkPassed = check.passed; view.assessment = assess.status;
                         view.implementation = assess.implementation; view.knowledge = assess.knowledge;
                         view.expected = Expected(step); view.actual = Actual(step, check);
-                        view.instruction = step.text;
+                        view.instruction = step.kind == "reviewCheckpoint" ? ReviewInstruction(pack, step) : step.text;
                         view.feedback = assess.blocked ? "Complete the prerequisite lesson first." : Feedback(step, check);
                         view.hintAvailable = !string.IsNullOrWhiteSpace(step.hint); view.hintRevealed = progress.hint;
                         view.hintTextIncluded = false; view.rawHintDisclosed = false;
@@ -231,20 +231,79 @@ namespace TutorStudy
         }
         public static string ExpectedText(Lessons.Step step) => Expected(step);
         public static string ActualText(Lessons.Step step, Lessons.Check check) => Actual(step, check);
+        public static string ReviewInstruction(Lessons.Pack pack, Lessons.Step step)
+        {
+            string title = pack?.title ?? "";
+            if(title.IndexOf("movement", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Explain how your movement works to your AI tutor.";
+            return "Explain your work to your AI tutor.";
+        }
+
+        public static string NextAction(Lessons.Step step, Lessons.Check check)
+        {
+            if(check == null) return "Complete this step in Unity.";
+            if(step == null) return string.IsNullOrWhiteSpace(check.detail) ? (check.passed ? "Ready to continue." : "Complete this step in Unity.") : check.detail;
+            if(step.kind == "reviewCheckpoint") return check.passed ? "Review complete." : "Explain your work to your AI tutor.";
+            if(check.passed) return "Ready to continue.";
+            string target = string.IsNullOrWhiteSpace(step.target) ? "the object" : step.target.Trim();
+            string detail = check.detail ?? "";
+            string component = !string.IsNullOrWhiteSpace(step.component) ? step.component :
+                (step.alternatives != null && step.alternatives.Length > 0 && !string.IsNullOrWhiteSpace(step.alternatives[0]) ? step.alternatives[0] : "component");
+            if(detail.StartsWith("More than one match", StringComparison.Ordinal))
+                return "Keep one object named " + target + ".";
+            if(detail.StartsWith("No matching scene object", StringComparison.Ordinal) || detail.StartsWith("Object not found", StringComparison.Ordinal))
+            {
+                if(new[]{"exists","selected","active","position","rotation","scale","component","componentAbsent","trigger","enabled","script","mesh","property","tag","layer","parent","prefabInstance"}.Contains(step.kind))
+                    return "Add " + target + " to the scene.";
+            }
+            switch(step.kind)
+            {
+                case "exists": return "Add " + target + " to the scene.";
+                case "selected": return "Select " + target + " in the Hierarchy.";
+                case "active": return (step.expected ? "Enable " : "Disable ") + target + ".";
+                case "component": return "Add " + Article(component) + " " + component + " to " + target + ".";
+                case "componentAbsent": return "Remove " + component + " from " + target + ".";
+                case "trigger": return "Turn " + (step.expected ? "on" : "off") + " Is Trigger on " + target + ".";
+                case "enabled": return (step.expected ? "Enable " : "Disable ") + component + " on " + target + ".";
+                case "position": return "Move " + target + " to " + Fmt(step.position) + ".";
+                case "rotation": return "Set the rotation of " + target + " to " + Fmt(step.position) + " degrees.";
+                case "scale": return "Set the scale of " + target + " to " + Fmt(step.position) + ".";
+                case "tag": return "Set the tag on " + target + " to " + step.value + ".";
+                case "layer": return "Set the layer on " + target + " to " + step.value + ".";
+                case "parent": return string.IsNullOrWhiteSpace(step.value) ? "Remove the parent of " + target + "." : "Parent " + target + " under " + step.value + ".";
+                case "prefabInstance": return "Use the prefab source " + step.value + " for " + target + ".";
+                case "script": return "Attach " + step.value + " to " + target + ".";
+                case "mesh": return "Assign " + step.value + " to " + target + ".";
+                case "property": return "Set " + step.property + " on " + target + " to " + step.value + ".";
+                case "saved": return "Save the active scene.";
+                case "package": return "Install " + target + (string.IsNullOrWhiteSpace(step.value) ? "" : " " + step.value) + " in Package Manager.";
+                case "inputSystem": return "Enable the Input System in Player settings and restart Unity.";
+                case "sceneOpen": return "Open " + target + " in Edit mode.";
+                case "asset": return "Create or import " + target + ".";
+                case "folder": return "Create the folder " + target + ".";
+                case "scriptAsset": return "Create or update the script " + target + ".";
+                case "inputAction": return "Set " + step.property + " in " + target + " to " + step.value + ".";
+                case "inputBinding": return "Bind " + step.property + " to " + step.value + " in " + target + ".";
+                case "inputComposite": return "Set up " + step.property + " in " + target + ".";
+            }
+            return string.IsNullOrWhiteSpace(detail) ? "Complete this step in Unity." : detail;
+        }
+
+        private static string Article(string value)
+        {
+            if(string.IsNullOrEmpty(value)) return "a";
+            char first = char.ToLowerInvariant(value[0]);
+            return first == 'a' || first == 'e' || first == 'i' || first == 'o' || first == 'u' ? "an" : "a";
+        }
+
         public static string Feedback(Lessons.Step step, Lessons.Check check)
         {
             if(check == null) return "No result is available for this step yet.";
-            if(step == null) return string.IsNullOrEmpty(check.detail) ? (check.passed ? "Check passed." : "Check not met.") : check.detail;
+            if(step == null) return string.IsNullOrEmpty(check.detail) ? (check.passed ? "Ready to continue." : "Complete this step in Unity.") : check.detail;
             if(step.kind == "reviewCheckpoint")
-                return check.passed ? "Review step confirmed." : "This step is confirmed after a review conversation with your tutor. Explain your work, then confirm when the review is complete.";
-            if(check.passed)
-            {
-                string actual = Actual(step, check);
-                return string.IsNullOrWhiteSpace(actual) || actual.StartsWith("Verified", StringComparison.Ordinal) ? "Check passed." : "Check passed: " + actual;
-            }
-            string detail = string.IsNullOrWhiteSpace(check.detail) ? "Not met yet." : check.detail;
-            string expected = Expected(step);
-            return string.IsNullOrWhiteSpace(expected) ? detail : detail + " Expected: " + expected + ".";
+                return check.passed ? "Review complete." : "After the review, continue.";
+            if(check.passed) return "Ready to continue.";
+            return NextAction(step, check);
         }
         public static string EvidenceLabel(string value)
         {
@@ -303,23 +362,23 @@ namespace TutorStudy
             var session = TutorAccessibilityUI.Active;
             if(!lessonsView)
             {
-                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Info, ReviewSummaryLine(view.reviewSummary)));
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Info, ReviewSummaryLine(view.reviewSummary)));
                 return;
             }
             if(view.status == "no-lesson")
             {
-                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Info, view.feedback));
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Info, view.feedback));
                 return;
             }
             if(view.status == "complete")
             {
-                TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(AccessibilityTone.Success, "Lesson complete."));
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Success, "Lesson complete."));
                 return;
             }
             AccessibilityTone tone = view.status == "verified" ? AccessibilityTone.Success :
-                view.status == "blocked" || view.status == "unavailable" || view.status == "needs-work" ? AccessibilityTone.Warning :
+                view.status == "blocked" || view.status == "unavailable" || view.status == "needs-work" ? AccessibilityTone.Neutral :
                 AccessibilityTone.Info;
-            TutorAccessibilityUI.Banner(session, AccessibleStatus.Create(tone, view.feedback));
+            TutorAccessibilityUI.Status(session, AccessibleStatus.Create(tone, view.feedback));
         }
 
         private static string ReviewSummaryLine(string[] summary)
