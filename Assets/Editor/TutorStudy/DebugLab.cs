@@ -142,7 +142,7 @@ namespace TutorStudy
         private Vector2 scroll;
         private readonly List<(MonoScript file,ScriptCoach.Hint hint,int level)> notes=new List<(MonoScript,ScriptCoach.Hint,int)>();
         private string report;
-        [MenuItem("Tools/Unity Tutor/Debug Lab")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Debug Lab")]
         private static void Open()=>GetWindow<DebugLab>("Debug Lab");
         private void Scan()
         {

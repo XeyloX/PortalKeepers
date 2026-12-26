@@ -14,7 +14,7 @@ public sealed class UnityTutorWatch : EditorWindow
     private double next;
     private GameObject Target => pinned ? pinned : Selection.activeGameObject;
 
-    [MenuItem("Tools/Unity Tutor/Live Watch")]
+    [MenuItem("Tools/Unity Tutor/Advanced Tools/Live Watch")]
     private static void Open() => GetWindow<UnityTutorWatch>("Live Watch");
 
     public static event Action<GameObject> ProjectGuides;

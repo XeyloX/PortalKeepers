@@ -168,13 +168,13 @@ namespace TutorStudy
             try { if(File.Exists(TrustPath)) File.Delete(TrustPath); } catch { }
             PublishDiscovery();
         }
-        [MenuItem("Tools/Unity Tutor/Enable trusted local assistant")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Assistant Trust/Enable trusted local assistant")]
         public static void EnableTrustMenu()
         {
             EnableTrust();
             Debug.Log("Tutor Study: trusted local assistant enabled for this project.");
         }
-        [MenuItem("Tools/Unity Tutor/Revoke trusted local assistant and task scopes")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Assistant Trust/Revoke trusted local assistant and task scopes")]
         public static void RevokeTrustMenu()
         {
             RevokeTrust();

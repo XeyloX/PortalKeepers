@@ -96,7 +96,7 @@ namespace TutorStudy
         private Vector2 scroll;
         private bool concerns;
         private readonly HashSet<int> revealed=new HashSet<int>();
-        [MenuItem("Tools/Unity Tutor/Script Connections")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Script Connections")]
         private static void Open()=>GetWindow<WiringWindow>("Script Connections");
         private void Scan(GameObject root){notes=Wiring.Inspect(root);revealed.Clear();scroll=Vector2.zero;}
         private void OnGUI()

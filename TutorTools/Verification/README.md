@@ -149,3 +149,7 @@ Documentation: `docs/tutor-protocol.md`, `docs/tutor-units-semantics.md`,
 `docs/tutor-compatibility.md`, `docs/tutor-known-limitations.md`,
 `docs/tutor-release-checklist.md`, `docs/tutor-installation.md`.
 
+
+## v1.10.0 interface consolidation coverage
+
+EditMode regression `TutorV110Regression` checks consolidated primary menu paths, Advanced Tools compatibility, connection/settings/onboarding snapshots and that trust keys are never exposed. Headless tests validate data boundaries; live sandbox checks open bounds-safe windows and verify key redaction. Existing standalone, analyzer and MCP suites remain milestone gates.

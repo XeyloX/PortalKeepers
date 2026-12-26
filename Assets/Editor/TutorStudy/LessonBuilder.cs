@@ -19,7 +19,7 @@ namespace TutorStudy
         private Vector2 scroll;
         private string message;
 
-        [MenuItem("Tools/Unity Tutor/Lesson Builder")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Lesson Builder")]
         private static void Open()=>GetWindow<LessonBuilder>("Lesson Builder");
 
         public static Lessons.Step Capture(GameObject target,Component field,string type,string text,string clue)

@@ -1306,3 +1306,7 @@ the milestone checklist. No public publication is made. Independent external
 acceptance, remaining UX consolidation and final v2.0 stabilization remain
 future work.
 
+
+## Sharing Tutor Study 1.10.0
+
+Tutor Study 1.10.0 is the private AI-first interface consolidation release. The default Tools/Unity Tutor menu now has four primary entries: Open Unity Tutor, AI Connection, Settings and Advanced Tools; legacy manual tools remain under Advanced Tools. Open Unity Tutor integrates guided lessons, progress and spaced review with direct setup/settings buttons; AI Connection shows bounded status, permissions, task scopes and trust controls without exposing trust keys; Settings and Guided Setup cover preferences and first-time authorization/client connection. Independent unfamiliar-learner acceptance remains pending external verification. No public release is made.

@@ -206,7 +206,7 @@ namespace TutorStudy
                 inputMessage=null;
             }catch(Exception e){inputMessage=e.Message;}
         }
-        [MenuItem("Tools/Unity Tutor/Runtime Lab")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Runtime Lab")]
         private static void Open()=>GetWindow<RuntimeLab>("Runtime Lab");
         private void OnEnable(){summary=Discovery.Report();SceneView.duringSceneGui+=ScenePath;}
         private void OnDisable(){SceneView.duringSceneGui-=ScenePath;FrameTrace.Stop();SceneView.RepaintAll();}

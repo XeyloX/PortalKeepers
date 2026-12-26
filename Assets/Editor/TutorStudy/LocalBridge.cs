@@ -37,8 +37,8 @@ namespace TutorStudy
             public TutorAutomation.ScopeView[] taskScopes;
             public TutorEvidence.Report evidence;
         }
-        private const string Menu = "Tools/Unity Tutor/Local checks this session";
-        private const string ActionMenu = "Tools/Unity Tutor/Local actions this session";
+        private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
+        private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
         private const string Key = "TutorStudy.LocalChecks.1";
         private const string ActionKey = "TutorStudy.LocalActions.1";
         public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));

@@ -46,10 +46,10 @@ namespace TutorStudy
 
     public sealed class StudyWindow : EditorWindow
     {
-        [MenuItem("Tools/Unity Tutor/Spaced Review")]
+        [MenuItem("Tools/Unity Tutor/Advanced Tools/Spaced Review")]
         private static void Open() => ShowView(false);
         [SerializeField] private bool lessons;
-        [MenuItem("Tools/Unity Tutor/Guided Lessons")]
+        [MenuItem(TutorHub.OpenMenu, false, -100)]
         private static void Guided() => ShowView(true);
         public static string[] StateItems()
         {
@@ -108,7 +108,16 @@ namespace TutorStudy
         private void OnInspectorUpdate() => Repaint();
         private void OnGUI()
         {
-            lessons=GUILayout.Toolbar(lessons?0:1,new[]{"Lessons","Review"})==0;
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                if(GUILayout.Button("AI Connection")) TutorConnectionWindow.Open();
+                if(GUILayout.Button("Guided Setup")) TutorOnboardingWindow.Open();
+                if(GUILayout.Button("Settings")) TutorSettingsWindow.Open();
+                if(GUILayout.Button("Refresh")) Repaint();
+            }
+            lessons=GUILayout.Toolbar(lessons?0:1,new[]{"Guided Lessons","Spaced Review"})==0;
+            if(TutorHub.ShowEvidenceSummary)
+                EditorGUILayout.HelpBox("Primary learning view: lessons, objectives, progress and review together. Read-only diagnostics/evidence are available to a connected AI or Assistant; hints are revealed only when requested.", MessageType.None);
             if(lessons) Lessons.Draw(); else Review.Draw();
         }
 
