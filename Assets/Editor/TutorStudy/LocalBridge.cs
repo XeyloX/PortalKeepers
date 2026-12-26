@@ -41,6 +41,7 @@ namespace TutorStudy
             public TutorLearningPanel.View learning;
             public TutorContext.Report context;
             public TutorAdaptiveTeaching.Plan teaching;
+            public TutorCodeAnalysis.Report code;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -49,7 +50,7 @@ namespace TutorStudy
         public static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/TutorStudy"));
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
-            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view",
+            "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
             "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
@@ -112,7 +113,7 @@ namespace TutorStudy
                 "bridge.diagnostics", "task.begin", "task.end", "window.open", "window.focus",
                 "lesson.select", "lesson.reload", "lesson.temporary", "lesson.clearTemporary",
                 "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic",
-                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view",
+                "window.state", "window.control", "lesson.issue.add", "lesson.issue.resolve", "context.snapshot", "environment.status", "teaching.plan", "learning.view", "code.analyze",
                 "play.enter", "play.exit", "verify.run", "inspect.all", "inspect.capabilities",
                 "inspect.input", "inspect.camera", "inspect.settings", "inspect.performance",
                 "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration"
@@ -240,6 +241,11 @@ namespace TutorStudy
                 case "window.state":
                     r.items = StudyWindow.StateItems();
                     r.detail = "Tutor Study window state";
+                    break;
+                case "code.analyze":
+                    r.code = TutorCodeAnalysis.Capture(q.target);
+                    r.items = r.code.items;
+                    r.detail = "Tutor code analysis " + r.code.schema + ": " + r.code.filesScanned + " files; " + r.code.findingCount + " findings (" + r.code.warningCount + " warnings, " + r.code.riskCount + " risks, " + r.code.unusedScriptCount + " unused candidates)";
                     break;
                 case "learning.view":
                     r.learning = TutorLearningPanel.Capture();

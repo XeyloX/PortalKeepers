@@ -147,6 +147,14 @@
       "bytes": 186944,
       "sha256": "87e1c9252164e6aa63506672e387e6e965239dd12e38c64de25083b6ef2d1ce8",
       "milestone": "Interactive learning UI and accessibility"
+    },
+    {
+      "version": "1.17.0",
+      "commit": "d58fddfce4796ad04006b58f468d98c8b0b3b5ef",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.17.0.tgz",
+      "bytes": 199301,
+      "sha256": "bc8e85a39825fa992c923931f25f089c27646965196e3f74e8958533a6a98570",
+      "milestone": "Portable C# structural and heuristic source analysis"
     }
   ]
 }

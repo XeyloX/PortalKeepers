@@ -150,10 +150,25 @@
       "id": "X06",
       "release": "v1.17.0",
       "title": "C# structural and semantic analysis",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorCodeAnalysis.cs portable read-only tutor-code-analysis-1 analyzer with no Roslyn/Microsoft.CodeAnalysis end-user dependency: bounded Assets C# scan (80 files, 512 KB/file, 4 MB total, 160 findings, 24/file, 24 types, 180 items), comment/string stripping, brace/paren balance, namespace/type/base-list/attributes/lifecycle hooks, events, serialized field initialization heuristics, hot-path component/find/ camera/debug/LINQ/allocation patterns, async-void, unchecked GetComponent, tag comparison, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates with concrete alternatives and runtime boundaries",
+        "LocalBridge.cs code.analyze read-only action, Response.code, capability/read-only registration, Inspect case; project-relative paths only, redacts secrets/trust keys, no progress/file writes",
+        "MCP v1.17.0 tutor_code_analysis read-only tool (18 tools total, 17 progressive docs resources incl code-analysis), bounded valid-JSON compact default/detail=full, filter path/type max128, explicit heuristic/compiler/Roslyn/unused-candidate limitations; docs/tutor-code-analysis.md; docs/tutor-mcp.md; package README"
+      ],
+      "verification": [
+        "EditMode 129/129 passed (TutorV117Regression synthetic literal/syntax/hotpath/heuristic tests + bridge report/filter/no secret checks)",
+        "analyzer gate 18 baseline UNT, 0 new, 0 resolved",
+        "MCP offline 14/14, client setup 7/7, fresh onboarding offline 7/7",
+        "packaged live MCP sandbox 29/29 v1.17.0 (code analysis valid JSON compacted 3128 chars, files=2, findings=0 on sandbox Assets; filtered empty clean; no trust key/project path leaks)",
+        "fresh onboarding live 10/10 (27633 chars ~6909 tokens, trust key clean)",
+        "standalone v1.17.0 exit0: header 1.17.0, no-input 2/2, input 12/12, PlayExit/Reload OK, autonomy OK; archive bc8e85a39825fa992c923931f25f089c27646965196e3f74e8958533a6a98570",
+        "release audit 19 private archives; requirements audit 142/142 clean; sandbox upload/reopen preserved UserSettings/trust hashes (trust hash only checked), generated ProjectSettings noise restored"
+      ],
+      "remaining": "Heuristic/structural only: not a compiler or full semantic model, no Roslyn dependency, scene/prefab GUID wiring and reflection AddComponent not inspected, source scan bounded; later X07 advanced gameplay verification next."
     },
     {
       "id": "X07",

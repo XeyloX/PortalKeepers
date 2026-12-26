@@ -1,0 +1,53 @@
+# Portable C# source analysis (v1.17.0)
+
+`TutorCodeAnalysis` (Action `code.analyze`, MCP tool `tutor_code_analysis`)
+provides read-only, bounded structural and heuristic C# source inspection
+without Roslyn, Microsoft.CodeAnalysis binaries, network access or changes to
+project files/progress. It is available to editors and MCP clients during
+teaching and debugging.
+
+## Report
+
+Schema `tutor-code-analysis-1`, mode `heuristic-structural`, readOnly=true,
+bounded=true, version=installed package version, summary counters, bounded
+`files` and `findings`, `analysisLevels`, `alternatives`, `limitations`,
+`runtimeNextSteps` and compact `items`.
+
+Limits: 80 C# files, 512 KB per file, 4 MB total read budget, 160 findings,
+24 findings and 24 types per file, 180 items. `truncated` and limitations make
+any cap explicit. Only project-relative `Assets/...` paths are emitted.
+Comments/strings are stripped before pattern matching to reduce false
+positives; preprocessing symbols are not evaluated.
+
+## Findings and interpretation
+
+- Structural: unmatched braces/parentheses, type/class/base-list declarations,
+  Unity lifecycle hook names, event declarations, async void syntax, method
+  counts. This is not a compiler: use Unity compilation and Console diagnostics
+  for definitive errors.
+- Heuristic: serialized reference/struct fields without initializers, hot-path
+  GetComponent-family/Find/Camera.main/Debug.Log/LINQ/allocation patterns in
+  Update/FixedUpdate/LateUpdate bodies, unchecked GetComponent dereference, tag
+  string comparisons, coroutine/LINQ/Instantiate/Destroy/Find patterns, and
+  lexical cross-file references. Unused Unity script candidates are flagged
+  only when no other scanned source references the type; scene/prefab GUID
+  wiring and reflection/AddComponent usage are not scanned.
+- Runtime-boundary: every finding is a review candidate. Confirm behavior with
+  the Unity compiler, Play Mode, `runtime.assert`, `inspect.*` and learner
+  assessment before claiming correctness or mastery. Alternatives explain a
+  valid approach without auto-editing code.
+
+## Privacy and security
+
+Source is read locally from `Assets`; no source contents, secrets or trust keys
+are printed by the report. No Roslyn/Microsoft.CodeAnalysis dependency is
+bundled or required for end users. Optional dev-only Microsoft.Unity.Analyzers
+used in this repo remain development tooling and are not part of the package.
+
+## Filtering and MCP usage
+
+`filter` is an optional 128-character substring matched against relative paths
+or type names. The MCP default returns a bounded valid-JSON summary
+(`compacted=true` when condensed); `detail=full` returns the full bounded
+bridge report still subject to the 24,000-character MCP result cap. Empty
+filtered results report zero files and a matching limitation.

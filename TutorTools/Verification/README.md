@@ -185,3 +185,8 @@ read-only diagnostic plan.
 ## v1.16.0 integrated learning view coverage
 
 v1.16.0 adds EditMode coverage for the read-only tutor-learning-view-1 snapshot (objective, expected/actual, assessment boundaries, hidden-hint redaction and trust-key non-disclosure, safe highlight status, review summary, accessibility preferences, and no progress mutation). The dedicated MCP harness checks 17 tools, 16 resources including learning-ui, and live tutor_learning_view behavior; standalone verification continues to exercise packaged input/lifecycle/autonomy behavior.
+
+
+## v1.17.0 code analysis coverage
+
+EditMode TutorV117Regression covers portable parser structural/heuristic classifications, literal/comment isolation, syntax imbalance, hot-path patterns, alternatives, bounded code.analyze bridge report/filter/redaction/no progress mutation. MCP test-mcp.mjs verifies 18 tools/17 resources including read-only tutor_code_analysis and live compact JSON/filter/secret non-disclosure; fresh onboarding and standalone/lifecycle suites run against the v1.17.0 archive.

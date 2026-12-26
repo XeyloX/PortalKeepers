@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -39,15 +39,21 @@ const INSTRUCTIONS = [
   'Use tutor_inspect for bounded read-only Unity diagnostics (input, camera, performance, editor, assets, subsystems, collaboration). Use tutor_connectivity for multi-editor/client discovery and tutor_client_setup for guided config plans, validation and opted-in backup/rollback.',
   'State-changing actions (task authorization, lesson selection, temporary lessons, deferred issues, window controls) require explicit learner approval passed as approved=true and remain constrained by local bridge authorization, Scene Fusion collaboration guards and task scopes.',
   'Use tutor_learning_view for the read-only integrated Study window state and tutor_teaching_plan for bounded next-step guidance without exposing hidden hints.',
+  'Use tutor_code_analysis for portable bounded source heuristics (structure, lifecycle hooks, suspected hot paths, serialized fields, lexical references and alternative suggestions). It is not a compiler, bundles no Roslyn, never proves runtime behavior and never exposes secrets; confirm findings with the Unity compiler, Play Mode/runtime.assert and lesson assessment.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'adaptive-teaching': {
     title: 'Adaptive teaching intelligence and assistance levels',
     summary: 'Read-only tutor_teaching_plan chooses one next step for teaching/practice/diagnostic/review/implement modes with assistanceLevel 0-5 strictly enforced, redacted hint strategy, alternatives, adaptive difficulty/practice, recurring mistakes and implementation-vs-knowledge separation. Never reveals hidden hint text or advances progress.',
     full: ['Call tutor_teaching_plan with optional lesson, index, mode (teaching, practice, diagnostic, review or implement), assistanceLevel 0-5 and optional independent flag and prior attempt notes (history max 8, 120 chars each). Inputs are validated; invalid modes/levels fail.', 'Levels: 0 Socratic objective-only, 1 concept cue, 2 targeted nudge, 3 scaffold/checkpoint guidance, 4 guided comparison, 5 verbal walkthrough allowed. Higher levels never disclose raw hidden hint text: hint.rawHintDisclosed is false and hint.redacted is true; only the learner-facing hint control shows revealed hints.', 'The plan always returns oneNextStep, alternatives (up to 3), progressiveSupport up to the selected level, partialObjective and learnerControlledAdvancement=true. automaticProgressMutation and automaticAdvance are false; the tool never advances lessons.', 'Guidance is adaptive from prior failed attempts/observed failures/recurring mistakes and prerequisite status, recommending practice difficulty and a project-aware generic exercise. Report each fact as observed or reported, not proof of mastery.', 'assessmentBoundary separates implementation evidence from learner knowledge; classification distinguishes prerequisite gaps, diagnostic-only observation, knowledge evidence required, implementation practice needed or complete awaiting independent review. explanationBoundary separates independent practice from AI-assisted practice.', 'Read-only and privacy-safe: no trust keys, hidden hints, raw history echo beyond bounded facts, or project absolute paths. Use with tutor_context/tutor_lesson_info and ask the learner before any approved=true action.'].join('\n')
+  },
+  'code-analysis': {
+    title: 'Portable C# structural and heuristic source analysis',
+    summary: 'Read-only tutor_code_analysis scans bounded Assets C# sources and returns tutor-code-analysis-1: type/lifecycle structure, serialized fields, events, lexical references, suspected hot-path/async/null/tag/allocation findings with alternatives. It is heuristic/structural, not a compiler, bundles no Roslyn and never inspects secret/trust data.',
+    full: ['Call tutor_code_analysis with an optional file/type substring filter; default detail is a bounded valid-JSON summary and detail=full returns the full bounded report. Limits: 80 files, 512 KB per file, 4 MB total, 160 findings, 24 findings/type entries per file, 180 items; truncated is reported explicitly.', 'Analysis levels are structural (brace/paren imbalance, syntax-aware stripping of comments/literals, types/base list, lifecycle hooks, async void), heuristic (serialized reference initialization, hot-path GetComponent/Find/Camera.main/Debug.Log/LINQ/allocation, tag comparisons, unchecked GetComponent dereference, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates) and runtime-boundary (what must be verified by compiler, Unity Play Mode, runtime.assert, inspect.* and learner assessment).', 'It never executes code, writes files or modifies assets/progress. Findings are review candidates, not compiler diagnostics or proof of a defect/mastery. Scene/prefab serialized GUID wiring and dynamic reflection/AddComponent usage are not inspected; confirm before removal.', 'No Roslyn/Microsoft.CodeAnalysis binaries are bundled or required at end user runtime; optional dev-only analyzers are not an end-user dependency. Source text is read locally from Assets only, output uses project-relative paths and redacts trust/secret content.', 'Pair with tutor_inspect, tutor_runtime_assert and tutor_teaching_plan: use measured expected/actual and runtime evidence before claiming implementation correctness or learner understanding.'].join('\n')
   },
   'learning-ui': {
     title: 'Integrated interactive learning view',
@@ -386,6 +392,17 @@ function environmentText(result) {
       checks: (e.checks || []).slice(0, 12).map(c => ({id: c.id, ok: c.ok, status: c.status}))}};
   return JSON.stringify(compact);
 }
+function codeToolResult(result, args) {
+  if (!result.response || !result.response.code) return {text: responseText(result), error: responseError(result)};
+  if (args.detail === 'full') return {text: responseText(result), error: responseError(result)};
+  const r = result.response, c = r.code;
+  const summary = {schema: c.schema, version: c.version, generatedUtc: c.generatedUtc, mode: c.mode, filter: c.filter, readOnly: c.readOnly, bounded: c.bounded, truncated: c.truncated,
+    filesScanned: c.filesScanned, totalBytes: c.totalBytes, typeCount: c.typeCount, methodCount: c.methodCount, lifecycleHookCount: c.lifecycleHookCount, serializedFieldCount: c.serializedFieldCount, eventCount: c.eventCount,
+    findingCount: c.findingCount, warningCount: c.warningCount, riskCount: c.riskCount, unusedScriptCount: c.unusedScriptCount, analysisLevels: c.analysisLevels, alternatives: (c.alternatives || []).slice(0, 12), limitations: (c.limitations || []).slice(0, 16), runtimeNextSteps: c.runtimeNextSteps,
+    findings: (c.findings || []).slice(0, 32), files: (c.files || []).slice(0, 12).map(f => ({path: f.path, sha256: f.sha256, bytes: f.bytes, lines: f.lines, syntaxBalanced: f.syntaxBalanced, lifecycleHooks: (f.lifecycleHooks || []).slice(0, 12), serializedFields: (f.serializedFields || []).slice(0, 12), events: (f.events || []).slice(0, 12), referencedBy: (f.referencedBy || []).slice(0, 8), typeCount: f.typeCount, findingCount: f.findingCount, types: (f.types || []).slice(0, 8), findings: (f.findings || []).slice(0, 8)}))};
+  const out = {id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, compacted: true, originalChars: JSON.stringify(r).length, note: 'Bounded code analysis summary; pass detail=full for complete bounded report (still capped by MCP result limit).', code: summary};
+  return {text: JSON.stringify(out), error: responseError(result)};
+}
 function teachingToolResult(result, args) {
   if (!result.response || !result.response.teaching) return {text: responseText(result), error: responseError(result)};
   const r = result.response;
@@ -452,6 +469,10 @@ const TOOLS = [
   {
     name: 'tutor_learning_view', description: 'Read-only integrated Tutor Study learning view: current objective, live expected vs actual, implementation-vs-knowledge assessment, redacted hint availability, safe highlight target, review summary, redacted connection/automation state and accessibility preferences. Never advances progress, changes selection or discloses hidden hints/trust keys. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
+    name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
     name: 'tutor_status', description: 'Discover live Tutor Editors, bridge health/version/capabilities, negotiated MCP protocol and this server\'s dynamic tools/resources/prompts. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -562,6 +583,7 @@ async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
+  if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }
   if (name === 'tutor_teaching_plan') {
     const mode = String(a.mode || 'teaching'); if (!['teaching', 'practice', 'diagnostic', 'review', 'implement'].includes(mode)) throw new Error('mode must be teaching, practice, diagnostic, review or implement');
     const level = a.assistanceLevel === undefined ? 2 : Number(a.assistanceLevel); if (!Number.isInteger(level) || level < 0 || level > 5) throw new Error('assistanceLevel must be an integer 0-5');
