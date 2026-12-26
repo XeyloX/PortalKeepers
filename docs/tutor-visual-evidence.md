@@ -1,0 +1,36 @@
+# Tutor Study visual debugging evidence (v1.20.0)
+
+`tutor-visual-evidence-1` is bounded read-only visual debugging evidence,
+exposed through the `visual.evidence` bridge action and the dedicated MCP
+`tutor_visual_evidence` tool. It converts the bounded existing FrameTrace
+sample ring into deterministic textual metrics, lightweight SVG graph markup
+and console/state correlation without generating screenshots or image files.
+
+## Contents
+
+- Up to 64 uniformly sampled frames from FrameTrace (frame, time, ms, position,
+  velocity/speed, height range, grounded state, yaw, change/contact events,
+  peer coordinates, GC allocation sample).
+- Two SVG graphs capped at 16,384 characters each: top-down x/z path and
+  frame-time/speed versus sample. SVG is markup evidence, not an image file.
+- Metrics: duration, path length, displacement, max/average speed, min/max
+  height, p95/average/max frame time, slow frames, grounded transitions,
+  contact events, yaw span, max allocation and history count.
+- Console/state signals: bounded editor console warning/error/exception counts,
+  recent console lines, missing scripts, broken references and dirty state.
+- Comparison/history: bounded 8-view history, baseline-vs-current deltas with
+  improved/regressed/similar classification, and `Bundle(view)` JSON export.
+
+## Safety and limitations
+
+- Read-only and local: `readOnly=true`, `bounded=true`, `progressMutation=false`.
+  It never starts a trace, captures screenshots, sends input or changes
+  selection/settings/progress/save files.
+- Empty traces return `empty=true`, `verdict=no-samples`, placeholder graphs and
+  an explanatory limitation; they are not evidence of correctness.
+- Signals and graph metrics are point-in-time observations, not proof of
+  learner mastery or gameplay correctness. Pair with runtime assertions,
+  Adaptive Teaching, Inspect scopes and learner explanation.
+- No absolute project paths, trust keys, raw client ids or image files are
+  emitted. MCP default summary omits SVG bodies and item strings; `detail=full`
+  includes bounded samples/items/SVG under the 24,000-character cap.

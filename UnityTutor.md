@@ -1370,3 +1370,14 @@ It is exposed through adapters.query and MCP tutor_adapters with progressive
 documentation. Install com.tutorstudy.editor-1.19.0.tgz or upgrade from 1.18.0;
 existing archives, trust, progress and configuration remain. Private
 development release; external acceptance remains pending.
+
+## Sharing Tutor Study 1.20.0
+
+Tutor Study 1.20.0 adds bounded read-only visual debugging evidence:
+FrameTrace-derived path/speed/frame-time metrics, lightweight SVG graph markup,
+console/state correlation, bounded 8-view comparison history and structured
+MCP/Editor endpoints without screenshots, image files, mutations or progress
+advance. Empty traces are explicit. Install
+com.tutorstudy.editor-1.20.0.tgz or upgrade from 1.19.0; prior archives, trust,
+progress and config remain preserved. Private development release; external
+acceptance remains pending.

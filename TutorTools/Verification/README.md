@@ -199,3 +199,7 @@ EditMode TutorV118Regression verifies verification catalog schemas/bounds, deter
 ## v1.19.0 Unity-wide adapters coverage
 
 EditMode TutorV119Regression covers all 15 adapter domains, bounded facts/samples/items, summary/full detail, filter/category, pagination and invalid-query rejection, live scene component observations without mutations, and LocalBridge adapters.query structured evidence without trust-key/project-path leaks. MCP tests verify 20 tools and 19 resources including read-only tutor_adapters summary/full/paginated live responses; standalone verification exercises the packaged v1.19.0 archive.
+
+## v1.20.0 visual debugging evidence coverage
+
+EditMode TutorV120Regression covers synthetic FrameTrace metrics, two bounded SVG graphs, signals, empty-trace guidance, comparison/history bounds and LocalBridge visual.evidence structured read-only/redacted output. MCP tests verify 21 tools and 20 resources including read-only tutor_visual_evidence and live bounded summary; standalone verification exercises the v1.20.0 archive.

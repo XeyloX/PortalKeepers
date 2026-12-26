@@ -242,10 +242,35 @@
       "id": "X09",
       "release": "v1.20.0",
       "title": "Visual debugging evidence",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorVisualEvidence.cs bounded read-only visual evidence: FrameTrace metrics, path/time SVG graphs, console correlation, comparison/history",
+        "LocalBridge.cs visual.evidence read-only action and Response.visual",
+        "MCP v1.20.0 tutor_visual_evidence read-only tool, visual-evidence docs topic, summary/full bounded responses and tests",
+        "docs/tutor-visual-evidence.md, package README v1.20.0, release audit/layered docs"
+      ],
+      "verification": [
+        "EditMode 134/134 (TutorV120Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 36/36 v1.20.0 (visual.evidence empty trace explicit no-samples 1137 chars; adapters summary 12/15, full 15/15 20192 chars; no secrets)",
+        "Fresh onboarding live 10/10 (30,201 chars ~7,551 tokens, no trust key)",
+        "Standalone final archive ceeab42db43f9930200f3ae4f1fd28aee77f8088123dc2d6293889bb46dc5f56: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 22 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded to v1.20.0 PackageCache com.tutorstudy.editor@b2ad8245c025 PID35020; UserSettings/search/issues/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.20.0.tgz",
+        "bytes": 226678,
+        "sha256": "ceeab42db43f9930200f3ae4f1fd28aee77f8088123dc2d6293889bb46dc5f56"
+      },
+      "remaining": [
+        "Visual evidence is textual/SVG metrics from bounded FrameTrace samples, not screenshots or proof of mastery",
+        "Hardware/platform visual capture remains outside this portable milestone"
+      ]
     },
     {
       "id": "X10",

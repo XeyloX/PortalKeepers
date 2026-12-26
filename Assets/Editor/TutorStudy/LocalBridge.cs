@@ -45,6 +45,7 @@ namespace TutorStudy
             public TutorGameplayVerification.Catalog verificationCatalog;
             public TutorGameplayVerification.Plan verification;
             public TutorAdapterHub.Report adapters;
+            public TutorVisualEvidence.View visual;
         }
         private const string Menu = "Tools/Unity Tutor/Advanced Tools/Local checks this session";
         private const string ActionMenu = "Tools/Unity Tutor/Advanced Tools/Local actions this session";
@@ -54,10 +55,10 @@ namespace TutorStudy
         private static readonly HashSet<string> ReadOnlyActions = new HashSet<string>(StringComparer.Ordinal) {
             "status", "project", "selected", "timing", "frames", "catalog", "lesson.current",
             "lesson.issues", "lesson.developer", "lesson.assessment", "lesson.audit", "lesson.diagnostic", "window.state", "context.snapshot", "teaching.plan", "learning.view", "code.analyze",
-            "verification.catalog", "verification.plan", "adapters.query",
+            "verification.catalog", "verification.plan", "adapters.query", "visual.evidence",
             "check", "navigation", "runtime.assert", "input.status", "bridge.diagnostics",
             "inspect.all", "inspect.capabilities", "inspect.input", "inspect.camera", "inspect.settings",
-            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration",
+            "inspect.performance", "inspect.editor", "inspect.assets", "inspect.subsystems", "inspect.collaboration", "visual.evidence",
             "environment.status"
         };
         private static readonly HashSet<string> RoutineActions = new HashSet<string>(StringComparer.Ordinal) {
@@ -265,6 +266,11 @@ namespace TutorStudy
                     r.learning = TutorLearningPanel.Capture();
                     r.items = r.learning.items;
                     r.detail = "Tutor learning view " + r.learning.schema + ": status=" + r.learning.status + "; implementation=" + r.learning.implementation + "; knowledge=" + r.learning.knowledge;
+                    break;
+                case "visual.evidence":
+                    r.visual = TutorVisualEvidence.Capture(q.target);
+                    r.items = r.visual.items;
+                    r.detail = "Visual evidence " + r.visual.schema + ": " + r.visual.sampleCount + "/" + r.visual.totalFrames + " samples; verdict=" + r.visual.verdict;
                     break;
                 case "adapters.query":
                     r.adapters = TutorAdapterHub.Query(q.adapter, q.category, q.offset, q.limit, string.IsNullOrWhiteSpace(q.detail) ? "summary" : q.detail);

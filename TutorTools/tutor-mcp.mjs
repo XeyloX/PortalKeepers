@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -41,11 +41,12 @@ const INSTRUCTIONS = [
   'Use tutor_learning_view for the read-only integrated Study window state and tutor_teaching_plan for bounded next-step guidance without exposing hidden hints.',
   'Use tutor_code_analysis for portable bounded source heuristics (structure, lifecycle hooks, suspected hot paths, serialized fields, lexical references and alternative suggestions). It is not a compiler, bundles no Roslyn, never proves runtime behavior and never exposes secrets; confirm findings with the Unity compiler, Play Mode/runtime.assert and lesson assessment.',
   'Use tutor_verification for a read-only deterministic gameplay verification catalog and bounded phase/measurement/assertion plans (movement, jump, camera, input primitives, prerequisites, expected-failure/retry policy). Planning never executes input or changes progress; ask the learner before approved execution and verify with measured outcomes.',
+  'Use tutor_visual_evidence for bounded read-only FrameTrace samples, SVG path/timing graphs, console/state signals and baseline comparison; it creates no images or mutations and reports empty traces explicitly.',
   'Use tutor_adapters for the comprehensive paginated read-only Unity-wide adapter catalog (physics, rendering, animation, input, cameras, UI, navigation, audio, terrain, prefabs, assets, scenes/build, effects, networking, collaboration) with bounded summary/full detail, filters and explicit optional-package limitations.',
   'If no live Editor is discovered, explain setup with tutor_guide topic=troubleshooting or topic=fallback. Never invent Unity observations.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'unity-adapters', 'visual-evidence', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
   'unity-adapters': {
     title: 'Comprehensive Unity-wide read-only adapters',
@@ -131,6 +132,11 @@ const DOCS = {
     title: 'Fresh-conversation handoff prompt',
     summary: 'Copy this prompt into a new AI conversation with the Tutor MCP configured: You are helping me learn Unity with Tutor Study. Start by calling tutor_status and tutor_guide(topic=quickstart, depth=summary). Use read-only tools first; never claim completion without evidence; ask before any approved/show approved=true action.',
     full: ['You are pairing with me as a Unity tutor using the Tutor Study MCP server. I may be new to the project.', 'Start with tutor_status. If no Editor is live, explain how to start it using tutor_guide troubleshooting and stop guessing.', 'Read tutor_guide quickstart (summary depth) and tutor_lesson_info current/assessment. If there is no current lesson, show the catalog and help me choose.', 'For each step: inspect only relevant scopes, state one concrete next action for me, wait for me to do it, then re-check with evidence. Separate measured facts from hypotheses.', 'Use state-changing tools only when I explicitly approve; pass approved=true only then. Respect collaboration/auth/scope errors. Never ask for or print trust keys, never reveal unrevealed hints, and never claim success without tool evidence.'].join('\n')
+  },
+  'visual-evidence': {
+    title: 'Bounded visual debugging evidence',
+    summary: 'Read-only tutor_visual_evidence returns tutor-visual-evidence-1 from bounded FrameTrace samples: path/speed graphs as SVG markup, metrics, console/state signals, limitations and baseline comparison. No image files, screenshots, scene edits or progress mutation.',
+    full: ['Call tutor_visual_evidence with an optional label; it maps to visual.evidence and returns schema tutor-visual-evidence-1 with readOnly=true and progressMutation=false. Reports are bounded to 64 uniformly sampled frames from the existing FrameTrace ring, max 160 items and two lightweight SVG graphs capped at 16,384 chars each. SVG markup is textual evidence, not an image attachment.', 'Metrics include duration, path length, displacement, min/max height, max/average speed, p95/max/average frame time, slow-frame count, grounded transitions, contact events, yaw span and max GC allocation sample. Samples include frame/time/ms/position/velocity/speed/yaw/grounded/contact/change/peer bounds; console warnings/errors/exceptions and missing script/broken reference signals are correlated when available.', 'Empty traces return empty=true, verdict=no-samples, placeholder graph markup and explicit guidance. They are not evidence of correctness. Start FrameTrace only in authorized Play Mode or use deterministic fixtures; visual evidence never starts traces, sends input, changes selection/settings or writes save/progress files.', 'History holds at most 8 recorded views and comparison reports metric deltas and improved/regressed/similar directions for baseline versus current. Use before/after/expected-failure comparisons to discuss measured observations separately from hypotheses.', 'Privacy/safety: no screenshots or image files are generated, no absolute paths/trust keys/raw client ids are included, and output stays bounded. Pair with tutor_verification, tutor_inspect, tutor_runtime_assert and learner explanation; visual signals alone never prove mastery.'].join('\n')
   },
   'bridge-protocol': {
     title: 'Bridge and MCP protocol compatibility',
@@ -522,6 +528,10 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {project: {type: 'string'}}, additionalProperties: false}
   },
   {
+    name: 'tutor_visual_evidence', description: 'Read-only bounded visual debugging evidence: uniformly sampled FrameTrace series, top-down path and speed/frame-time SVG graph markup, measured metrics, console/state signals, limitations and baseline comparison/history. Creates no image files, screenshots, input or project/progress mutations; empty traces are explicit.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {label: {type: 'string', maxLength: 80, description: 'Optional evidence label; no secrets or absolute paths.'}, detail: {type: 'string', enum: ['summary', 'full'], default: 'summary', description: 'summary omits SVG bodies; full includes bounded SVG text.'}, project: {type: 'string'}}, additionalProperties: false}
+  },
+  {
     name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
     inputSchema: {type: 'object', properties: {filter: {type: 'string', maxLength: 128, description: 'Optional project-relative path or type-name substring filter.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
@@ -642,6 +652,17 @@ async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') { const payload = {id: makeId(), action: 'context.snapshot'}; if (a.sinceRevision) payload.sinceRevision = String(a.sinceRevision); const r = sendBridge(payload, project); return contextToolResult(r, a, project); }
   if (name === 'tutor_learning_view') { const r = sendBridge({id: makeId(), action: 'learning.view'}, project); return {text: responseText(r), error: responseError(r)}; }
+  if (name === 'tutor_visual_evidence') {
+    if (a.detail !== undefined && a.detail !== 'summary' && a.detail !== 'full') return {text: 'Invalid detail: choose summary or full.', error: true};
+    if (typeof a.label === 'string' && a.label.length > 80) return {text: 'label must be <= 80 characters.', error: true};
+    const label = typeof a.label === 'string' ? a.label.trim().slice(0, 80) : '';
+    const detail = a.detail === 'full' ? 'full' : 'summary';
+    const r = sendBridge({id: makeId(), action: 'visual.evidence', target: label}, project);
+    if (!r.response || !r.response.visual) return {text: responseText(r), error: responseError(r)};
+    const v = r.response.visual;
+    const out = {id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, schema: v.schema, version: v.version, label: v.label, readOnly: v.readOnly, bounded: v.bounded, progressMutation: false, empty: v.empty, verdict: v.verdict, totalFrames: v.totalFrames, sampleCount: v.sampleCount, duration: v.duration, pathLength: v.pathLength, displacement: v.displacement, maxSpeed: v.maxSpeed, averageSpeed: v.averageSpeed, minHeight: v.minHeight, maxHeight: v.maxHeight, p95FrameMs: v.p95FrameMs, maxFrameMs: v.maxFrameMs, averageFrameMs: v.averageFrameMs, maxAllocationBytes: v.maxAllocationBytes, groundedTransitions: v.groundedTransitions, contactEvents: v.contactEvents, slowFrames: v.slowFrames, yawSpan: v.yawSpan, graphs: (v.graphs || []).map(g => detail === 'full' ? g : {id: g.id, title: g.title, unit: g.unit, minimum: g.minimum, maximum: g.maximum, average: g.average, svgChars: (g.svg || '').length}), signalRows: (v.signalRows || []).slice(0, 16), limitations: (v.limitations || []).slice(0, 12), itemsOmitted: detail !== 'full'};
+    return {text: clip(JSON.stringify(detail === 'full' ? {...out, samples: v.samples, items: v.items} : out), MAX_RESULT), error: false};
+  }
   if (name === 'tutor_adapters') {
     const adapter = a.adapter === undefined ? '' : String(a.adapter); if (adapter.length > 64) throw new Error('adapter must be <= 64 characters');
     const category = a.category === undefined ? '' : String(a.category); if (category.length > 32) throw new Error('category must be <= 32 characters');
