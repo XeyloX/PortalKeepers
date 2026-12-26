@@ -392,10 +392,27 @@
       "id": "X16",
       "release": "v1.27.0",
       "title": "Security, privacy and recovery",
-      "status": "planned",
-      "implemented": false,
-      "verified": false,
-      "externalBlocked": false
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.27.0.tgz",
+      "bytes": 269989,
+      "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
+      "implementation": "TutorSecurityPrivacy.cs tutor-security-audit-1 metadata-only audit + redaction/validation helpers; LocalBridge security.audit + Response.security; MCP tutor_security_audit (32 tools/26 resources/5 prompts)",
+      "verification": "EditMode 143/143; analyzer 18 baseline/0 new; release audit 29 archives; requirements audit 142/142 clean; MCP offline 15/15; fresh offline 8/8; client setup 7/7; live packaged MCP 46/46; fresh live 11/11 (32,829 chars ~8,208 tokens; minimal onboarding 3,155 chars ~789 tokens); client setup live 7/7; compatibility live 5/5; standalone v1.27 no-input 2/2 input 12/12 lifecycle/autonomy OK; UserSettings/trust hashes preserved 5/5",
+      "remaining": "Independent security review/licensing and external acceptance remain external.",
+      "evidence": {
+        "archiveSha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
+        "editMode": "143/143",
+        "mcpOffline": "15/15",
+        "mcpLive": "46/46",
+        "freshOffline": "8/8",
+        "freshLive": "11/11",
+        "standalone": "passed",
+        "clientSetup": "7/7",
+        "compatibilityLive": "5/5"
+      }
     },
     {
       "id": "X17",

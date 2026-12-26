@@ -55,3 +55,8 @@ independent security certification and not public-release approval.
 - Therefore v1.11.0 is a private stabilization candidate only. A private v2.0
   RC/public release is not declared because external blockers and licensing
   remain unresolved.
+
+
+## v1.27.0 metadata-only security, privacy and recovery report
+
+v1.27.0 adds read-only tutor-security-audit-1 through security.audit / MCP tutor_security_audit. It reports only safety flags, project-binding hash/name, store existence/size/backup metadata (no contents), advisory automatic=false recovery actions, dependency/license inventory, and privacy/validation policies. It never exposes trust keys, absolute paths or telemetry/network actions; no automatic deletion or repair. Defensive helpers cover credential/path redaction and bounded untrusted lesson JSON validation. Latest EditMode suite: 143/143. Independent security review, licensing and external acceptance remain outstanding.

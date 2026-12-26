@@ -227,6 +227,14 @@
       "bytes": 262790,
       "sha256": "c17851001367ccc15f0fa571cdc4c8f03a618f0a7c427b9bcccea2201804c3fb",
       "milestone": "Performance and context efficiency"
+    },
+    {
+      "version": "1.27.0",
+      "commit": "ad18dc0d08d2b2341b5e98dbbca39c36173f4b04",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.27.0.tgz",
+      "bytes": 269989,
+      "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
+      "milestone": "Security, privacy and recovery"
     }
   ]
 }

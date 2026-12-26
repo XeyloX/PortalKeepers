@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.26.0)
+# Tutor Study MCP (v1.27.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a
@@ -27,14 +27,14 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Initialize returns onboarding instructions and negotiates MCP protocol
   versions `2025-06-18`, `2025-03-26` or `2024-11-05` (falling back to the
   latest supported version for unknown requests).
-- Tools (30). Read-only:
+- Tools (32). Read-only:
   `tutor_status`, `tutor_guide`, `tutor_environment`, `tutor_context`,
   `tutor_learning_view`, `tutor_teaching_plan`, `tutor_connectivity`,
   `tutor_code_analysis`, `tutor_verification`, `tutor_adapters`, `tutor_compatibility`,
   `tutor_visual_evidence`, `tutor_collab_learning`,
   `tutor_lesson_share_preview`, `tutor_mastery_assessment`,
   `tutor_editor_plan`, `tutor_inspect`, `tutor_lesson_info`,
-  `tutor_window_state`, `tutor_runtime_assert`;
+  `tutor_window_state`, `tutor_runtime_assert`, `tutor_security_audit`;
   approved state-changing tools: `tutor_collab_action`,
   `tutor_lesson_share_export`, `tutor_mastery_record`,
   `tutor_editor_action`, `tutor_window_control`, `tutor_lesson_action`,
@@ -48,12 +48,12 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 25 progressive docs entries (`tutor://docs/index` plus overview,
+- Resources: 26 progressive docs entries (`tutor://docs/index` plus overview,
   quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
   gameplay-verification, unity-adapters, visual-evidence, collab-learning,
   lesson-sharing, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
   evidence, collaboration, troubleshooting, environment, fallback, client-config,
-  handoff, bridge-protocol), summarized first and capped.
+  handoff, bridge-protocol, security-recovery), summarized first and capped.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
   `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
 
@@ -151,3 +151,7 @@ Adds read-only tutor_compatibility (30 tools total) and tutor://docs/compatibili
 ## v1.26.0 performance and context efficiency
 
 Adds read-only tutor_onboarding (schema tutor-onboarding-1; 31 tools total) with a compact four-step onboarding payload (1358 chars at verification) and detail=full counts/guidance. tutor_status defaults to detail=compact (1994 chars/~499 tokens at verification) and supports detail=full for complete bridge/server memory/cpu and tool/resource inventories. Minimal onboarding transcript (initialize + tutor_onboarding) measured 3133 chars/~784 tokens, well under the 2000-token target; full acceptance transcript remains bounded <=40000 chars. Run TutorTools/benchmark.mjs and TutorTools/test-fresh-onboarding.mjs to measure host-specific startup, latency, context sizes and Editor overhead.
+
+## v1.27.0 security, privacy and recovery
+
+Adds read-only tutor_security_audit (schema tutor-security-audit-1; 32 tools total) and tutor://docs/security-recovery (26 resources total). The report is metadata-only and bounded: trust/connection flags, project-binding hash, store backup/temp metadata, advisory recovery actions, dependency/license inventory and privacy policies. It never reads store/trust contents, prints trust keys or absolute project paths, enables telemetry/network, deletes or repairs automatically. Defensive helpers redact credentials/paths and validate untrusted lesson JSON against injection/escaping. See docs/tutor-security-recovery.md and docs/tutor-security-audit.md.
