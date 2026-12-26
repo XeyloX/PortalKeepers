@@ -275,6 +275,14 @@
       "bytes": 289430,
       "sha256": "e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc",
       "milestone": "Durable local attempt history (corrective M04/M11)"
+    },
+    {
+      "version": "1.33.0",
+      "commit": "ca8c6a3d65e4bd6d74797919bdee5dcdfa9f6acf",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.33.0.tgz",
+      "bytes": 343963,
+      "sha256": "b9e5da5c0b169a85dd739c4addac37d5b91135cbaf8f614ea22cec2e4d2e255f",
+      "milestone": "Source-only code index, safe installation maintenance, attempt security and runtime verification"
     }
   ]
 }
