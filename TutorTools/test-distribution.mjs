@@ -62,6 +62,13 @@ check('archive layout is package-only and private files are excluded', () => {
   assert(pj.name === 'com.tutorstudy.editor' && pj.version === version);
   return entries.length + ' entries';
 });
+check('fresh archive packages updated MCP guidance and advisory style support', () => {
+  const entry = entries.find(e => e.name === 'package/Tools/tutor-mcp.mjs'); assert(entry, 'packaged tutor-mcp missing');
+  const packaged = entry.data.toString('utf8');
+  assert(packaged === mcpSource.replace(/\r\n/g, '\n'), 'packaged tutor-mcp differs from source (after LF canonicalization)');
+  for (const marker of ["'teaching-guide'", 'author_tutor_guidance', 'advisoryPresentation', 'Advisory presentation preferences']) assert(packaged.includes(marker), 'packaged MCP missing marker ' + marker);
+  return 'packaged MCP bytes=' + entry.data.length + ' includes guide/style/authoring prompt';
+});
 check('release archive integrity matches release manifest (preserved during private corrective cycle)', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'TutorTools', 'release-manifest.json'), 'utf8'));
   const rel = manifest.releases.find(r => r.version === version); assert(rel, 'current version not in manifest');

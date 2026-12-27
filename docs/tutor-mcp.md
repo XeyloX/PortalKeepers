@@ -65,14 +65,73 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   raw project mutation actions are not exposed. Bridge permissions, local trust,
   capability task scopes, expiration, collaboration guard and authorization
   still apply to every request.
-- Resources: 32 progressive docs entries (`tutor://docs/index` plus overview,
-  quickstart, teaching, adaptive-teaching, learning-ui, code-analysis,
+- Resources: 34 resources (33 topics plus `tutor://docs/index`): overview,
+  quickstart, teaching, teaching-guide, adaptive-teaching, learning-ui, code-analysis, project-intelligence,
   gameplay-verification, input-verification, unity-adapters, visual-evidence, visual-capture, collab-learning,
-  lesson-sharing, lesson-packs, mastery-assessment, controlled-editing, compatibility-architecture, context, inspection,
-  evidence, collaboration, troubleshooting, environment, fallback, client-config,
-  handoff, bridge-protocol, security-recovery, distribution-maintenance, acceptance-matrix), summarized first and capped.
-- Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
-  `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
+  lesson-sharing, lesson-packs, mastery-assessment, controlled-editing, compatibility-architecture,
+  security-recovery, distribution-maintenance, acceptance-matrix, attempt-history, context, inspection,
+  evidence, collaboration, troubleshooting, environment, fallback, client-config, handoff, bridge-protocol.
+  Each topic is summarized first and capped.
+- Prompts (6 prompts): `start_tutor_lesson`, `diagnose_unity_issue`,
+  `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`,
+  `author_tutor_guidance`.
+
+## v1.41 advisory teaching guidance (private; server version remains 1.40.0)
+
+This branch adds an MCP-only advisory teaching/authoring layer without changing
+StudyWindow, the runtime validator, the bridge/C# teaching policy or the
+reported package version.
+
+- Fresh clients, including tools-only clients, discover compact start/resume
+  guidance from `initialize` instructions, `tutor_onboarding` (still four steps,
+  at most eight tools and at most 2,400 characters) and compact `tutor_status`.
+  Both expose `tutor://docs/teaching-guide` plus the `resume_tutor_session` and
+  `author_tutor_guidance` prompts. `tutor_guide(topic=teaching-guide,
+  depth=summary)` returns a concise pointer; `depth=full` returns bounded
+  original guidance (about 7.3 KB, below the 12,000-character document cap).
+- `docs/tutor-teaching-guide.md` mirrors the full resource. It synthesizes
+  original guidance from Unity Learn Unity Essentials and Junior Programmer
+  Player Control, Jasper Flick's Catlike Coding Basics and Movement, NCCE PRIMM
+  and the EEF Metacognition and Self-Regulated Learning report, with explicit
+  source limitations. No lesson text is copied, school/classroom evidence is
+  not assumed to generalize to every Unity learner, and Catlike Coding version
+  or geometry differences are called out.
+- Guide content covers inspecting actual Unity version/packages, relevant
+  scene/code, preferences and attempt/mastery evidence; observed vs unknown
+  facts; asking the goal only when unknown; one concrete achievable task with
+  actionable menu/navigation/Inspector paths and purpose; actual intermediate
+  implementation steps (not an empty script) written by the learner; observable
+  verification; plain corrective feedback; optional progressive hints;
+  adapting assistance, valid alternatives versus prerequisites, geometry and
+  package-version differences; and separating structural, gameplay and
+  understanding evidence (a self-confirmed review or empty script is not
+  gameplay proof).
+- `tutor_guide` and `tutor_teaching_plan` accept an optional `style` object with
+  at most six advisory string fields: `format`, `tone`, `persona`, `language`,
+  `depth`, `pacing` (each 1-64 characters). Values are locally validated against
+  control characters, credential-like text, absolute local paths and
+  instruction-injection phrases. Guide output appends "Advisory presentation
+  preferences (user-customizable; not enforced)" plus hard boundaries.
+- For `tutor_teaching_plan`, `style` is never sent to the Unity bridge or C#
+  runtime; the `teaching.plan` payload is unchanged. Compact and full responses
+  add `advisoryPresentation` metadata (`advisory=true`, `enforced=false`,
+  `userCustomizable=true`, hard boundaries `authorization/approval`, `privacy`,
+  `evidence honesty`, `security`, and a non-enforcement note). Only those
+  authorization/approval, privacy, evidence honesty and security boundaries are
+  hard; Tutor Study does not enforce pedagogy or presentation style.
+- Prompts `start_tutor_lesson`, `diagnose_unity_issue`, `review_unity_work`,
+  `guide_next_teaching_step`, `resume_tutor_session` and the new
+  `author_tutor_guidance` reinforce observed-vs-unknown evidence,
+  learner-authored steps and assessment boundaries. They remain advisory text,
+  not runtime enforcement.
+- Offline evidence: `node TutorTools/test-teaching-guidance-offline.mjs` checks
+  tools-only discovery, compact budgets, guide content/sources, style
+  validation and flexibility, prompt terms, advisory bridge isolation and docs;
+  `test-fresh-onboarding.mjs` adds fresh discovery/style checks and
+  `test-distribution.mjs` checks the packaged MCP bytes/markers. No Unity
+  Editor was launched and no live sandbox, progress, scene, settings or archive
+  was touched. Local offline tests do not establish independent external
+  acceptance.
 
 ## v1.37.1 corrective intelligence notes
 

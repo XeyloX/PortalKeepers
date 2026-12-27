@@ -47,6 +47,7 @@ try {
   transcriptChars += initChars;
   check('initialize supplies first-run onboarding without prior context', () => {
     if (!init.instructions.includes('tutor_status') || !init.instructions.includes('tutor_guide') || !init.instructions.includes('approved=true') || !init.instructions.includes('tutor_client_setup')) throw new Error('instructions missing onboarding, client setup or permission boundaries');
+    if (!init.instructions.includes('teaching-guide') || !/style/i.test(init.instructions) || !/advisory/i.test(init.instructions)) throw new Error('instructions missing deeper teaching guide or advisory style discovery');
     return 'instructionsChars=' + init.instructions.length;
   });
   const onboarding = await c.req('tools/call', {name: 'tutor_onboarding', arguments: project ? {project} : {}});
@@ -59,6 +60,8 @@ try {
     const j = JSON.parse(onboardingText);
     if (j.schema !== 'tutor-onboarding-1' || j.readOnlyFirst !== true || !Array.isArray(j.steps) || j.steps.length !== 4 || !Array.isArray(j.tools) || j.tools.length > 8) throw new Error('onboarding schema/steps/tools invalid');
     if (!/approved=true/.test(j.approvalRule || '') || !j.privacy) throw new Error('approval/privacy guidance missing');
+    if (!j.resources.includes('tutor://docs/teaching-guide') || !j.resources.includes('tutor://docs/index')) throw new Error('deeper teaching guide resource missing from onboarding');
+    if (!j.prompts.includes('resume_tutor_session') || !j.prompts.includes('author_tutor_guidance')) throw new Error('resume/authoring prompts missing from onboarding');
     if (minimumOnboardingTokens > 2000) throw new Error('minimum onboarding exceeds 2000 tokens: ' + minimumOnboardingTokens);
     if (project && onboardingText.includes(project)) throw new Error('onboarding leaks absolute project path');
     return 'minimalChars=' + minimumOnboardingChars + ' minimalTokens=' + minimumOnboardingTokens + ' onboardingChars=' + onboardingText.length;
@@ -81,6 +84,7 @@ try {
     if (status.isError) throw new Error(text(status).slice(0, 300));
     const s = JSON.parse(text(status));
     if (!s.tools?.includes('tutor_inspect') || !s.tools?.includes('tutor_guide')) throw new Error('tool discovery incomplete');
+    if (!s.resources?.includes('tutor://docs/teaching-guide') || !s.prompts?.includes('author_tutor_guidance')) throw new Error('deeper guide/advisory prompt not discoverable from compact status');
     if (!s.bridge || !['healthy', 'ok', 'unavailable'].includes(s.bridge.health)) throw new Error('bridge health missing');
     return 'bridgeHealth=' + s.bridge.health + ' version=' + s.server.version;
   });
@@ -90,6 +94,14 @@ try {
     const t = text(guide); if (guide.isError) throw new Error(t.slice(0, 200));
     if (t.length > 1600 || !t.includes('tutor_status') || !t.includes('approved=true')) throw new Error('guide missing onboarding or too large: ' + t.length);
     return 'chars=' + t.length;
+  });
+  const teachingGuide = await c.req('tools/call', {name: 'tutor_guide', arguments: {topic: 'teaching-guide', depth: 'summary', style: {format: 'short checklist', tone: 'plain and encouraging'}}});
+  transcriptChars += text(teachingGuide).length;
+  check('fresh tools-only session can discover concise deeper guide and advisory style', () => {
+    const t = text(teachingGuide); if (teachingGuide.isError) throw new Error(t.slice(0, 200));
+    if (t.length > 2400 || !t.includes('evidence') || !t.includes('teaching-guide')) throw new Error('deeper guide summary missing hooks or too large: ' + t.length);
+    if (!t.includes('Advisory presentation preferences (user-customizable; not enforced):') || !t.includes('tone=plain and encouraging') || !/does not enforce pedagogy/i.test(t)) throw new Error('advisory style block missing from fresh guide output');
+    return 'styledGuideChars=' + t.length;
   });
   const fallback = await c.req('tools/call', {name: 'tutor_guide', arguments: {topic: 'fallback', depth: 'summary'}});
   transcriptChars += text(fallback).length;

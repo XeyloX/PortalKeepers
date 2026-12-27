@@ -104,11 +104,27 @@ history or mastery evidence.
 ## MCP and privacy
 
 MCP exposes `tutor_teaching_plan` (`readOnlyHint` true), progressive topic
-`tutor://docs/adaptive-teaching` and prompt `guide_next_teaching_step`.
-`assistancePreference` is validated before contacting the Unity bridge; output
-is bounded by the MCP result cap (24,000 characters). Combine with
-`tutor_context` and `tutor_lesson_info` assessment. Ask the learner before any
-approved=true action.
+`tutor://docs/adaptive-teaching`, the deeper `tutor://docs/teaching-guide`
+resource and prompt `guide_next_teaching_step`. `assistancePreference` is
+validated before contacting the Unity bridge; output is bounded by the MCP
+result cap (24,000 characters). Combine with `tutor_context` and
+`tutor_lesson_info` assessment. Ask the learner before any approved=true
+action.
+
+### Advisory presentation style (v1.41 teaching layer)
+
+`tutor_teaching_plan` and `tutor_guide` also accept an optional advisory
+`style` object (`format`, `tone`, `persona`, `language`, `depth`, `pacing`;
+each 1-64 safe characters) so presentation is user-customizable. It is
+validated locally and is never sent to the bridge or C# runtime; the
+`teaching.plan` payload and the C# adaptive policy above are unchanged.
+Responses add `advisoryPresentation` metadata (`advisory: true`,
+`enforced: false`, `userCustomizable: true`, hard boundaries
+`authorization/approval`, `privacy`, `evidence honesty`, `security`, and a
+note that Tutor Study does not enforce pedagogy). Only those authorization,
+privacy, evidence honesty and security boundaries are hard; format, tone,
+persona, language, depth and pacing are not enforced. See
+`docs/tutor-teaching-guide.md` and `tutor_guide topic=teaching-guide`.
 
 ## Integration status (v1.40.0)
 
