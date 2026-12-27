@@ -24,9 +24,9 @@ namespace TutorStudy
         [Serializable] public class AuthoringAudit
         {
             public string schema = Schema, lesson, title;
-            public int stepCount, hintCount;
-            public bool readOnly = true, hintsRedacted = true, portable;
-            public PortableIssue[] issues;
+            public int stepCount, hintCount, advisoryCount;
+            public bool readOnly = true, hintsRedacted = true, portable, implementationGuidancePresent, runtimeVerificationMentioned;
+            public PortableIssue[] issues, advisories;
             public string[] items;
         }
         [Serializable] public class DiagnosticStep
@@ -52,10 +52,13 @@ namespace TutorStudy
         [Serializable] public class Assessment
         {
             public string schema = Schema, lesson, stepKind, status, implementation, knowledge, prerequisite;
+            public string setupEvidence, implementationEvidence, runtimeEvidence, knowledgeEvidence, evidenceStatus, evidenceSummary, evidenceBoundary;
             public int index, total;
-            public bool complete, partial, blocked, checkPassed;
+            public bool complete, partial, blocked, checkPassed, stepsComplete, verified, evidencePending;
+            public bool implementationRequired, implementationVerified, runtimeRequired, runtimeVerified, knowledgeRequired, knowledgeAttested;
             public string detail;
-            public string[] items;
+            public string[] items, missingEvidence, evidenceItems;
+            public TutorLessonEvidence.LessonEvidence evidence;
         }
         [Serializable] public class DeferredIssue
         {
@@ -120,23 +123,80 @@ namespace TutorStudy
             return issues.ToArray();
         }
 
+        private static PortableIssue[] AuthoringAdvisories(Lessons.Pack pack, out bool implementationGuidance, out bool runtimeMentioned)
+        {
+            implementationGuidance = true;
+            runtimeMentioned = true;
+            var advisories = new List<PortableIssue>();
+            if(pack?.steps == null) return advisories.ToArray();
+            var authored = new List<string>();
+            for(int i = 0; i < pack.steps.Length; i++)
+            {
+                var s = pack.steps[i];
+                if(s == null) continue;
+                authored.Add((s.text ?? "").ToLowerInvariant());
+            }
+            string combined = string.Join(" \n ", authored.ToArray());
+            int firstScript = -1, firstScriptStep = -1;
+            bool hasScript = false, hasScriptStep = false, hasReview = false;
+            for(int i = 0; i < pack.steps.Length; i++)
+            {
+                var s = pack.steps[i];
+                if(s == null) continue;
+                if(s.kind == "script" || s.kind == "scriptAsset") { hasScript = true; if(firstScript < 0) firstScript = i; }
+                if(s.kind == "script") { hasScriptStep = true; if(firstScriptStep < 0) firstScriptStep = i; }
+                if(s.kind == "reviewCheckpoint") hasReview = true;
+            }
+            string[] implementationWords = {
+                "update", "start method", "start()", "implement", "write code", "read the", "read input", "move vector",
+                "movement vector", "gravity", "charactercontroller.move", "controller.move", "velocity", "calculate",
+                "method", "logic", "function", "call ", "assign", "input action", "move action", "add code"
+            };
+            string[] runtimeWords = {"play mode", "playmode", "play-mode", "runtime"};
+            implementationGuidance = !hasScript || implementationWords.Any(w => combined.Contains(w));
+            runtimeMentioned = !hasScriptStep || runtimeWords.Any(w => combined.Contains(w));
+            if(hasScript && !implementationGuidance)
+                advisories.Add(new PortableIssue {step = firstScript, code = "implementation-guidance-missing",
+                    detail = "Script steps only ask to create or attach a script. Teach a concrete implementation step: empty Start/Update methods compile but do nothing. Empty lifecycle methods compile but compile-time script existence is not verified behavior."});
+            if(hasScriptStep && !runtimeMentioned)
+                advisories.Add(new PortableIssue {step = firstScriptStep, code = "runtime-verification-missing",
+                    detail = "Gameplay/script lesson does not mention a Play Mode or runtime verification step. Review confirmation is an attestation: review confirmation is not gameplay proof."});
+            if(hasScript && !hasReview)
+                advisories.Add(new PortableIssue {step = firstScript, code = "explanation-checkpoint-missing",
+                    detail = "Script lesson has no learner explanation/review checkpoint; add an explicit explanation without treating it as runtime proof."});
+            if(hasReview && !hasScript && !hasScriptStep && !runtimeMentioned)
+            {
+                // Manual/non-gameplay lessons need no runtime step; no advisory.
+            }
+            return advisories.ToArray();
+        }
+
         public static AuthoringAudit Audit(Lessons.Pack pack)
         {
             var issues = ValidatePortable(pack);
             var steps = pack?.steps ?? Array.Empty<Lessons.Step>();
             int hints = steps.Count(s => s != null && !string.IsNullOrWhiteSpace(s.hint));
+            bool implementationGuidance, runtimeMentioned;
+            var advisories = AuthoringAdvisories(pack, out implementationGuidance, out runtimeMentioned);
             var items = new List<string> {
                 "lesson=" + (pack?.id ?? "none"),
                 "stepCount=" + steps.Length,
                 "portable=" + (issues.Length == 0 ? "true" : "false"),
                 "hintCount=" + hints,
+                "advisoryCount=" + advisories.Length,
+                "implementationGuidancePresent=" + (implementationGuidance ? "true" : "false"),
+                "runtimeVerificationMentioned=" + (runtimeMentioned ? "true" : "false"),
                 "hintsRedacted=true",
-                "progressMutation=false"
+                "progressMutation=false",
+                "authoringAdvisory=true;blocking=false"
             };
             foreach(var issue in issues.Take(32)) items.Add("issue[" + issue.step + "]=" + issue.code + ": " + issue.detail);
+            foreach(var advisory in advisories.Take(32)) items.Add("advisory[" + advisory.step + "]=" + advisory.code + ": " + advisory.detail);
             return new AuthoringAudit {
                 lesson = pack?.id ?? "none", title = pack?.title ?? "", stepCount = steps.Length, hintCount = hints,
-                portable = issues.Length == 0, issues = issues, items = items.ToArray()
+                advisoryCount = advisories.Length, portable = issues.Length == 0, issues = issues, advisories = advisories,
+                implementationGuidancePresent = implementationGuidance, runtimeVerificationMentioned = runtimeMentioned,
+                items = items.ToArray()
             };
         }
 
@@ -192,33 +252,54 @@ namespace TutorStudy
             var progress = Lessons.ProgressFor(pack);
             int total = pack.steps.Length;
             bool blocked = Lessons.PrerequisitePending(pack);
-            bool complete = progress.index >= total;
+            bool stepsComplete = progress.index >= total;
             var step = pack.steps[Mathf.Clamp(index, 0, total - 1)];
             bool current = progress.index == index;
             var check = Lessons.EvaluateWithPrerequisites(pack, index);
-            bool partial = progress.index > 0 && !complete;
-            string implementation = complete ? "verified" : step.kind == "reviewCheckpoint" ? "external-review" :
-                current && check.passed ? "verified" : current ? "needs-work" : "not-checked";
+            var evidence = TutorLessonEvidence.Assess(pack, progress);
+            bool complete = stepsComplete && evidence.verified;
+            bool partial = progress.index > 0 && !stepsComplete;
+            string implementation;
+            if(step.kind == "reviewCheckpoint" && !stepsComplete) implementation = "external-review";
+            else if(stepsComplete) implementation = (!evidence.implementationRequired || evidence.implementationVerified) ? "verified" : "needs-work";
+            else if(current && check.passed) implementation = (!evidence.implementationRequired || evidence.implementationVerified) ? "verified" : "needs-work";
+            else if(current) implementation = "needs-work";
+            else implementation = "not-checked";
             int reviewTotal = pack.steps.Count(s => s.kind == "reviewCheckpoint");
             int reviewBefore = pack.steps.Take(Mathf.Clamp(progress.index, 0, total)).Count(s => s.kind == "reviewCheckpoint");
-            string knowledge = blocked ? "blocked" : complete ? (reviewTotal == 0 ? "not-assessed" : "review-confirmed") :
+            string knowledge = blocked ? "blocked" : stepsComplete ? (reviewTotal == 0 ? "not-assessed" : "review-confirmed") :
                 step.kind == "reviewCheckpoint" && current ? "awaiting-review" : reviewBefore > 0 ? "partial" : "not-assessed";
-            string status = blocked ? "prerequisite-blocked" : complete ? "complete" :
+            string status = blocked ? "prerequisite-blocked" : stepsComplete ? (complete ? "complete" : "evidence-pending") :
                 progress.index == 0 ? (check.passed ? "ready-to-advance" : "not-started") :
                 partial ? "partial" : "in-progress";
+            string detail = stepsComplete ? evidence.summary : check.detail;
             var items = new List<string> {
                 "lesson=" + pack.id, "index=" + index, "total=" + total, "status=" + status,
                 "implementation=" + implementation, "knowledge=" + knowledge,
                 "partial=" + (partial ? "true" : "false"), "blocked=" + (blocked ? "true" : "false"),
-                "checkPassed=" + (check.passed ? "true" : "false"), "detail=" + check.detail,
+                "checkPassed=" + (check.passed ? "true" : "false"), "detail=" + detail,
+                "stepsComplete=" + (stepsComplete ? "true" : "false"), "verified=" + (complete ? "true" : "false"),
+                "evidencePending=" + (evidence.pending ? "true" : "false"),
+                "evidence.setup=" + evidence.setupEvidence + ";implementation=" + evidence.implementationEvidence +
+                    ";runtime=" + evidence.runtimeEvidence + ";knowledge=" + evidence.knowledgeEvidence,
+                "evidence.missing=" + (evidence.missing.Length == 0 ? "none" : string.Join(",", evidence.missing)),
+                "evidence.status=" + evidence.evidenceStatus + ";boundary=" + evidence.boundary,
                 "progressMutation=false"
             };
             return new Assessment {
                 lesson = pack.id, index = index, total = total, stepKind = step.kind, status = status,
                 implementation = implementation, knowledge = knowledge,
                 prerequisite = string.IsNullOrEmpty(pack.requires) ? "none" : pack.requires,
+                setupEvidence = evidence.setupEvidence, implementationEvidence = evidence.implementationEvidence,
+                runtimeEvidence = evidence.runtimeEvidence, knowledgeEvidence = evidence.knowledgeEvidence,
+                evidenceStatus = evidence.evidenceStatus, evidenceSummary = evidence.summary, evidenceBoundary = evidence.boundary,
                 complete = complete, partial = partial, blocked = blocked, checkPassed = check.passed,
-                detail = check.detail, items = items.ToArray()
+                stepsComplete = stepsComplete, verified = complete, evidencePending = evidence.pending,
+                implementationRequired = evidence.implementationRequired, implementationVerified = evidence.implementationVerified,
+                runtimeRequired = evidence.runtimeRequired, runtimeVerified = evidence.runtimeVerified,
+                knowledgeRequired = evidence.knowledgeRequired, knowledgeAttested = evidence.knowledgeAttested,
+                detail = detail, items = items.ToArray(), missingEvidence = evidence.missing ?? Array.Empty<string>(),
+                evidenceItems = evidence.items ?? Array.Empty<string>(), evidence = evidence
             };
         }
 

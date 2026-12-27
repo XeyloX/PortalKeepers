@@ -758,13 +758,14 @@ namespace TutorStudy
         {
             if(driver == null) return;
             string id = driver.id;
+            string action = driver.action;
             bool trusted = driver.trusted;
             string trustedClientId = trusted ? (driver.clientId ?? "") : "";
             driver.active = false;
             SaveDriver();
             driver = new Driver();
             SaveDriver();
-            LocalBridge.CompleteAutomation(id, status, detail, checks, trusted, trustedClientId);
+            LocalBridge.CompleteAutomation(id, status, detail, checks, trusted, trustedClientId, action);
             PublishDiscovery();
         }
         private static void Fail(string detail)

@@ -32,9 +32,12 @@ namespace TutorStudy
             public string progressMode, progressState, progressMessage;
             public string title, instruction, progressLabel, feedback, language;
             public string taskTitle, taskWhy, objectiveId, validationIntent;
+            public string setupEvidence, implementationEvidence, runtimeEvidence, knowledgeEvidence, evidenceStatus, evidenceSummary, evidenceBoundary;
+            public string[] missingEvidence = Array.Empty<string>();
             public string[] taskHowTo = Array.Empty<string>();
             public string[] reviewSummary, connectionSummary, items, limitations;
             public bool readOnly = true, progressMutation = false, complete, partial, blocked, checkPassed;
+            public bool stepsComplete, evidencePending, implementationRequired, implementationVerified, runtimeRequired, runtimeVerified, knowledgeAttested;
             public bool hintAvailable, hintRevealed, hintTextIncluded = false, rawHintDisclosed = false;
             public bool highlightAvailable, highlightAuto, highlightShown, progressAuto, compact, largeText, highContrast, rightToLeft, temporary;
             public int index, total, textScale = 100, progressRemainingMs;
@@ -121,6 +124,20 @@ namespace TutorStudy
             EditorPrefs.DeleteKey(RightToLeftOverridePref);
         }
 
+        private static void ApplyEvidence(View view, TutorTeaching.Assessment assess)
+        {
+            if(view == null || assess == null) return;
+            view.stepsComplete = assess.stepsComplete; view.evidencePending = assess.evidencePending;
+            view.implementationRequired = assess.implementationRequired; view.implementationVerified = assess.implementationVerified;
+            view.runtimeRequired = assess.runtimeRequired; view.runtimeVerified = assess.runtimeVerified;
+            view.knowledgeAttested = assess.knowledgeAttested;
+            view.setupEvidence = assess.setupEvidence ?? ""; view.implementationEvidence = assess.implementationEvidence ?? "";
+            view.runtimeEvidence = assess.runtimeEvidence ?? ""; view.knowledgeEvidence = assess.knowledgeEvidence ?? "";
+            view.evidenceStatus = assess.evidenceStatus ?? ""; view.evidenceSummary = assess.evidenceSummary ?? "";
+            view.evidenceBoundary = assess.evidenceBoundary ?? "";
+            view.missingEvidence = assess.missingEvidence ?? Array.Empty<string>();
+        }
+
         public static View Capture()
         {
             var view = new View {
@@ -158,28 +175,44 @@ namespace TutorStudy
                     bool complete = Value(current.items, "complete=") == "true";
                     var pack = Lessons.FindPack(id);
                     var progress = Lessons.ProgressFor(pack);
-                    view.objective = title; view.title = pack.title; view.index = Mathf.Clamp(progress.index, 0, total); view.total = total; view.complete = complete;
+                    int assessIndex = Mathf.Clamp(progress.index, 0, Mathf.Max(0, pack.steps.Length - 1));
+                    bool stepsComplete = progress.index >= pack.steps.Length;
+                    var assess = stepsComplete ? TutorTeaching.Assess(id, assessIndex) : null;
+                    bool lessonComplete = stepsComplete && assess != null && assess.complete;
+                    view.objective = title; view.title = pack.title; view.index = Mathf.Clamp(progress.index, 0, total); view.total = total; view.complete = lessonComplete;
                     view.temporary = Lessons.TemporaryActive;
                     view.rightToLeft = ResolveRightToLeft(pack);
                     view.language = LanguageFor(pack);
-                    view.progressLabel = complete ? "Complete" : "Step " + (view.index + 1) + " of " + total;
+                    view.progressLabel = lessonComplete ? "Complete" : stepsComplete ? "Steps finished - evidence pending" : "Step " + (view.index + 1) + " of " + total;
                     view.prerequisite = string.IsNullOrEmpty(pack.requires) ? "none" : pack.requires;
-                    if(complete || progress.index >= pack.steps.Length)
+                    if(stepsComplete || complete)
                     {
-                        view.status = "complete"; view.expected = "All lesson checks satisfied."; view.actual = "Lesson complete.";
-                        view.feedback = "Lesson complete.";
-                        view.instruction = "";
-                        view.assessment = "complete"; view.boundary = "Complete implementation steps do not by themselves prove durable knowledge; review checkpoints and explanations remain learner-confirmed.";
+                        if(assess == null) assess = TutorTeaching.Assess(id, assessIndex);
+                        view.kind = pack.steps[assessIndex].kind; view.target = pack.steps[assessIndex].target ?? "";
+                        view.complete = assess.complete; view.partial = assess.partial; view.blocked = assess.blocked;
+                        view.checkPassed = assess.checkPassed; view.assessment = assess.status;
+                        view.implementation = assess.implementation; view.knowledge = assess.knowledge;
+                        ApplyEvidence(view, assess);
+                        view.classification = Classify(assess);
+                        view.expected = assess.evidencePending ? "All lesson checks and required evidence verified." : "All lesson checks satisfied.";
+                        view.actual = assess.evidencePending ? "Steps finished; evidence pending: " + string.Join(", ", assess.missingEvidence ?? Array.Empty<string>()) + "." : "Lesson complete.";
+                        view.feedback = assess.evidencePending ? assess.evidenceSummary : "Lesson complete.";
+                        view.instruction = assess.evidencePending
+                            ? "Ask your tutor to guide the missing implementation or Play Mode runtime verification. Confirming a review is not gameplay proof."
+                            : "";
+                        view.boundary = assess.evidenceBoundary;
                         view.hintAvailable = false; view.hintRevealed = false;
+                        view.status = assess.evidencePending ? "evidence-pending" : "complete";
                     }
                     else
                     {
                         var step = pack.steps[Mathf.Clamp(progress.index, 0, pack.steps.Length - 1)];
                         var check = Lessons.Evaluate(step);
-                        var assess = TutorTeaching.Assess(id, progress.index);
+                        assess = TutorTeaching.Assess(id, progress.index);
                         view.kind = step.kind; view.target = step.target ?? ""; view.complete = assess.complete; view.partial = assess.partial;
                         view.blocked = assess.blocked; view.checkPassed = check.passed; view.assessment = assess.status;
                         view.implementation = assess.implementation; view.knowledge = assess.knowledge;
+                        ApplyEvidence(view, assess);
                         view.expected = Expected(step); view.actual = Actual(step, check);
                         view.instruction = step.kind == "reviewCheckpoint" ? ReviewInstruction(pack, step) : step.text;
                         view.feedback = assess.blocked ? "Complete the prerequisite lesson first." : Feedback(step, check);
@@ -227,6 +260,8 @@ namespace TutorStudy
                     Append(items, "view.expected=" + view.expected);
                     Append(items, "view.actual=" + view.actual);
                     Append(items, "view.assessment=" + view.assessment + ";implementation=" + view.implementation + ";knowledge=" + view.knowledge);
+                    Append(items, "view.evidence=" + view.evidenceStatus + ";stepsComplete=" + view.stepsComplete + ";pending=" + view.evidencePending);
+                    Append(items, "view.evidence.detail=" + view.implementationEvidence + ";runtime=" + view.runtimeEvidence + ";review=" + view.knowledgeEvidence + ";missing=" + string.Join(",", view.missingEvidence ?? Array.Empty<string>()));
                     Append(items, "view.boundary=" + view.boundary);
                     Append(items, "view.hint.available=" + view.hintAvailable + ";revealed=" + view.hintRevealed + ";textIncluded=false");
                     Append(items, "view.highlight.available=" + view.highlightAvailable + ";auto=" + view.highlightAuto + ";target=" + view.highlightTarget);
@@ -383,10 +418,14 @@ namespace TutorStudy
                 case "not-checked": return "Not checked yet";
                 case "external-review": return "Awaiting tutor review";
                 case "awaiting-review": return "Awaiting review";
-                case "review-confirmed": return "Review confirmed by learner";
+                case "review-confirmed": return "Review confirmed by learner (attestation only; not gameplay or mastery proof)";
                 case "partial": return "Partially complete";
                 case "blocked": return "Blocked by prerequisite";
                 case "complete": return "Complete";
+                case "stub": return "Stub or empty implementation (needs work)";
+                case "not-required": return "Not required for this manual/setup lesson";
+                case "evidence-pending": return "Steps finished; required evidence pending";
+                case "attestation-only": return "Review confirmed by learner only (not gameplay proof)";
                 default: return string.IsNullOrWhiteSpace(value) ? "Not available" : value;
             }
         }
@@ -441,6 +480,11 @@ namespace TutorStudy
             if(view.status == "complete")
             {
                 TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Success, "Lesson complete."));
+                return;
+            }
+            if(view.status == "evidence-pending")
+            {
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Warning, string.IsNullOrWhiteSpace(view.feedback) ? "Steps finished; required evidence pending." : view.feedback));
                 return;
             }
             AccessibilityTone tone = view.status == "verified" ? AccessibilityTone.Success :
@@ -644,8 +688,12 @@ namespace TutorStudy
         {
             if(assess == null) return "unknown";
             if(assess.blocked) return "prerequisite-gap";
-            if(assess.stepKind == "reviewCheckpoint") return "knowledge-evidence-required";
             if(assess.complete) return "complete";
+            if(assess.stepsComplete && assess.evidencePending)
+                return assess.implementationRequired && !assess.implementationVerified ? "implementation-evidence-required" :
+                    assess.runtimeRequired && !assess.runtimeVerified ? "runtime-evidence-required" : "evidence-pending";
+            if(assess.stepKind == "reviewCheckpoint") return "knowledge-evidence-required";
+            if(assess.implementation == "needs-work") return "implementation-practice-needed";
             return assess.checkPassed ? "implementation-verified" : "implementation-practice-needed";
         }
 

@@ -89,6 +89,8 @@ namespace TutorStudy
             public bool readOnly = true, learnerControlled = true, automaticProgressMutation = false, automaticAdvance = false;
             public bool hiddenHintsProtected = true, rawHintDisclosed = false, independentEvidenceSeparated = true;
             public bool checksNeverProveMastery = true, learnerCanDeclineRecommendation = true;
+            public bool reviewConfirmationIsNotRuntimeProof = true, setupImplementationRuntimeKnowledgeSeparated = true, prerequisiteMustNotBeInferred = true, emptyScriptIsNotImplementation = true;
+            public string evidenceBoundary = "Setup checks, compiled/attached scripts, verified implementation, Play Mode runtime checks and learner review confirmations are separate evidence. Review confirmation is a learner attestation, not gameplay proof, and none of these alone proves durable understanding.";
             public int maxAssistanceLevel = MaxAssistance, maxAssistanceChange = MaxAssistanceChange;
             public int maxHistory = MaxHistory, maxHistoryLength = MaxHistoryLength, maxAlternatives = MaxAlternatives;
             public string[] principles, learnerControls, limitations, lines;
@@ -516,6 +518,8 @@ namespace TutorStudy
                     "Learner controls assistance level and whether to accept any recommendation; the tutor never changes level or progress automatically.",
                     "Observed check detail, caller-reported history, durable attempts and mastery evidence stay distinct; hypotheses are labeled as unproven.",
                     "Implementation checks, completion, elapsed time and assisted practice never prove mastery; independent unaided evidence is required.",
+                    "Setup checks, compiled/attached scripts, verified implementation, actual Play Mode runtime evidence and learner review confirmations stay separate; review confirmation is never gameplay proof.",
+                    "A compiled script with empty lifecycle methods is a stub, not a verified implementation, and must not be marked complete from a confirmed review alone.",
                     "Hidden hint text is never disclosed by planning; only the learner-facing Hint control reveals it.",
                     "Valid alternatives come from the lesson's accepted solution set; one next step is offered at a time."
                 },
@@ -536,6 +540,8 @@ namespace TutorStudy
                 "learningContract.schema=" + contract.schema,
                 "learningContract.readOnly=true;learnerControlled=true;progressMutation=false;automaticAdvance=false",
                 "learningContract.hiddenHintsProtected=true;rawHintDisclosed=false;independentEvidenceSeparated=true;checksNeverProveMastery=true",
+                "learningContract.reviewConfirmationIsNotRuntimeProof=true;setupImplementationRuntimeKnowledgeSeparated=true;prerequisiteMustNotBeInferred=true;emptyScriptIsNotImplementation=true",
+                "learningContract.evidenceBoundary=" + contract.evidenceBoundary,
                 "learningContract.bounds=maxAssistanceLevel=" + contract.maxAssistanceLevel + ";maxAssistanceChange=" + contract.maxAssistanceChange +
                     ";maxHistory=" + contract.maxHistory + ";maxHistoryLength=" + contract.maxHistoryLength + ";maxAlternatives=" + contract.maxAlternatives,
                 "learningContract.summary=" + contract.summary

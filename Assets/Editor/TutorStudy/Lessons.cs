@@ -257,41 +257,42 @@ namespace TutorStudy
         public static bool TryCaptureFlowObservation(out TutorLessonFlow.Observation obs)
         {
             obs=new TutorLessonFlow.Observation();
-            Pack pack=null;
-            Progress progress=null;
             try{
-                pack=ResolveActivePack(out bool hasPack);
+                var pack=ResolveActivePack(out bool hasPack);
                 if(!hasPack || pack==null || book==null) return false;
-                progress=book.For(pack);
+                var progress=book.For(pack);
                 if(progress==null) return false;
                 progress.index=Mathf.Clamp(progress.index,0,pack.steps.Length);
-            }catch{return false;}
-            bool complete=progress.index>=pack.steps.Length;
-            Step step=complete?null:pack.steps[progress.index];
-            Check result=step!=null?EvaluateWithPrerequisites(pack,progress.index):null;
-            var controls=BuildLessonControlState(pack,progress,step,result,LessonControlsBusy(),PrerequisitePending(pack),complete);
-            var scene=SceneManager.GetActiveScene();
-            obs.valid=true;
-            obs.developer=controls.Developer??"";
-            obs.storage=controls.Storage??"";
-            obs.packId=controls.PackId??"";
-            obs.packHash=controls.PackHash??"";
-            obs.index=controls.Index;
-            obs.stepKind=step!=null?(step.kind??""):"";
-            obs.targetName=step!=null?(step.target??""):"";
-            obs.targetInstanceId=controls.HighlightInstanceId;
-            obs.sceneHandle=TutorIdentity.SceneId(scene);
-            obs.scenePath=scene.IsValid()?(scene.path??""):"";
-            obs.passed=controls.Passed;
-            obs.busy=controls.Busy;
-            obs.compiling=controls.Compiling;
-            obs.playMode=controls.PlayMode;
-            obs.confirmationPending=controls.ConfirmationPending;
-            obs.closeConfirmationPending=controls.CloseConfirmationPending;
-            obs.review=controls.ReviewCheckpoint;
-            obs.complete=controls.Complete;
-            obs.prerequisiteBlocked=controls.PrerequisiteBlocked;
-            return true;
+                bool complete=progress.index>=pack.steps.Length;
+                Step step=complete?null:pack.steps[progress.index];
+                Check result=step!=null?EvaluateWithPrerequisites(pack,progress.index):null;
+                var controls=BuildLessonControlState(pack,progress,step,result,LessonControlsBusy(),PrerequisitePending(pack),complete);
+                var scene=SceneManager.GetActiveScene();
+                obs.valid=true;
+                obs.developer=controls.Developer??"";
+                obs.storage=controls.Storage??"";
+                obs.packId=controls.PackId??"";
+                obs.packHash=controls.PackHash??"";
+                obs.index=controls.Index;
+                obs.stepKind=step!=null?(step.kind??""):"";
+                obs.targetName=step!=null?(step.target??""):"";
+                obs.targetInstanceId=controls.HighlightInstanceId;
+                obs.sceneHandle=TutorIdentity.SceneId(scene);
+                obs.scenePath=scene.IsValid()?(scene.path??""):"";
+                obs.passed=controls.Passed;
+                obs.busy=controls.Busy;
+                obs.compiling=controls.Compiling;
+                obs.playMode=controls.PlayMode;
+                obs.confirmationPending=controls.ConfirmationPending;
+                obs.closeConfirmationPending=controls.CloseConfirmationPending;
+                obs.review=controls.ReviewCheckpoint;
+                obs.complete=controls.Complete;
+                obs.prerequisiteBlocked=controls.PrerequisiteBlocked;
+                return true;
+            }catch{
+                obs=new TutorLessonFlow.Observation();
+                return false;
+            }
         }
 
         private static string PackHash(Pack pack)
@@ -1088,10 +1089,20 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     return;
                 }
                 if(complete){
-                    TutorAccessibilityUI.Label(session,"Lesson complete",bold:true);
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Success,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
-                        ?"You finished all steps. Review confirmations are saved as your own learner attestations."
-                        :"You finished all steps."));
+                    TutorTeaching.Assessment doneAssess=null;
+                    try{doneAssess=TutorTeaching.Assess(pack.id,pack.steps.Length-1);}catch(Exception){}
+                    bool evidencePending=doneAssess!=null && doneAssess.evidencePending;
+                    TutorAccessibilityUI.Label(session,evidencePending?"Steps finished - evidence pending":"Lesson complete",bold:true);
+                    if(evidencePending){
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
+                            "The setup steps are finished, but required evidence is still missing: "+string.Join(", ",doneAssess.missingEvidence??new string[0])+". Review confirmation is not gameplay proof; ask your tutor to guide the missing implementation or Play Mode runtime check."));
+                        TutorAccessibilityUI.Label(session,TutorLearningPanel.EvidenceLabel(doneAssess.implementationEvidence)+" implementation; "+
+                            TutorLearningPanel.EvidenceLabel(doneAssess.runtimeEvidence)+" runtime; "+TutorLearningPanel.EvidenceLabel("review-confirmed")+".",mini:true,muted:true);
+                    }else{
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Success,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
+                            ?"You finished all steps. Review confirmations are saved as your own learner attestations, not gameplay or mastery proof."
+                            :"You finished all steps."));
+                    }
                     GUILayout.Space(6);
                     var done=new List<TutorAccessibilityButton>{
                         new TutorAccessibilityButton{Id="lessons.practice-again",Label="Practice again",Toolbar=true,Enabled=environmentReady && !closeConfirmation.Pending,OnClick=()=>{TryPracticeAgain(controls);}}
@@ -1167,7 +1178,9 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check),muted:true);
                     try{
                         var assess=TutorTeaching.Assess(pack.id,progress.index);
-                        TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementation),muted:true);
+                        TutorAccessibilityUI.Label(session,"Setup evidence: "+TutorLearningPanel.EvidenceLabel(assess.setupEvidence),muted:true);
+                        TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementationEvidence),muted:true);
+                        TutorAccessibilityUI.Label(session,"Runtime evidence: "+TutorLearningPanel.EvidenceLabel(assess.runtimeEvidence),muted:true);
                         TutorAccessibilityUI.Label(session,"Understanding evidence: "+TutorLearningPanel.EvidenceLabel(assess.knowledge),muted:true);
                     }catch(Exception){ }
                 }

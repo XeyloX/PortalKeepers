@@ -570,6 +570,7 @@ namespace TutorStudy
                     r.checks = RuntimeChecks.Evaluate(q.steps);
                     r.detail = r.checks.Count(c => c.passed) + "/" + r.checks.Length + " runtime checks passed";
                     r.status = r.checks.Any(c => !c.passed) ? "FAIL" : "OK";
+                    TutorLessonEvidence.RecordRuntimeForActiveLesson(q.action, r.status, r.checks, q.lesson);
                     break;
                 case "input.status":
                     r.supported = VirtualInput.Available;
@@ -1335,7 +1336,7 @@ namespace TutorStudy
             }
             catch(Exception e) {Debug.LogWarning("Tutor local visual capture result failed: " + e.GetType().Name);}
         }
-        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null, bool trusted = false, string trustedClientId = null)
+        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null, bool trusted = false, string trustedClientId = null, string action = null)
         {
             var started = DateTime.UtcNow;
             try
@@ -1344,6 +1345,8 @@ namespace TutorStudy
                 r.trusted = trusted;
                 r.trustedClientHash = trusted && !string.IsNullOrEmpty(trustedClientId) ? Sha256(trustedClientId) : "";
                 if(checks != null) r.checks = checks;
+                if(!string.IsNullOrEmpty(action) && (action == "verify.run" || action == "runtime.assert") && checks != null)
+                    TutorLessonEvidence.RecordRuntimeForActiveLesson(action, status, checks, null);
                 r.lastResponseMs = (float)(DateTime.UtcNow - started).TotalMilliseconds;
                 r.evidence = TutorEvidence.Build("automation", r);
                 WriteResponse(id, r, true);

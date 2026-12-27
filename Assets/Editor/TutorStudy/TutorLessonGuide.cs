@@ -253,6 +253,8 @@ namespace TutorStudy
                 case "scriptAsset":
                     list.Add("In the Project window, create "+quoted+".");
                     list.Add("In your code editor, declare a public class named "+TrimValue(step.value,64)+" that inherits from MonoBehaviour.");
+                    list.Add("Implement the behavior inside the class, for example in Update or a helper method; empty lifecycle methods compile but do nothing.");
+                    list.Add("Read the relevant input or serialized reference in your code, then call the Unity API that produces the observable behavior. Your tutor can explain or inspect each intermediate step.");
                     break;
                 case "inputAction":
                     list.Add("Open "+quoted+" in the Input Actions editor.");
@@ -301,7 +303,7 @@ namespace TutorStudy
                 case "scale": return "Transform values place the object in the scene.";
                 case "property": return "Serialized properties are the values saved with the component.";
                 case "script": return "An attached MonoBehaviour script adds your own behavior to the object.";
-                case "scriptAsset": return "Unity can only attach a compiled MonoBehaviour class.";
+                case "scriptAsset": return "Unity can only attach a compiled MonoBehaviour class; a compiled class is not proof that the movement behavior is implemented or works at runtime.";
                 case "inputAction": return "Input Actions map device controls to named gameplay actions.";
                 case "inputBinding": return "Bindings connect a physical control to an action.";
                 case "parent": return "Parenting keeps a child's movement relative to its parent.";
@@ -358,9 +360,9 @@ namespace TutorStudy
                     hint="With Player selected, click Add Component at the bottom of the Inspector and search for Character Controller."
                 },
                 new Lessons.Step{
-                    text="Write your movement script.\nIn the Project window, create "+scriptPath+".\nIn your code editor, declare a public class named "+scriptClass+" that inherits from MonoBehaviour.\nWhy: Unity can attach the component once the script compiles.",
+                    text="Implement your movement script.\nIn the Project window, create "+scriptPath+".\nIn your code editor, declare a public class named "+scriptClass+" that inherits from MonoBehaviour.\nImplement the behavior inside the class: in Update, read the Move input as a Vector2, build a horizontal direction, apply gravity, and call CharacterController.Move once per frame.\nRemember that empty lifecycle methods compile but do nothing.\nWhy: Unity can attach the component once the script compiles, but empty Start or Update methods compile without moving the player; implement the intermediate behavior before runtime verification.",
                     kind="scriptAsset",target=scriptPath,value=scriptClass,
-                    hint="Create a C# script named "+scriptClass+" in Assets, save it, and let Unity finish compiling before attaching it."
+                    hint="Create a C# script named "+scriptClass+" in Assets, save it, and let Unity finish compiling before attaching it. Then implement Update: read Move as a Vector2, calculate a direction, apply gravity, and call CharacterController.Move. Empty Start/Update methods are only a stub."
                 },
                 new Lessons.Step{
                     text="Attach "+scriptClass+" to the player.\nSelect "+p+" in the Hierarchy.\nIn the Inspector, click Add Component and search for \""+scriptClass+"\".\nWhy: The attached component runs your movement code each frame.",
@@ -392,7 +394,7 @@ namespace TutorStudy
                 });
             }
             steps.Add(new Lessons.Step{
-                text="Review your player movement setup.\nAsk your AI tutor to inspect "+scriptPath+", the Character Controller settings and the Move input binding.\nIn Play Mode, test that WASD moves the player and that the player stays on the ground; ask your tutor to run a runtime movement check if available.\nWhy: Runtime behavior and a clear explanation show the setup works beyond component presence.",
+                text="Review your player movement setup.\nAsk your AI tutor to inspect "+scriptPath+", the Character Controller settings and the Move input binding, and explain the movement implementation in your own words.\nIn Play Mode, test that WASD moves the player and that the player stays on the ground; ask your tutor to run a runtime movement check if available.\nWhy: Runtime behavior and a clear explanation show the setup works beyond component presence. Confirming this review is a learner attestation, not gameplay proof, and does not replace the Play Mode runtime check.",
                 kind="reviewCheckpoint",target=player,
                 hint="A simple movement draft reads Move as a Vector2, builds a horizontal direction, applies gravity, and calls CharacterController.Move once per frame. Keep input reading in Update and movement in Update or a fixed-step helper."
             });

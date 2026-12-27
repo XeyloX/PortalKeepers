@@ -1,1 +1,1 @@
-{"name":"UnityTutor.EditModeTests","references":["Unity.Cinemachine","TutorStudy.Editor"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}
+{"name":"UnityTutor.EditModeTests","references":["Unity.Cinemachine","TutorStudy.Editor","TutorV141FixtureScripts"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

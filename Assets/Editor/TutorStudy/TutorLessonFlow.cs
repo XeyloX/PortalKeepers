@@ -216,7 +216,7 @@ namespace TutorStudy
             suppressUntil=0;
             observedKey="";
             observedIndex=-1;
-            state="idle";
+            state=viewActive?"idle":"inactive";
             message="";
             nextTickAt=0d;
             if(viewActive) EnsureTick(); else StopTickIfIdle();
@@ -402,18 +402,22 @@ namespace TutorStudy
             if(!tickRegistered||!viewActive) return;
             if(now<nextTickAt) return;
             nextTickAt=now+((pendingKey.Length>0||pausedKey.Length>0)?TickPendingSeconds:TickIdleSeconds);
-            Observation obs;
+            Observation obs=null;
             try
             {
-                if(!Lessons.TryCaptureFlowObservation(out obs)||obs==null||!obs.valid)
-                {
-                    ResetInactive();
-                    return;
-                }
+                if(!Lessons.TryCaptureFlowObservation(out obs)) obs=null;
             }
             catch
             {
+                obs=null;
+            }
+            if(obs==null||!obs.valid)
+            {
+                // A transient capture failure (for example during an asset
+                // reload) must not deactivate the lesson view or stop pacing.
+                // Keep the registered tick alive and retry on the next interval.
                 CancelPendingOnly();
+                nextTickAt=now+TickIdleSeconds;
                 return;
             }
             Accept(obs,now,false);

@@ -57,6 +57,10 @@ namespace TutorStudy
             public TutorAdaptivePolicy.FailureExplanation failure;
             public TutorAdaptivePolicy.LearningContract learningContract;
             public TutorMasteryAssessment.LessonEvidenceSummary masteryEvidence;
+            // v1.41 additive lesson evidence state: setup checks, static script
+            // inspection, persisted runtime checks and review attestation stay
+            // distinct and are never collapsed into mastery or gameplay proof.
+            public TutorLessonEvidence.LessonEvidence lessonEvidence;
         }
 
         public static Plan Create(string lessonId = null, int index = -1, string mode = "teaching",
@@ -88,16 +92,23 @@ namespace TutorStudy
             string classification;
             if(blocked) classification = "prerequisite-gap";
             else if(requestedMode == "diagnostic") classification = "diagnostic-observation-only";
+            else if(complete) classification = "complete-awaiting-independent-review";
+            else if(assessment.stepsComplete && assessment.evidencePending)
+                classification = assessment.implementationRequired && !assessment.implementationVerified ? "implementation-evidence-required" :
+                    assessment.runtimeRequired && !assessment.runtimeVerified ? "runtime-evidence-required" : "evidence-pending";
             else if(step.kind == "reviewCheckpoint") classification = "knowledge-evidence-required";
             else if(assessment.implementation == "needs-work") classification = "implementation-practice-needed";
             else if(assessment.implementation == "verified" && assessment.knowledge == "not-assessed") classification = "implementation-verified-knowledge-pending";
-            else if(complete) classification = "complete-awaiting-independent-review";
             else classification = "ready-to-apply";
 
             string next;
             if(blocked) next = "Complete prerequisite '" + pack.requires + "' first, then return to this objective.";
             else if(complete) next = "Ask the learner to explain one design decision and apply it to a small variation without help.";
-            else if(step.kind == "reviewCheckpoint") next = "Ask the learner to explain the implementation in their own words; keep review learner-confirmed.";
+            else if(assessment.stepsComplete && assessment.evidencePending)
+                next = assessment.implementationRequired && !assessment.implementationVerified
+                    ? "Teach the missing implementation step so the script contains real behavior, then re-check before treating setup steps as proof of gameplay. Review confirmation is not implementation or runtime proof."
+                    : "Run or guide an actual Play Mode runtime check on the lesson targets; setup checks and a learner review confirmation are not gameplay proof.";
+            else if(step.kind == "reviewCheckpoint") next = "Ask the learner to explain the implementation in their own words; keep review learner-confirmed. A review confirmation is not gameplay proof.";
             else if(requestedMode == "diagnostic") next = "Ask the learner to observe the current scene or component and describe what happens; do not change progress.";
             else if(requestedMode == "review") next = "Ask the learner to justify why the current implementation meets or misses this objective before editing.";
             else if(requestedMode == "implement" && assessment.implementation == "verified")
@@ -290,7 +301,7 @@ namespace TutorStudy
                 prerequisiteBlocked = blocked, objective = step.text, stepKind = step.kind, target = step.target ?? "",
                 status = assessment.status, implementation = assessment.implementation, knowledge = assessment.knowledge,
                 prerequisite = assessment.prerequisite, oneNextStep = next, classification = classification,
-                assessmentBoundary = "Automated checks measure implementation evidence; they do not by themselves prove understanding or a learning deficiency.",
+                assessmentBoundary = "Automated checks measure setup and implementation evidence; they do not by themselves prove understanding or a learning deficiency. Setup checks, script implementation inspection, Play Mode runtime checks and learner review confirmation are separate evidence; review confirmation is never gameplay proof, and runtime or understanding remain separate assessments.",
                 adaptiveDifficulty = difficulty, practiceExercise = practice,
                 explanationBoundary = independent ? "Independent evidence: count this attempt as independent learning evidence only after the learner explains and verifies it."
                     : "AI-assisted practice: use for scaffolding and do not count as independent mastery evidence without a later unaided check.",
@@ -310,6 +321,7 @@ namespace TutorStudy
                 failurePossibilities = failurePlan.possibilities, mistakePlan = mistakePlan,
                 assistanceAdaptation = assistancePlan, prerequisitePlan = prerequisitePlan, evidence = evidencePlan,
                 failure = failurePlan, learningContract = learningContract, masteryEvidence = masteryEvidence,
+                lessonEvidence = assessment.evidence,
                 limitations = new[]
                 {
                     "Plan is read-only and never advances or resets lesson progress.",
@@ -354,7 +366,12 @@ namespace TutorStudy
                 "evidence.masteryAiAssisted=" + evidencePlan.masteryAiAssistedCount,
                 "evidence.recommendation=" + evidencePlan.recommendation,
                 "learningContract.schema=" + learningContract.schema,
-                "learningContract.checksNeverProveMastery=true;rawHintDisclosed=false;progressMutation=false"
+                "learningContract.checksNeverProveMastery=true;rawHintDisclosed=false;progressMutation=false",
+                "lessonEvidence.stepsComplete=" + (assessment != null && assessment.stepsComplete ? "true" : "false") +
+                    ";pending=" + (assessment != null && assessment.evidencePending ? "true" : "false") +
+                    ";setup=" + (assessment?.setupEvidence ?? "") + ";implementation=" + (assessment?.implementationEvidence ?? "") +
+                    ";runtime=" + (assessment?.runtimeEvidence ?? "") + ";review=" + (assessment?.knowledgeEvidence ?? ""),
+                "reviewConfirmationIsNotGameplayProof=true;evidenceSeparated=true;progressMutation=false"
             };
             plan.items = items.ToArray();
             return plan;
@@ -409,6 +426,8 @@ namespace TutorStudy
                 failureExplanation = "", failureHypothesis = "", failureNextCheck = "", failurePossibilities = Array.Empty<string>(),
                 mistakePlan = emptyMistakes, assistanceAdaptation = noLessonAssistance, prerequisitePlan = emptyPrerequisite,
                 evidence = emptyEvidence, failure = noFailure, learningContract = contract, masteryEvidence = null,
+                lessonEvidence = new TutorLessonEvidence.LessonEvidence { lesson = "none", evidenceStatus = "not-assessed",
+                    boundary = TutorLessonEvidence.Boundary, setupEvidence = "not-checked", implementationEvidence = "not-checked", runtimeEvidence = "not-checked", knowledgeEvidence = "not-assessed", summary = "No lesson is selected, so no setup, implementation, runtime or knowledge evidence is assessed." },
                 limitations = new[] {
                     "Plan is read-only and never selects, creates or advances a lesson.",
                     "No lesson is selected; no assessment is inferred from built-in demos or defaults.",
