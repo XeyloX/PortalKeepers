@@ -7,7 +7,7 @@ claim public distribution support.
 | Area | Verified here | Untested / limitations |
 | --- | --- | --- |
 | Operating system | Windows (Unity Editor on Windows) | macOS and Linux builds are not tested; bridge paths and file locking are Windows-verified only |
-| Unity version | Unity `6000.3.28f1` | Other 6000.3 builds, older Unity 6 versions, pre-6000 versions and Unity `7000.0.0b2` are untested in an Editor (7000 has source/offline compile preparation only) |
+| Unity version | Unity `6000.3.28f1` declared baseline; isolated disposable Windows probe also passed on Unity `7000.0.0b2` (outside declared range, beta only) | Other 6000.3 builds, older Unity 6 versions and pre-6000 versions are untested in an Editor; `7000.0.0b2` remains outside-declared-range despite passing packaged probe runs |
 | Package installation | Local `.tgz` via Package Manager manifest in Windows sandbox | Public registry installation is not available |
 | Render pipeline | Built-in/Core RP-dependent values inspected read-only where available | No render-pipeline-specific execution tests beyond inspection |
 | Input System | Optional `com.unity.inputsystem`; present in WithInput standalone fixture and sandbox | No Input System version matrix; absent-package mode verified in NoInput fixture |
@@ -49,10 +49,16 @@ follow-up corrective pass added the packaged `TutorIdentity` adapter
 `objectReferenceEntityIdValue`, while the 6000.3 branch keeps the legacy
 int-identity semantics. The extractor cap was raised from 20 to 200 and now
 has a 27-line regression check. Offline Roslyn compilation against both
-installed editor metadata sets succeeded; this is not an Editor compile or
-PlayMode result. `7000.0.0b2` remains `outside-declared-range`, and packaged
-7000 compile/PlayMode remains pending primary verification. Details and
-sequential commands are in `docs/tutor-compatibility-harness.md`.
+installed editor metadata sets succeeded. The primary sequential fresh-package
+standalone runs then passed on both installed Editors with private package
+SHA-256 `c66c5a51fb0f35b1cc815758c4e461d03caec90c27b76a99776bcb6bb4c32a2d`
+(`149` entries, `518278` bytes): no-input PlayMode `2/2`, with-input PlayMode
+`17/17`, lifecycle `PlayExit`/`Reload` and autonomy all passed on
+`6000.3.28f1` and on `7000.0.0b2` (evidence under
+`TutorCoordination-v132/v1371-practical-evidence/`). `7000.0.0b2` remains
+`outside-declared-range` by package metadata and is not a broad Unity 7
+support claim; non-blocking `CS0618` warnings remain in unchanged diagnostic
+probes. Details and commands are in `docs/tutor-compatibility-harness.md`.
 
 ## v1.36.0 compatibility notes
 

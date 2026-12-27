@@ -69,8 +69,11 @@ repository paths as disposable work roots. See
 sequential primary-worker commands for installed Unity `6000.3.28f1` and
 `7000.0.0b2`. The extractor now keeps up to 200 bounded unique compiler errors
 (a 27-line regression covers the previous 20-line cap), and the packaged
-`TutorIdentity` helper centralizes 6000.3/7000 identity APIs with an offline
-compile check only; no real-Editor result is claimed by these offline tests.
+`TutorIdentity` helper centralizes 6000.3/7000 identity APIs. The primary
+sequential fresh-package runs passed on both `6000.3.28f1` and `7000.0.0b2`
+(no-input 2/2, with-input 17/17, lifecycle and autonomy); evidence is in
+`TutorCoordination-v132/v1371-practical-evidence/`. The offline tests here do
+not launch Unity and make no broader host or public acceptance claim.
 
 ## Development analyzer gate
 

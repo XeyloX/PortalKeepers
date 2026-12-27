@@ -6,7 +6,7 @@
     "editor": "6000.3.28f1",
     "platform": "WindowsEditor",
     "node": "v26.15.1",
-    "scope": "Existing local Windows development verification only; macOS, Linux, other Unity versions and public distribution remain unverified.",
+    "scope": "Existing local Windows development verification only; macOS, Linux, other Unity versions and public distribution remain unverified. An isolated disposable 7000.0.0b2 beta probe also passed packaged compile/PlayMode/lifecycle checks on Windows, outside the declared 6000.3 range and without a public support claim.",
     "evidence": [
       "TutorCompatibility.VerifiedUnity and existing Windows EditMode regressions",
       "docs/tutor-compatibility.md and docs/tutor-compatibility-architecture.md",
@@ -53,8 +53,8 @@
       "area": "unity-editor",
       "target": "7000.0.0b2",
       "status": "outside-declared-range",
-      "detail": "Installed beta target for isolated disposable compile/PlayMode probing only. Package metadata declares 6000.3 and diagnostics must report outside-declared-range. Primary-disposable run on 2026-12-27 failed compilation before PlayMode with 27 unique CS0619 obsolete-as-error diagnostics in the raw log (the earlier extractor cap reported 20): Object.GetInstanceID, objectReferenceInstanceIDValue, Selection.activeInstanceID and implicit SceneHandle conversions. The corrective branch adds a packaged TutorIdentity adapter for these APIs; offline Roslyn compilation of the packaged source against installed 7000.0.0b2 managed assemblies succeeded (source/build-side evidence only). Primary packaged compile/PlayMode has not yet been rerun on 7000.0.0b2.",
-      "limitation": "Beta probe target; no support claim, packaged 7000.0.0b2 compile/PlayMode remains unverified by primary, no minimum-version lowering and no live-editor launch by offline checks."
+      "detail": "Installed beta target for isolated disposable compile/PlayMode probing only. Package metadata declares 6000.3 and diagnostics must report outside-declared-range. The earlier 2026-12-27 primary run failed before PlayMode with 27 unique CS0619 obsolete-as-error diagnostics; the packaged TutorIdentity adapter replaced those APIs. Primary sequential fresh-package verification on 2026-12-27 then passed on 7000.0.0b2: no-input PlayMode 2/2, with-input PlayMode 17/17, lifecycle PlayExit/Reload OK and autonomy OK (evidence: TutorCoordination-v132/v1371-practical-evidence/7000.0.0b2). Non-blocking CS0618 warnings remain in unchanged diagnostic probes.",
+      "limitation": "Beta probe target; passing disposable probes does not lower the minimum version or declare broad Unity 7 support, and future Unity 7 releases remain unverified."
     },
     {
       "id": "editor-2022.3-2023.x",

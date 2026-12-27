@@ -125,9 +125,15 @@ a substitute for those results.
   `1.37.1` SHA-256 `18763534506a...` preserved), `requirements-audit.mjs`
   (142/142) and `verify-acceptance.mjs --skip-analyzer --skip-standalone`
   (11 steps, 0 failures) passed offline after the change.
-- Remaining primary verification: cherry-pick the corrective commit into the
-  integration tree and rerun the two sequential standalone commands above. The
-  `7000.0.0b2` run must finish package compilation before any PlayMode or
-  support conclusion; evidence should record the actual compiler output. If it
-  still fails, capture the full raw log (the extractor now keeps up to 200
-  unique errors) and retain the disposable fixture for diagnosis.
+- Primary result after cherry-picking the identity adapter: the two sequential
+  fresh-package standalone runs passed on the combined tree with private
+  package SHA-256 `c66c5a51fb0f35b1cc815758c4e461d03caec90c27b76a99776bcb6bb4c32a2d`
+  (`149` entries, `518278` bytes; registered `1.37.1` archive still
+  `18763534506a...`). On `6000.3.28f1`: no-input `2/2`, with-input `17/17`,
+  lifecycle `PlayExit`/`Reload` OK and autonomy OK. On `7000.0.0b2`:
+  no-input `2/2`, with-input `17/17`, lifecycle `PlayExit`/`Reload` OK and
+  autonomy OK. Evidence is under
+  `TutorCoordination-v132/v1371-practical-evidence/{6000.3.28f1,7000.0.0b2}`.
+  The 7000 beta still reports `outside-declared-range` and non-blocking
+  `CS0618` warnings remain; this is a disposable local probe, not a broad
+  Unity 7 support or public acceptance claim.

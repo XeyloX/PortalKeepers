@@ -70,5 +70,7 @@ Bounded error codes with meaning/recovery/retryable fields:
   instance-ID APIs directly. Its 7000+ branch maps the same identity values to
   64-bit entity/raw scene IDs, while the 6000.3 branch retains the legacy
   int-compatible values; diagnostics and compatibility classification still
-  treat `7000.0.0b2` as `outside-declared-range` until real-Editor evidence
-  exists.
+  treat `7000.0.0b2` as `outside-declared-range`. Isolated fresh-package
+  disposable probes on 7000.0.0b2 passed compile, no-input/with-input PlayMode,
+  lifecycle and autonomy on Windows, recorded as beta probe evidence only
+  (not a declared-range or broad Unity 7 support claim).

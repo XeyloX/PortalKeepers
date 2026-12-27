@@ -7,16 +7,15 @@ and destructive-operation safeguards are not relaxed.
 - Public release readiness is not claimed. Packages are installed from local
   tarballs; there is no public registry publication, independent security
   audit, or public support commitment.
-- Only Windows with Unity `6000.3.28f1` is verified. macOS, Linux and other
-  Unity versions remain untested (see compatibility matrix). The isolated
-  Unity `7000.0.0b2` beta probe previously stopped at package compilation with
-  27 unique obsolete-as-error `CS0619` API diagnostics (20 printed by the old
-  extractor cap). A source-level `TutorIdentity` compatibility adapter and
-  offline compile checks against installed 7000 managed metadata were added,
-  but packaged 7000 compile/PlayMode has not yet been rerun by the primary
-  worker; `7000.0.0b2` remains outside the declared range and unsupported
-  pending that real-Editor evidence. Non-blocking `CS0618` compatibility
-  warnings in unchanged diagnostic probes remain.
+- Only Windows with Unity `6000.3.28f1` is the declared verified baseline.
+  macOS, Linux and other Unity versions remain untested (see compatibility
+  matrix). The packaged `TutorIdentity` adapter migrated the 27 obsolete-as-error
+  `CS0619` APIs, and the sequential fresh-package disposable probe on installed
+  Unity `7000.0.0b2` passed no-input PlayMode `2/2`, with-input PlayMode `17/17`,
+  lifecycle `PlayExit`/`Reload` and autonomy. `7000.0.0b2` is a beta probe and
+  remains outside the declared 6000.3 range, not a broad Unity 7 support claim;
+  non-blocking `CS0618` compatibility warnings in unchanged diagnostic probes
+  remain.
 - Inspector guidance prefers actually rendered Editor property/control geometry
   through guarded reflection when available, then a UI Toolkit component
   fallback, otherwise an honest object/action fallback message. It does not
