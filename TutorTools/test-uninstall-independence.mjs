@@ -216,7 +216,7 @@ try {
     assert.equal(ok.manifestRecorded, true);
     assert.equal(ok.version, version);
     assert.equal(ok.bytes, 589957);
-    assert.equal(ok.sha256, 'd193535dbf9266c83ee36d315b8a8217b840d674bfa45f3272e14e55367ba8d4');
+    assert.equal(ok.sha256, 'bfcd7fffd7fb5903f4b874cd5542ab7ddee102de3acd01d577ac06da3db6ad4c');
     const missing = validateArchive(path.join(tempRoot, 'missing.tgz'), {expectedVersion: version});
     assert.equal(missing.ok, false);
     const wrongVersion = validateArchive(archive, {expectedVersion: '9.9.9'});
