@@ -33,8 +33,15 @@ matrix validation, Unicode/space path handling and compilation-error
 extraction. `verify-standalone.mjs` adds `--editor-version`, `--fresh-package`,
 `--prepare-only`, safe work-root rejection and structured harness evidence;
 offline `test-compatibility.mjs` checks these without launching Unity. Local
-Unity 7000.0.0b2 beta probing is prepared for the primary worker only and is
-not verified here. Details and sequential commands are in
+Unity 7000.0.0b2 beta probing is prepared for the primary worker only. The
+primary integration run on 2026-12-27 verified the fresh private package on
+Windows Unity `6000.3.28f1` standalone fixtures; the isolated `7000.0.0b2`
+beta probe failed compilation with 20 reported obsolete-as-error diagnostics
+(`CS0619`: `Object.GetInstanceID`,
+`SerializedProperty.objectReferenceInstanceIDValue`,
+`Selection.activeInstanceID`, implicit `SceneHandle` int conversions), so
+`7000.0.0b2` remains `outside-declared-range` and compile-unsupported in this
+checkpoint. Details and sequential commands are in
 `docs/tutor-compatibility-harness.md`.
 
 ## v1.36.0 compatibility notes

@@ -8,7 +8,16 @@ and destructive-operation safeguards are not relaxed.
   tarballs; there is no public registry publication, independent security
   audit, or public support commitment.
 - Only Windows with Unity `6000.3.28f1` is verified. macOS, Linux and other
-  Unity versions remain untested (see compatibility matrix).
+  Unity versions remain untested (see compatibility matrix). The isolated
+  Unity `7000.0.0b2` beta disposable probe fails package compilation with
+  obsolete-as-error `CS0619` API diagnostics; it is not supported in this
+  checkpoint.
+- Inspector guidance prefers actually rendered Editor property/control geometry
+  through guarded reflection when available, then a UI Toolkit component
+  fallback, otherwise an honest object/action fallback message. It does not
+  draw outside the Inspector or change selection while following a lesson;
+  unlocked/multiple-selection and locked Inspectors that do not show the target
+  intentionally fall back instead of claiming an exact outline.
 - An unfocused Unity Editor on Windows can route Input System updates to Editor
   update types, so raw hardware-key actuation inside an unfocused sandbox Editor
   may not advance runtime `InputAction` values. Actuated values are verified in

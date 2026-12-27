@@ -71,3 +71,22 @@ private package from the current branch, so the registered `1.37.1` tarball
 remains untouched. Any real-Editor failure keeps its fixture and writes the
 compiler lines to `<log>-compiler-errors.txt`; do not treat offline checks as
 a substitute for those results.
+
+### Primary integration evidence (2026-12-27)
+
+- Combined branch `tutor/v1.5.0` at `d8596a7` (lesson guidance/auto-flow milestone
+  `c020cec` plus compatibility harness `d8596a7`), private fresh package SHA-256
+  `99f361424d635b49f6ce12ff9da33bd1a2b2c59c053ff28fe3c9780bd4b96351`
+  (`512370` bytes, `147` entries); registered `1.37.1` archive unchanged at
+  SHA-256 `18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf`.
+- `6000.3.28f1` standalone disposable run passed: no-input PlayMode `2/2`,
+  with-input PlayMode `17/17`, lifecycle `PlayExit`/`Reload` and autonomy `OK`
+  (evidence under `TutorCoordination-v132/overnight-primary-evidence/6000.3.28f1`).
+- `7000.0.0b2` isolated disposable probe failed at package compilation with 20
+  reported `CS0619` obsolete-as-error diagnostics (`Object.GetInstanceID`,
+  `SerializedProperty.objectReferenceInstanceIDValue`,
+  `Selection.activeInstanceID`, implicit `SceneHandle` conversions) and did not
+  reach PlayMode. Evidence is retained under
+  `TutorCoordination-v132/overnight-primary-evidence/7000.0.0b2`; the disposable
+  work directory was removed. This is a compile blocker on the beta, not a
+  claim about future Unity 7 releases.

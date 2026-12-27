@@ -53,8 +53,8 @@
       "area": "unity-editor",
       "target": "7000.0.0b2",
       "status": "outside-declared-range",
-      "detail": "Installed beta target for isolated disposable compile/PlayMode probing only. Package metadata declares 6000.3 and diagnostics must report outside-declared-range.",
-      "limitation": "Beta probe target; no support claim, no minimum-version lowering and no live-editor launch by offline checks."
+      "detail": "Installed beta target for isolated disposable compile/PlayMode probing only. Package metadata declares 6000.3 and diagnostics must report outside-declared-range. Primary-disposable run on 2026-12-27 failed compilation before PlayMode with 20 reported CS0619 obsolete-as-error diagnostics (Object.GetInstanceID, objectReferenceInstanceIDValue, Selection.activeInstanceID and implicit SceneHandle conversions).",
+      "limitation": "Beta probe target; no support claim, compile-blocked on 7000.0.0b2, no minimum-version lowering and no live-editor launch by offline checks."
     },
     {
       "id": "editor-2022.3-2023.x",
