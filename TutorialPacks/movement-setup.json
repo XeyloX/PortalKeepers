@@ -80,13 +80,20 @@
           "label": "Player capsule",
           "kind": "mesh",
           "target": "Player",
-          "expected": "Capsule"
+          "expected": "Capsule",
+          "intent": "functional",
+          "alternatives": [
+            "Sphere"
+          ]
         },
         {
           "label": "Player collider",
           "kind": "component",
           "target": "Player",
-          "component": "CapsuleCollider"
+          "component": "CapsuleCollider",
+          "alternatives": [
+            "CharacterController"
+          ]
         }
       ]
     },

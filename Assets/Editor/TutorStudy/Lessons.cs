@@ -185,7 +185,7 @@ namespace TutorStudy
             return true;
         }
 
-        public enum AutoAdvanceOutcome { Advanced, EnvironmentNotReady, Stale, SaveFailed }
+        public enum AutoAdvanceOutcome { Advanced, EnvironmentNotReady, Stale, SaveFailed, PrerequisiteRegressed }
 
         private static string AutoAdvanceEnvironmentBlocker()
         {
@@ -235,6 +235,8 @@ namespace TutorStudy
             if(targetId!=ticket.targetInstanceId) return AutoAdvanceOutcome.Stale;
             var check=Evaluate(step);
             if(check==null || !check.passed) return AutoAdvanceOutcome.Stale;
+            string earlierFailure=EarlierStepFailure(active,progress.index);
+            if(!string.IsNullOrEmpty(earlierFailure)){detail=earlierFailure;return AutoAdvanceOutcome.PrerequisiteRegressed;}
             int previousIndex=progress.index;
             bool previousHint=progress.hint;
             progress.index++;
@@ -266,7 +268,7 @@ namespace TutorStudy
             }catch{return false;}
             bool complete=progress.index>=pack.steps.Length;
             Step step=complete?null:pack.steps[progress.index];
-            Check result=step!=null?Evaluate(step):null;
+            Check result=step!=null?EvaluateWithPrerequisites(pack,progress.index):null;
             var controls=BuildLessonControlState(pack,progress,step,result,LessonControlsBusy(),PrerequisitePending(pack),complete);
             var scene=SceneManager.GetActiveScene();
             obs.valid=true;
@@ -296,6 +298,38 @@ namespace TutorStudy
         {
             using var hash=SHA256.Create();
             return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(JsonUtility.ToJson(pack))));
+        }
+
+        // Revalidate observable prerequisite facts before DONE/advance. UI-only
+        // checks such as selection and learner-attested review checkpoints are
+        // intentionally excluded; every other earlier check must still hold.
+        private static string EarlierStepFailure(Pack pack,int beforeIndex)
+        {
+            if(pack==null || pack.steps==null) return null;
+            int limit=Mathf.Clamp(beforeIndex,0,pack.steps.Length);
+            for(int i=0;i<limit;i++)
+            {
+                var step=pack.steps[i];
+                if(step==null || string.IsNullOrEmpty(step.kind) || step.kind=="selected" || step.kind=="reviewCheckpoint") continue;
+                Check check;
+                try{check=Evaluate(step);}
+                catch(Exception e){check=new Check{passed=false,detail=e.Message};}
+                if(check.passed) continue;
+                string target=string.IsNullOrWhiteSpace(step.target)?step.kind:step.target;
+                string detail=string.IsNullOrWhiteSpace(check.detail)?"The earlier condition is no longer met.":check.detail;
+                return "Earlier step "+(i+1)+" ("+target+") is no longer valid: "+detail+" Fix that step with Back before continuing. Nothing was changed automatically.";
+            }
+            return null;
+        }
+
+        public static Check EvaluateWithPrerequisites(Pack pack,int index)
+        {
+            if(pack==null || pack.steps==null || index<0 || index>=pack.steps.Length)
+                return new Check{passed=false,detail="Invalid lesson step."};
+            Check current=Evaluate(pack.steps[index]);
+            if(!current.passed) return current;
+            string earlier=EarlierStepFailure(pack,index);
+            return string.IsNullOrEmpty(earlier)?current:new Check{passed=false,detail=earlier};
         }
 
         internal static Func<bool> BusyOverrideForTest;
@@ -372,7 +406,7 @@ namespace TutorStudy
             }catch{return new LessonControlState();}
             bool complete=progress.index>=pack.steps.Length;
             Step step=complete?null:pack.steps[progress.index];
-            Check result=step!=null?Evaluate(step):null;
+            Check result=step!=null?EvaluateWithPrerequisites(pack,progress.index):null;
             return BuildLessonControlState(pack,progress,step,result,LessonControlsBusy(),PrerequisitePending(pack),complete);
         }
 
@@ -395,7 +429,7 @@ namespace TutorStudy
             if(progress.index!=snapshot.Index || progress.index<0 || progress.index>=total) return false;
             var step=active.steps[progress.index];
             if(step==null) return false;
-            var current=BuildLessonControlState(active,progress,step,Evaluate(step),LessonControlsBusy(),PrerequisitePending(active),false);
+            var current=BuildLessonControlState(active,progress,step,EvaluateWithPrerequisites(active,progress.index),LessonControlsBusy(),PrerequisitePending(active),false);
             if(current.Temporary!=snapshot.Temporary) return false;
             switch(controlId)
             {
@@ -423,7 +457,7 @@ namespace TutorStudy
                     if(!snapshot.NextEnabled || !current.NextEnabled) return false;
                     if(step.kind=="reviewCheckpoint")
                         return RequestReviewCheckpointConfirmation(active,progress.index);
-                    if(!Evaluate(step).passed) return false;
+                    if(!EvaluateWithPrerequisites(active,progress.index).passed) return false;
                     progress.index++;
                     progress.hint=false;
                     Save();
@@ -514,8 +548,11 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     return Result(string.IsNullOrEmpty(s.value)?go.transform.parent==null:parents.Length==1 && go.transform.parent==parents[0].transform,"Check parent.");
                 case "prefabInstance": return Result(PrefabUtility.IsPartOfPrefabInstance(go) && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(go)==s.value,"Check prefab source.");
                 case "mesh":
-                    var mesh=go.GetComponent<MeshFilter>()?.sharedMesh;
-                    return Result(mesh!=null && mesh.name==s.value,"Check mesh.");
+                    var meshShape = TutorPrimitiveIdentity.Assess(go, s.value, s.alternatives, false);
+                    return new Check {
+                        passed = meshShape.passed,
+                        detail = meshShape.passed ? (meshShape.alternative || meshShape.fallback ? meshShape.detail : "Verified") : meshShape.detail
+                    };
             }
             var accepted=new HashSet<string>(s.alternatives??Array.Empty<string>()){s.component};
             var found=go.GetComponents<Component>().Where(c=>c && (accepted.Contains(c.GetType().Name)||accepted.Contains(c.GetType().FullName))).ToArray();
@@ -988,7 +1025,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             bool prerequisiteBlocked=PrerequisitePending(pack);
             bool complete=progress.index>=pack.steps.Length;
             Step step=complete?null:pack.steps[progress.index];
-            Check result=step!=null?Evaluate(step):null;
+            Check result=step!=null?EvaluateWithPrerequisites(pack,progress.index):null;
             if(!complete && !prerequisiteBlocked) details.Sync(pack.id,progress.index);
             var controls=BuildLessonControlState(pack,progress,step,result,busy,prerequisiteBlocked,complete);
             bool environmentReady=!busy && !EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode;
@@ -1125,7 +1162,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 TutorAccessibilityUI.ButtonRow(session,secondary);
                 if(details.Expanded){
                     GUILayout.Space(4);
-                    var check=Evaluate(step);
+                    var check=EvaluateWithPrerequisites(pack,progress.index);
                     TutorAccessibilityUI.Label(session,"Expected: "+TutorLearningPanel.ExpectedText(step),muted:true);
                     TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check),muted:true);
                     try{

@@ -30,6 +30,8 @@ internal static partial class UnityTutorTools
     [Serializable] internal class Step
     {
         public string label, kind, target, component, property, expected;
+        public string[] alternatives;
+        public string intent;
         public Vector3 vector;
         public float tolerance = .01f, distance;
         public bool manual;
@@ -660,7 +662,17 @@ internal static partial class UnityTutorTools
                             result.passed = PrefabUtility.IsPartOfPrefabInstance(obj) &&
                                 PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(obj) == AssetPath(s.expected);
                             break;
-                        case "component": FindComponent(obj, s.component); result.passed = true; break;
+                        case "component":
+                            var acceptedComponents = ComponentChoices(s);
+                            var presentComponent = obj.GetComponents<Component>().FirstOrDefault(c => c != null &&
+                                acceptedComponents.Any(name => string.Equals(c.GetType().Name, name, StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(c.GetType().FullName, name, StringComparison.OrdinalIgnoreCase)));
+                            result.passed = presentComponent != null;
+                            if (!result.passed)
+                                result.detail = "Missing " + string.Join(" or ", acceptedComponents) + " on " + s.target +
+                                    ". Fix: select " + s.target + " in the Hierarchy, open Inspector > Add Component, and add " +
+                                    string.Join(" or ", acceptedComponents) + ". Why: this lesson step validates that component. Nothing was changed automatically.";
+                            break;
                         case "componentAbsent":
                             result.passed = !obj.GetComponents<Component>().Any(c => c != null &&
                                 (c.GetType().Name == s.component || c.GetType().FullName == s.component));
@@ -705,9 +717,12 @@ internal static partial class UnityTutorTools
                             if (!result.passed) result.detail = s.target + " local rotation is " + obj.transform.localEulerAngles.ToString("F2") + "; expected " + s.vector.ToString("F2");
                             break;
                         case "mesh":
-                            var mesh = obj.GetComponent<MeshFilter>()?.sharedMesh;
-                            result.passed = mesh != null && mesh.name == s.expected;
-                            if (!result.passed) result.detail = s.target + " mesh should be " + s.expected + "; found " + (mesh == null ? "none" : mesh.name);
+                            var meshIdentity = TutorStudy.TutorPrimitiveIdentity.Assess(obj, s.expected, s.alternatives,
+                                string.Equals(s.intent, "functional", StringComparison.OrdinalIgnoreCase));
+                            result.passed = meshIdentity.passed;
+                            result.detail = meshIdentity.passed
+                                ? (meshIdentity.alternative || meshIdentity.fallback ? meshIdentity.detail : "Complete")
+                                : meshIdentity.detail;
                             break;
                         case "property":
                             var prop = new SerializedObject(FindComponent(obj, s.component)).FindProperty(s.property);
@@ -726,6 +741,16 @@ internal static partial class UnityTutorTools
             catch (Exception e) { result.detail = e.Message; }
             return result;
         }).ToArray();
+    }
+
+    private static string[] ComponentChoices(Step step)
+    {
+        var names = new List<string>();
+        if (!string.IsNullOrWhiteSpace(step?.component)) names.Add(step.component.Trim());
+        if (step?.alternatives != null)
+            foreach (var value in step.alternatives)
+                if (!string.IsNullOrWhiteSpace(value) && !names.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase)) names.Add(value.Trim());
+        return names.ToArray();
     }
 
     // No compile-time dependency on Cinemachine, so the installation step works before the package exists.

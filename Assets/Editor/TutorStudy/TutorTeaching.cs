@@ -195,7 +195,7 @@ namespace TutorStudy
             bool complete = progress.index >= total;
             var step = pack.steps[Mathf.Clamp(index, 0, total - 1)];
             bool current = progress.index == index;
-            var check = Lessons.Evaluate(step);
+            var check = Lessons.EvaluateWithPrerequisites(pack, index);
             bool partial = progress.index > 0 && !complete;
             string implementation = complete ? "verified" : step.kind == "reviewCheckpoint" ? "external-review" :
                 current && check.passed ? "verified" : current ? "needs-work" : "not-checked";

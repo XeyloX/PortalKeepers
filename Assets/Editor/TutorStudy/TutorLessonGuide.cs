@@ -236,9 +236,13 @@ namespace TutorStudy
                     list.Add("In the Inspector, click Add Component and search for \""+scriptName+"\".");
                     break;
                 case "mesh":
+                    var shapeHowTo = TutorPrimitiveIdentity.CanonicalShape(step.value);
                     list.Add("Select "+quoted+" in the Hierarchy.");
                     list.Add("In the Inspector, find Mesh Filter.");
-                    list.Add("Assign "+TrimValue(step.value,64)+" to Mesh.");
+                    if(shapeHowTo.Length > 0 && step.alternatives != null && step.alternatives.Length > 0)
+                        list.Add("Verify the Mesh geometry is "+shapeHowTo+" or a compatible allowed shape ("+string.Join(", ", step.alternatives)+") and that collider/controller dimensions match.");
+                    else
+                        list.Add("Verify the Mesh geometry is "+TrimValue(step.value,64)+" (shape and dimensions, not only the object name).");
                     break;
                 case "asset":
                     list.Add("In the Project window, locate "+quoted+".");

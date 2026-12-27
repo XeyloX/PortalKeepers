@@ -230,14 +230,24 @@ internal static class UnityTutorQueue
         if (active == null) return;
         if (active.awaitingReview) return;
         if (delta < 0 && active.index == 0) return;
-        if (delta > 0 && (Current.advance == "validate" || Current.advance == "newObject") && !CheckCondition())
-        {
-            Publish("ACTIVE", "Complete the validation condition before continuing");
-            return;
-        }
+            if (delta > 0 && (Current.advance == "validate" || Current.advance == "newObject") && !CheckCondition())
+            {
+                string prior = Current.advance == "validate" && EvaluateStep(Current).All(x => x.passed) ? PreviousValidationFailure(active.index) : "";
+                Publish("ACTIVE", prior.Length > 0 ? prior : "Complete the validation condition before continuing");
+                return;
+            }
         active.index += delta;
         if (active.index == active.steps.Length)
         {
+            int failedIndex = FirstValidationFailureIndex();
+            if (failedIndex >= 0)
+            {
+                string prior = PreviousValidationFailure(active.steps.Length);
+                active.index = failedIndex;
+                PrepareStep();
+                Publish("ACTIVE", prior.Length > 0 ? prior : "Earlier validation changed; review it before finishing.");
+                return;
+            }
             Finish("DONE", "Walkthrough completed");
             return;
         }
@@ -318,6 +328,13 @@ internal static class UnityTutorQueue
             // Validation can finish even if the learner returns to the IDE or browser.
             if ((Current.advance == "validate" && (Current.autoSkip || active.sawFalse) || Current.advance == "newObject") && CheckCondition())
             { Move(1); return; }
+            // Earlier-step regressions are reported while the current step
+            // still passes, even when Unity is in the background.
+            if (Current.advance == "validate" && EvaluateStep(Current).All(x => x.passed))
+            {
+                string prior = PreviousValidationFailure(active.index);
+                if (prior.Length > 0) { Publish("ACTIVE", prior); return; }
+            }
             if (!UnityTutorPing.IsUnityForeground())
             {
                 if (focused) { CleanupVisuals(); entered = false; }
@@ -481,6 +498,14 @@ internal static class UnityTutorQueue
                         c.kind=="active"?(obj.activeSelf?"true":"false"):
                         (obj.transform.parent!=null?obj.transform.parent.name:"(root)");
                 }
+                else if(c.kind=="mesh")
+                {
+                    var identity=TutorStudy.TutorPrimitiveIdentity.Assess(UnityTutorTools.Resolve(c.target),c.expected,c.alternatives,
+                        string.Equals(c.intent,"functional",StringComparison.OrdinalIgnoreCase));
+                    item.current=identity.current;
+                    item.expected=identity.expected;
+                    if(!identity.passed) item.detail=identity.detail;
+                }
                 else if(ping!=null)
                 {
                     var prop=new SerializedObject(UnityTutorTools.FindComponent(UnityTutorTools.Resolve(ping.target),ping.component)).FindProperty(ping.property);
@@ -492,11 +517,39 @@ internal static class UnityTutorQueue
         }).ToArray();
     }
 
+    private static string PreviousValidationFailure(int beforeIndex)
+    {
+        if (active == null || active.steps == null) return "";
+        int limit = Mathf.Clamp(beforeIndex, 0, active.steps.Length);
+        for (int i = 0; i < limit; i++)
+        {
+            var step = active.steps[i];
+            if (step == null || step.advance != "validate") continue;
+            var failed = EvaluateStep(step).FirstOrDefault(x => !x.passed);
+            if (failed != null)
+                return "Earlier step " + (i + 1) + " is no longer valid: " + failed.detail +
+                    " Use Back to review before continuing. Nothing was changed automatically.";
+        }
+        return "";
+    }
+
+    private static int FirstValidationFailureIndex()
+    {
+        if (active == null || active.steps == null) return -1;
+        for (int i = 0; i < active.steps.Length; i++)
+        {
+            var step = active.steps[i];
+            if (step == null || step.advance != "validate") continue;
+            if (EvaluateStep(step).Any(x => !x.passed)) return i;
+        }
+        return -1;
+    }
+
     private static bool CheckCondition()
     {
         if (Current == null) return false;
         if (Current.advance == "validate")
-            return EvaluateStep(Current).All(x => x.passed);
+            return EvaluateStep(Current).All(x => x.passed) && PreviousValidationFailure(active.index).Length == 0;
         if (Current.advance == "newObject")
             return ObjectIds(Current.check).Any(id => !(active.baseline ?? Array.Empty<int>()).Contains(id));
         return false;

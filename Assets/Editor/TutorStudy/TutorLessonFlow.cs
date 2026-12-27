@@ -458,6 +458,12 @@ namespace TutorStudy
                     suppressKey=key;
                     suppressUntil=now+3.0d;
                     return false;
+                case Lessons.AutoAdvanceOutcome.PrerequisiteRegressed:
+                    state="blocked";
+                    message=string.IsNullOrEmpty(detail)?"An earlier step changed. Use Back to review before continuing.":detail;
+                    suppressKey="";
+                    suppressUntil=0;
+                    return false;
                 default:
                     // Disabled/changed/regressed after the ticket was captured.
                     state="idle";

@@ -281,6 +281,8 @@ namespace TutorStudy
             if(check.passed) return "Ready to continue.";
             string target = string.IsNullOrWhiteSpace(step.target) ? "the object" : step.target.Trim();
             string detail = check.detail ?? "";
+            if(detail.StartsWith("Earlier step ", StringComparison.Ordinal)) return detail;
+            if(step.kind == "mesh" && detail.Length > 0) return detail;
             string component = !string.IsNullOrWhiteSpace(step.component) ? step.component :
                 (step.alternatives != null && step.alternatives.Length > 0 && !string.IsNullOrWhiteSpace(step.alternatives[0]) ? step.alternatives[0] : "component");
             if(detail.StartsWith("More than one match", StringComparison.Ordinal))
@@ -513,7 +515,7 @@ namespace TutorStudy
                 case "parent": return s.target + " parent=" + (string.IsNullOrEmpty(s.value) ? "none" : s.value);
                 case "property": return s.target + comp + " property " + s.property + "=" + s.value + (s.tolerance > 0 ? " tolerance=" + Fmt(s.tolerance) : "");
                 case "script": return s.target + " has script " + s.value;
-                case "mesh": return s.target + " uses mesh " + s.value;
+                case "mesh": return s.target + " Mesh geometry=" + s.value + (s.alternatives == null || s.alternatives.Length == 0 ? "" : " or " + string.Join("/", s.alternatives)) + " with matching collider/controller dimensions";
                 case "prefabInstance": return s.target + " is prefab instance of " + s.value;
                 case "asset": return "Asset exists: " + s.target;
                 case "folder": return "Folder exists: " + s.target;
@@ -552,6 +554,14 @@ namespace TutorStudy
                     case "tag": return go != null ? go.name + " tag=" + go.tag : check.detail;
                     case "layer": return go != null ? go.name + " layer=" + LayerMask.LayerToName(go.layer) : check.detail;
                     case "parent": return go != null ? go.name + " parent=" + (go.transform.parent != null ? go.transform.parent.name : "none") : check.detail;
+                    case "mesh":
+                        if(go != null)
+                        {
+                            var identity = TutorPrimitiveIdentity.Assess(go, s.value, s.alternatives, false);
+                            return identity.current + (identity.outcome.Length > 0 ? "; outcome=" + identity.outcome : "") +
+                                (check.passed ? (identity.alternative ? "; " + identity.detail : "") : (check.detail.Length > 0 && !check.passed ? "; " + check.detail : ""));
+                        }
+                        break;
                     case "component":
                     case "componentAbsent":
                         if(go != null)
