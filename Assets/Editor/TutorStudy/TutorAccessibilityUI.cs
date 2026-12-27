@@ -606,7 +606,7 @@ namespace TutorStudy
                 wordWrap = true,
                 richText = false,
                 alignment = alignment == AccessibilityTextAlign.Right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft,
-                padding = role == AccessibilityButtonRole.Tab ? new RectOffset(8, 8, 7, 7) : new RectOffset(12, 12, 8, 8),
+                padding = role == AccessibilityButtonRole.Tab ? new RectOffset(8, 8, 3, 3) : new RectOffset(12, 12, 4, 4),
                 margin = new RectOffset(0, 0, 0, 0),
                 border = new RectOffset(0, 0, 0, 0),
                 overflow = new RectOffset(0, 0, 0, 0),

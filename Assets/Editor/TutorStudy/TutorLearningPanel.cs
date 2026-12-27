@@ -28,12 +28,16 @@ namespace TutorStudy
             public string schema = Schema, version, generatedUtc, objective, kind, target, status, expected, actual;
             public string assessment, implementation, knowledge, prerequisite, classification, boundary;
             public string highlightTarget, highlightKind;
+            public string highlightStatus, highlightProvider, highlightAction, highlightMessage;
+            public string progressMode, progressState, progressMessage;
             public string title, instruction, progressLabel, feedback, language;
+            public string taskTitle, taskWhy, objectiveId, validationIntent;
+            public string[] taskHowTo = Array.Empty<string>();
             public string[] reviewSummary, connectionSummary, items, limitations;
             public bool readOnly = true, progressMutation = false, complete, partial, blocked, checkPassed;
             public bool hintAvailable, hintRevealed, hintTextIncluded = false, rawHintDisclosed = false;
-            public bool highlightAvailable, highlightAuto, compact, largeText, highContrast, rightToLeft, temporary;
-            public int index, total, textScale = 100;
+            public bool highlightAvailable, highlightAuto, highlightShown, progressAuto, compact, largeText, highContrast, rightToLeft, temporary;
+            public int index, total, textScale = 100, progressRemainingMs;
         }
 
         public static bool CompactMode { get => EditorPrefs.GetBool(CompactPref, false); set => EditorPrefs.SetBool(CompactPref, value); }
@@ -182,12 +186,37 @@ namespace TutorStudy
                         view.hintAvailable = !string.IsNullOrWhiteSpace(step.hint); view.hintRevealed = progress.hint;
                         view.hintTextIncluded = false; view.rawHintDisclosed = false;
                         view.classification = Classify(assess);
+                        var guide = TutorLessonGuide.For(pack, progress.index, step);
+                        view.taskTitle = guide.title; view.taskHowTo = guide.howTo ?? Array.Empty<string>();
+                        view.taskWhy = guide.why; view.objectiveId = guide.objectiveId;
+                        view.validationIntent = guide.validationIntent;
                         view.boundary = assess.blocked ? "Prerequisite incomplete; complete prerequisite evidence before advancing." :
                             step.kind == "reviewCheckpoint" ? "Review checkpoint is a learner attestation, not automated verification." :
                             "Implementation evidence is verified separately from knowledge; explanations may distinguish implementation defects from learning gaps.";
                         view.status = assess.blocked ? "blocked" : check.passed ? (string.IsNullOrEmpty(step.hint) || progress.hint ? "verified" : "verified-hint-available") : "needs-work";
                         ResolveHighlight(step, out bool available, out bool auto, out string kind, out string target);
                         view.highlightAvailable = available; view.highlightAuto = auto; view.highlightKind = kind; view.highlightTarget = target;
+                        var highlighted = TutorVisualGuidance.ResultIsCurrent(pack, progress.index, step) ? TutorVisualGuidance.LastLessonResult() : null;
+                        if(highlighted != null)
+                        {
+                            view.highlightStatus = highlighted.status;
+                            view.highlightProvider = highlighted.provider;
+                            view.highlightAction = highlighted.action;
+                            view.highlightMessage = highlighted.message;
+                            view.highlightShown = highlighted.shown;
+                        }
+                        else
+                        {
+                            view.highlightStatus = available ? "not-evaluated" : "unavailable";
+                            view.highlightProvider = "none"; view.highlightAction = "none";
+                            view.highlightMessage = available ? "Open the lesson to resolve its Inspector guidance." : "No rendered target is available.";
+                        }
+                        var flow = TutorLessonFlow.Current();
+                        view.progressAuto = flow.automaticEnabled;
+                        view.progressMode = flow.automaticEnabled ? "auto" : "manual";
+                        view.progressState = step.kind == "reviewCheckpoint" ? "review" : flow.state;
+                        view.progressMessage = flow.message ?? "";
+                        view.progressRemainingMs = (int)Math.Round(Math.Max(0d, flow.remainingSeconds) * 1000d);
                     }
                     Append(items, "view.objective=" + view.objective);
                     Append(items, "view.temporary=" + view.temporary + ";title=" + view.title + ";language=" + view.language);
@@ -201,6 +230,9 @@ namespace TutorStudy
                     Append(items, "view.boundary=" + view.boundary);
                     Append(items, "view.hint.available=" + view.hintAvailable + ";revealed=" + view.hintRevealed + ";textIncluded=false");
                     Append(items, "view.highlight.available=" + view.highlightAvailable + ";auto=" + view.highlightAuto + ";target=" + view.highlightTarget);
+                    Append(items, "view.highlight.resolution=" + view.highlightStatus + ";provider=" + view.highlightProvider + ";action=" + view.highlightAction + ";shown=" + view.highlightShown);
+                    Append(items, "view.progress.mode=" + view.progressMode + ";state=" + view.progressState + ";remainingMs=" + view.progressRemainingMs);
+                    Append(items, "view.task.guide=objective:" + view.objectiveId + ";howTo:" + (view.taskHowTo?.Length ?? 0) + ";why:" + !string.IsNullOrEmpty(view.taskWhy) + ";intent:" + view.validationIntent);
                 }
             }
             catch(Exception e)
@@ -220,7 +252,9 @@ namespace TutorStudy
             view.items = items.Take(48).ToArray();
             view.limitations = (view.limitations ?? Array.Empty<string>()).Concat(new[] {
                 "Read-only presentation snapshot; it does not advance lesson progress, reveal hints or change selection.",
-                "Highlight automation is limited to the verified current target when local trust, evidence guidance and auto-highlight preferences allow it in Edit mode."
+                "Highlight guidance outlines rendered Inspector fields when available, otherwise reports component, object or action fallback; a ping is never treated as exact.",
+                "Automatic progression advances one verified observable step after a short DONE pulse; review checkpoints remain explicit learner attestations.",
+                "Visible how-to guidance comes from lesson step text; hidden hints stay hidden until the learner chooses Hint."
             }).Take(12).ToArray();
             return view;
         }

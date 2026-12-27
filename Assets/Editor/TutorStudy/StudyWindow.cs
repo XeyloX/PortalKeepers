@@ -60,6 +60,11 @@ namespace TutorStudy
             if(navigation == null) navigation = new StudyNavigationState();
             if(settingsDrawer == null) settingsDrawer = new TutorSettingsDrawerState();
         }
+        private void OnDisable()
+        {
+            TutorVisualGuidance.ClearContext("study");
+            TutorLessonFlow.NotifyUiInactive();
+        }
         [MenuItem(TutorHub.OpenMenu, false, -100)]
         private static void Guided() => ShowView(true);
         public static string[] StateItems()
@@ -79,6 +84,9 @@ namespace TutorStudy
             }
             var items=new List<string>{"window=Tutor Study","open="+(open?"true":"false"),"view="+view,"focused="+(focused?"true":"false")};
             if(!string.IsNullOrEmpty(settingsReturn)) items.Add("returnView="+settingsReturn);
+            var flow=TutorLessonFlow.Current();
+            items.Add("progressMode="+(flow.automaticEnabled?"auto":"manual"));
+            items.Add("progressState="+flow.state);
             try{
                 var current=Lessons.Current();
                 foreach(var value in current.items)
@@ -148,6 +156,8 @@ namespace TutorStudy
             var state=Navigation;
             if(state.View == view) return;
             Lessons.CancelPendingUi();
+            TutorLessonFlow.NotifyUiInactive();
+            TutorVisualGuidance.ClearContext("study");
             state.Select(view);
             Repaint();
         }
@@ -156,6 +166,8 @@ namespace TutorStudy
             var state=Navigation;
             if(state.View != StudyView.Settings) return;
             Lessons.CancelPendingUi();
+            TutorLessonFlow.NotifyUiInactive();
+            TutorVisualGuidance.ClearContext("study");
             state.ReturnToPrevious();
             Repaint();
         }
@@ -202,7 +214,12 @@ namespace TutorStudy
                         if(nav.View == StudyView.Settings)
                             TutorSettingsDrawer.Draw(session, SettingsDrawer, nav.ReturnLabel, () => ReturnFromSettings(), () => Repaint());
                         else if(nav.View == StudyView.Lessons) Lessons.Draw();
-                        else Review.Draw();
+                        else
+                        {
+                            TutorVisualGuidance.ClearContext("study");
+                            TutorLessonFlow.NotifyUiInactive();
+                            Review.Draw();
+                        }
                     }
                     finally
                     {

@@ -153,8 +153,12 @@ namespace TutorStudy
                 .Select(t=>t.gameObject).ToArray();
         }
         private static string autoHighlightKey;
-        public static void ResetAutoHighlight() { autoHighlightKey=null; }
-        private static UnityEngine.Object HighlightTargetFor(Step step)
+        public static void ResetAutoHighlight()
+        {
+            autoHighlightKey=null;
+            TutorVisualGuidance.ClearContext("study");
+        }
+        internal static UnityEngine.Object HighlightTargetFor(Step step)
         {
             if(step==null) return null;
             if(new[]{"asset","folder","scriptAsset","inputAction","inputBinding","inputComposite"}.Contains(step.kind))
@@ -178,7 +182,92 @@ namespace TutorStudy
             string key=ActiveDeveloper+"|"+pack.id+"|"+index+"|"+step.kind+"|"+step.target+"|"+target.GetInstanceID();
             if(key==autoHighlightKey) return false;
             autoHighlightKey=key;
-            EditorGUIUtility.PingObject(target);
+            return true;
+        }
+
+        public static bool TryAutoAdvance(TutorLessonFlow.AutoAdvanceTicket ticket)
+        {
+            if(ticket==null || !TutorHub.AutoAdvance) return false;
+            if(LessonControlsBusy() || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return false;
+            if(confirmation.Pending || closeConfirmation.Pending) return false;
+            Pack active=null;
+            try{
+                active=ResolveActivePack(out bool hasPack);
+                if(!hasPack || active==null || book==null) return false;
+            }catch{return false;}
+            if(!string.Equals(ActiveDeveloper,ticket.developer ?? "",StringComparison.Ordinal)) return false;
+            if(!string.Equals(ActiveDeveloperStorage,ticket.storage ?? "",StringComparison.Ordinal)) return false;
+            if(!string.Equals(active.id,ticket.packId ?? "",StringComparison.Ordinal)) return false;
+            if(!string.Equals(PackHash(active),ticket.packHash ?? "",StringComparison.Ordinal)) return false;
+            var progress=book.For(active);
+            if(progress==null || progress.index!=ticket.index || progress.index<0 || progress.index>=active.steps.Length) return false;
+            Step step=active.steps[progress.index];
+            if(step==null || step.kind=="reviewCheckpoint") return false;
+            if(!string.Equals(step.kind ?? "",ticket.stepKind ?? "",StringComparison.Ordinal)) return false;
+            if(!string.Equals(step.target ?? "",ticket.targetName ?? "",StringComparison.Ordinal)) return false;
+            if(PrerequisitePending(active)) return false;
+            var scene=SceneManager.GetActiveScene();
+            if(!scene.IsValid() || !scene.isLoaded) return false;
+            if(scene.handle!=ticket.sceneHandle) return false;
+            if(!string.Equals(scene.path ?? "",ticket.scenePath ?? "",StringComparison.Ordinal)) return false;
+            var target=HighlightTargetFor(step);
+            int targetId=target!=null?target.GetInstanceID():0;
+            if(targetId!=ticket.targetInstanceId) return false;
+            var check=Evaluate(step);
+            if(check==null || !check.passed) return false;
+            int previousIndex=progress.index;
+            bool previousHint=progress.hint;
+            progress.index++;
+            progress.hint=false;
+            try{
+                Save();
+            }catch(Exception){
+                progress.index=previousIndex;
+                progress.hint=previousHint;
+                return false;
+            }
+            ClearPendingConfirmation();
+            ClearCloseConfirmation();
+            return true;
+        }
+
+        public static bool TryCaptureFlowObservation(out TutorLessonFlow.Observation obs)
+        {
+            obs=new TutorLessonFlow.Observation();
+            Pack pack=null;
+            Progress progress=null;
+            try{
+                pack=ResolveActivePack(out bool hasPack);
+                if(!hasPack || pack==null || book==null) return false;
+                progress=book.For(pack);
+                if(progress==null) return false;
+                progress.index=Mathf.Clamp(progress.index,0,pack.steps.Length);
+            }catch{return false;}
+            bool complete=progress.index>=pack.steps.Length;
+            Step step=complete?null:pack.steps[progress.index];
+            Check result=step!=null?Evaluate(step):null;
+            var controls=BuildLessonControlState(pack,progress,step,result,LessonControlsBusy(),PrerequisitePending(pack),complete);
+            var scene=SceneManager.GetActiveScene();
+            obs.valid=true;
+            obs.developer=controls.Developer??"";
+            obs.storage=controls.Storage??"";
+            obs.packId=controls.PackId??"";
+            obs.packHash=controls.PackHash??"";
+            obs.index=controls.Index;
+            obs.stepKind=step!=null?(step.kind??""):"";
+            obs.targetName=step!=null?(step.target??""):"";
+            obs.targetInstanceId=controls.HighlightInstanceId;
+            obs.sceneHandle=scene.IsValid()?scene.handle:0;
+            obs.scenePath=scene.IsValid()?(scene.path??""):"";
+            obs.passed=controls.Passed;
+            obs.busy=controls.Busy;
+            obs.compiling=controls.Compiling;
+            obs.playMode=controls.PlayMode;
+            obs.confirmationPending=controls.ConfirmationPending;
+            obs.closeConfirmationPending=controls.CloseConfirmationPending;
+            obs.review=controls.ReviewCheckpoint;
+            obs.complete=controls.Complete;
+            obs.prerequisiteBlocked=controls.PrerequisiteBlocked;
             return true;
         }
 
@@ -297,8 +386,7 @@ namespace TutorStudy
                     if(!snapshot.HighlightEnabled || !current.HighlightEnabled) return false;
                     var target=HighlightTargetFor(step);
                     if(target==null || target.GetInstanceID()!=snapshot.HighlightInstanceId || target.GetInstanceID()!=current.HighlightInstanceId) return false;
-                    EditorGUIUtility.PingObject(target);
-                    return true;
+                    return TutorVisualGuidance.Reveal(target);
                 case "lessons.back":
                     if(!snapshot.BackEnabled || !current.BackEnabled || current.Index<=0) return false;
                     progress.index--;
@@ -306,6 +394,7 @@ namespace TutorStudy
                     Save();
                     ClearPendingConfirmation();
                     ClearCloseConfirmation();
+                    TutorLessonFlow.PauseAfterBack();
                     return true;
                 case "lessons.next":
                     if(!snapshot.NextEnabled || !current.NextEnabled) return false;
@@ -317,6 +406,7 @@ namespace TutorStudy
                     Save();
                     ClearPendingConfirmation();
                     ClearCloseConfirmation();
+                    TutorLessonFlow.NotifyManualAdvance();
                     return true;
                 default:
                     return false;
@@ -343,6 +433,7 @@ namespace TutorStudy
             Save();
             ClearPendingConfirmation();
             ClearCloseConfirmation();
+            TutorLessonFlow.NotifyManualAdvance();
             return true;
         }
         public static Func<Step,Check> OptionalInputCheck;
@@ -445,6 +536,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             details.Reset();
             temporary=null;
             autoHighlightKey=null;
+            TutorLessonFlow.NotifyContextChanged();
             try{
                 var folder=Path.Combine(Root,"TutorialPacks","Lessons");
                 var custom=Directory.Exists(folder)?Directory.GetFiles(folder,"*.json").OrderBy(x=>x).Select(f=>JsonUtility.FromJson<Pack>(File.ReadAllText(f))).ToArray():Array.Empty<Pack>();
@@ -562,6 +654,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             ClearCloseConfirmation();
             details.Reset();
             ResetAutoHighlight();
+            TutorLessonFlow.NotifyContextChanged();
             return copy.id;
         }
         public static void ClearTemporary()
@@ -572,6 +665,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             temporary=null;
             ResetAutoHighlight();
             DeleteTemporaryFiles();
+            TutorLessonFlow.NotifyContextChanged();
         }
         public static string Select(string id)
         {
@@ -589,6 +683,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             book.selected=pack.id;
             Save();
             ResetAutoHighlight();
+            TutorLessonFlow.NotifyContextChanged();
             return pack.id;
         }
         public sealed class LibraryLesson
@@ -770,6 +865,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             pendingPack=null;
             pendingIndex=-1;
             confirmationNotice=confirmation.LastNotice;
+            TutorLessonFlow.NotifyManualAdvance();
             return true;
         }
         private static bool TryCurrentStep(out Pack pack,out Progress progress)
@@ -830,6 +926,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             string confirmNotice=confirmationNotice;
             if(packs==null && problem==null) Reload();
             if(problem!=null){
+                TutorVisualGuidance.ClearContext("study");
+                TutorLessonFlow.ResetInactive();
                 if(!string.IsNullOrEmpty(progressNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
@@ -841,6 +939,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             Pack pack=null;
             try { pack=ResolveActivePack(out bool hasPack); if(!hasPack) pack=null; }
             catch(Exception){
+                TutorVisualGuidance.ClearContext("study");
+                TutorLessonFlow.ResetInactive();
                 if(!string.IsNullOrEmpty(progressNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
@@ -850,6 +950,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 return;
             }
             if(pack==null){
+                TutorVisualGuidance.ClearContext("study");
+                TutorLessonFlow.ResetInactive();
                 if(!string.IsNullOrEmpty(progressNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
@@ -867,6 +969,11 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(!complete && !prerequisiteBlocked) details.Sync(pack.id,progress.index);
             var controls=BuildLessonControlState(pack,progress,step,result,busy,prerequisiteBlocked,complete);
             bool environmentReady=!busy && !EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode;
+            if(!complete && !prerequisiteBlocked && step!=null)
+                TutorVisualGuidance.SetLessonContext(pack,progress.index,step);
+            else
+                TutorVisualGuidance.ClearContext("study");
+            TutorLessonFlow.NoteUiFrame(controls,step!=null?step.kind:"",step!=null?step.target:"");
 
             // Fixed header outside the scrolling step body. The four toolbar
             // slots are always emitted for an active lesson and only Enabled
@@ -940,10 +1047,28 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 if(step.kind=="reviewCheckpoint"){
                     TutorAccessibilityUI.Label(session,TutorLearningPanel.ReviewInstruction(pack,step),bold:true);
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+                    var reviewGuide=TutorLessonGuide.For(pack,progress.index,step);
+                    if(reviewGuide.howTo.Length>0)
+                    {
+                        GUILayout.Space(3);
+                        foreach(var line in reviewGuide.howTo) TutorAccessibilityUI.Label(session,line);
+                    }
+                    if(!string.IsNullOrEmpty(reviewGuide.why)) TutorAccessibilityUI.Label(session,reviewGuide.why,mini:true,muted:true);
                 }
                 else{
-                    TutorAccessibilityUI.Label(session,step.text,bold:true);
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,TutorLearningPanel.Feedback(step,result)));
+                    var guide=TutorLessonGuide.For(pack,progress.index,step);
+                    TutorAccessibilityUI.Label(session,guide.title,bold:true);
+                    if(guide.howTo.Length>0)
+                    {
+                        GUILayout.Space(2);
+                        foreach(var line in guide.howTo) TutorAccessibilityUI.Label(session,line);
+                    }
+                    if(!string.IsNullOrEmpty(guide.why)) TutorAccessibilityUI.Label(session,guide.why,mini:true,muted:true);
+                    GUILayout.Space(2);
+                    var flow=TutorLessonFlow.Current();
+                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
+                    if(result.passed && flow.state=="paused")
+                        TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
                 }
                 if(progress.index==pack.steps.Length-1){
                     TutorAccessibilityUI.Label(session,step.kind=="reviewCheckpoint"

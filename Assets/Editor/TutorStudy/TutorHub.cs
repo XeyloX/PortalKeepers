@@ -25,6 +25,7 @@ namespace TutorStudy
         private const string EvidencePref = "TutorStudy.Settings.ShowEvidenceSummary";
         private const string OnboardingPref = "TutorStudy.Settings.OnboardingComplete";
         private const string AutoHighlightPref = "TutorStudy.Settings.AutoHighlight";
+        private const string AutoAdvancePref = "TutorStudy.Settings.AutoAdvance";
 
         public static bool ShowEvidenceSummary
         {
@@ -40,6 +41,11 @@ namespace TutorStudy
         {
             get { return EditorPrefs.GetBool(AutoHighlightPref, true); }
             set { EditorPrefs.SetBool(AutoHighlightPref, value); }
+        }
+        public static bool AutoAdvance
+        {
+            get { return EditorPrefs.GetBool(AutoAdvancePref, true); }
+            set { EditorPrefs.SetBool(AutoAdvancePref, value); }
         }
         public static bool TrustedHighlightAllowed => TutorAutomation.TrustConfigured && ShowEvidenceSummary && AutoHighlight;
 
@@ -108,6 +114,7 @@ namespace TutorStudy
             return new[] {
                 "showEvidenceSummary=" + (ShowEvidenceSummary ? "true" : "false"),
                 "autoHighlight=" + (AutoHighlight ? "true" : "false"),
+                "autoAdvance=" + (AutoAdvance ? "true" : "false"),
                 "compactMode=" + (TutorLearningPanel.CompactMode ? "true" : "false"),
                 "largeText=" + (TutorLearningPanel.LargeText ? "true" : "false"),
                 "highContrast=" + (TutorLearningPanel.HighContrast ? "true" : "false"),
@@ -129,6 +136,7 @@ namespace TutorStudy
             return new[] {
                 "Guidance details: " + (ShowEvidenceSummary ? "shown" : "hidden"),
                 "Auto-highlight target: " + (AutoHighlight ? "on when trusted" : "off"),
+                "Automatic step advance: " + (AutoAdvance ? "on for verified steps" : "off (manual Next)"),
                 "Compact mode: " + (TutorLearningPanel.CompactMode ? "on" : "off"),
                 "Text size: " + TutorLearningPanel.TextScalePercent + "%",
                 "High contrast: " + (TutorLearningPanel.HighContrast ? "on" : "off"),
@@ -533,6 +541,8 @@ namespace TutorStudy
                 TutorAccessibilityUI.Label(session, "Learning", bold: true);
                 Toggle(session, "settings.evidence", "Detailed evidence guidance", TutorHub.ShowEvidenceSummary, v => TutorHub.ShowEvidenceSummary = v);
                 Toggle(session, "settings.auto-highlight", "Auto-highlight the verified target when trusted", TutorHub.AutoHighlight, v => TutorHub.AutoHighlight = v);
+                Toggle(session, "settings.auto-advance", "Advance verified steps automatically", TutorHub.AutoAdvance, v => { TutorHub.AutoAdvance = v; if(repaint != null) repaint(); });
+                TutorAccessibilityUI.Label(session, "Verified steps show DONE briefly and continue automatically. Turn this off to advance only with Next; review checkpoints always need your confirmation.", muted: true);
                 TutorAccessibilityUI.Label(session, "The active lesson shows only its objective, one feedback message and the next useful action.", muted: true);
                 TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton> {
                     new TutorAccessibilityButton {Id = "settings.library", Label = "Open lesson library", OnClick = () => TutorLessonLibraryWindow.Open()},

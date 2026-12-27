@@ -92,7 +92,7 @@ namespace TutorStudy
             else if(requestedMode == "practice" && assessment.implementation == "verified")
                 next = "Repeat a small variation of this objective without assistance, then explain the result.";
             else if(assessment.implementation == "verified")
-                next = "Ask the learner to state the rule they used, then let them choose when to advance.";
+                next = "Ask the learner to state the rule they used; Tutor Study handles verified automatic progression unless the learner turned it off in Settings.";
             else
                 next = "Ask the learner to predict the expected result, inspect the relevant control, make one small change and check again.";
 
@@ -102,7 +102,7 @@ namespace TutorStudy
                 rawHintDisclosed = false,
                 maxLevel = MaxAssistance,
                 learnerAction = assessment.implementation == "verified" && !complete
-                    ? "Ask whether the learner wants to advance; do not advance automatically."
+                    ? "Verified observable steps advance in Tutor Study after a short DONE pulse when automatic progression is on; review checkpoints still need learner confirmation."
                     : "A hidden hint can only be revealed by the learner through the Tutor Study Hint control.",
                 progressiveSteps = AssistanceLabels.Take(assistanceLevel + 1).ToArray()
             };

@@ -74,7 +74,9 @@ namespace TutorStudy.Tests
                 Assert.GreaterOrEqual(response.learning.limitations.Length, 2);
 
                 string serialized = JsonUtility.ToJson(response.learning) + "\n" + string.Join("\n", response.items ?? Array.Empty<string>());
-                Assert.IsFalse(serialized.Contains("GameObject > 3D Object"), "Hidden hint text leaked into learning view.");
+                Assert.IsFalse(serialized.Contains(pack.steps[0].hint), "Hidden hint text leaked into learning view.");
+                Assert.IsFalse(serialized.Contains("Use GameObject > 3D Object"), "Hidden hint wording leaked into learning view.");
+                Assert.IsFalse(response.learning.rawHintDisclosed || response.learning.hintTextIncluded);
                 Assert.IsFalse(serialized.Contains("trustKey="), "Learning view must not expose trust key values.");
                 StringAssert.Contains("trustKeyExposed=false", serialized);
                 var trust = TutorAutomation.LoadTrust();
