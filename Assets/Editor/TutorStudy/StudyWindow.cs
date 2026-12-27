@@ -48,10 +48,18 @@ namespace TutorStudy
     {
         [MenuItem("Tools/Unity Tutor/Advanced Tools/Spaced Review")]
         private static void Open() => ShowView(false);
-        [SerializeField] private bool lessons;
+        [SerializeField] private StudyNavigationState navigation = new StudyNavigationState();
+        [SerializeField] private TutorSettingsDrawerState settingsDrawer = new TutorSettingsDrawerState();
         [NonSerialized] private TutorAccessibilitySession accessibility;
         private TutorAccessibilitySession Accessibility => accessibility ??= new TutorAccessibilitySession();
-        private void OnEnable() { accessibility = new TutorAccessibilitySession(); }
+        private StudyNavigationState Navigation => navigation ?? (navigation = new StudyNavigationState());
+        private TutorSettingsDrawerState SettingsDrawer => settingsDrawer ?? (settingsDrawer = new TutorSettingsDrawerState());
+        private void OnEnable()
+        {
+            accessibility = new TutorAccessibilitySession();
+            if(navigation == null) navigation = new StudyNavigationState();
+            if(settingsDrawer == null) settingsDrawer = new TutorSettingsDrawerState();
+        }
         [MenuItem(TutorHub.OpenMenu, false, -100)]
         private static void Guided() => ShowView(true);
         public static string[] StateItems()
@@ -59,14 +67,18 @@ namespace TutorStudy
             bool open=HasOpenInstances<StudyWindow>();
             bool focused=false;
             string view="closed";
+            string settingsReturn=null;
             if(open){
                 var existing=Resources.FindObjectsOfTypeAll<StudyWindow>().FirstOrDefault();
                 if(existing!=null){
                     focused=UnityEditor.EditorWindow.focusedWindow==existing;
-                    view=existing.lessons?"lessons":"review";
+                    view=existing.Navigation.ViewName;
+                    if(existing.Navigation.View == StudyView.Settings)
+                        settingsReturn = existing.Navigation.ReturnView == StudyView.Lessons ? "lessons" : "review";
                 }
             }
             var items=new List<string>{"window=Tutor Study","open="+(open?"true":"false"),"view="+view,"focused="+(focused?"true":"false")};
+            if(!string.IsNullOrEmpty(settingsReturn)) items.Add("returnView="+settingsReturn);
             try{
                 var current=Lessons.Current();
                 foreach(var value in current.items)
@@ -85,25 +97,44 @@ namespace TutorStudy
         {
             string action=(command??"").Trim().ToLowerInvariant();
             if(action=="lessons" || action=="review") ShowView(action=="lessons");
+            else if(action=="settings") ShowSettings();
             else if(action=="focus") FocusWindow();
             else if(action=="refresh"){
                 if(HasOpenInstances<StudyWindow>()){
                     var existing=Resources.FindObjectsOfTypeAll<StudyWindow>().FirstOrDefault();
                     if(existing!=null) existing.Repaint();
                 }
-            }else throw new ArgumentException("Window control must be lessons, review, focus or refresh.");
+            }else throw new ArgumentException("Window control must be lessons, review, settings, focus or refresh.");
             return StateItems();
         }
         public static StudyWindow ShowView(bool lessonsView)
         {
             var window=GetWindow<StudyWindow>("Tutor Study");
-            window.lessons=lessonsView;
+            window.NavigateTo(lessonsView ? StudyView.Lessons : StudyView.Review);
             window.Show();
             window.Focus();
             window.Repaint();
             return window;
         }
         public static StudyWindow ShowLessons() => ShowView(true);
+        public static StudyWindow ShowSettings()
+        {
+            var window=GetWindow<StudyWindow>("Tutor Study");
+            window.NavigateTo(StudyView.Settings);
+            window.Show();
+            window.Focus();
+            window.Repaint();
+            return window;
+        }
+        public static StudyWindow ShowPreviousView()
+        {
+            var window=GetWindow<StudyWindow>("Tutor Study");
+            window.ReturnFromSettings();
+            window.Show();
+            window.Focus();
+            window.Repaint();
+            return window;
+        }
         public static StudyWindow FocusWindow()
         {
             var window=GetWindow<StudyWindow>("Tutor Study");
@@ -112,6 +143,22 @@ namespace TutorStudy
             window.Repaint();
             return window;
         }
+        private void NavigateTo(StudyView view)
+        {
+            var state=Navigation;
+            if(state.View == view) return;
+            Lessons.CancelPendingUi();
+            state.Select(view);
+            Repaint();
+        }
+        private void ReturnFromSettings()
+        {
+            var state=Navigation;
+            if(state.View != StudyView.Settings) return;
+            Lessons.CancelPendingUi();
+            state.ReturnToPrevious();
+            Repaint();
+        }
         private void OnInspectorUpdate() => Repaint();
         private void OnGUI()
         {
@@ -119,24 +166,54 @@ namespace TutorStudy
             TutorAccessibilityUI.Begin(session, position.width);
             try
             {
-                if(session.ConsumeCancel()) Lessons.CancelPendingUi();
-                GUILayout.Space(4f);
-                TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton>
+                if(session.ConsumeCancel())
                 {
-                    new TutorAccessibilityButton
+                    if(Navigation.View == StudyView.Settings) ReturnFromSettings();
+                    else Lessons.CancelPendingUi();
+                }
+                GUILayout.Space(6f);
+                GUILayout.BeginHorizontal();
+                try
+                {
+                    GUILayout.Space(12f);
+                    GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+                    try
                     {
-                        Id = "study.tab.lessons", Label = "Lesson", Selected = lessons, Toolbar = true,
-                        OnClick = () => { if(!lessons) Lessons.CancelPendingUi(); lessons = true; }
-                    },
-                    new TutorAccessibilityButton
+                        var nav = Navigation;
+                        TutorAccessibilityUI.TabRow(session, new List<TutorAccessibilityButton>
+                        {
+                            new TutorAccessibilityButton
+                            {
+                                Id = "study.tab.lessons", Label = "Lesson", Selected = nav.IsSelected(StudyView.Lessons),
+                                OnClick = () => NavigateTo(StudyView.Lessons)
+                            },
+                            new TutorAccessibilityButton
+                            {
+                                Id = "study.tab.review", Label = "Review", Selected = nav.IsSelected(StudyView.Review),
+                                OnClick = () => NavigateTo(StudyView.Review)
+                            },
+                            new TutorAccessibilityButton
+                            {
+                                Id = "study.tab.settings", Label = "Settings", Selected = nav.IsSelected(StudyView.Settings),
+                                OnClick = () => { TutorSettingsWindow.CloseLegacyInstances(); NavigateTo(StudyView.Settings); }
+                            }
+                        });
+                        TutorAccessibilityUI.Divider(session);
+                        if(nav.View == StudyView.Settings)
+                            TutorSettingsDrawer.Draw(session, SettingsDrawer, nav.ReturnLabel, () => ReturnFromSettings(), () => Repaint());
+                        else if(nav.View == StudyView.Lessons) Lessons.Draw();
+                        else Review.Draw();
+                    }
+                    finally
                     {
-                        Id = "study.tab.review", Label = "Review", Selected = !lessons, Toolbar = true,
-                        OnClick = () => { if(lessons) Lessons.CancelPendingUi(); lessons = false; }
-                    },
-                    new TutorAccessibilityButton {Id = "study.nav.settings", Label = "Settings", Toolbar = true, OnClick = () => TutorSettingsWindow.Open()}
-                });
-                TutorAccessibilityUI.Divider(session);
-                if(lessons) Lessons.Draw(); else Review.Draw();
+                        GUILayout.EndVertical();
+                    }
+                    GUILayout.Space(12f);
+                }
+                finally
+                {
+                    GUILayout.EndHorizontal();
+                }
             }
             finally
             {

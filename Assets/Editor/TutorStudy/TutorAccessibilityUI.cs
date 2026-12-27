@@ -158,6 +158,7 @@ namespace TutorStudy
     public static class TutorAccessibilityUI
     {
         private static TutorAccessibilitySession active;
+        private static readonly Dictionary<int, Texture2D> solidTextures = new Dictionary<int, Texture2D>();
         public static TutorAccessibilitySession Active => active;
 
         public static void Begin(TutorAccessibilitySession session, float windowWidth)
@@ -178,8 +179,18 @@ namespace TutorStudy
             var plan = AccessibilityText.Plan(text, TutorLearningPanel.RightToLeft);
             var source = bold ? EditorStyles.boldLabel : (mini ? EditorStyles.miniLabel : EditorStyles.label);
             var style = TextStyle(source, ScaleFor(session), muted ? palette.MutedText : palette.Text, wrap, plan.Alignment);
-            if(width > 0f) GUILayout.Label(new GUIContent(plan.Text), style, GUILayout.Width(width));
-            else GUILayout.Label(new GUIContent(plan.Text), style);
+            style.clipping = TextClipping.Clip;
+            var content = new GUIContent(plan.Text);
+            float minHeight = Mathf.Max(mini ? 15f : 18f, style.fontSize + 5f);
+            Rect rect;
+            if(width > 0f)
+                rect = GUILayoutUtility.GetRect(content, style, GUILayout.Width(width), GUILayout.MinHeight(minHeight));
+            else if(wrap)
+                rect = GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(minHeight));
+            else
+                rect = GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(false), GUILayout.MinHeight(minHeight));
+            if(Event.current != null && Event.current.type == EventType.Repaint)
+                GUI.Label(rect, content, style);
         }
 
         public static void Status(TutorAccessibilitySession session, AccessibleStatus status, float width = 0f)
@@ -190,11 +201,14 @@ namespace TutorStudy
             var style = TextStyle(EditorStyles.label, ScaleFor(session), palette.Text, true, plan.Alignment);
             style.clipping = TextClipping.Clip;
             style.padding = new RectOffset(0, 0, 0, 0);
-            float available = width > 0f ? width : ContentWidthFor(session);
-            float height = Mathf.Max(18f, style.CalcHeight(new GUIContent(plan.Text), Mathf.Max(40f, available)) + 2f);
-            Rect rect = GUILayoutUtility.GetRect(0f, height, GUILayout.ExpandWidth(true));
+            style.margin = new RectOffset(0, 0, 0, 0);
+            var content = new GUIContent(plan.Text);
+            float minHeight = Mathf.Max(18f, style.fontSize + 5f);
+            Rect rect = width > 0f
+                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(width), GUILayout.MinHeight(minHeight))
+                : GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(minHeight));
             if(Event.current != null && Event.current.type == EventType.Repaint)
-                GUI.Label(rect, plan.Text, style);
+                GUI.Label(rect, content, style);
         }
 
         public static void Progress(TutorAccessibilitySession session, int index, int total)
@@ -252,37 +266,38 @@ namespace TutorStudy
             var plan = AccessibilityText.Plan(status.DisplayText, TutorLearningPanel.RightToLeft);
             var style = TextStyle(EditorStyles.label, ScaleFor(session), foreground, true, plan.Alignment);
             style.clipping = TextClipping.Clip;
-            style.padding = new RectOffset(0, 0, 0, 0);
-            float available = width > 0f ? width : ContentWidthFor(session);
-            float inner = Mathf.Max(40f, available - 16f);
-            float height = Mathf.Max(26f, style.CalcHeight(new GUIContent(plan.Text), inner) + 12f);
-            Rect rect = GUILayoutUtility.GetRect(0f, height, GUILayout.ExpandWidth(true));
+            style.padding = new RectOffset(8, 8, 6, 6);
+            style.margin = new RectOffset(0, 0, 0, 0);
+            var content = new GUIContent(plan.Text);
+            Rect rect = width > 0f
+                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(width), GUILayout.MinHeight(26f))
+                : GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(26f));
             if(Event.current == null || Event.current.type != EventType.Repaint) return;
             EditorGUI.DrawRect(rect, ToColor(background));
             DrawBorder(rect, ToColor(foreground), 1f);
-            Rect textRect = new Rect(rect.x + 8f, rect.y + 6f, Mathf.Max(20f, rect.width - 16f), Mathf.Max(10f, rect.height - 12f));
-            GUI.Label(textRect, plan.Text, style);
+            GUI.Label(rect, content, style);
         }
 
-        public static bool Button(TutorAccessibilitySession session, string id, string label, bool enabled = true, bool selected = false, bool toolbar = false, bool fullWidth = false, float fixedWidth = 0f)
+        public static bool Button(TutorAccessibilitySession session, string id, string label, bool enabled = true, bool selected = false, bool toolbar = false, bool fullWidth = false, float fixedWidth = 0f, bool tab = false, float fixedHeight = 0f)
         {
             if(string.IsNullOrEmpty(id)) throw new ArgumentException("Accessible button id is required.", nameof(id));
             var palette = PaletteFor(session);
             var plan = AccessibilityText.Plan(label ?? "", TutorLearningPanel.RightToLeft);
-            var source = toolbar ? EditorStyles.toolbarButton : GUI.skin.button;
-            var style = ButtonStyle(source, palette, ScaleFor(session), enabled, selected, plan.Alignment);
+            AccessibilityButtonRole role = tab ? AccessibilityButtonRole.Tab : (toolbar ? AccessibilityButtonRole.Secondary : AccessibilityButtonRole.Primary);
+            var style = ButtonStyle(palette, ScaleFor(session), role, enabled, selected, plan.Alignment);
+            var content = new GUIContent(plan.Text);
             string control = ControlName(id);
-            float minHeight = Mathf.Max(24f, style.fontSize + 12f);
+            float width;
+            if(fullWidth) width = fixedWidth > 0f ? fixedWidth : AvailableWidth(session);
+            else if(fixedWidth > 0f) width = fixedWidth;
+            else width = Mathf.Min(NaturalButtonWidth(style, content), Mathf.Max(80f, AvailableWidth(session)));
+            width = Mathf.Max(1f, width);
+            float height = fixedHeight > 0f ? fixedHeight : ButtonHeight(style, content, width);
             bool clicked;
             if(enabled) GUI.SetNextControlName(control);
             using(new EditorGUI.DisabledScope(!enabled))
             {
-                if(fullWidth)
-                    clicked = GUILayout.Button(new GUIContent(plan.Text), style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(minHeight));
-                else if(fixedWidth > 0f)
-                    clicked = GUILayout.Button(new GUIContent(plan.Text), style, GUILayout.Width(fixedWidth), GUILayout.MinHeight(minHeight));
-                else
-                    clicked = GUILayout.Button(new GUIContent(plan.Text), style, GUILayout.ExpandWidth(false), GUILayout.MinHeight(minHeight));
+                clicked = GUILayout.Button(content, style, GUILayout.Width(width), GUILayout.Height(height));
             }
             if(clicked && session != null) session.NotePointerInteraction();
             bool keyActivated = enabled && session != null && session.RegisterControl(control, label ?? "");
@@ -291,11 +306,12 @@ namespace TutorStudy
             Rect rect = GUILayoutUtility.GetLastRect();
             if(Event.current != null && Event.current.type == EventType.Repaint)
             {
-                if(palette.HighContrast) DrawBorder(rect, ToColor(enabled ? palette.Border : palette.ButtonDisabledText), 1f);
+                var borderVisual = AccessibilityButtonVisual.Resolve(palette, role, enabled, selected, false, false);
+                DrawBorder(rect, ToColor(borderVisual.Border), 1f);
                 if(selected)
                 {
                     float underline = palette.HighContrast ? 3f : 2f;
-                    EditorGUI.DrawRect(new Rect(rect.x + 1f, rect.y + rect.height - underline, Mathf.Max(0f, rect.width - 2f), underline), ToColor(palette.Accent));
+                    EditorGUI.DrawRect(new Rect(rect.x + 2f, rect.y + rect.height - underline, Mathf.Max(0f, rect.width - 4f), underline), ToColor(palette.Accent));
                 }
                 if(enabled && session != null && session.ShouldDrawFocus(control))
                     DrawFocusRing(rect, ToColor(palette.FocusRing), palette.HighContrast ? 2f : 1.5f);
@@ -308,30 +324,85 @@ namespace TutorStudy
             if(buttons == null || buttons.Count == 0) return;
             var palette = PaletteFor(session);
             int scale = ScaleFor(session);
-            var measure = ButtonStyle(GUI.skin.button, palette, scale, true, false, AccessibilityTextAlign.Left);
-            float contentWidth = ContentWidthFor(session);
-            float usable = Mathf.Max(80f, contentWidth - 12f);
+            float available = AccessibleWidth(session);
+            float usable = Mathf.Max(80f, available);
             var natural = new float[buttons.Count];
             for(int i = 0; i < buttons.Count; i++)
             {
-                string label = buttons[i]?.Label ?? "";
+                var button = buttons[i];
+                if(button == null) { natural[i] = 80f; continue; }
+                string label = button.Label ?? "";
                 var plan = AccessibilityText.Plan(label, TutorLearningPanel.RightToLeft);
-                float width = measure.CalcSize(new GUIContent(plan.Text)).x + 26f;
-                natural[i] = Mathf.Min(Mathf.Max(64f, width), usable);
+                var role = button.Toolbar ? AccessibilityButtonRole.Secondary : AccessibilityButtonRole.Primary;
+                var style = ButtonStyle(palette, scale, role, true, button.Selected, plan.Alignment);
+                natural[i] = Mathf.Min(usable, Mathf.Max(64f, NaturalButtonWidth(style, new GUIContent(plan.Text))));
             }
             var rows = AccessibilityLayout.ComputeRows(usable, natural, gap, stackWhenNarrow);
             foreach(var row in rows)
             {
-                using(new EditorGUILayout.HorizontalScope())
+                float rowHeight = 0f;
+                for(int k = 0; k < row.Indices.Length; k++)
+                {
+                    var button = buttons[row.Indices[k]];
+                    if(button == null) continue;
+                    rowHeight = Mathf.Max(rowHeight, MeasureButtonHeight(palette, scale, button, row.Widths[k]));
+                }
+                if(rowHeight <= 0f) rowHeight = 28f;
+                GUILayout.BeginHorizontal();
+                try
+                {
+                    if(TutorLearningPanel.RightToLeft && row.Width < usable - 0.5f) GUILayout.FlexibleSpace();
+                    for(int k = 0; k < row.Indices.Length; k++)
+                    {
+                        if(k > 0) GUILayout.Space(gap);
+                        var button = buttons[row.Indices[k]];
+                        if(button == null) continue;
+                        if(Button(session, button.Id, button.Label, button.Enabled, button.Selected, button.Toolbar, false, row.Widths[k], false, rowHeight) && button.OnClick != null)
+                            button.OnClick();
+                    }
+                }
+                finally
+                {
+                    GUILayout.EndHorizontal();
+                }
+            }
+        }
+
+        public static void TabRow(TutorAccessibilitySession session, IList<TutorAccessibilityButton> buttons, float gap = 6f)
+        {
+            if(buttons == null || buttons.Count == 0) return;
+            var palette = PaletteFor(session);
+            int scale = ScaleFor(session);
+            float available = AccessibleWidth(session);
+            float usable = Mathf.Max(80f, available);
+            var rows = AccessibilityLayout.ComputeTabs(usable, buttons.Count, gap);
+            foreach(var row in rows)
+            {
+                float rowHeight = 0f;
+                for(int k = 0; k < row.Indices.Length; k++)
+                {
+                    var button = buttons[row.Indices[k]];
+                    if(button == null) continue;
+                    var plan = AccessibilityText.Plan(button.Label ?? "", TutorLearningPanel.RightToLeft);
+                    var style = ButtonStyle(palette, scale, AccessibilityButtonRole.Tab, true, button.Selected, plan.Alignment);
+                    rowHeight = Mathf.Max(rowHeight, ButtonHeight(style, new GUIContent(plan.Text), row.Widths[k]));
+                }
+                if(rowHeight <= 0f) rowHeight = 28f;
+                GUILayout.BeginHorizontal();
+                try
                 {
                     for(int k = 0; k < row.Indices.Length; k++)
                     {
-                        int index = row.Indices[k];
-                        var button = buttons[index];
+                        if(k > 0) GUILayout.Space(gap);
+                        var button = buttons[row.Indices[k]];
                         if(button == null) continue;
-                        if(Button(session, button.Id, button.Label, button.Enabled, button.Selected, button.Toolbar, false, row.Widths[k]) && button.OnClick != null)
+                        if(Button(session, button.Id, button.Label, button.Enabled, button.Selected, false, false, row.Widths[k], true, rowHeight) && button.OnClick != null)
                             button.OnClick();
                     }
+                }
+                finally
+                {
+                    GUILayout.EndHorizontal();
                 }
             }
         }
@@ -340,6 +411,33 @@ namespace TutorStudy
         private static int ScaleFor(TutorAccessibilitySession session) => session != null ? session.ScalePercent : TutorLearningPanel.TextScalePercent;
         private static float ContentWidthFor(TutorAccessibilitySession session) => session != null ? session.ContentWidth : AccessibilityLayout.UsableWidth(480f);
         private static string ControlName(string id) => "TutorStudy.A11y." + id;
+
+        private static float AccessibleWidth(TutorAccessibilitySession session)
+        {
+            Rect probe = GUILayoutUtility.GetRect(0f, 0f, GUILayout.ExpandWidth(true), GUILayout.Height(0f));
+            if(probe.width > 1f && !float.IsNaN(probe.width) && !float.IsInfinity(probe.width))
+                return probe.width;
+            return ContentWidthFor(session);
+        }
+
+        private static float AvailableWidth(TutorAccessibilitySession session) => AccessibleWidth(session);
+
+        private static float NaturalButtonWidth(GUIStyle style, GUIContent content) => Mathf.Ceil(style.CalcSize(content).x) + 2f;
+
+        private static float ButtonHeight(GUIStyle style, GUIContent content, float width)
+        {
+            float minHeight = Mathf.Max(28f, style.fontSize + 16f);
+            float height = Mathf.Ceil(style.CalcHeight(content, Mathf.Max(1f, width)));
+            return Mathf.Max(minHeight, height);
+        }
+
+        private static float MeasureButtonHeight(AccessibilityPalette palette, int scale, TutorAccessibilityButton button, float width)
+        {
+            var plan = AccessibilityText.Plan(button.Label ?? "", TutorLearningPanel.RightToLeft);
+            var role = button.Toolbar ? AccessibilityButtonRole.Secondary : AccessibilityButtonRole.Primary;
+            var style = ButtonStyle(palette, scale, role, true, button.Selected, plan.Alignment);
+            return ButtonHeight(style, new GUIContent(plan.Text), width);
+        }
 
         private static GUIStyle TextStyle(GUIStyle source, int scalePercent, AccessibilityColor color, bool wrap, AccessibilityTextAlign alignment)
         {
@@ -360,32 +458,61 @@ namespace TutorStudy
             return style;
         }
 
-        private static GUIStyle ButtonStyle(GUIStyle source, AccessibilityPalette palette, int scalePercent, bool enabled, bool selected, AccessibilityTextAlign alignment)
+        private static GUIStyle ButtonStyle(AccessibilityPalette palette, int scalePercent, AccessibilityButtonRole role, bool enabled, bool selected, AccessibilityTextAlign alignment)
         {
-            int baseSize = source.fontSize > 0 ? source.fontSize : 12;
-            int fontSize = Mathf.Max(10, Mathf.RoundToInt(baseSize * (scalePercent / 100f)));
-            var style = new GUIStyle(source)
+            var style = new GUIStyle(EditorStyles.label)
             {
-                fontSize = fontSize,
+                fontSize = Mathf.Max(10, Mathf.RoundToInt(12f * (scalePercent / 100f))),
                 wordWrap = true,
                 richText = false,
-                alignment = alignment == AccessibilityTextAlign.Right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft
+                alignment = alignment == AccessibilityTextAlign.Right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft,
+                padding = role == AccessibilityButtonRole.Tab ? new RectOffset(8, 8, 7, 7) : new RectOffset(12, 12, 8, 8),
+                margin = new RectOffset(0, 0, 0, 0),
+                border = new RectOffset(0, 0, 0, 0),
+                overflow = new RectOffset(0, 0, 0, 0),
+                clipping = TextClipping.Clip,
+                fontStyle = selected ? FontStyle.Bold : FontStyle.Normal,
+                imagePosition = ImagePosition.TextOnly,
+                fixedWidth = 0f,
+                fixedHeight = 0f,
+                stretchWidth = false,
+                stretchHeight = false
             };
-            var textColor = ToColor(enabled ? palette.ButtonText : palette.ButtonDisabledText);
-            style.normal.textColor = textColor;
-            style.hover.textColor = textColor;
-            style.active.textColor = textColor;
-            style.focused.textColor = textColor;
-            style.onNormal.textColor = textColor;
-            style.onHover.textColor = textColor;
-            style.onActive.textColor = textColor;
-            style.onFocused.textColor = textColor;
-            style.focused.background = style.normal.background;
-            style.focused.scaledBackgrounds = style.normal.scaledBackgrounds;
-            style.onFocused.background = style.onNormal.background;
-            style.onFocused.scaledBackgrounds = style.onNormal.scaledBackgrounds;
-            if(selected) style.fontStyle = FontStyle.Bold;
+            var normal = AccessibilityButtonVisual.Resolve(palette, role, enabled, selected, false, false);
+            var hover = AccessibilityButtonVisual.Resolve(palette, role, enabled, selected, true, false);
+            var active = AccessibilityButtonVisual.Resolve(palette, role, enabled, selected, false, true);
+            AssignState(style.normal, normal);
+            AssignState(style.hover, hover);
+            AssignState(style.active, active);
+            AssignState(style.focused, normal);
+            AssignState(style.onNormal, normal);
+            AssignState(style.onHover, hover);
+            AssignState(style.onActive, active);
+            AssignState(style.onFocused, normal);
             return style;
+        }
+
+        private static void AssignState(GUIStyleState state, AccessibilityButtonVisuals visual)
+        {
+            state.background = SolidTexture(visual.Background);
+            state.scaledBackgrounds = null;
+            state.textColor = ToColor(visual.Text);
+        }
+
+        private static Texture2D SolidTexture(AccessibilityColor color)
+        {
+            int key = (color.R << 16) | (color.G << 8) | color.B;
+            if(solidTextures.TryGetValue(key, out Texture2D existing) && existing != null)
+                return existing;
+            var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false)
+            {
+                name = "TutorButton" + color.ToHex(),
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            texture.SetPixel(0, 0, new Color32(color.R, color.G, color.B, 255));
+            texture.Apply();
+            solidTextures[key] = texture;
+            return texture;
         }
 
         private static Color ToColor(AccessibilityColor color) => new Color32(color.R, color.G, color.B, 255);

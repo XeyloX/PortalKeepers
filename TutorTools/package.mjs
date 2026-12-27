@@ -566,7 +566,7 @@ duplicate request.
 ### Remote lesson window and temporary lessons
 
 Trusted routine actions control the existing learner window without advancing
-progress: window.open (target lessons or review), window.focus, lesson.select
+progress: window.open (target lessons, review or settings), window.focus, lesson.select
 (lesson id), lesson.reload and lesson.current. lesson.select saves only the
 selected lesson id. lesson.temporary accepts one validated lesson definition in
 lessonJson, keeps it in memory only, never writes lesson files or progress,
@@ -925,7 +925,7 @@ preserving all legal checkpoints and saved learner progress.
   from inferred likely-cause hypotheses.
 - Remote lesson window control: window.state reports open, view and focus
   state with filtered current-lesson lines; window.control supports lessons,
-  review, focus and refresh commands without exposing hidden hints.
+  review, settings, focus and refresh commands without exposing hidden hints.
 
 ## Dedicated Tutor MCP and AI interoperability (1.8.0)
 

@@ -1159,9 +1159,10 @@ namespace TutorStudy
                         break;
                     case "window.open":
                         string view = string.IsNullOrWhiteSpace(q.target) ? "lessons" : q.target.Trim().ToLowerInvariant();
-                        if(view != "lessons" && view != "review")
-                            throw new ArgumentException("target must be lessons or review");
-                        StudyWindow.ShowView(view == "lessons");
+                        if(view != "lessons" && view != "review" && view != "settings")
+                            throw new ArgumentException("target must be lessons, review or settings");
+                        if(view == "settings") StudyWindow.ShowSettings();
+                        else StudyWindow.ShowView(view == "lessons");
                         var openResponse = State(q, "OK", "Opened Tutor Study window (" + view + ")");
                         openResponse.items = new[] {"window=Tutor Study", "view=" + view};
                         WriteResponse(q.id, openResponse, false);

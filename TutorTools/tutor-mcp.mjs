@@ -1000,7 +1000,7 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {operation: {type: 'string', enum: ['catalog', 'current', 'assessment', 'audit', 'diagnostic', 'issues', 'developer', 'check'], default: 'current'}, lesson: {type: 'string', description: 'Lesson id, or JSON only for audit/diagnostic'}, lessonJson: {type: 'string', description: 'Optional portable lesson JSON for audit/diagnostic (max 65536 chars).'}, index: {type: 'integer', minimum: 0}, project: {type: 'string'}}, required: ['operation'], additionalProperties: false}
   },
   {
-    name: 'tutor_window_state', description: 'Read whether the Tutor Study window is open, its current view (lessons/review), focus and filtered current-lesson lines. Hidden hint text is never returned. Read-only.', readOnlyHint: true, destructiveHint: false,
+    name: 'tutor_window_state', description: 'Read whether the Tutor Study window is open, its current view (lessons/review/settings), focus and filtered current-lesson lines. Settings is a view in the same Tutor Study window. Hidden hint text is never returned. Read-only.', readOnlyHint: true, destructiveHint: false,
     inputSchema: {type: 'object', properties: {project: {type: 'string'}}, additionalProperties: false}
   },
   {
@@ -1008,8 +1008,8 @@ const TOOLS = [
     inputSchema: {type: 'object', properties: {steps: {type: 'array', items: {type: 'object'}, description: 'RuntimeChecks.Step array.'}, project: {type: 'string'}}, required: ['steps'], additionalProperties: false}
   },
   {
-    name: 'tutor_window_control', description: 'Control the Tutor Study window view: lessons, review, focus or refresh. Routine local UI action; no project or progress mutation.', readOnlyHint: false, destructiveHint: false, idempotentHint: true,
-    inputSchema: {type: 'object', properties: {command: {type: 'string', enum: ['lessons', 'review', 'focus', 'refresh']}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['command', 'approved'], additionalProperties: false}
+    name: 'tutor_window_control', description: 'Control the Tutor Study window view: lessons, review, settings, focus or refresh. Settings opens inside the same Tutor Study window. Routine local UI action; no project or progress mutation.', readOnlyHint: false, destructiveHint: false, idempotentHint: true,
+    inputSchema: {type: 'object', properties: {command: {type: 'string', enum: ['lessons', 'review', 'settings', 'focus', 'refresh']}, approved: {type: 'boolean'}, project: {type: 'string'}}, required: ['command', 'approved'], additionalProperties: false}
   },
   {
     name: 'tutor_lesson_action', description: 'Select the active lesson (changes current selection; requires learner approved=true), explicitly reload lessons after an approved apply, or check a step read-only. Does not reveal hidden hints or select imported lessons automatically.',
@@ -1867,7 +1867,7 @@ async function callTool(name, a = {}) {
   }
   if (name === 'tutor_window_control') {
     if (a.approved !== true) throw new Error('Window control requires explicit learner approval.');
-    const c = String(a.command || ''); if (!['lessons', 'review', 'focus', 'refresh'].includes(c)) throw new Error('Invalid window command');
+    const c = String(a.command || ''); if (!['lessons', 'review', 'settings', 'focus', 'refresh'].includes(c)) throw new Error('Invalid window command');
     const r = sendBridge({id: makeId(), action: 'window.control', target: c, approved: true}, project);
     return {text: responseText(r), error: responseError(r)};
   }

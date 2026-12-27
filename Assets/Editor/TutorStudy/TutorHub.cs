@@ -498,45 +498,34 @@ namespace TutorStudy
         }
     }
 
-    public sealed class TutorSettingsWindow : EditorWindow
+    // Serialized inside StudyWindow so Settings scroll and advanced disclosure
+    // survive domain reload independently from Lesson and Review scroll state.
+    [Serializable]
+    public sealed class TutorSettingsDrawerState
     {
-        [SerializeField] private Vector2 scroll;
-        [SerializeField] private bool showAdvanced;
-        [NonSerialized] private TutorAccessibilitySession accessibility;
-        private TutorAccessibilitySession Accessibility => accessibility ??= new TutorAccessibilitySession();
-        private void OnEnable() { accessibility = new TutorAccessibilitySession(); }
-        [MenuItem(TutorHub.SettingsMenu, false, -80)]
-        public static void Open()
+        public Vector2 scroll;
+        public bool showAdvanced;
+    }
+
+    // Single source for the Settings controls, drawn inside the Study window.
+    // TutorSettingsWindow remains only as a compatibility/migration facade.
+    public static class TutorSettingsDrawer
+    {
+        public static void Draw(TutorAccessibilitySession session, TutorSettingsDrawerState state, string returnLabel, Action returnAction, Action repaint)
         {
-            var window = GetWindow<TutorSettingsWindow>("Tutor Settings");
-            window.Show();
-            window.Focus();
-            window.Repaint();
-        }
-        public static string[] StateItems()
-        {
-            bool open = HasOpenInstances<TutorSettingsWindow>();
-            bool focused = false;
-            if(open)
-            {
-                var existing = Resources.FindObjectsOfTypeAll<TutorSettingsWindow>().FirstOrDefault();
-                if(existing != null) focused = EditorWindow.focusedWindow == existing;
-            }
-            var lines = new List<string>(TutorHub.StateItems("settings", open, focused));
-            lines.AddRange(TutorHub.SettingsSummary());
-            return lines.ToArray();
-        }
-        private static void Toggle(TutorAccessibilitySession session, string id, string label, bool value, Action<bool> set)
-        {
-            if(TutorAccessibilityUI.Button(session, id, label + ": " + (value ? "On" : "Off"), selected: value)) set(!value);
-        }
-        private void OnGUI()
-        {
-            var session = Accessibility;
-            TutorAccessibilityUI.Begin(session, position.width);
+            if(state == null) return;
+            state.scroll = EditorGUILayout.BeginScrollView(state.scroll);
             try
             {
-                scroll = EditorGUILayout.BeginScrollView(scroll);
+                TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton> {
+                    new TutorAccessibilityButton {
+                        Id = "settings.back",
+                        Label = string.IsNullOrEmpty(returnLabel) ? "Back to Tutor Study" : returnLabel,
+                        Toolbar = true,
+                        OnClick = () => { if(returnAction != null) returnAction(); }
+                    }
+                });
+                GUILayout.Space(4);
                 TutorAccessibilityUI.Label(session, "Tutor Settings", bold: true);
                 TutorAccessibilityUI.Label(session, "Grouped learning, appearance, language, connection, privacy and advanced options.", muted: true);
 
@@ -582,7 +571,7 @@ namespace TutorStudy
                     new TutorAccessibilityButton {Id = "settings.guided-setup", Label = "Guided Setup", OnClick = () => TutorOnboardingWindow.Open()}
                 };
                 if(TutorAutomation.TrustConfigured)
-                    connectionButtons.Add(new TutorAccessibilityButton {Id = "settings.revoke", Label = "Revoke authorization", OnClick = () => { TutorAutomation.RevokeTrust(); Repaint(); }});
+                    connectionButtons.Add(new TutorAccessibilityButton {Id = "settings.revoke", Label = "Revoke authorization", OnClick = () => { TutorAutomation.RevokeTrust(); if(repaint != null) repaint(); }});
                 TutorAccessibilityUI.ButtonRow(session, connectionButtons);
 
                 GUILayout.Space(8);
@@ -592,9 +581,9 @@ namespace TutorStudy
                     TutorHub.OnboardingComplete = false;
 
                 GUILayout.Space(8);
-                if(TutorAccessibilityUI.Button(session, "settings.advanced-toggle", showAdvanced ? "Hide advanced settings and tools" : "Advanced settings and tools", toolbar: true))
-                    showAdvanced = !showAdvanced;
-                if(showAdvanced)
+                if(TutorAccessibilityUI.Button(session, "settings.advanced-toggle", state.showAdvanced ? "Hide advanced settings and tools" : "Advanced settings and tools", toolbar: true))
+                    state.showAdvanced = !state.showAdvanced;
+                if(state.showAdvanced)
                 {
                     TutorAccessibilityUI.Label(session, "Technical settings (for developers; no credentials are shown).", muted: true);
                     foreach(string line in TutorHub.SettingsSnapshot()) TutorAccessibilityUI.Label(session, line, mini: true);
@@ -611,8 +600,53 @@ namespace TutorStudy
             finally
             {
                 EditorGUILayout.EndScrollView();
-                TutorAccessibilityUI.End(session);
             }
+        }
+
+        private static void Toggle(TutorAccessibilitySession session, string id, string label, bool value, Action<bool> set)
+        {
+            if(TutorAccessibilityUI.Button(session, id, label + ": " + (value ? "On" : "Off"), selected: value)) set(!value);
+        }
+    }
+
+    // Compatibility facade only: Settings is no longer a separate window.
+    // Existing callers and old serialized instances redirect to StudyWindow.
+    public sealed class TutorSettingsWindow : EditorWindow
+    {
+        [NonSerialized] private bool redirectScheduled;
+
+        private void OnEnable() { ScheduleRedirect(); }
+        private void OnGUI() { ScheduleRedirect(); }
+
+        [MenuItem(TutorHub.SettingsMenu, false, -80)]
+        public static void Open()
+        {
+            CloseLegacyInstances();
+            StudyWindow.ShowSettings();
+        }
+
+        internal static void CloseLegacyInstances()
+        {
+            foreach(var legacy in Resources.FindObjectsOfTypeAll<TutorSettingsWindow>())
+                if(legacy != null) legacy.Close();
+        }
+
+        private void ScheduleRedirect()
+        {
+            if(redirectScheduled) return;
+            redirectScheduled = true;
+            EditorApplication.delayCall += () => {
+                if(this == null) return;
+                StudyWindow.ShowSettings();
+                if(this != null) Close();
+            };
+        }
+
+        public static string[] StateItems()
+        {
+            var lines = new List<string>(StudyWindow.StateItems());
+            lines.AddRange(TutorHub.SettingsSummary());
+            return lines.ToArray();
         }
     }
 

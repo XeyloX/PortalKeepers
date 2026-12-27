@@ -232,6 +232,112 @@ namespace TutorStudy
         private static AccessibilityColor Color(byte r, byte g, byte b) => new AccessibilityColor(r, g, b);
     }
 
+    public enum AccessibilityButtonRole
+    {
+        Primary,
+        Secondary,
+        Tab
+    }
+
+    public sealed class AccessibilityButtonVisuals
+    {
+        public AccessibilityColor Background { get; internal set; }
+        public AccessibilityColor Text { get; internal set; }
+        public AccessibilityColor Border { get; internal set; }
+        public bool SelectedUnderline { get; internal set; }
+    }
+
+    // Pure button-state colors shared by IMGUI and offline contrast/layout tests.
+    public static class AccessibilityButtonVisual
+    {
+        public static AccessibilityButtonVisuals Resolve(AccessibilityPalette palette, AccessibilityButtonRole role, bool enabled, bool selected, bool hovered, bool pressed)
+        {
+            if(palette == null) throw new ArgumentNullException(nameof(palette));
+            if(!enabled)
+            {
+                return new AccessibilityButtonVisuals
+                {
+                    Background = Mix(palette.ButtonBackground, palette.Background, 0.35f),
+                    Text = palette.ButtonDisabledText,
+                    Border = Mix(palette.Border, palette.Background, 0.35f),
+                    SelectedUnderline = false
+                };
+            }
+            AccessibilityColor normal = palette.ButtonBackground;
+            if(!palette.HighContrast && !selected)
+            {
+                if(role == AccessibilityButtonRole.Secondary)
+                    normal = Mix(normal, palette.Background, 0.45f);
+                else if(role == AccessibilityButtonRole.Tab)
+                    normal = Mix(normal, palette.Background, 0.55f);
+            }
+            if(!palette.HighContrast && selected && role == AccessibilityButtonRole.Tab)
+                normal = Mix(palette.ButtonBackground, palette.Background, 0.30f);
+            AccessibilityColor background = pressed ? Mix(normal, palette.Text, 0.24f) :
+                hovered ? Mix(normal, palette.Text, 0.12f) : normal;
+            return new AccessibilityButtonVisuals
+            {
+                Background = background,
+                Text = palette.ButtonText,
+                Border = palette.Border,
+                SelectedUnderline = selected
+            };
+        }
+
+        private static AccessibilityColor Mix(AccessibilityColor first, AccessibilityColor second, float amount)
+        {
+            float t = Math.Max(0f, Math.Min(1f, amount));
+            return new AccessibilityColor(
+                (byte)Math.Round(first.R + (second.R - first.R) * t),
+                (byte)Math.Round(first.G + (second.G - first.G) * t),
+                (byte)Math.Round(first.B + (second.B - first.B) * t));
+        }
+    }
+
+    public enum StudyView
+    {
+        Lessons,
+        Review,
+        Settings
+    }
+
+    // Serialized by StudyWindow so the current view and the return target survive
+    // domain reload without creating a second Settings window.
+    [Serializable]
+    public sealed class StudyNavigationState
+    {
+        public bool lessons = true;
+        public bool settingsView;
+
+        public StudyView View => settingsView ? StudyView.Settings : (lessons ? StudyView.Lessons : StudyView.Review);
+        public StudyView ReturnView => lessons ? StudyView.Lessons : StudyView.Review;
+        public string ViewName => View == StudyView.Settings ? "settings" : View == StudyView.Lessons ? "lessons" : "review";
+        public string ReturnLabel => ReturnView == StudyView.Lessons ? "Back to Lesson" : "Back to Review";
+        public bool IsSelected(StudyView view) => View == view;
+
+        public bool Select(StudyView view)
+        {
+            StudyView previous = View;
+            if(view == StudyView.Settings)
+            {
+                settingsView = true;
+            }
+            else
+            {
+                settingsView = false;
+                lessons = view == StudyView.Lessons;
+            }
+            return View != previous;
+        }
+
+        public bool ReturnToPrevious()
+        {
+            if(!settingsView) return false;
+            settingsView = false;
+            return true;
+        }
+    }
+
     public enum AccessibilityTone
     {
         Neutral,
@@ -593,6 +699,33 @@ namespace TutorStudy
             }
             if(rowIndices.Count > 0)
                 rows.Add(new AccessibilityRow { Indices = rowIndices.ToArray(), Widths = rowWidths.ToArray(), Width = rowWidth });
+            return rows;
+        }
+
+        public static List<AccessibilityRow> ComputeTabs(float availableWidth, int count, float gap = 6f, float minTabWidth = 56f)
+        {
+            var rows = new List<AccessibilityRow>();
+            if(count <= 0) return rows;
+            float available = float.IsNaN(availableWidth) || float.IsInfinity(availableWidth) || availableWidth <= 0f
+                ? 320f
+                : Math.Max(80f, availableWidth);
+            float spacing = float.IsNaN(gap) || float.IsInfinity(gap) ? 6f : Math.Max(0f, gap);
+            float minimum = float.IsNaN(minTabWidth) || float.IsInfinity(minTabWidth) ? 56f : Math.Max(1f, minTabWidth);
+            float equal = (available - spacing * (count - 1)) / count;
+            if(equal + 0.001f >= minimum)
+            {
+                var indices = new int[count];
+                var widths = new float[count];
+                for(int i = 0; i < count; i++)
+                {
+                    indices[i] = i;
+                    widths[i] = equal;
+                }
+                rows.Add(new AccessibilityRow { Indices = indices, Widths = widths, Width = available });
+                return rows;
+            }
+            for(int i = 0; i < count; i++)
+                rows.Add(new AccessibilityRow { Indices = new[] {i}, Widths = new[] {available}, Width = available });
             return rows;
         }
     }
