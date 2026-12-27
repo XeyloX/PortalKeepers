@@ -1227,16 +1227,35 @@ function inputToolResult(result, args) {
     samples: (r.physical.samples || []).slice(0, 16), samplesOmitted: Math.max(0, (r.physical.samples || []).length - 16),
     limitations: (r.physical.limitations || []).slice(0, 8), items: (r.physical.items || []).slice(0, 12)
   } : undefined;
+  const evidenceChecks = ev && Array.isArray(ev.checks) ? ev.checks : [];
+  const failedChecks = checks.filter(c => c && !c.passed).slice(0, 8).map(c => {
+    const e = evidenceChecks.find(x => x && x.label === c.label) || {};
+    const item = {label: c.label, detail: c.detail};
+    if (c.kind || e.kind) item.kind = c.kind || e.kind;
+    if (e.category) item.category = e.category;
+    if (e.expected !== undefined) item.expected = e.expected;
+    if (e.actual !== undefined) item.actual = e.actual;
+    if (e.unit) item.unit = e.unit;
+    if (e.explanationBasis) item.explanationBasis = e.explanationBasis;
+    if (e.explanation) item.explanation = e.explanation;
+    if (e.hypothesis) item.hypothesis = e.hypothesis;
+    return item;
+  });
+  const prerequisites = ev && Array.isArray(ev.prerequisites) ? ev.prerequisites.slice(0, 16).map(p => ({name: p.name, label: p.label, required: p.required === true, satisfied: p.satisfied === true, detail: String(p.detail || '').slice(0, 240)})) : [];
+  const blockedDependents = ev && Array.isArray(ev.blockedDependents) ? ev.blockedDependents.slice(0, 16).map(b => ({label: b.label, prerequisite: b.prerequisite, reason: String(b.reason || '').slice(0, 240)})) : [];
+  const followUpChecks = ev && Array.isArray(ev.followUpChecks) ? ev.followUpChecks.slice(0, 8).map(f => ({label: f.label, kind: f.kind, target: f.target, reason: String(f.reason || '').slice(0, 240)})) : [];
+  const failureContext = blockedDependents.length ? 'blocked-prerequisites' : failedChecks.length ? 'check-failures' :
+    (['ERROR', 'UNSUPPORTED', 'FAIL'].includes(r.status) ? 'request-or-runtime-status' : 'none');
   const out = {
     id: r.id, status: r.status, detail: r.detail, tutorVersion: r.tutorVersion, errorCode: r.errorCode,
     supported: r.supported, busy: r.busy, playing: r.playing, trusted: r.trusted, trustedClientHash: r.trustedClientHash, retryable: r.retryable,
     cleanup, checkCount: checks.length, checksPassed: checks.filter(c => c && c.passed).length,
-    failedChecks: checks.filter(c => !c.passed).slice(0, 8).map(c => ({label: c.label, detail: c.detail})),
+    failedChecks, prerequisites, blockedDependents, followUpChecks, failureContext,
     phaseCount: ev && Array.isArray(ev.phases) ? ev.phases.length : 0,
     evidence: ev ? {schema: ev.schema, action: ev.action, status: ev.status, bounded: ev.bounded, summary: ev.summary,
       phases: (ev.phases || []).slice(0, 12).map(p => ({index: p.index, label: p.label, input: p.input, closed: p.closed}))} : undefined,
     physical, inputCapabilities: (r.capabilities || []).filter(c => String(c).startsWith('input.')),
-    compacted: true, note: 'Bounded input result summary; pass detail=full for the bounded bridge payload. Virtual input is simulation, physical observation is focused-only and neither proves mastery or unconditional gameplay correctness.'
+    compacted: true, note: 'Bounded input result summary; pass detail=full for the bounded bridge payload. failedChecks expose category, expected/actual and explanationBasis: explanation is measured/observed, hypothesis is inferred and must be re-tested. blockedDependents/prerequisites identify environment, approval or setup gaps rather than gameplay assertion failures. Virtual input is simulation, physical observation is focused-only and neither proves mastery or unconditional gameplay correctness.'
   };
   const text = JSON.stringify(out);
   if (text.length > MAX_RESULT) {

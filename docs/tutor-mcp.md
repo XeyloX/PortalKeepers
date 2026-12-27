@@ -90,6 +90,15 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   `--timeout 0`, distinguishes queued/in-progress requests (`state=pending`,
   `phase=queued|in-progress`, exit 2) from unknown ids, and leaves RUNNING
   responses pending rather than claiming missing evidence.
+- Compact `tutor_input` results surface bounded `failedChecks` with category,
+  expected/actual and `explanationBasis`/explanation (measured/observed) versus
+  hypothesis (inferred, must be re-tested), plus `prerequisites`,
+  `blockedDependents`, `followUpChecks` and `failureContext`
+  (`blocked-prerequisites`, `check-failures`, `request-or-runtime-status` or
+  `none`). Missing environment/approval prerequisites are therefore not
+  presented as gameplay assertion failures, and follow-up checks come from
+  recorded evidence rather than fabricated runtime facts; hidden hints are
+  never included.
 
 ## Fallback clients
 

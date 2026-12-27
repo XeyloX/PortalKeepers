@@ -86,6 +86,24 @@ if (payload.action === 'context.snapshot') {
 } else if (payload.action === 'code.index') {
   const c = mode === 'source-small' ? sourceIndex(false, true) : sourceIndex(true, false);
   body = {id: payload.id || 'fake', status: 'OK', detail: 'Bounded source index', tutorVersion: '1.37.1', sourceIndex: c, items: c.items};
+} else if (payload.action === 'input.sequence') {
+  if (mode === 'input-blocked') {
+    body = {id: payload.id || 'fake', status: 'ERROR', detail: 'Runtime checks and input sequences require Play mode.', tutorVersion: '1.37.1',
+      errorCode: 'PLAY_MODE_REQUIRED', checks: [], items: [],
+      evidence: {schema: 'tutor-evidence-1', action: 'input.sequence', status: 'ERROR', bounded: true, summary: 'blocked', phases: [], checks: [],
+        prerequisites: [{name: 'playmode', label: 'Play mode', required: true, satisfied: false, detail: 'Runtime checks and input sequences require Play mode.'}],
+        blockedDependents: [{label: 'input diagnostics or sequence', prerequisite: 'playmode', reason: 'Runtime checks and input sequences require Play mode.'}],
+        followUpChecks: [{label: 'Satisfy playmode', kind: 'prerequisite', target: 'input diagnostics or sequence', reason: 'Runtime checks and input sequences require Play mode.'}]}};
+  } else {
+    body = {id: payload.id || 'fake', status: 'FAIL', detail: '0/1 checks passed', tutorVersion: '1.37.1', checks: [
+      {label: 'Player grounded', passed: false, kind: 'grounded', target: 'Player', detail: 'Player is 0.42 m above ground'}
+    ], items: [], evidence: {schema: 'tutor-evidence-1', action: 'input.sequence', status: 'FAIL', bounded: true, summary: '0 checks passed', phases: [],
+      checks: [{label: 'Player grounded', passed: false, kind: 'grounded', category: 'physics', expected: 'grounded', actual: 'airborne', unit: '', status: 'failed',
+        explanation: 'Measured grounded state is false.', explanationBasis: 'measured', hypothesis: 'Likely a collider offset or missing ground contact.'}],
+      prerequisites: [{name: 'playmode', label: 'Play mode', required: true, satisfied: true, detail: 'Play mode is active.'}],
+      blockedDependents: [],
+      followUpChecks: [{label: 'Follow up: Player grounded', kind: 'grounded', target: 'Player', reason: 'Hypothesis: Likely a collider offset or missing ground contact.'}]}};
+  }
 } else {
   body = {id: payload.id || 'fake', status: 'ERROR', detail: 'unsupported fake action ' + payload.action};
 }
@@ -234,6 +252,32 @@ async function main() {
       assert(r.isError === true && /detail must be compact or full/.test(textOf(r)), textOf(r));
       assert(sentPayloads().length === 0, 'invalid detail reached bridge');
       return 'rejected';
+    });
+
+    await check('compact input failures expose targeted explanation basis and evidence-based next checks', async () => {
+      fs.writeFileSync(modeFile, 'input-fail');
+      const r = await c.call('tutor_input', {operation: 'sequence', approved: true, phases: [{duration: 0.1, keys: ['W']}]});
+      const o = JSON.parse(textOf(r));
+      assert(o.status === 'FAIL' && o.failedChecks.length === 1, textOf(r).slice(0, 400));
+      const f = o.failedChecks[0];
+      assert(o.failureContext === 'check-failures' && f.label === 'Player grounded' && f.detail === 'Player is 0.42 m above ground', JSON.stringify(o.failedChecks));
+      assert(f.category === 'physics' && f.expected === 'grounded' && f.actual === 'airborne' && f.explanationBasis === 'measured', JSON.stringify(f));
+      assert(f.explanation === 'Measured grounded state is false.' && /collider offset/.test(f.hypothesis), JSON.stringify(f));
+      assert(o.followUpChecks.length === 1 && o.followUpChecks[0].kind === 'grounded' && /Hypothesis/.test(o.followUpChecks[0].reason), JSON.stringify(o.followUpChecks));
+      assert(o.prerequisites.length === 1 && o.prerequisites[0].name === 'playmode' && o.prerequisites[0].satisfied === true && o.blockedDependents.length === 0);
+      assert(/must be re-tested/.test(o.note) && /rather than gameplay assertion failures/.test(o.note), o.note);
+      return 'category=' + f.category + ' basis=' + f.explanationBasis + ' followUps=' + o.followUpChecks.length;
+    });
+
+    await check('blocked prerequisites are distinct from gameplay assertion failures', async () => {
+      fs.writeFileSync(modeFile, 'input-blocked');
+      const r = await c.call('tutor_input', {operation: 'sequence', approved: true, phases: [{duration: 0.1, keys: ['W']}]});
+      const o = JSON.parse(textOf(r));
+      assert(o.failureContext === 'blocked-prerequisites' && o.failedChecks.length === 0, JSON.stringify({ctx: o.failureContext, failed: o.failedChecks}));
+      assert(o.prerequisites.some(p => p.name === 'playmode' && p.required === true && p.satisfied === false), JSON.stringify(o.prerequisites));
+      assert(o.blockedDependents.length === 1 && o.blockedDependents[0].prerequisite === 'playmode', JSON.stringify(o.blockedDependents));
+      assert(o.followUpChecks.length === 1 && o.followUpChecks[0].kind === 'prerequisite', JSON.stringify(o.followUpChecks));
+      return 'blocked by playmode prerequisite, no gameplay failure fabricated';
     });
   } finally { c.close(); }
   console.log('MCP_INTELLIGENCE_TESTS passed=' + passed + ' failed=' + failed);
