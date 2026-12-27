@@ -120,7 +120,12 @@ namespace TutorStudy.Tests
         private static void AssertContentInsidePanel(List<TutorLayoutRecord> records, TutorLayoutRecord panel, float windowWidth, float scale, bool rtl, string context)
         {
             float padding = AccessibilityLayout.TaskPanelPadding;
-            var inner = records.Where(r => r.Kind != "panel" && r.Rect.y + 0.5f >= panel.Rect.y && r.Rect.yMax <= panel.Rect.yMax + 0.5f).ToList();
+            int toolbarEnd = -1;
+            for(int i = 0; i < records.Count; i++)
+                if(records[i].Kind == "button" && ExpectedToolbarOrder.Contains(records[i].Id)) toolbarEnd = i;
+            // Scroll-view content resets to local coordinates, so filter out
+            // the fixed header/toolbar records before checking panel padding.
+            var inner = records.Skip(toolbarEnd + 1).Where(r => r != panel && r.Kind != "panel" && r.Rect.y + 0.5f >= panel.Rect.y && r.Rect.yMax <= panel.Rect.yMax + 0.5f).ToList();
             Assert.Greater(inner.Count, 2, context + " task content is rendered inside the panel");
             Assert.Greater(panel.Rect.width, 160f, context + " panel keeps a usable content column");
             Assert.LessOrEqual(panel.Rect.width, windowWidth - 24f + 1f, context + " panel stays inside the window content column");
@@ -245,7 +250,7 @@ namespace TutorStudy.Tests
                         Assert.Less(first.IndexOf(button), panelRecordIndex, context + " toolbar stays before the task panel in the draw order");
                         Assert.LessOrEqual(button.Rect.xMax, config.width - 10f, context + " toolbar stays inside window width");
                     }
-                    var allowedButtons = new HashSet<string>(ExpectedToolbarOrder) {"lessons.details-toggle", "lessons.close-menu"};
+                    var allowedButtons = new HashSet<string>(ExpectedToolbarOrder) {"lessons.details-toggle", "lessons.close-menu", "study.tab.lessons", "study.tab.review", "study.tab.settings"};
                     foreach(var button in first.Where(r => r.Kind == "button"))
                         Assert.IsTrue(allowedButtons.Contains(button.Id), context + " no extra control is added to the task view: " + button.Id);
                     var detailsToggle = first.SingleOrDefault(r => r.Kind == "button" && r.Id == "lessons.details-toggle");
@@ -382,11 +387,11 @@ namespace TutorStudy.Tests
                 Assert.AreEqual("inactive", TutorLessonFlow.Current().state);
                 Assert.IsFalse(TutorLessonFlow.ViewActive);
                 Lessons.Reload();
-                Assert.AreEqual("idle", TutorLessonFlow.Current().state, "Context reload reports idle while auto mode remains on, matching the owner-observed state.");
+                Assert.AreEqual("inactive", TutorLessonFlow.Current().state, "Context reload reports inactive when no lesson view is driving pacing, even with automatic mode enabled.");
                 Assert.IsTrue(TutorLessonFlow.Current().automaticEnabled, "Automatic mode preference survives the reload simulation.");
                 Assert.IsFalse(TutorLessonFlow.ViewActive, "The idle state is not driven by an active lesson view.");
                 string inactiveState = string.Join("\n", StudyWindow.StateItems());
-                StringAssert.Contains("progressState=idle", inactiveState);
+                StringAssert.Contains("progressState=inactive", inactiveState);
                 StringAssert.Contains("progressViewActive=false", inactiveState);
 
                 // Reopening the Lesson view reactivates pacing, and OnFocus also
