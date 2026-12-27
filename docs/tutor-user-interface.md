@@ -1,6 +1,6 @@
 # Tutor Study AI-first interface
 
-Tutor Study 1.37.1 keeps four primary entries under **Tools > Unity Tutor**:
+Tutor Study 1.38.0 keeps four primary entries under **Tools > Unity Tutor**:
 
 - **Open Unity Tutor** - primary learning window focused on the active lesson:
   one title, progress, one objective, one actionable verification message,

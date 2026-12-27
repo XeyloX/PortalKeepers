@@ -1,5 +1,13 @@
 # Tutor Study changelog (private development)
 
+## v1.38.0 - private integration release (practical flow, teaching, context recovery and Unity 7 identity)
+
+- Collects the verified post-1.37.1 integration work into a private development archive while preserving the registered v1.37.1 archive and all earlier private archives.
+- Lesson auto-advance is repaint-independent and driven by an explicit view lifecycle; transient Editor environment pauses report the specific reason and restart automatically when ready; stale callbacks from disabled or destroyed windows are ignored. Feedback includes actionable expected/actual details, component alternatives and project-aware gameplay prerequisites, and distinguishes project failures from learner gameplay failures.
+- Source index bounds/failure retention, disk-only source truth, context invalidation/expectations and MCP recovery after baseline loss, compact input failure explanations with prerequisite distinction, and bridge queued/interrupted recovery improvements are included from the intelligence worker.
+- Adds the packaged `TutorIdentity` adapter centralizing legacy and Unity 7 64-bit object, selection, scene and serialized-reference identity. Unity 6000.3.28f1 remains the declared baseline; Unity 7000.0.0b2 is an outside-declared-range beta probe only.
+- Expired abandoned read claims older than ten minutes become durable `INTERRUPTED_NOT_REPLAYED` evidence; fresh claims still resume. Private development release only; no public release or external acceptance claim.
+
 ## v1.37.1 - private corrective integration (preview authorization, path and rollback hardening)
 
 - Integrates worker hardening commit 029a5db fixing the four reproduced v1.37.0 defects: managed path traversal/reparse and unbounded reads are rejected fail-closed with segment validation and bounded regular-file reads; rollback restores/deletes only bytes written by that apply, preserves backups and reports aggregate failures when rollback errors occur, and leaves intervening learner edits untouched; stale preview/replacement authorization is bound by a deterministic `stateFingerprint` that includes the raw package payload, effective replacement flag and managed state; objective IDs remain metadata identity and package operations never mutate progress.
