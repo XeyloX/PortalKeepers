@@ -1115,54 +1115,57 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 }
 
                 TryAutoHighlight(pack,progress.index);
-                if(step.kind=="reviewCheckpoint"){
-                    TutorAccessibilityUI.Label(session,TutorLearningPanel.ReviewInstruction(pack,step),bold:true);
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
-                    var reviewGuide=TutorLessonGuide.For(pack,progress.index,step);
-                    if(reviewGuide.howTo.Length>0)
-                    {
-                        GUILayout.Space(3);
-                        foreach(var line in reviewGuide.howTo) TutorAccessibilityUI.Label(session,line);
-                    }
-                    if(!string.IsNullOrEmpty(reviewGuide.why)) TutorAccessibilityUI.Label(session,reviewGuide.why,mini:true,muted:true);
-                }
-                else{
-                    var guide=TutorLessonGuide.For(pack,progress.index,step);
-                    TutorAccessibilityUI.Label(session,guide.title,bold:true);
-                    if(guide.howTo.Length>0)
-                    {
-                        GUILayout.Space(2);
-                        foreach(var line in guide.howTo) TutorAccessibilityUI.Label(session,line);
-                    }
-                    if(!string.IsNullOrEmpty(guide.why)) TutorAccessibilityUI.Label(session,guide.why,mini:true,muted:true);
-                    GUILayout.Space(2);
-                    var flow=TutorLessonFlow.Current();
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
-                    if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
-                        TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
-                }
-                if(progress.index==pack.steps.Length-1){
-                    TutorAccessibilityUI.Label(session,step.kind=="reviewCheckpoint"
-                        ?"Final step. Confirming Next finishes the lesson."
-                        :"Final step. Next finishes the lesson.",mini:true,muted:true);
-                }
-                if(!string.IsNullOrEmpty(step.hint) && progress.hint)
-                    TutorAccessibilityUI.Label(session,"Hint: "+step.hint,muted:true);
-                if(step.kind=="reviewCheckpoint"){
-                    string key=pack.id+"|"+progress.index;
-                    if(confirmation.Pending && pendingPack!=null && SamePack(pendingPack,pack) && pendingIndex==progress.index && confirmation.Key==key){
-                        GUILayout.Space(4);
-                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
-                            "Confirm you reviewed this work with your tutor. This is your own confirmation, not automated verification. Escape cancels."));
-                        TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
-                            new TutorAccessibilityButton{Id="lessons.confirm-review",Label="Confirm review complete",Enabled=environmentReady,OnClick=()=>ConfirmPendingReview()},
-                            new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",Enabled=environmentReady,Toolbar=true,OnClick=()=>CancelPendingConfirmation()}
-                        });
+                try{
+                    TutorAccessibilityUI.TaskPanelBegin(session);
+                    if(step.kind=="reviewCheckpoint"){
+                        TutorAccessibilityUI.TaskHeading(session,TutorLearningPanel.ReviewInstruction(pack,step));
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+                        var reviewGuide=TutorLessonGuide.For(pack,progress.index,step);
+                        if(reviewGuide.howTo.Length>0)
+                        {
+                            GUILayout.Space(3);
+                            foreach(var line in reviewGuide.howTo) TutorAccessibilityUI.Label(session,line);
+                        }
+                        if(!string.IsNullOrEmpty(reviewGuide.why)) TutorAccessibilityUI.Label(session,reviewGuide.why,mini:true,muted:true);
                     }
                     else{
-                        TutorAccessibilityUI.Label(session,"After your tutor reviews your work, use Next to open the confirmation.",mini:true,muted:true);
+                        var guide=TutorLessonGuide.For(pack,progress.index,step);
+                        TutorAccessibilityUI.TaskHeading(session,guide.title);
+                        if(guide.howTo.Length>0)
+                        {
+                            GUILayout.Space(2);
+                            foreach(var line in guide.howTo) TutorAccessibilityUI.Label(session,line);
+                        }
+                        if(!string.IsNullOrEmpty(guide.why)) TutorAccessibilityUI.Label(session,guide.why,mini:true,muted:true);
+                        GUILayout.Space(2);
+                        var flow=TutorLessonFlow.Current();
+                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
+                        if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
+                            TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
                     }
-                }
+                    if(progress.index==pack.steps.Length-1){
+                        TutorAccessibilityUI.Label(session,step.kind=="reviewCheckpoint"
+                            ?"Final step. Confirming Next finishes the lesson."
+                            :"Final step. Next finishes the lesson.",mini:true,muted:true);
+                    }
+                    if(!string.IsNullOrEmpty(step.hint) && progress.hint)
+                        TutorAccessibilityUI.Label(session,"Hint: "+step.hint,muted:true);
+                    if(step.kind=="reviewCheckpoint"){
+                        string key=pack.id+"|"+progress.index;
+                        if(confirmation.Pending && pendingPack!=null && SamePack(pendingPack,pack) && pendingIndex==progress.index && confirmation.Key==key){
+                            GUILayout.Space(4);
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
+                                "Confirm you reviewed this work with your tutor. This is your own confirmation, not automated verification. Escape cancels."));
+                            TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                                new TutorAccessibilityButton{Id="lessons.confirm-review",Label="Confirm review complete",Enabled=environmentReady,OnClick=()=>ConfirmPendingReview()},
+                                new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",Enabled=environmentReady,Toolbar=true,OnClick=()=>CancelPendingConfirmation()}
+                            });
+                        }
+                        else{
+                            TutorAccessibilityUI.Label(session,"After your tutor reviews your work, use Next to open the confirmation.",mini:true,muted:true);
+                        }
+                    }
+                }finally{TutorAccessibilityUI.TaskPanelEnd(session);}
                 GUILayout.Space(10);
                 TutorAccessibilityUI.Divider(session);
                 var secondary=new List<TutorAccessibilityButton>{

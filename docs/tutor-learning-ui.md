@@ -96,3 +96,72 @@ time observations and may become stale after learner edits; refresh the window
 or call the tool again. Automatic highlighting requires explicit authorization
 preferences in Edit mode; Play mode and shared collaboration sessions remain
 protected by existing safeguards.
+
+## Active task panel (v1.41)
+
+- The current task (title, how-to lines, why line, DONE/needs-work status,
+  optional revealed hint and review confirmation) sits inside one neutral
+  panel with a subtle theme-aware border, background and inner padding.
+- The task heading uses the existing text-scale steps at about 1.2x body
+  size. Secondary context (why/explanation), final-step markers and paused
+  notices stay at label/mini size and muted color. No extra controls or
+  filler labels were added.
+- `Hint`, `Highlight`, `Back` and `Next` remain fixed above the task body;
+  disabled actions keep their slots. Lesson details, close-lesson and
+  completed/blocked states remain outside the panel.
+- Light/dark themes keep the panel close to the page background; High
+  contrast uses full-contrast text and borders. Text wraps inside the panel
+  padding and keeps automatic RTL alignment with isolated LTR identifiers at
+  100%, 125%, 150% and 175% scaling and narrow docked widths.
+- Pacing: a verified step shows DONE briefly before automatic advance when
+  enabled. Manual review confirmation, blocked and unknown states never
+  auto-advance. Back pauses automatic progression until Next or a new action.
+
+## Manual visual acceptance (task panel and pacing)
+
+Requires a disposable Unity Editor opened by the owner; automated offline
+checks cannot prove rendered pixels or live domain-reload behavior.
+
+1. In a disposable Editor with the Tutor Study window open on the Lesson
+   view, load a multi-step lesson whose first step is a small `exists` or
+   `property` task (for example a PlayerMovement lesson) and one
+   `reviewCheckpoint`.
+2. Light and dark skin: confirm the task panel has a faint background and
+   border distinct from the page, modest inner padding, no colorful outline,
+   and that the task title is only slightly larger than the instruction/why
+   text. Confirm no new controls or filler labels appear.
+3. Settings: enable High contrast. Confirm panel border and all text become
+   clearly high contrast in both skins. Toggle text scale through 100%,
+   125%, 150% and 175% and confirm headings scale with body text, remain
+   moderately larger (~1.15-1.25x), wrap without clipping, and do not push
+   `Hint`/`Highlight`/`Back`/`Next` out of place or overlap the panel.
+4. Narrow the dock to roughly 420 and 360 px: confirm long how-to text, paths
+   and backticked identifiers wrap inside the panel padding, stay inside the
+   window, and never cover adjacent controls. Check a Hebrew/Arabic title or
+   instruction with embedded `PlayerMovement.cs`/`Input.GetAxis`: alignment
+   is right-to-left while code identifiers remain readable left-to-right.
+   Repeat with the manual LTR/RTL override in Settings.
+5. States: earlier step, revealed hint, failed check (`needs-work` status),
+   final step marker, review checkpoint, pending review confirmation,
+   automated check busy, completed lesson and prerequisite-blocked lesson.
+   Confirm toolbar button rects do not jump between these states, disabled
+   buttons stay visible, the review Confirm/Cancel row stays inside the
+   panel, and details/close controls remain below it.
+6. Keyboard: Tab/Shift+Tab reach only enabled buttons in visual order with a
+   clear focus ring; disabled buttons are skipped; text itself takes no
+   focus. Escape cancels a pending review confirmation without revealing
+   hints or advancing progress.
+7. Pacing and reload: with Auto-advance on, satisfy the verified first step.
+   Confirm the status reads `DONE` for about a second before advancing exactly
+   one step, with no layout jump. Reload scripts/domain while the Lesson view
+   is open and confirm the next verified step still advances once while the
+   window remains active, and that focusing a still-open Lesson view re-arms
+   progression. Close the window or switch to Review and confirm no
+   automatic advance occurs while inactive. Press Back and confirm automatic
+   advance pauses until Next or a new learner action. Turn Auto-advance off
+   and confirm verified steps stay put until Next.
+
+If pacing stalls, capture `StateItems()` from the running window. Since
+v1.41 it includes `progressViewActive=true|false` alongside `progressMode`
+and `progressState`, distinguishing a genuinely active idle view from an
+inactive flow whose state was reset to idle by reload/context notification.

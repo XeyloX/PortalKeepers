@@ -177,6 +177,7 @@ namespace TutorStudy
         private const float ScrollViewGutter = 16f;
         private static TutorAccessibilitySession active;
         private static int scrollDepth;
+        private static float layoutInset;
         private static readonly Dictionary<int, Texture2D> solidTextures = new Dictionary<int, Texture2D>();
         internal static readonly List<TutorLayoutRecord> LastFrame = new List<TutorLayoutRecord>();
         public static TutorAccessibilitySession Active => active;
@@ -185,6 +186,7 @@ namespace TutorStudy
         {
             active = session;
             scrollDepth = 0;
+            layoutInset = 0f;
             LastFrame.Clear();
             if(session != null) session.BeginFrame(windowWidth, Event.current);
         }
@@ -226,6 +228,63 @@ namespace TutorStudy
                     ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height))
                     : GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(false), GUILayout.Height(height));
             RecordLayout("label", null, plan.Text, text, rect, true, style.fontSize, bold, mini, muted, wrap);
+            if(Event.current != null && Event.current.type == EventType.Repaint)
+                GUI.Label(rect, content, style);
+        }
+
+        // Subtle, theme-aware frame around the actual task. It is purely
+        // visual: no control, focus stop, or extra label is added.
+        public static void TaskPanelBegin(TutorAccessibilitySession session)
+        {
+            var palette = PaletteFor(session);
+            layoutInset += AccessibilityLayout.TaskPanelPadding * 2f;
+            var style = new GUIStyle
+            {
+                normal = { background = SolidTexture(palette.TaskPanelBackground) },
+                border = new RectOffset(0, 0, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0),
+                padding = new RectOffset(
+                    Mathf.RoundToInt(AccessibilityLayout.TaskPanelPadding),
+                    Mathf.RoundToInt(AccessibilityLayout.TaskPanelPadding),
+                    Mathf.RoundToInt(AccessibilityLayout.TaskPanelVerticalPadding),
+                    Mathf.RoundToInt(AccessibilityLayout.TaskPanelVerticalPadding)),
+                overflow = new RectOffset(0, 0, 0, 0),
+                clipping = TextClipping.Clip,
+                wordWrap = false,
+                stretchWidth = true,
+                stretchHeight = false
+            };
+            GUILayout.BeginVertical(style, GUILayout.ExpandWidth(true));
+        }
+
+        public static void TaskPanelEnd(TutorAccessibilitySession session)
+        {
+            var palette = PaletteFor(session);
+            GUILayout.EndVertical();
+            Rect rect = GUILayoutUtility.GetLastRect();
+            layoutInset = Mathf.Max(0f, layoutInset - AccessibilityLayout.TaskPanelPadding * 2f);
+            if(Event.current != null && Event.current.type == EventType.Repaint)
+                DrawBorder(rect, ToColor(palette.TaskPanelBorder), 1f);
+            RecordLayout("panel", "lesson.task", "", "Task panel", rect, true, 0, false, false, false, true);
+        }
+
+        public static void TaskHeading(TutorAccessibilitySession session, string text)
+        {
+            var palette = PaletteFor(session);
+            var plan = AccessibilityText.Plan(text, TutorLearningPanel.RightToLeft);
+            int bodyFontSize = AccessibilityLayout.BodyFontSize(ScaleFor(session));
+            int headingFontSize = AccessibilityLayout.TaskHeadingFontSize(bodyFontSize);
+            var style = TextStyle(EditorStyles.boldLabel, ScaleFor(session), palette.Text, true, plan.Alignment);
+            style.fontSize = headingFontSize;
+            style.clipping = TextClipping.Clip;
+            style.margin = new RectOffset(0, 0, 0, 0);
+            style.padding = new RectOffset(0, 0, 0, 0);
+            var content = new GUIContent(plan.Text);
+            float minHeight = Mathf.Max(18f, headingFontSize + 5f);
+            float targetWidth = AccessibleWidth(session);
+            float height = WrappedHeight(style, content, targetWidth, minHeight, true);
+            Rect rect = GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height));
+            RecordLayout("label", null, plan.Text, text, rect, true, headingFontSize, true, false, false, true);
             if(Event.current != null && Event.current.type == EventType.Repaint)
                 GUI.Label(rect, content, style);
         }
@@ -526,12 +585,12 @@ namespace TutorStudy
                 // from the window content instead of allocating a full-width
                 // probe inside the scroll content, which would itself create a
                 // horizontal scrollbar.
-                return Mathf.Max(80f, ContentWidthFor(session) - ScrollViewGutter * scrollDepth);
+                return Mathf.Max(80f, ContentWidthFor(session) - ScrollViewGutter * scrollDepth - layoutInset);
             }
             Rect probe = GUILayoutUtility.GetRect(0f, 0f, GUILayout.ExpandWidth(true), GUILayout.Height(0f));
             if(probe.width > 1f && !float.IsNaN(probe.width) && !float.IsInfinity(probe.width))
-                return probe.width;
-            return ContentWidthFor(session);
+                return Mathf.Max(80f, probe.width - layoutInset);
+            return Mathf.Max(80f, ContentWidthFor(session) - layoutInset);
         }
 
         private static float AvailableWidth(TutorAccessibilitySession session) => AccessibleWidth(session);

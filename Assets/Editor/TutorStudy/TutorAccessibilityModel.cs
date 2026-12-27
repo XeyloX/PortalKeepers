@@ -91,6 +91,8 @@ namespace TutorStudy
         public bool HighContrast { get; internal set; }
         public AccessibilityColor Background { get; internal set; }
         public AccessibilityColor Panel { get; internal set; }
+        public AccessibilityColor TaskPanelBackground { get; internal set; }
+        public AccessibilityColor TaskPanelBorder { get; internal set; }
         public AccessibilityColor Text { get; internal set; }
         public AccessibilityColor MutedText { get; internal set; }
         public AccessibilityColor Accent { get; internal set; }
@@ -126,6 +128,8 @@ namespace TutorStudy
                 IsDark = true,
                 Background = Color(0x1E, 0x1E, 0x1E),
                 Panel = Color(0x25, 0x25, 0x26),
+                TaskPanelBackground = Color(0x26, 0x26, 0x26),
+                TaskPanelBorder = Color(0x4A, 0x4A, 0x4A),
                 Text = Color(0xEC, 0xEC, 0xEC),
                 MutedText = Color(0xC4, 0xC4, 0xC4),
                 Accent = Color(0xC8, 0xC8, 0xC8),
@@ -153,6 +157,8 @@ namespace TutorStudy
                 IsDark = false,
                 Background = Color(0xF5, 0xF5, 0xF5),
                 Panel = Color(0xFF, 0xFF, 0xFF),
+                TaskPanelBackground = Color(0xFF, 0xFF, 0xFF),
+                TaskPanelBorder = Color(0xC9, 0xC9, 0xC9),
                 Text = Color(0x1A, 0x1A, 0x1A),
                 MutedText = Color(0x4A, 0x4A, 0x4A),
                 Accent = Color(0x3A, 0x3A, 0x3A),
@@ -181,6 +187,8 @@ namespace TutorStudy
                 HighContrast = true,
                 Background = Color(0x00, 0x00, 0x00),
                 Panel = Color(0x00, 0x00, 0x00),
+                TaskPanelBackground = Color(0x00, 0x00, 0x00),
+                TaskPanelBorder = Color(0xFF, 0xFF, 0xFF),
                 Text = Color(0xFF, 0xFF, 0xFF),
                 MutedText = Color(0xFF, 0xFF, 0xFF),
                 Accent = Color(0x00, 0xFF, 0xFF),
@@ -209,6 +217,8 @@ namespace TutorStudy
                 HighContrast = true,
                 Background = Color(0xFF, 0xFF, 0xFF),
                 Panel = Color(0xFF, 0xFF, 0xFF),
+                TaskPanelBackground = Color(0xFF, 0xFF, 0xFF),
+                TaskPanelBorder = Color(0x00, 0x00, 0x00),
                 Text = Color(0x00, 0x00, 0x00),
                 MutedText = Color(0x00, 0x00, 0x00),
                 Accent = Color(0x00, 0x00, 0xAA),
@@ -645,6 +655,24 @@ namespace TutorStudy
         public const float NarrowWidth = 420f;
         public const float StackBelowWidth = 300f;
         public const float DefaultGap = 8f;
+        public const float TaskPanelPadding = 12f;
+        public const float TaskPanelVerticalPadding = 10f;
+        public const double TaskHeadingScale = 1.2;
+
+        public static int BodyFontSize(int scalePercent)
+        {
+            int scale = scalePercent > 0 ? scalePercent : 100;
+            return Math.Max(9, (int)Math.Round(12.0 * scale / 100.0, MidpointRounding.AwayFromZero));
+        }
+
+        // The task heading is the existing body face at ~1.15-1.25x, never a
+        // display size, so it stays stable across 100/125/150/175% text scales.
+        public static int TaskHeadingFontSize(int bodyFontSize)
+        {
+            int body = Math.Max(1, bodyFontSize);
+            int scaled = (int)Math.Round(body * TaskHeadingScale, MidpointRounding.AwayFromZero);
+            return Math.Max(body + 1, scaled);
+        }
 
         public static bool IsNarrow(float windowWidth) => windowWidth > 0f && windowWidth < NarrowWidth;
 

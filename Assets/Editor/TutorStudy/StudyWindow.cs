@@ -69,6 +69,13 @@ namespace TutorStudy
             TutorVisualGuidance.ClearContext("study");
             TutorLessonFlow.NotifyUiInactive();
         }
+        private void OnFocus()
+        {
+            // Refocusing an open Lesson view re-arms the verified-step pacing
+            // heartbeat after editor reloads or another window took focus.
+            if(windowEnabled && Navigation.View == StudyView.Lessons && !TutorLessonFlow.ViewActive)
+                TutorLessonFlow.SetViewActive(true);
+        }
         [MenuItem(TutorHub.OpenMenu, false, -100)]
         private static void Guided() => ShowView(true);
         public static string[] StateItems()
@@ -91,6 +98,7 @@ namespace TutorStudy
             var flow=TutorLessonFlow.Current();
             items.Add("progressMode="+(flow.automaticEnabled?"auto":"manual"));
             items.Add("progressState="+flow.state);
+            items.Add("progressViewActive="+(TutorLessonFlow.ViewActive?"true":"false"));
             try{
                 var current=Lessons.Current();
                 foreach(var value in current.items)
