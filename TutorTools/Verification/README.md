@@ -50,6 +50,25 @@ Run node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tuto
 
 Stage A adds measurement validation/aggregation tests (time domains, duplicate timestamps, per-phase baselines, operators and invalid measurement failures), protocol compatibility/hash/idempotency/conflict tests, durable abandoned-request responses, auth-dependent cancellation and heartbeat/diagnostics checks. Use a clean installation in UnityTutorSandbox (Unity 6000.3.28f1, Unity MCP connected) for independent API/MCP comparison and disposable fixtures; keep Tutor150Work as the source repository, never add project dependencies to the package, and note that the sandbox is the preferred current version rather than the whole compatibility matrix.
 
+## Portable compatibility matrix and harness (v1.37.1 checkpoint)
+
+`TutorTools/test-compatibility.mjs` (5 offline checks) validates
+`TutorTools/compatibility-matrix.json` against `package.mjs`,
+`TutorCompatibility.VerifiedUnity`, `ProjectVersion.txt` and project optional
+packages; inspects the untouched registered archive; checks portable editor/
+Node resolution, Unicode/space paths and compilation-error extraction; and
+runs `verify-standalone.mjs --fresh-package --prepare-only` against a new
+Unicode/space work directory. `TutorEnvironment` now resolves relative
+`file:` manifest archive specs against the project root, probes common
+macOS/Linux Node locations, and keeps searching Node candidates after an
+unsupported older version instead of stopping at it. `verify-standalone.mjs`
+supports `--editor-version`, `--fresh-package`, `--prepare-only` and
+`--help`, writes `harness-runtime.json`/compiler-error logs, and refuses
+repository paths as disposable work roots. See
+`docs/tutor-compatibility-harness.md` for offline checks and the explicit
+sequential primary-worker commands for installed Unity `6000.3.28f1` and
+`7000.0.0b2`. No real-Editor result is claimed by these offline tests.
+
 ## Development analyzer gate
 
 Before running source-based verification after C# changes, run the development-only analyzer check from the repository root:

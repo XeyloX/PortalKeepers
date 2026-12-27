@@ -5,6 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {
+  extractCompilationErrors, inspectPackageArchive, probeNode, resolveUnityTarget, sha256File,
+  unityCandidates, verifyCompatibilityMatrix
+} from './compatibility-harness.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -55,6 +59,89 @@ async function main() {
       for (const token of ['Windows', 'macOS', 'Linux', '6000.3.28f1']) assert(matrix.includes(token), 'matrix missing ' + token);
       for (const token of ['tutor-compatibility-1', 'WindowsEditor', '6000.3.28f1', 'TUTOR_STUDY_RUNTIME_PATH', 'NODE_RUNTIME_UNSUPPORTED']) assert(arch.includes(token), 'architecture missing ' + token);
       return 'documented boundaries';
+    });
+    await check('source-evidenced capability matrix matches package, project and verified boundary', () => {
+      const checked = verifyCompatibilityMatrix(root);
+      assert(checked.schema === 'tutor-compatibility-capability-matrix-1' && checked.rows >= 10);
+      assert(checked.declaredUnity === '6000.3' && checked.verifiedEditor === '6000.3.28f1' && checked.projectEditor === '6000.3.28f1');
+      assert(checked.targetMatrix.some(t => t.version === '6000.3.28f1' && t.status === 'verified-local-baseline'));
+      assert(checked.targetMatrix.some(t => t.version === '7000.0.0b2' && t.status === 'installed-beta-isolated-probe'));
+      assert(checked.optionalDependencies >= 6 && checked.packageDependencies === 4);
+      return 'rows=' + checked.rows + ' optional=' + checked.optionalDependencies + ' targets=' + checked.targetMatrix.length;
+    });
+    await check('archive inspection reads real package metadata and portable helpers handle paths/errors', () => {
+      const pkgSource = fs.readFileSync(path.join(root, 'TutorTools', 'package.mjs'), 'utf8');
+      const version = (pkgSource.match(/version:\s*'([^']+)'/) || [])[1];
+      const archive = path.join(root, 'TutorTools', 'Releases', `com.tutorstudy.editor-${version}.tgz`);
+      const before = sha256File(archive);
+      const inspected = inspectPackageArchive(archive);
+      assert(inspected.packageName === 'com.tutorstudy.editor' && inspected.packageVersion === version && inspected.unity === '6000.3');
+      assert(inspected.entries > 100 && inspected.bytes > 100000 && /^[0-9a-f]{64}$/.test(inspected.sha256));
+      assert(inspected.sha256 === before && sha256File(archive) === before, 'registered archive changed during inspection');
+      assert(unityCandidates('6000.3.28f1', {platform: 'darwin', home: '/Users/Test User'})
+        .some(p => p.includes('Unity.app') && p.includes('6000.3.28f1')));
+      assert(unityCandidates('6000.3.28f1', {platform: 'linux', home: '/home/Test User'})
+        .some(p => p.includes('Editor') && p.includes('6000.3.28f1')));
+      assert(unityCandidates('6000.3.28f1', {platform: 'win32', env: {ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\Test\\AppData\\Local'}})
+        .some(p => p.endsWith(path.join('6000.3.28f1', 'Editor', 'Unity.exe'))));
+      const errors = extractCompilationErrors('Assets/A.cs(1,2): error CS1002: ; expected\r\n' +
+        'Assets/A.cs(1,2): error CS1002: ; expected\r\nAssets/B.cs(4,5): error CS0103: missing name\r\n' +
+        'normal log line\n' + 'x'.repeat(400) + ': error CS9999: overflow');
+      assert(errors.length === 3 && errors[0].includes('CS1002') && errors[2].includes('CS9999') && errors.every(e => e.length <= 320));
+      const node = probeNode();
+      assert(node.found && node.supported && node.version === process.version, 'current Node runtime not detected');
+      const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'Tutor Harness שלום '));
+      try {
+        const exeDir = path.join(fakeRoot, '7000.0.0b2', 'Editor');
+        fs.mkdirSync(exeDir, {recursive: true});
+        const fakeExe = path.join(exeDir, process.platform === 'win32' ? 'Unity.exe' : 'Unity');
+        fs.writeFileSync(fakeExe, 'fixture placeholder; prepare-only never executes it');
+        if (process.platform !== 'win32') fs.chmodSync(fakeExe, 0o755);
+        const resolved = resolveUnityTarget({unityPath: fakeExe});
+        assert(resolved.version === '7000.0.0b2' && resolved.source === 'explicit' && fs.existsSync(resolved.path));
+        let mismatch = false;
+        try { resolveUnityTarget({version: '6000.3.28f1', unityPath: fakeExe}); } catch (e) { mismatch = /does not|identifies/.test(e.message) || /7000\.0\.0b2/.test(e.message); }
+        assert(mismatch, 'explicit executable version mismatch was not rejected');
+      } finally { try { fs.rmSync(fakeRoot, {recursive: true, force: true}); } catch {} }
+      return 'tar entries=' + inspected.entries + ' sha=' + inspected.sha256.slice(0, 12) + ' node=' + node.version;
+    });
+    await check('standalone prepare-only builds fresh private package, selects explicit version and cleans safely', () => {
+      const pkgSource = fs.readFileSync(path.join(root, 'TutorTools', 'package.mjs'), 'utf8');
+      const version = (pkgSource.match(/version:\s*'([^']+)'/) || [])[1];
+      const freshArchive = path.join(root, 'Library', 'UnityTutor', `com.tutorstudy.editor-${version}.tgz`);
+      const registered = path.join(root, 'TutorTools', 'Releases', `com.tutorstudy.editor-${version}.tgz`);
+      const registeredBefore = sha256File(registered);
+      const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'Tutor Prepare שלום '));
+      try {
+        const exeDir = path.join(tempRoot, '7000.0.0b2', 'Editor');
+        fs.mkdirSync(exeDir, {recursive: true});
+        const fakeExe = path.join(exeDir, process.platform === 'win32' ? 'Unity.exe' : 'Unity');
+        fs.writeFileSync(fakeExe, 'fixture placeholder; prepare-only never executes it');
+        if (process.platform !== 'win32') fs.chmodSync(fakeExe, 0o755);
+        const work = path.join(tempRoot, 'Disposable Work שלום');
+        const evidence = path.join(tempRoot, 'evidence שלום');
+        const run = spawnSync(process.execPath, ['TutorTools/verify-standalone.mjs', '--editor-version', '7000.0.0b2',
+          '--unity', fakeExe, '--fresh-package', '--prepare-only', '--work', work, '--evidence', evidence],
+          {cwd: root, encoding: 'utf8', timeout: 120000, windowsHide: true});
+        assert(run.status === 0, (run.stderr || '') + (run.stdout || ''));
+        const meta = JSON.parse(fs.readFileSync(path.join(evidence, 'harness-runtime.json'), 'utf8'));
+        assert(meta.schema === 'tutor-portable-harness-1' && meta.preparedOnly === true && meta.result === 'prepared');
+        assert(meta.unity.targetEditorVersion === '7000.0.0b2' && !meta.unity.writeToInstall);
+        assert(meta.package.source === 'fresh-private-build' && /^[0-9a-f]{64}$/.test(meta.package.sha256));
+        assert(meta.package.archive === freshArchive && fs.existsSync(freshArchive));
+        assert(meta.nodeProbe.found && meta.nodeProbe.supported);
+        assert(meta.commands.length === 0, 'prepare-only must not queue or execute Unity');
+        assert(fs.readFileSync(path.join(evidence, 'summary.txt'), 'utf8').startsWith('PREPARED '));
+        assert(fs.readFileSync(path.join(evidence, 'summary.txt'), 'utf8').includes('7000.0.0b2'));
+        assert(!fs.existsSync(work), 'disposable successful prepare work root was not cleaned');
+        assert(sha256File(registered) === registeredBefore, 'registered release archive was overwritten by fresh build');
+        const guarded = spawnSync(process.execPath, ['TutorTools/verify-standalone.mjs', '--editor-version', '7000.0.0b2',
+          '--unity', fakeExe, '--prepare-only', '--work', root, '--evidence', path.join(tempRoot, 'guarded-evidence')],
+          {cwd: root, encoding: 'utf8', timeout: 60000, windowsHide: true});
+        assert(guarded.status === 1 && /Refusing/.test(guarded.stderr || ''), 'repo root was not rejected as disposable work directory');
+        assert(fs.existsSync(path.join(root, 'TutorTools', 'package.mjs')), 'guard check harmed repository');
+      } finally { try { fs.rmSync(tempRoot, {recursive: true, force: true}); } catch {} }
+      return 'fresh private package selected 7000.0.0b2 fixture, no Unity launch, registered archive preserved';
     });
     if (project) {
       const c = new Client(['--project', project]);

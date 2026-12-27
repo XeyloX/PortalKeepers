@@ -90,6 +90,7 @@ namespace TutorStudy
             {
                 string file = spec.Substring(5);
                 if(file.StartsWith("//", StringComparison.Ordinal)) file = file.Substring(2);
+                if(!Path.IsPathRooted(file)) file = Path.Combine(project, file);
                 sourceFileExists = File.Exists(file);
             }
             report.manifestConsistent = string.IsNullOrEmpty(report.manifestSpec) ||
@@ -316,19 +317,34 @@ namespace TutorStudy
                 if(!string.IsNullOrEmpty(pf)) candidates.Add(Path.Combine(pf, "nodejs", executable));
                 string local = System.Environment.GetEnvironmentVariable("LOCALAPPDATA");
                 if(!string.IsNullOrEmpty(local)) candidates.Add(Path.Combine(local, "Programs", "nodejs", executable));
+                if(Application.platform == RuntimePlatform.OSXEditor)
+                {
+                    candidates.Add("/opt/homebrew/bin/node");
+                    candidates.Add("/usr/local/bin/node");
+                }
+                else if(Application.platform == RuntimePlatform.LinuxEditor)
+                {
+                    candidates.Add("/usr/local/bin/node");
+                    candidates.Add("/usr/bin/node");
+                }
+                NodeProbe unsupported = null;
+                int tried = 0;
                 foreach(string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     if(string.IsNullOrWhiteSpace(candidate) || !File.Exists(candidate)) continue;
+                    if(tried++ >= 24) break;
                     string version = RunVersion(candidate);
                     if(string.IsNullOrEmpty(version)) continue;
                     int major;
-                    probe.found = true;
-                    probe.path = Path.GetFullPath(candidate);
-                    probe.version = version;
-                    probe.supported = NodeVersionSupported(version, out major);
-                    probe.status = probe.supported ? "available" : "unsupported";
-                    return probe;
+                    var found = new NodeProbe {
+                        found = true, path = Path.GetFullPath(candidate), version = version,
+                        supported = NodeVersionSupported(version, out major)
+                    };
+                    found.status = found.supported ? "available" : "unsupported";
+                    if(found.supported) return found;
+                    if(unsupported == null) unsupported = found;
                 }
+                if(unsupported != null) return unsupported;
             }
             catch { }
             return probe;

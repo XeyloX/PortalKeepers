@@ -1,0 +1,218 @@
+{
+  "schema": "tutor-compatibility-capability-matrix-1",
+  "purpose": "Source-evidenced local compatibility boundary and portable version-probe planning. This is not public support certification.",
+  "declaredUnity": "6000.3",
+  "verified": {
+    "editor": "6000.3.28f1",
+    "platform": "WindowsEditor",
+    "node": "v26.15.1",
+    "scope": "Existing local Windows development verification only; macOS, Linux, other Unity versions and public distribution remain unverified.",
+    "evidence": [
+      "TutorCompatibility.VerifiedUnity and existing Windows EditMode regressions",
+      "docs/tutor-compatibility.md and docs/tutor-compatibility-architecture.md",
+      "docs/tutor-environment.md and TutorEnvironment checks"
+    ]
+  },
+  "packageDependencies": [
+    "com.unity.modules.physics",
+    "com.unity.modules.ai",
+    "com.unity.modules.screencapture",
+    "com.unity.modules.imageconversion"
+  ],
+  "optionalDependencies": [
+    {"name": "com.unity.inputsystem", "projectManifestVersion": "1.20.1", "role": "Optional virtual/physical input; omitted by the NoInput fixture and present in the WithInput fixture.", "status": "optional-verified-in-fixtures"},
+    {"name": "com.unity.cinemachine", "projectManifestVersion": "3.1.8", "role": "Optional camera probe only; packaged reflection avoids a hard type dependency.", "status": "optional-reflection-only"},
+    {"name": "com.unity.ugui", "projectManifestVersion": "2.0.0", "role": "Optional uGUI inventory; UI Toolkit remains the timeout-safe UI surface.", "status": "optional-reflection-only"},
+    {"name": "com.unity.test-framework", "projectManifestVersion": "1.6.0", "role": "Fixture test runner only; not a package dependency.", "status": "optional-verified-in-fixtures"},
+    {"name": "com.unity.render-pipelines.universal", "projectManifestVersion": "17.3.0", "role": "Optional observed render pipeline; not required by package code.", "status": "optional-reflection-only"},
+    {"name": "com.unity.pipeline", "projectManifestVersion": "1.0.1", "role": "Optional environment dependency inventory entry; not required for core diagnostics.", "status": "optional-reflection-only"},
+    {"name": "com.unity.timeline", "projectManifestVersion": "1.8.13", "role": "Optional capability probe reported by TutorCompatibility; not required for core teaching.", "status": "optional-reflection-only"},
+    {"name": "com.unity.ai.navigation", "projectManifestVersion": "2.0.16", "role": "Project-level optional navigation package; not a Tutor Study package dependency.", "status": "optional-inventory-only"},
+    {"name": "com.unity.modules.uielements", "projectManifestVersion": "1.0.0", "role": "Built-in UI Toolkit module used by Editor windows; declared by fixture projects.", "status": "optional-verified-in-fixtures"}
+  ],
+  "rows": [
+    {
+      "id": "editor-6000.3.28f1",
+      "area": "unity-editor",
+      "target": "6000.3.28f1",
+      "status": "verified-local",
+      "evidence": "TutorCompatibility.VerifiedUnity, ProjectSettings/ProjectVersion.txt (revision 8f082d2fe476), existing Windows local verification records.",
+      "detail": "Only locally verified Unity Editor version in this repository; Windows host only.",
+      "limitation": "Local point-in-time verification; no macOS/Linux or public distribution claim."
+    },
+    {
+      "id": "editor-6000.3.x-other",
+      "area": "unity-editor",
+      "target": "6000.3.x (other patch builds)",
+      "status": "compatible-unverified",
+      "detail": "TutorCompatibility classifies other 6000.3 builds as compatible-unverified within the declared package range.",
+      "limitation": "Not runtime-verified here; use an explicitly installed Editor with the portable harness before relying on a build."
+    },
+    {
+      "id": "editor-7000.0.0b2",
+      "area": "unity-editor",
+      "target": "7000.0.0b2",
+      "status": "outside-declared-range",
+      "detail": "Installed beta target for isolated disposable compile/PlayMode probing only. Package metadata declares 6000.3 and diagnostics must report outside-declared-range.",
+      "limitation": "Beta probe target; no support claim, no minimum-version lowering and no live-editor launch by offline checks."
+    },
+    {
+      "id": "editor-2022.3-2023.x",
+      "area": "unity-editor",
+      "target": "2022.3 LTS / 2023.x",
+      "status": "outside-declared-range",
+      "detail": "Earlier Editor targets are outside the declared 6000.3 range. Version-specific compile/runtime risks remain unverified unless explicitly probed on a disposable fixture.",
+      "limitation": "Not installed in this environment and not verified; no automatic editor installation is performed."
+    },
+    {
+      "id": "platform-windows",
+      "area": "operating-system",
+      "target": "WindowsEditor",
+      "status": "verified-local",
+      "evidence": "TutorCompatibility.VerifiedPlatforms contains WindowsEditor; existing Windows development evidence.",
+      "detail": "Windows Editor is the only locally verified host.",
+      "limitation": "File locking and path behavior on other operating systems is untested."
+    },
+    {
+      "id": "platform-macos",
+      "area": "operating-system",
+      "target": "OSXEditor",
+      "status": "unverified",
+      "detail": "TutorCompatibility reports platformCompatibility=unverified; portable helper scripts include macOS executable path discovery only.",
+      "limitation": "No macOS compile, PlayMode, locking or GUI verification."
+    },
+    {
+      "id": "platform-linux",
+      "area": "operating-system",
+      "target": "LinuxEditor",
+      "status": "unverified",
+      "detail": "TutorCompatibility reports platformCompatibility=unverified; portable helper scripts include Linux path discovery only.",
+      "limitation": "No Linux compile, PlayMode, locking or GUI verification."
+    },
+    {
+      "id": "pipeline-built-in",
+      "area": "render-pipeline",
+      "target": "built-in",
+      "status": "supported-built-in",
+      "detail": "TutorCompatibility recognizes the built-in render pipeline and keeps diagnostics read-only.",
+      "limitation": "Diagnostics do not prove rendering or gameplay behavior."
+    },
+    {
+      "id": "pipeline-urp",
+      "area": "render-pipeline",
+      "target": "UniversalRenderPipelineAsset",
+      "status": "supported-urp-observed",
+      "detail": "URP asset type is recognized as observed optional project configuration.",
+      "limitation": "URP-specific gameplay/shader execution is not validated by reflection."
+    },
+    {
+      "id": "pipeline-hdrp",
+      "area": "render-pipeline",
+      "target": "HDRenderPipelineAsset",
+      "status": "supported-hdrp-unverified",
+      "detail": "HDRP asset type is reported as unverified rather than claimed supported.",
+      "limitation": "No HDRP runtime verification."
+    },
+    {
+      "id": "pipeline-custom",
+      "area": "render-pipeline",
+      "target": "custom pipeline asset",
+      "status": "custom-pipeline-unverified",
+      "detail": "Custom pipeline types are reported unverified with degradation guidance.",
+      "limitation": "No custom pipeline support guarantee."
+    },
+    {
+      "id": "paths-portable-unicode",
+      "area": "runtime-paths",
+      "target": "Unicode/space paths and traversal rejection",
+      "status": "portable-checked-offline",
+      "detail": "Portable helpers, client config tests and fixture project paths exercise Unicode/spaces without creating override directories.",
+      "limitation": "Offline path tests do not replace real Editor filesystem/permission verification on each host OS."
+    },
+    {
+      "id": "optional-input-system",
+      "area": "optional-packages",
+      "target": "com.unity.inputsystem",
+      "status": "optional-verified-in-fixtures",
+      "detail": "NoInput and WithInput disposable fixtures exercise absence and presence; core code has an optional compile guard.",
+      "limitation": "Only tested versions and fixtures are evidenced; no mandatory new package is added."
+    },
+    {
+      "id": "optional-cinemachine",
+      "area": "optional-packages",
+      "target": "com.unity.cinemachine",
+      "status": "optional-reflection-only",
+      "detail": "Cinemachine is probed by reflection and degrades when absent.",
+      "limitation": "No real Cinemachine package execution matrix."
+    },
+    {
+      "id": "optional-ugui-ui-toolkit",
+      "area": "optional-packages",
+      "target": "com.unity.ugui / UI Toolkit",
+      "status": "optional-reflection-only",
+      "detail": "UI capability probes use additive reflection; diagnostic paths remain read-only.",
+      "limitation": "UI behavior varies by Editor version and is not asserted by probe availability."
+    },
+    {
+      "id": "optional-test-framework",
+      "area": "optional-packages",
+      "target": "com.unity.test-framework",
+      "status": "optional-verified-in-fixtures",
+      "detail": "Disposable fixture projects declare the test framework for PlayMode and lifecycle verification.",
+      "limitation": "The editor package does not depend on the test framework at runtime."
+    },
+    {
+      "id": "node-runtime",
+      "area": "optional-node",
+      "target": "Node.js 18+",
+      "status": "supported-unverified-other-versions",
+      "detail": "TutorEnvironment requires major version 18+; local Windows baseline observed v26.15.1. Portable helper reports the harness Node path/version.",
+      "limitation": "Other Node major versions are supported by version guard but not all runtime-verified; Editor never installs Node."
+    },
+    {
+      "id": "package-build-integrity",
+      "area": "distribution",
+      "target": "private package archive",
+      "status": "portable-checked-offline",
+      "detail": "Offline tests inspect actual archive package metadata and deterministic private rebuilds without touching registered release archives.",
+      "limitation": "Private development tarball only; no public registry publication or external acceptance."
+    }
+  ],
+  "targets": [
+    {
+      "version": "6000.3.28f1",
+      "status": "verified-local-baseline",
+      "expectation": "Fixture compile/PlayMode/lifecycle verification on WindowsEditor; diagnostics report verified-local/verified.",
+      "unityArgs": ["--editor-version", "6000.3.28f1"],
+      "modes": ["no-input", "with-input", "lifecycle", "autonomy"]
+    },
+    {
+      "version": "7000.0.0b2",
+      "status": "installed-beta-isolated-probe",
+      "expectation": "Fixture compile/PlayMode/lifecycle probe using installed beta executable and disposable projects. Compatibility diagnostics are expected to report outside-declared-range until manually verified; probe output is evidence only, not a support claim.",
+      "unityArgs": ["--editor-version", "7000.0.0b2"],
+      "modes": ["no-input", "with-input", "lifecycle", "autonomy"]
+    },
+    {
+      "version": "6000.3.x",
+      "status": "compatible-unverified",
+      "expectation": "Only run when an explicit installed executable is supplied; expected diagnostic classification compatible-unverified.",
+      "unityArgs": ["--editor-version", "<installed-6000.3.x>"],
+      "modes": ["no-input", "with-input", "lifecycle", "autonomy"]
+    }
+  ],
+  "harness": {
+    "script": "TutorTools/verify-standalone.mjs",
+    "offlineSuite": "TutorTools/test-compatibility.mjs",
+    "freshPackageFlag": "--fresh-package",
+    "editorSelectionFlags": ["--editor-version <version>", "--unity <path>"],
+    "evidence": "Library/UnityTutor/Verification/<stamp>/",
+    "safety": [
+      "Creates disposable fixture projects only; never opens or modifies the working checkout or sandbox project.",
+      "Uses the selected installed Unity executable read-only; never installs editors, packages or Node.",
+      "--fresh-package rebuilds only into private non-registered Library/UnityTutor and never overwrites TutorTools/Releases archives.",
+      "Extracts compilation error codes/lines into evidence and fails before claiming success when tests or compilation fail.",
+      "Per-run unique fixture directory is removed on success unless --keep; failed fixtures are retained for diagnosis."
+    ]
+  }
+}

@@ -59,3 +59,9 @@ Bounded error codes with meaning/recovery/retryable fields:
 - Clean install/upgrade portability is exercised by `verify-standalone.mjs`
   and sandbox upgrades preserving `UserSettings`/trust hashes. Other hosts
   remain external acceptance work.
+- `TutorTools/compatibility-matrix.json` and
+  `TutorTools/compatibility-harness.mjs` record source-evidenced capability
+  rows and provide offline archive/path/Node/compilation-log checks with
+  explicit installed-editor selection (`--editor-version`, `--fresh-package`,
+  `--prepare-only`). See `docs/tutor-compatibility-harness.md`; no claim is
+  made for unrun hosts or Unity 7000.0.0b2 beta.

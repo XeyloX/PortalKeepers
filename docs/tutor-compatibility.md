@@ -23,6 +23,20 @@ unverified compatibility targets until tested. The bridge protocol version
 (`tutor-study-bridge-2`) and MCP negotiation versions are documented in
 `docs/tutor-protocol.md`.
 
+## v1.37.1 portable compatibility harness checkpoint
+
+`TutorTools/compatibility-matrix.json` records declared dependencies,
+optional-package versions, capability statuses and version/OS boundaries.
+`TutorTools/compatibility-harness.mjs` adds portable Node 18+ helpers for
+explicit installed-editor discovery, archive USTAR/version inspection,
+matrix validation, Unicode/space path handling and compilation-error
+extraction. `verify-standalone.mjs` adds `--editor-version`, `--fresh-package`,
+`--prepare-only`, safe work-root rejection and structured harness evidence;
+offline `test-compatibility.mjs` checks these without launching Unity. Local
+Unity 7000.0.0b2 beta probing is prepared for the primary worker only and is
+not verified here. Details and sequential commands are in
+`docs/tutor-compatibility-harness.md`.
+
 ## v1.36.0 compatibility notes
 
 Accessibility layout preferences operate inside the existing IMGUI windows and require no new packages. Visual capture uses the built-in `com.unity.modules.screencapture` and `com.unity.modules.imageconversion` dependencies already declared by the package; the API still degrades with explicit unsupported/error reports if ScreenCapture is unavailable and does not add a package dependency. Capture is verified only for Windows Editor with Unity `6000.3.28f1` when a focused Play Mode Game view is available; other hosts remain unverified. Node tooling remains required only for the optional MCP adapter.
