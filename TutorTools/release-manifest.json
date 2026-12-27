@@ -323,6 +323,14 @@
       "bytes": 471566,
       "sha256": "18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf",
       "milestone": "Corrective lesson-package preview authorization, path and rollback hardening"
+    },
+    {
+      "version": "1.38.0",
+      "commit": "48e500b7aa9dc71f1e4a0b4dee92884d8a21c7d5",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.38.0.tgz",
+      "bytes": 519042,
+      "sha256": "eafc9d4c26bc3de7676cd6e0817a5881d6a38884a16c48b96643b585fd4d8f80",
+      "milestone": "Practical lesson flow, teaching feedback, context recovery and Unity 7 identity integration"
     }
   ]
 }

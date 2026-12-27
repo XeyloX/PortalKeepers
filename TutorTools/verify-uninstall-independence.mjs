@@ -968,7 +968,7 @@ export function main(argv = process.argv.slice(2)) {
       ]
     },
     limitations: [
-      'Coverage is one local Windows x64 Mono player fixture using built-in Unity modules and the 1.37.1 development archive.',
+      'Coverage is one local Windows x64 Mono player fixture using built-in Unity modules and the ' + version + ' development archive.',
       'The uninstall maintenance command deliberately leaves packages-lock.json/PackageCache untouched; this gate clears generated project caches/lockfile as fixture cleanup to prove clean reimport.',
       'Synthetic canaries are planted only in fixture-owned Tutor transient folders and never contain real credentials.',
       'Build content scanning covers Tutor/canary markers in the disposable player output, not every possible obfuscated payload.',
