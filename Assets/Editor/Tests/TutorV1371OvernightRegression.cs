@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace TutorStudy.Tests
 {
@@ -34,6 +36,7 @@ namespace TutorStudy.Tests
             }
             public void Dispose()
             {
+                Lessons.BusyOverrideForTest=null;
                 TutorLessonFlow.TestReset();
                 try{Lessons.ClearTemporary();}catch{}
                 foreach(var go in objects) if(go!=null) UnityEngine.Object.DestroyImmediate(go);
@@ -384,23 +387,165 @@ namespace TutorStudy.Tests
         }
 
         [Test]
-        public void StaleUiHeartbeatCancelsPendingUntilFreshObservation()
+        public void AutoAdvanceIsIndependentOfRepaintCadenceAndStopsWhenViewIsExplicitlyInactive()
         {
             var a=Unique("FlowA");
-            using var fixture=new Fixture(a);
-            var pack=Pack(Unique("overnight-flow"),new Lessons.Step{text="Create A.",kind="exists",target=a});
+            var b=Unique("FlowB");
+            using var fixture=new Fixture(a,b);
+            var pack=Pack(Unique("overnight-flow"),new[]
+            {
+                new Lessons.Step{text="Create A.",kind="exists",target=a},
+                new Lessons.Step{text="Create B.",kind="exists",target=b}
+            });
             Lessons.SetTemporary(pack);
             var active=Lessons.FindPack(pack.id);
             Assert.IsTrue(Lessons.TryCaptureFlowObservation(out var obs));
             TutorLessonFlow.TestFrame(obs,600d);
-            Assert.IsFalse(TutorLessonFlow.TestCommitDue(603d),"No commit when the lesson UI stopped painting.");
+            Assert.AreEqual("pending",TutorLessonFlow.Current().state);
+            // Editor updates alone, with no repaint between them, must preserve
+            // the pulse and advance exactly once when it is due.
+            TutorLessonFlow.TestTickAt(600.30d);
+            Assert.AreEqual("pending",TutorLessonFlow.Current().state);
             Assert.AreEqual(0,Lessons.ProgressFor(active).index);
-            // Returning UI starts a fresh pulse rather than committing immediately.
-            TutorLessonFlow.TestFrame(obs,610d);
-            Assert.IsFalse(TutorLessonFlow.TestCommitDue(610.2d));
-            TutorLessonFlow.TestFrame(obs,610.6d);
-            Assert.IsTrue(TutorLessonFlow.TestCommitDue(610d+TutorLessonFlow.DonePulseSeconds+0.02d));
+            TutorLessonFlow.TestTickAt(600.93d);
+            Assert.AreEqual(1,Lessons.ProgressFor(active).index,"Editor ticks drive progression without repaint heartbeats.");
+            // The next already-satisfied step starts its own fresh pulse.
+            TutorLessonFlow.TestTickAt(601.0d);
+            Assert.AreEqual("pending",TutorLessonFlow.Current().state);
             Assert.AreEqual(1,Lessons.ProgressFor(active).index);
+            TutorLessonFlow.TestTickAt(601.5d);
+            Assert.AreEqual(1,Lessons.ProgressFor(active).index,"One step at a time, never a burst.");
+            // Explicitly leaving the lesson view cancels the pending pulse.
+            TutorLessonFlow.NotifyUiInactive();
+            Assert.AreEqual("idle",TutorLessonFlow.Current().state);
+            Assert.IsFalse(TutorLessonFlow.ViewActive);
+            TutorLessonFlow.TestTickAt(602.5d);
+            Assert.AreEqual(1,Lessons.ProgressFor(active).index,"No progression while the lesson view is inactive.");
+            Assert.IsFalse(TutorLessonFlow.TestCommitDue(603d));
+            // Returning starts a fresh pulse rather than committing immediately.
+            Assert.IsTrue(Lessons.TryCaptureFlowObservation(out var nextObs));
+            TutorLessonFlow.TestFrame(nextObs,610d);
+            Assert.IsFalse(TutorLessonFlow.TestCommitDue(610.2d));
+            TutorLessonFlow.TestTickAt(610.95d);
+            Assert.AreEqual(2,Lessons.ProgressFor(active).index);
+        }
+
+        [Test]
+        public void TransientEditorBusyAtCommitPausesWithoutFalseFailureAndRecovers()
+        {
+            var a=Unique("FlowA");
+            var b=Unique("FlowB");
+            using var fixture=new Fixture(a,b);
+            var pack=Pack(Unique("overnight-flow"),new[]
+            {
+                new Lessons.Step{text="Create A.",kind="exists",target=a},
+                new Lessons.Step{text="Create B.",kind="exists",target=b}
+            });
+            Lessons.SetTemporary(pack);
+            var active=Lessons.FindPack(pack.id);
+            Assert.IsTrue(Lessons.TryCaptureFlowObservation(out var obs));
+            TutorLessonFlow.TestFrame(obs,700d);
+            Assert.AreEqual("pending",TutorLessonFlow.Current().state);
+            // Simulate Unity becoming temporarily busy between observation and commit.
+            Lessons.BusyOverrideForTest=()=>true;
+            Assert.IsFalse(TutorLessonFlow.TestCommitDue(700.95d));
+            var blocked=TutorLessonFlow.Current();
+            Assert.AreEqual("blocked",blocked.state);
+            Assert.That(blocked.message,Does.Contain("running check"));
+            Assert.IsFalse(blocked.message.Contains("did not complete"),"Transient Editor state is not a learner failure.");
+            Assert.AreEqual(0,Lessons.ProgressFor(active).index);
+            TutorLessonFlow.TestTickAt(701.1d);
+            Assert.AreEqual("blocked",TutorLessonFlow.Current().state);
+            Lessons.BusyOverrideForTest=null;
+            TutorLessonFlow.TestTickAt(701.2d);
+            Assert.AreEqual("pending",TutorLessonFlow.Current().state,"A fresh pulse starts automatically when Unity is ready again.");
+            Assert.AreEqual(0,Lessons.ProgressFor(active).index);
+            TutorLessonFlow.TestTickAt(701.5d);
+            Assert.AreEqual(0,Lessons.ProgressFor(active).index);
+            TutorLessonFlow.TestTickAt(702.15d);
+            Assert.AreEqual(1,Lessons.ProgressFor(active).index);
+        }
+
+        [UnityTest]
+        public IEnumerator StudyWindowLessonViewDrivesRealProgressionAndClosingCancelsPending()
+        {
+            var a=Unique("WindowFlowA");
+            var b=Unique("WindowFlowB");
+            var c=Unique("WindowFlowC");
+            using var fixture=new Fixture(a,c);
+            StudyWindow window=null;
+            try
+            {
+                var pack=Pack(Unique("overnight-flow"),new[]
+                {
+                    new Lessons.Step{text="Create A.",kind="exists",target=a},
+                    new Lessons.Step{text="Create B.",kind="exists",target=b},
+                    new Lessons.Step{text="Create C.",kind="exists",target=c}
+                });
+                Lessons.SetTemporary(pack);
+                var active=Lessons.FindPack(pack.id);
+                window=StudyWindow.ShowView(true);
+                Assert.IsTrue(TutorLessonFlow.ViewActive,"Opening the real lesson view activates progression without waiting for simulated frames.");
+                double deadline=EditorApplication.timeSinceStartup+4d;
+                while(EditorApplication.timeSinceStartup<deadline && Lessons.ProgressFor(Lessons.FindPack(pack.id)).index==0) yield return null;
+                Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,"The open lesson view advances the verified step from real Editor ticks.");
+                Assert.AreEqual("idle",TutorLessonFlow.Current().state);
+                // Satisfy the missing middle step, then close the lesson window before its pulse commits.
+                var bTarget=Target(b);
+                fixture.objects=fixture.objects.Concat(new[]{bTarget}).ToArray();
+                deadline=EditorApplication.timeSinceStartup+3d;
+                while(EditorApplication.timeSinceStartup<deadline && TutorLessonFlow.Current().state!="pending") yield return null;
+                Assert.AreEqual("pending",TutorLessonFlow.Current().state);
+                window.Close();
+                window=null;
+                yield return null;
+                Assert.IsFalse(TutorLessonFlow.ViewActive,"Closing the lesson window deactivates progression.");
+                Assert.AreEqual("idle",TutorLessonFlow.Current().state);
+                DateTime closedUtc=DateTime.UtcNow;
+                while((DateTime.UtcNow-closedUtc).TotalSeconds<1.15d) yield return null;
+                Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,"A pending pulse must not commit after the learner closes the lesson view.");
+                Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index);
+                // Reopening starts a fresh pulse and continues normally.
+                window=StudyWindow.ShowView(true);
+                deadline=EditorApplication.timeSinceStartup+4d;
+                while(EditorApplication.timeSinceStartup<deadline && Lessons.ProgressFor(Lessons.FindPack(pack.id)).index<2) yield return null;
+                Assert.AreEqual(2,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,"Reopening the lesson resumes automatic progression.");
+            }
+            finally
+            {
+                if(window!=null) window.Close();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RealEditorUpdateLoopAdvancesOnceWithoutAnyRepaint()
+        {
+            var name=Unique("RealFlow");
+            using var fixture=new Fixture(name);
+            var pack=Pack(Unique("overnight-flow"),new Lessons.Step{text="Create the target.",kind="exists",target=name});
+            Lessons.SetTemporary(pack);
+            var active=Lessons.FindPack(pack.id);
+            Assert.AreEqual(0,Lessons.ProgressFor(active).index);
+            var controls=Lessons.CaptureLessonControls();
+            Assert.IsTrue(controls.Passed);
+            // Same observation entry point as the lesson view's paint. After this
+            // single call there are no further UI frames or simulated hooks.
+            DateTime startedUtc=DateTime.UtcNow;
+            TutorLessonFlow.NoteUiFrame(controls,active.steps[0].kind,active.steps[0].target);
+            Assert.AreEqual("pending",TutorLessonFlow.Current().state);
+            Assert.IsTrue(TutorLessonFlow.ViewActive);
+            while((DateTime.UtcNow-startedUtc).TotalSeconds<4.0 && Lessons.ProgressFor(Lessons.FindPack(pack.id)).index==0)
+                yield return null;
+            Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,
+                "The real EditorApplication.update tick must commit the verified step after the DONE pulse.");
+            DateTime advancedUtc=DateTime.UtcNow;
+            double elapsed=(advancedUtc-startedUtc).TotalSeconds;
+            Assert.GreaterOrEqual(elapsed,TutorLessonFlow.DonePulseSeconds-0.15d,"Pulse must not be skipped.");
+            Assert.Less(elapsed,3.0d,"DONE pulse must stay short.");
+            while((DateTime.UtcNow-advancedUtc).TotalSeconds<1.2d) yield return null;
+            Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,"Repeated ticks must not advance twice.");
+            Lessons.Reload();
+            Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,"Progress written by the tick loop must survive reload.");
         }
     }
 }

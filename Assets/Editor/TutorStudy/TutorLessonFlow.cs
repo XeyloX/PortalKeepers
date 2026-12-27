@@ -13,11 +13,13 @@ namespace TutorStudy
     public static class TutorLessonFlow
     {
         public const double DonePulseSeconds=0.9d;
-        const double UiFreshSeconds=0.75d;
         const double TickPendingSeconds=0.08d;
         const double TickIdleSeconds=0.25d;
         static double nextTickAt;
-        static double lastUiSeen;
+        // Explicit lifecycle, not paint cadence. The lesson view stays active
+        // while it is open; repaint frequency cannot shorten or cancel a pulse.
+        static bool viewActive;
+        static bool simulatedClock;
         static bool tickRegistered;
         static string pendingKey="";
         static string observedKey="";
@@ -143,6 +145,23 @@ namespace TutorStudy
             }
         }
 
+        // Call when the lesson view opens (including after domain reload), and
+        // false when it is left or closed. Lives outside OnGUI so progression
+        // does not depend on repaint frequency or window focus.
+        public static void SetViewActive(bool active)
+        {
+            if(!active)
+            {
+                NotifyUiInactive();
+                return;
+            }
+            viewActive=true;
+            nextTickAt=0d;
+            EnsureTick();
+        }
+
+        public static bool ViewActive => viewActive;
+
         public static Snapshot Current()
         {
             var s=new Snapshot{
@@ -155,6 +174,7 @@ namespace TutorStudy
 
         public static void ResetInactive()
         {
+            viewActive=false;
             pendingKey="";
             pendingIndex=-1;
             pendingSince=0;
@@ -167,23 +187,24 @@ namespace TutorStudy
             observedIndex=-1;
             state="inactive";
             message="";
+            nextTickAt=0d;
             StopTickIfIdle();
         }
 
         public static void NotifyUiInactive()
         {
-            lastUiSeen=0;
+            viewActive=false;
             pendingKey="";
             pendingIndex=-1;
             pendingSince=0;
             pendingTicket=null;
+            nextTickAt=0d;
             if(state=="pending") { state="idle"; message=""; }
             StopTickIfIdle();
         }
 
         public static void NotifyContextChanged()
         {
-            lastUiSeen=0;
             pendingKey="";
             pendingIndex=-1;
             pendingSince=0;
@@ -192,9 +213,12 @@ namespace TutorStudy
             pauseOnNext=false;
             suppressKey="";
             suppressUntil=0;
+            observedKey="";
+            observedIndex=-1;
             state="idle";
             message="";
-            StopTickIfIdle();
+            nextTickAt=0d;
+            if(viewActive) EnsureTick(); else StopTickIfIdle();
         }
 
         public static void NotifyManualAdvance()
@@ -209,6 +233,8 @@ namespace TutorStudy
             suppressUntil=0;
             state="idle";
             message="";
+            nextTickAt=0d;
+            if(viewActive) EnsureTick();
         }
 
         public static void PauseAfterBack()
@@ -220,12 +246,8 @@ namespace TutorStudy
             pauseOnNext=true;
             state="paused";
             message="Automatic advance paused. Use Next to continue.";
-        }
-
-        static void MarkUiFrame(double now)
-        {
-            if(lastUiSeen>0&&now-lastUiSeen>UiFreshSeconds) CancelPendingOnly();
-            lastUiSeen=now;
+            nextTickAt=0d;
+            if(viewActive) EnsureTick();
         }
 
         static void Accept(Observation obs,double now,bool fromUi)
@@ -243,7 +265,6 @@ namespace TutorStudy
             string key=obs.Key();
             observedKey=key;
             observedIndex=obs.index;
-            bool uiFresh=fromUi||(lastUiSeen>0&&now-lastUiSeen<=UiFreshSeconds);
             if(pauseOnNext)
             {
                 pausedKey=key;
@@ -259,6 +280,13 @@ namespace TutorStudy
                 pendingIndex=-1;
                 pendingSince=0;
                 pendingTicket=null;
+            }
+            if(!viewActive)
+            {
+                CancelPendingOnly();
+                state="idle";
+                message="";
+                return;
             }
             if(!TutorHub.AutoAdvance)
             {
@@ -313,13 +341,6 @@ namespace TutorStudy
                 message="Automatic advance did not complete. Use Next to continue.";
                 return;
             }
-            if(!uiFresh)
-            {
-                CancelPendingOnly();
-                state="idle";
-                message="";
-                return;
-            }
             if(pendingKey.Length==0||!string.Equals(pendingKey,key,StringComparison.Ordinal))
             {
                 pendingKey=key;
@@ -334,14 +355,15 @@ namespace TutorStudy
         // Called from the lesson render path with the already evaluated state.
         public static void NoteUiFrame(LessonControlState controls,string stepKind,string targetName)
         {
-            double now=EditorApplication.timeSinceStartup;
-            EnsureTick();
-            MarkUiFrame(now);
             if(controls==null||!controls.Valid)
             {
                 ResetInactive();
                 return;
             }
+            double now=EditorApplication.timeSinceStartup;
+            viewActive=true;
+            nextTickAt=0d;
+            EnsureTick();
             var scene=SceneManager.GetActiveScene();
             var obs=new Observation{
                 valid=true,
@@ -370,8 +392,13 @@ namespace TutorStudy
 
         static void Tick()
         {
-            if(!tickRegistered) return;
-            double now=EditorApplication.timeSinceStartup;
+            if(simulatedClock) return;
+            TickAt(EditorApplication.timeSinceStartup);
+        }
+
+        static void TickAt(double now)
+        {
+            if(!tickRegistered||!viewActive) return;
             if(now<nextTickAt) return;
             nextTickAt=now+((pendingKey.Length>0||pausedKey.Length>0)?TickPendingSeconds:TickIdleSeconds);
             Observation obs;
@@ -396,45 +423,62 @@ namespace TutorStudy
         static bool CommitPending(double now)
         {
             if(pendingKey.Length==0||pendingTicket==null||pendingIndex<0) return false;
-            bool freshUi=lastUiSeen>0&&now-lastUiSeen<=UiFreshSeconds;
-            if(!freshUi||now-pendingSince<DonePulseSeconds) return false;
+            if(!viewActive) return false;
+            if(now-pendingSince<DonePulseSeconds) return false;
             var ticket=pendingTicket;
             string key=pendingKey;
             pendingKey="";
             pendingIndex=-1;
             pendingSince=0;
             pendingTicket=null;
-            bool advanced=false;
-            try{advanced=Lessons.TryAutoAdvance(ticket);}
-            catch{advanced=false;}
-            if(advanced)
+            Lessons.AutoAdvanceOutcome outcome=Lessons.AutoAdvanceOutcome.Stale;
+            string detail="";
+            try{outcome=Lessons.TryAutoAdvanceOutcome(ticket,out detail);}
+            catch{outcome=Lessons.AutoAdvanceOutcome.SaveFailed;}
+            switch(outcome)
             {
-                state="idle";
-                message="";
-                suppressKey="";
-                suppressUntil=0;
+                case Lessons.AutoAdvanceOutcome.Advanced:
+                    state="idle";
+                    message="";
+                    suppressKey="";
+                    suppressUntil=0;
+                    return true;
+                case Lessons.AutoAdvanceOutcome.EnvironmentNotReady:
+                    // Transient editor state is not a learner failure and is
+                    // not suppressed. A fresh pulse starts when Unity is ready.
+                    state="blocked";
+                    message=string.IsNullOrEmpty(detail)?"Continuing waits for Unity to be ready.":detail;
+                    suppressKey="";
+                    suppressUntil=0;
+                    return false;
+                case Lessons.AutoAdvanceOutcome.SaveFailed:
+                    state="blocked";
+                    message="Could not save lesson progress. Use Next to try again.";
+                    suppressKey=key;
+                    suppressUntil=now+3.0d;
+                    return false;
+                default:
+                    // Disabled/changed/regressed after the ticket was captured.
+                    state="idle";
+                    message="";
+                    suppressKey="";
+                    suppressUntil=0;
+                    return false;
             }
-            else
-            {
-                state="blocked";
-                message="Automatic advance did not complete. Use Next to continue.";
-                suppressKey=key;
-                suppressUntil=now+3.0d;
-            }
-            return advanced;
         }
 
         internal static void TestReset()
         {
             ResetInactive();
-            lastUiSeen=0;
-            nextTickAt=0;
+            simulatedClock=false;
+            nextTickAt=0d;
         }
 
         internal static void TestFrame(Observation obs,double now)
         {
+            viewActive=true;
+            simulatedClock=true;
             EnsureTick();
-            MarkUiFrame(now);
             Accept(obs,now,true);
             nextTickAt=now;
         }
@@ -442,6 +486,14 @@ namespace TutorStudy
         internal static bool TestCommitDue(double now)
         {
             return CommitPending(now);
+        }
+
+        internal static void TestTickAt(double now)
+        {
+            if(!viewActive) return;
+            simulatedClock=true;
+            nextTickAt=now;
+            TickAt(now);
         }
 
         internal static void TestBack()

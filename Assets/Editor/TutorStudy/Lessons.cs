@@ -185,36 +185,56 @@ namespace TutorStudy
             return true;
         }
 
+        public enum AutoAdvanceOutcome { Advanced, EnvironmentNotReady, Stale, SaveFailed }
+
+        private static string AutoAdvanceEnvironmentBlocker()
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode) return "Continuing pauses in Play Mode.";
+            if(EditorApplication.isCompiling || EditorApplication.isUpdating) return "Continuing waits for Unity to finish updating.";
+            if(LessonControlsBusy()) return "Continuing waits for the running check to finish.";
+            if(confirmation.Pending || closeConfirmation.Pending) return "Resolve the open confirmation first.";
+            return null;
+        }
+
         public static bool TryAutoAdvance(TutorLessonFlow.AutoAdvanceTicket ticket)
         {
-            if(ticket==null || !TutorHub.AutoAdvance) return false;
-            if(LessonControlsBusy() || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return false;
-            if(confirmation.Pending || closeConfirmation.Pending) return false;
+            return TryAutoAdvanceOutcome(ticket,out _)==AutoAdvanceOutcome.Advanced;
+        }
+
+        // Revalidates every part of the pending ticket. Environment blockers are
+        // distinguished from a stale/regressed ticket and from a durable save
+        // failure so the flow never reports a transient Editor state as failure.
+        public static AutoAdvanceOutcome TryAutoAdvanceOutcome(TutorLessonFlow.AutoAdvanceTicket ticket,out string detail)
+        {
+            detail="";
+            if(ticket==null || !TutorHub.AutoAdvance) return AutoAdvanceOutcome.Stale;
+            string environment=AutoAdvanceEnvironmentBlocker();
+            if(!string.IsNullOrEmpty(environment)){detail=environment;return AutoAdvanceOutcome.EnvironmentNotReady;}
             Pack active=null;
             try{
                 active=ResolveActivePack(out bool hasPack);
-                if(!hasPack || active==null || book==null) return false;
-            }catch{return false;}
-            if(!string.Equals(ActiveDeveloper,ticket.developer ?? "",StringComparison.Ordinal)) return false;
-            if(!string.Equals(ActiveDeveloperStorage,ticket.storage ?? "",StringComparison.Ordinal)) return false;
-            if(!string.Equals(active.id,ticket.packId ?? "",StringComparison.Ordinal)) return false;
-            if(!string.Equals(PackHash(active),ticket.packHash ?? "",StringComparison.Ordinal)) return false;
+                if(!hasPack || active==null || book==null) return AutoAdvanceOutcome.Stale;
+            }catch{return AutoAdvanceOutcome.Stale;}
+            if(!string.Equals(ActiveDeveloper,ticket.developer ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
+            if(!string.Equals(ActiveDeveloperStorage,ticket.storage ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
+            if(!string.Equals(active.id,ticket.packId ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
+            if(!string.Equals(PackHash(active),ticket.packHash ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
             var progress=book.For(active);
-            if(progress==null || progress.index!=ticket.index || progress.index<0 || progress.index>=active.steps.Length) return false;
+            if(progress==null || progress.index!=ticket.index || progress.index<0 || progress.index>=active.steps.Length) return AutoAdvanceOutcome.Stale;
             Step step=active.steps[progress.index];
-            if(step==null || step.kind=="reviewCheckpoint") return false;
-            if(!string.Equals(step.kind ?? "",ticket.stepKind ?? "",StringComparison.Ordinal)) return false;
-            if(!string.Equals(step.target ?? "",ticket.targetName ?? "",StringComparison.Ordinal)) return false;
-            if(PrerequisitePending(active)) return false;
+            if(step==null || step.kind=="reviewCheckpoint") return AutoAdvanceOutcome.Stale;
+            if(!string.Equals(step.kind ?? "",ticket.stepKind ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
+            if(!string.Equals(step.target ?? "",ticket.targetName ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
+            if(PrerequisitePending(active)) return AutoAdvanceOutcome.Stale;
             var scene=SceneManager.GetActiveScene();
-            if(!scene.IsValid() || !scene.isLoaded) return false;
-            if(scene.handle!=ticket.sceneHandle) return false;
-            if(!string.Equals(scene.path ?? "",ticket.scenePath ?? "",StringComparison.Ordinal)) return false;
+            if(!scene.IsValid() || !scene.isLoaded) return AutoAdvanceOutcome.EnvironmentNotReady;
+            if(scene.handle!=ticket.sceneHandle) return AutoAdvanceOutcome.Stale;
+            if(!string.Equals(scene.path ?? "",ticket.scenePath ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
             var target=HighlightTargetFor(step);
             int targetId=target!=null?target.GetInstanceID():0;
-            if(targetId!=ticket.targetInstanceId) return false;
+            if(targetId!=ticket.targetInstanceId) return AutoAdvanceOutcome.Stale;
             var check=Evaluate(step);
-            if(check==null || !check.passed) return false;
+            if(check==null || !check.passed) return AutoAdvanceOutcome.Stale;
             int previousIndex=progress.index;
             bool previousHint=progress.hint;
             progress.index++;
@@ -224,11 +244,12 @@ namespace TutorStudy
             }catch(Exception){
                 progress.index=previousIndex;
                 progress.hint=previousHint;
-                return false;
+                detail="Could not save lesson progress.";
+                return AutoAdvanceOutcome.SaveFailed;
             }
             ClearPendingConfirmation();
             ClearCloseConfirmation();
-            return true;
+            return AutoAdvanceOutcome.Advanced;
         }
 
         public static bool TryCaptureFlowObservation(out TutorLessonFlow.Observation obs)
@@ -277,7 +298,8 @@ namespace TutorStudy
             return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(JsonUtility.ToJson(pack))));
         }
 
-        private static bool LessonControlsBusy() => TutorAutomation.AutomationActive || VirtualInput.Busy || PhysicalInput.Busy;
+        internal static Func<bool> BusyOverrideForTest;
+        private static bool LessonControlsBusy() => (BusyOverrideForTest!=null && BusyOverrideForTest()) || TutorAutomation.AutomationActive || VirtualInput.Busy || PhysicalInput.Busy;
 
         private static LessonControlState BuildLessonControlState(Pack pack, Progress progress, Step step, Check result, bool busy, bool prerequisiteBlocked, bool complete)
         {
@@ -1067,7 +1089,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     GUILayout.Space(2);
                     var flow=TutorLessonFlow.Current();
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
-                    if(result.passed && flow.state=="paused")
+                    if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
                         TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
                 }
                 if(progress.index==pack.steps.Length-1){

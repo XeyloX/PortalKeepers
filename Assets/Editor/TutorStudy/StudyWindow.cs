@@ -59,6 +59,7 @@ namespace TutorStudy
             accessibility = new TutorAccessibilitySession();
             if(navigation == null) navigation = new StudyNavigationState();
             if(settingsDrawer == null) settingsDrawer = new TutorSettingsDrawerState();
+            if(Navigation.View == StudyView.Lessons) TutorLessonFlow.SetViewActive(true);
         }
         private void OnDisable()
         {
@@ -154,11 +155,16 @@ namespace TutorStudy
         private void NavigateTo(StudyView view)
         {
             var state=Navigation;
-            if(state.View == view) return;
+            if(state.View == view)
+            {
+                if(view == StudyView.Lessons) TutorLessonFlow.SetViewActive(true);
+                return;
+            }
             Lessons.CancelPendingUi();
             TutorLessonFlow.NotifyUiInactive();
             TutorVisualGuidance.ClearContext("study");
             state.Select(view);
+            if(view == StudyView.Lessons) TutorLessonFlow.SetViewActive(true);
             Repaint();
         }
         private void ReturnFromSettings()
@@ -169,6 +175,7 @@ namespace TutorStudy
             TutorLessonFlow.NotifyUiInactive();
             TutorVisualGuidance.ClearContext("study");
             state.ReturnToPrevious();
+            if(state.View == StudyView.Lessons) TutorLessonFlow.SetViewActive(true);
             Repaint();
         }
         private void OnInspectorUpdate() => Repaint();
