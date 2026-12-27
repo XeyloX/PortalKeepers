@@ -39,7 +39,8 @@ namespace TutorStudy
             public bool valid;
             public string developer="",storage="",packId="",packHash="",stepKind="",targetName="";
             public string scenePath="";
-            public int index=-1,targetInstanceId,sceneHandle;
+            public int index=-1;
+            public long targetInstanceId,sceneHandle;
             public bool passed,busy,compiling,playMode,confirmationPending,closeConfirmationPending;
             public bool review,complete,prerequisiteBlocked;
 
@@ -76,7 +77,8 @@ namespace TutorStudy
         {
             public string developer="",storage="",packId="",packHash="",stepKind="",targetName="";
             public string scenePath="";
-            public int index=-1,targetInstanceId,sceneHandle;
+            public int index=-1;
+            public long targetInstanceId,sceneHandle;
         }
 
         public sealed class Snapshot
@@ -375,7 +377,7 @@ namespace TutorStudy
                 stepKind=stepKind??controls.StepKind??"",
                 targetName=targetName??"",
                 targetInstanceId=controls.HighlightInstanceId,
-                sceneHandle=scene.IsValid()?scene.handle:0,
+                sceneHandle=TutorIdentity.SceneId(scene),
                 scenePath=scene.IsValid()?(scene.path??""):"",
                 passed=controls.Passed,
                 busy=controls.Busy,

@@ -60,7 +60,7 @@ namespace TutorStudy
                         if(prop.propertyType!=SerializedPropertyType.ObjectReference || prop.propertyPath=="m_Script") continue;
                         var obj=prop.objectReferenceValue;
                         if(!obj){
-                            bool broken=prop.objectReferenceInstanceIDValue!=0;
+                            bool broken=TutorIdentity.IsMissingObjectReference(prop);
                             Add(prop.propertyPath+(broken?" has a missing reference":" is unassigned"),
                                 "Find where this field is first read. Is it optional, assigned at runtime, or expected from the Inspector?");
                             continue;

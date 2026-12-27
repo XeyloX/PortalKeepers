@@ -65,3 +65,10 @@ Bounded error codes with meaning/recovery/retryable fields:
   explicit installed-editor selection (`--editor-version`, `--fresh-package`,
   `--prepare-only`). See `docs/tutor-compatibility-harness.md`; no claim is
   made for unrun hosts or Unity 7000.0.0b2 beta.
+- Unity object, scene, selection and serialized-reference identities pass
+  through the small `TutorIdentity` adapter rather than calling legacy
+  instance-ID APIs directly. Its 7000+ branch maps the same identity values to
+  64-bit entity/raw scene IDs, while the 6000.3 branch retains the legacy
+  int-compatible values; diagnostics and compatibility classification still
+  treat `7000.0.0b2` as `outside-declared-range` until real-Editor evidence
+  exists.

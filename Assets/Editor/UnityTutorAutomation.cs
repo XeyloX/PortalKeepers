@@ -67,8 +67,7 @@ internal static partial class UnityTutorTools
                         using var so = new SerializedObject(comp);
                         var it=so.GetIterator();
                         while (it.NextVisible(true))
-                            if (it.propertyType==SerializedPropertyType.ObjectReference &&
-                                !it.objectReferenceValue && it.objectReferenceInstanceIDValue!=0)
+                            if (TutorIdentity.IsMissingObjectReference(it))
                                 findings.Add(HierarchyPath(tr.gameObject)+" "+comp.GetType().Name+"."+it.propertyPath);
                     }
                 }

@@ -174,12 +174,12 @@ namespace TutorStudy.Tests
                 var study = StudyWindow.ShowView(false);
                 Assert.IsNotNull(study);
                 Assert.AreEqual("review", Item(StudyWindow.StateItems(), "view="));
-                int identity = study.GetInstanceID();
+                long identity = TutorIdentity.ObjectId(study);
 
                 TutorSettingsWindow.Open();
                 var studies = Resources.FindObjectsOfTypeAll<StudyWindow>();
                 Assert.AreEqual(1, studies.Length, "Settings must use the single Tutor Study EditorWindow.");
-                Assert.AreEqual(identity, studies[0].GetInstanceID(), "Opening Settings must keep the same window instance.");
+                Assert.AreEqual(identity, TutorIdentity.ObjectId(studies[0]), "Opening Settings must keep the same window instance.");
                 Assert.AreEqual(0, Resources.FindObjectsOfTypeAll<TutorSettingsWindow>().Length, "No standalone Settings window may be created.");
                 string settingsState = string.Join("\n", StudyWindow.StateItems());
                 StringAssert.Contains("window=Tutor Study", settingsState);
@@ -188,7 +188,7 @@ namespace TutorStudy.Tests
                 Assert.IsTrue(StudyWindow.RemoteControl("focus").Contains("view=settings"));
                 StudyWindow.ShowPreviousView();
                 Assert.AreEqual("review", Item(StudyWindow.StateItems(), "view="), "Leaving Settings returns to the previous Review view.");
-                Assert.AreEqual(identity, study.GetInstanceID());
+                Assert.AreEqual(identity, TutorIdentity.ObjectId(study));
                 Assert.IsTrue(StudyWindow.RemoteControl("settings").Contains("view=settings"));
                 Assert.IsTrue(StudyWindow.RemoteControl("lessons").Contains("view=lessons"));
                 Assert.IsTrue(StudyWindow.RemoteControl("review").Contains("view=review"));

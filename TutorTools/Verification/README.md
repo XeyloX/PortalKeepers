@@ -67,7 +67,10 @@ supports `--editor-version`, `--fresh-package`, `--prepare-only` and
 repository paths as disposable work roots. See
 `docs/tutor-compatibility-harness.md` for offline checks and the explicit
 sequential primary-worker commands for installed Unity `6000.3.28f1` and
-`7000.0.0b2`. No real-Editor result is claimed by these offline tests.
+`7000.0.0b2`. The extractor now keeps up to 200 bounded unique compiler errors
+(a 27-line regression covers the previous 20-line cap), and the packaged
+`TutorIdentity` helper centralizes 6000.3/7000 identity APIs with an offline
+compile check only; no real-Editor result is claimed by these offline tests.
 
 ## Development analyzer gate
 

@@ -179,7 +179,7 @@ namespace TutorStudy
             if(step==null) return false;
             UnityEngine.Object target=HighlightTargetFor(step);
             if(target==null) return false;
-            string key=ActiveDeveloper+"|"+pack.id+"|"+index+"|"+step.kind+"|"+step.target+"|"+target.GetInstanceID();
+            string key=ActiveDeveloper+"|"+pack.id+"|"+index+"|"+step.kind+"|"+step.target+"|"+TutorIdentity.ObjectId(target);
             if(key==autoHighlightKey) return false;
             autoHighlightKey=key;
             return true;
@@ -228,10 +228,10 @@ namespace TutorStudy
             if(PrerequisitePending(active)) return AutoAdvanceOutcome.Stale;
             var scene=SceneManager.GetActiveScene();
             if(!scene.IsValid() || !scene.isLoaded) return AutoAdvanceOutcome.EnvironmentNotReady;
-            if(scene.handle!=ticket.sceneHandle) return AutoAdvanceOutcome.Stale;
+            if(TutorIdentity.SceneId(scene)!=ticket.sceneHandle) return AutoAdvanceOutcome.Stale;
             if(!string.Equals(scene.path ?? "",ticket.scenePath ?? "",StringComparison.Ordinal)) return AutoAdvanceOutcome.Stale;
             var target=HighlightTargetFor(step);
-            int targetId=target!=null?target.GetInstanceID():0;
+            long targetId=TutorIdentity.ObjectId(target);
             if(targetId!=ticket.targetInstanceId) return AutoAdvanceOutcome.Stale;
             var check=Evaluate(step);
             if(check==null || !check.passed) return AutoAdvanceOutcome.Stale;
@@ -278,7 +278,7 @@ namespace TutorStudy
             obs.stepKind=step!=null?(step.kind??""):"";
             obs.targetName=step!=null?(step.target??""):"";
             obs.targetInstanceId=controls.HighlightInstanceId;
-            obs.sceneHandle=scene.IsValid()?scene.handle:0;
+            obs.sceneHandle=TutorIdentity.SceneId(scene);
             obs.scenePath=scene.IsValid()?(scene.path??""):"";
             obs.passed=controls.Passed;
             obs.busy=controls.Busy;
@@ -328,7 +328,7 @@ namespace TutorStudy
             };
             var target=HighlightTargetFor(step);
             state.HighlightAvailable=target!=null;
-            state.HighlightInstanceId=target!=null?target.GetInstanceID():0;
+            state.HighlightInstanceId=TutorIdentity.ObjectId(target);
             return state;
         }
 
@@ -407,7 +407,8 @@ namespace TutorStudy
                 case "lessons.highlight":
                     if(!snapshot.HighlightEnabled || !current.HighlightEnabled) return false;
                     var target=HighlightTargetFor(step);
-                    if(target==null || target.GetInstanceID()!=snapshot.HighlightInstanceId || target.GetInstanceID()!=current.HighlightInstanceId) return false;
+                    long targetId=TutorIdentity.ObjectId(target);
+                    if(target==null || targetId!=snapshot.HighlightInstanceId || targetId!=current.HighlightInstanceId) return false;
                     return TutorVisualGuidance.Reveal(target);
                 case "lessons.back":
                     if(!snapshot.BackEnabled || !current.BackEnabled || current.Index<=0) return false;
@@ -540,7 +541,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     case SerializedPropertyType.ObjectReference:
                         var reference=p.objectReferenceValue;
                         var targets=Matches(s.value);
-                        ok=s.value=="null"?reference==null && p.objectReferenceInstanceIDValue==0:
+                        ok=s.value=="null"?reference==null && !TutorIdentity.HasSerializedReferenceId(p):
                             reference!=null && (s.value!=null && s.value.StartsWith("Assets/",StringComparison.Ordinal)?AssetDatabase.GetAssetPath(reference)==s.value:
                             targets.Length==1 && (reference==targets[0] || reference is Component c && c.gameObject==targets[0]));
                         break;

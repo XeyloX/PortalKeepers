@@ -225,7 +225,7 @@ export function inspectPackageArchive(archive, {expectedName = 'com.tutorstudy.e
     bytes: bytes.length, entries: entries.length};
 }
 
-export function extractCompilationErrors(logText, {limit = 20} = {}) {
+export function extractCompilationErrors(logText, {limit = 200} = {}) {
   const lines = String(logText || '').split(/\r?\n/);
   const found = [];
   const seen = new Set();

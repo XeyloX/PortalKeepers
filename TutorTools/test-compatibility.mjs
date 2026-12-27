@@ -88,6 +88,9 @@ async function main() {
         'Assets/A.cs(1,2): error CS1002: ; expected\r\nAssets/B.cs(4,5): error CS0103: missing name\r\n' +
         'normal log line\n' + 'x'.repeat(400) + ': error CS9999: overflow');
       assert(errors.length === 3 && errors[0].includes('CS1002') && errors[2].includes('CS9999') && errors.every(e => e.length <= 320));
+      const many = Array.from({length: 27}, (_, i) => `Assets/S${i}.cs(1,1): error CS0619: obsolete ${i}`).join('\r\n');
+      assert(extractCompilationErrors(many).length === 27, 'default compilation-error extraction must not truncate at 20');
+      assert(extractCompilationErrors(many, {limit: 5}).length === 5, 'explicit compilation-error limit must stay bounded');
       const node = probeNode();
       assert(node.found && node.supported && node.version === process.version, 'current Node runtime not detected');
       const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'Tutor Harness שלום '));

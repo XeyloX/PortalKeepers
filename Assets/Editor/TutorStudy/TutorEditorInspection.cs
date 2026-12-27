@@ -44,7 +44,8 @@ namespace TutorStudy
         [Serializable] public class SelectionInfo
         {
             public string activeName, activeType;
-            public int activeInstanceId, count;
+            public long activeInstanceId;
+            public int count;
             public string[] names, types;
         }
         [Serializable] public class HierarchyEntry
@@ -268,7 +269,7 @@ namespace TutorStudy
                 info.count = objects.Length;
                 info.activeName = active != null ? active.name : "none";
                 info.activeType = Selection.activeObject != null ? Selection.activeObject.GetType().Name : "none";
-                info.activeInstanceId = Selection.activeInstanceID;
+                info.activeInstanceId = TutorIdentity.SelectionId();
                 info.names = objects.Take(MaxSelection).Select(o => o != null ? o.name : "null").ToArray();
                 info.types = objects.Take(MaxSelection).Select(o => o != null ? o.GetType().Name : "null").ToArray();
             }
@@ -348,7 +349,7 @@ namespace TutorStudy
                     while(iterator.NextVisible(true) && visited++ < limit)
                     {
                         if(iterator.propertyType != SerializedPropertyType.ObjectReference) continue;
-                        if(iterator.objectReferenceValue == null && iterator.objectReferenceInstanceIDValue != 0)
+                        if(TutorIdentity.IsMissingObjectReference(iterator))
                         {
                             report.brokenReferenceCount++;
                             if(ReferenceObjects.Count < MaxReferenceIssues)

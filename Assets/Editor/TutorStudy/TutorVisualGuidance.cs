@@ -212,7 +212,7 @@ namespace TutorStudy
         {
             if(!contextActive||results.Length==0||pack==null||step==null) return false;
             UnityEngine.Object target=Lessons.HighlightTargetFor(step);
-            int targetId=target!=null?target.GetInstanceID():0;
+            long targetId=TutorIdentity.ObjectId(target);
             string key=Lessons.ActiveDeveloper+"|"+pack.id+"|"+index+"|"+step.kind+"|"+step.target+"|"+step.component+"|"+step.property+"|"+targetId;
             return string.Equals(lessonKey,key,StringComparison.Ordinal);
         }
@@ -285,7 +285,7 @@ namespace TutorStudy
                 return;
             }
             UnityEngine.Object target=Lessons.HighlightTargetFor(step);
-            int targetId=target!=null?target.GetInstanceID():0;
+            long targetId=TutorIdentity.ObjectId(target);
             string nextKey=Lessons.ActiveDeveloper+"|"+pack.id+"|"+index+"|"+step.kind+"|"+step.target+"|"+step.component+"|"+step.property+"|"+targetId;
             if(contextActive&&string.Equals(lessonKey,nextKey,StringComparison.Ordinal)&&string.Equals(Owner(),ContextOwner,StringComparison.Ordinal))
             {
@@ -334,7 +334,7 @@ namespace TutorStudy
         {
             sig.Append(r.key).Append('|').Append(r.targetName).Append('|').Append(r.component).Append('|')
                .Append(r.property).Append('|').Append(r.label).Append('|').Append(r.objectLevel?'1':'0').Append('|')
-               .Append(r.target!=null?r.target.GetInstanceID():0);
+               .Append(TutorIdentity.ObjectId(r.target));
             if(r.alternatives!=null) for(int i=0;i<r.alternatives.Length;i++) sig.Append(',').Append(r.alternatives[i]);
             sig.Append('\n');
         }

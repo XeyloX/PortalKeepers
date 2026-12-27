@@ -42,7 +42,7 @@ namespace TutorStudy
         {
             public string id, timestampUtc, operation, target, component, property, value, previousValue, planId, stateSeal, attribution = "tutor-controlled-edit", sceneName;
             public bool rolledBack, createdObject, ownedComponent;
-            public int ownedComponentId;
+            public long ownedComponentId;
             public string[] items;
         }
         [Serializable] public class Result
@@ -145,7 +145,7 @@ namespace TutorStudy
             p.allowed = issues.Count == 0;
             p.stateSeal = existing != null ? StateFingerprint(existing) : "absent|" + SceneFingerprint(scene);
             p.planId = Hash(operation + "|" + target + "|" + component + "|" + property + "|" + value + "|" +
-                (scene.IsValid() ? scene.path : "") + "|" + (existing != null ? existing.GetInstanceID().ToString() : "none") + "|" + p.stateSeal + "|" + History.Count);
+                (scene.IsValid() ? scene.path : "") + "|" + (existing != null ? TutorIdentity.ObjectIdText(existing) : "none") + "|" + p.stateSeal + "|" + History.Count);
             p.items = new[] {
                 "plan.id=" + p.planId, "plan.operation=" + p.operation, "plan.target=" + p.target,
                 "plan.allowed=" + (p.allowed ? "true" : "false"), "plan.dryRun=true", "plan.readOnly=true",
@@ -213,7 +213,7 @@ namespace TutorStudy
                         var added = AddAllowed(go, preview.component);
                         if(added == null) throw new InvalidOperationException("Component could not be added: " + preview.component);
                         entry.ownedComponent = true;
-                        entry.ownedComponentId = added.GetInstanceID();
+                        entry.ownedComponentId = TutorIdentity.ObjectId(added);
                     }
                     else if(preview.operation == "set-property")
                     {
@@ -311,7 +311,7 @@ namespace TutorStudy
                 }
                 else if(entry.operation == "add-component")
                 {
-                    var c = entry.ownedComponentId > 0 ? go.GetComponents<Component>().FirstOrDefault(x => x != null && x.GetInstanceID() == entry.ownedComponentId) : FindComponent(go, entry.component);
+                    var c = entry.ownedComponentId != 0 ? go.GetComponents<Component>().FirstOrDefault(x => x != null && TutorIdentity.ObjectId(x) == entry.ownedComponentId) : FindComponent(go, entry.component);
                     if(c == null) throw new InvalidOperationException("Controlled component no longer exists; rollback cannot locate the owned component.");
                     UnityEngine.Object.DestroyImmediate(c);
                 }
@@ -346,18 +346,18 @@ namespace TutorStudy
             try
             {
                 var sb = new StringBuilder();
-                sb.Append(go.name).Append('|').Append(go.GetInstanceID());
+                sb.Append(go.name).Append('|').Append(TutorIdentity.ObjectId(go));
                 sb.Append('|').Append(Fmt(go.transform.position)).Append('|').Append(Fmt(go.transform.eulerAngles)).Append('|').Append(Fmt(go.transform.localScale));
-                var transforms = go.GetComponentsInChildren<Transform>(true).OrderBy(t => t.GetInstanceID()).ToArray();
+                var transforms = go.GetComponentsInChildren<Transform>(true).OrderBy(t => TutorIdentity.ObjectId(t)).ToArray();
                 foreach(var t in transforms)
-                    sb.Append("|t:").Append(t == null ? "null" : (t.name + "#" + t.GetInstanceID() + "@" + (t.parent != null ? t.parent.GetInstanceID().ToString() : "0")));
-                var components = go.GetComponents<Component>().OrderBy(c => c == null ? 0 : c.GetInstanceID()).ToArray();
+                    sb.Append("|t:").Append(t == null ? "null" : (t.name + "#" + TutorIdentity.ObjectId(t) + "@" + TutorIdentity.ObjectIdText(t.parent)));
+                var components = go.GetComponents<Component>().OrderBy(c => TutorIdentity.ObjectId(c)).ToArray();
                 foreach(var c in components)
                 {
                     if(c == null) { sb.Append("|null"); continue; }
                     string json = "";
                     try { json = EditorJsonUtility.ToJson(c); } catch { json = c.GetType().Name; }
-                    sb.Append('|').Append(c.GetType().Name).Append('#').Append(c.GetInstanceID()).Append(':').Append(Hash(json));
+                    sb.Append('|').Append(c.GetType().Name).Append('#').Append(TutorIdentity.ObjectId(c)).Append(':').Append(Hash(json));
                 }
                 return Hash(sb.ToString());
             }
@@ -369,8 +369,8 @@ namespace TutorStudy
             try
             {
                 var sb = new StringBuilder(scene.name).Append('|').Append(scene.path).Append('|').Append(scene.rootCount);
-                foreach(var root in scene.GetRootGameObjects().OrderBy(g => g.GetInstanceID()).Take(256))
-                    sb.Append('|').Append(root.name).Append('#').Append(root.GetInstanceID());
+                foreach(var root in scene.GetRootGameObjects().OrderBy(g => TutorIdentity.ObjectId(g)).Take(256))
+                    sb.Append('|').Append(root.name).Append('#').Append(TutorIdentity.ObjectId(root));
                 return Hash(sb.ToString());
             }
             catch { return "unavailable"; }

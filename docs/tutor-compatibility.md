@@ -7,7 +7,7 @@ claim public distribution support.
 | Area | Verified here | Untested / limitations |
 | --- | --- | --- |
 | Operating system | Windows (Unity Editor on Windows) | macOS and Linux builds are not tested; bridge paths and file locking are Windows-verified only |
-| Unity version | Unity `6000.3.28f1` | Older Unity 6 versions and pre-6000 versions are untested |
+| Unity version | Unity `6000.3.28f1` | Other 6000.3 builds, older Unity 6 versions, pre-6000 versions and Unity `7000.0.0b2` are untested in an Editor (7000 has source/offline compile preparation only) |
 | Package installation | Local `.tgz` via Package Manager manifest in Windows sandbox | Public registry installation is not available |
 | Render pipeline | Built-in/Core RP-dependent values inspected read-only where available | No render-pipeline-specific execution tests beyond inspection |
 | Input System | Optional `com.unity.inputsystem`; present in WithInput standalone fixture and sandbox | No Input System version matrix; absent-package mode verified in NoInput fixture |
@@ -36,13 +36,23 @@ offline `test-compatibility.mjs` checks these without launching Unity. Local
 Unity 7000.0.0b2 beta probing is prepared for the primary worker only. The
 primary integration run on 2026-12-27 verified the fresh private package on
 Windows Unity `6000.3.28f1` standalone fixtures; the isolated `7000.0.0b2`
-beta probe failed compilation with 20 reported obsolete-as-error diagnostics
-(`CS0619`: `Object.GetInstanceID`,
+beta probe stopped at package compilation with 27 unique obsolete-as-error
+diagnostics in the raw log (the initial extraction cap reported 20):
+`CS0619` for `Object.GetInstanceID`,
 `SerializedProperty.objectReferenceInstanceIDValue`,
-`Selection.activeInstanceID`, implicit `SceneHandle` int conversions), so
-`7000.0.0b2` remains `outside-declared-range` and compile-unsupported in this
-checkpoint. Details and sequential commands are in
-`docs/tutor-compatibility-harness.md`.
+`Selection.activeInstanceID` and implicit `SceneHandle` int conversions. A
+follow-up corrective pass added the packaged `TutorIdentity` adapter
+(`ObjectId`/`ObjectIdText`, `SelectionId`, `SceneId`,
+`HasSerializedReferenceId`, `IsMissingObjectReference`) with a
+`UNITY_7000_0_OR_NEWER` branch using `GetEntityId`/`EntityId.ToULong`,
+`Selection.activeEntityId`, `SceneHandle.GetRawData` and
+`objectReferenceEntityIdValue`, while the 6000.3 branch keeps the legacy
+int-identity semantics. The extractor cap was raised from 20 to 200 and now
+has a 27-line regression check. Offline Roslyn compilation against both
+installed editor metadata sets succeeded; this is not an Editor compile or
+PlayMode result. `7000.0.0b2` remains `outside-declared-range`, and packaged
+7000 compile/PlayMode remains pending primary verification. Details and
+sequential commands are in `docs/tutor-compatibility-harness.md`.
 
 ## v1.36.0 compatibility notes
 

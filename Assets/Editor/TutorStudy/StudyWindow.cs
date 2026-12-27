@@ -9,7 +9,7 @@ namespace TutorStudy
     // Sampled geometry only. No components are added to game objects.
     public sealed class ContactHistory
     {
-        private Dictionary<int,string> previous=new Dictionary<int,string>();
+        private Dictionary<long,string> previous=new Dictionary<long,string>();
         private readonly Queue<string> messages=new Queue<string>();
         public IEnumerable<string> Messages => messages;
         public string Changes {get;private set;}
@@ -23,7 +23,7 @@ namespace TutorStudy
         public void Poll(GameObject target)
         {
             Changes=null;
-            var current=new Dictionary<int,string>();
+            var current=new Dictionary<long,string>();
             if(target && target.activeInHierarchy)
             foreach(var self in target.GetComponents<Collider>())
             {
@@ -35,7 +35,7 @@ namespace TutorStudy
                     if(Physics.GetIgnoreLayerCollision(target.layer,other.gameObject.layer) || Physics.GetIgnoreCollision(self,other)) continue;
                     if(!Physics.ComputePenetration(self,self.transform.position,self.transform.rotation,
                         other,other.transform.position,other.transform.rotation,out _,out _)) continue;
-                    current[other.GetInstanceID()]=(other.isTrigger || self.isTrigger?"trigger ":"collider ")+other.name;
+                    current[TutorIdentity.ObjectId(other)]=(other.isTrigger || self.isTrigger?"trigger ":"collider ")+other.name;
                 }
             }
             foreach(var pair in previous) if(!current.ContainsKey(pair.Key)) Log("Left "+pair.Value);

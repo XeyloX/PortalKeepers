@@ -782,7 +782,7 @@ namespace TutorStudy
         public bool Temporary;
         public int Index = -1;
         public string StepKind = "";
-        public int HighlightInstanceId;
+        public long HighlightInstanceId;
         public bool ReviewCheckpoint;
         public bool Passed;
         public bool HintAvailable;

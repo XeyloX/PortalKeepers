@@ -82,11 +82,52 @@ a substitute for those results.
 - `6000.3.28f1` standalone disposable run passed: no-input PlayMode `2/2`,
   with-input PlayMode `17/17`, lifecycle `PlayExit`/`Reload` and autonomy `OK`
   (evidence under `TutorCoordination-v132/overnight-primary-evidence/6000.3.28f1`).
-- `7000.0.0b2` isolated disposable probe failed at package compilation with 20
-  reported `CS0619` obsolete-as-error diagnostics (`Object.GetInstanceID`,
+- `7000.0.0b2` isolated disposable probe failed at package compilation with 27
+  unique `CS0619` obsolete-as-error diagnostics in the raw log (the initial
+  compiler-error extractor cap printed only the first 20):
+  `Object.GetInstanceID`,
   `SerializedProperty.objectReferenceInstanceIDValue`,
-  `Selection.activeInstanceID`, implicit `SceneHandle` conversions) and did not
-  reach PlayMode. Evidence is retained under
-  `TutorCoordination-v132/overnight-primary-evidence/7000.0.0b2`; the disposable
-  work directory was removed. This is a compile blocker on the beta, not a
-  claim about future Unity 7 releases.
+  `Selection.activeInstanceID`, implicit `SceneHandle` conversions and implicit
+  `int`/`SceneHandle` conversions. It did not reach PlayMode. Evidence is
+  retained under `TutorCoordination-v132/overnight-primary-evidence/7000.0.0b2`
+  (the raw log is authoritative for the 27 lines); the disposable work
+  directory was removed. This was a compile blocker on the beta, not a claim
+  about future Unity 7 releases.
+
+### Corrective identity compatibility pass (offline evidence only)
+
+- Added packaged `Assets/Editor/TutorStudy/TutorIdentity.cs` (+`.meta`, added to
+  the fixed `TutorTools/package.mjs` file list). On `UNITY_7000_0_OR_NEWER` it
+  reads 64-bit `EntityId`/`SceneHandle` raw values and
+  `SerializedProperty.objectReferenceEntityIdValue`; on 6000.3 it preserves the
+  exact legacy `GetInstanceID`, `Selection.activeInstanceID`,
+  `SceneHandle` int, and `objectReferenceInstanceIDValue` semantics. Package
+  APIs that key, compare or fingerprint objects, selection, scene handles and
+  serialized references call this adapter.
+- Added EditMode fixture
+  `Assets/Editor/Tests/TutorV1371IdentityCompatibilityRegression.cs` covering
+  null-safe/stable object IDs, selection identity, valid/invalid scene IDs and
+  unassigned/assigned/missing serialized references. It compiles against both
+  installed metadata sets with the repository's Roslyn SDK, but has not yet
+  run in a Unity Editor; only the primary worker may launch Unity.
+- `TutorTools/compatibility-harness.mjs` now defaults
+  `extractCompilationErrors` to a 200-line cap (per-line 320-character bound and
+  deduplication unchanged). `test-compatibility.mjs` checks that 27 unique
+  errors are retained and that an explicit smaller limit is still honored.
+- Offline Roslyn compilation of the packaged top-level source and the new test
+  fixture against installed `6000.3.28f1` and `7000.0.0b2` managed assemblies
+  succeeded with 0 errors (the 7000 compile supplied
+  `UNITY_7000_0_OR_NEWER`). This is source/build-side evidence, not an Editor
+  package compile or PlayMode run. Non-blocking `CS0618` warnings remain in
+  unchanged optional/diagnostic probes and are not claimed resolved.
+- `node TutorTools/test-compatibility.mjs` (5/5), `test-distribution.mjs`
+  (5/5, 149 archive entries), `release-audit.mjs` (40 archives, registered
+  `1.37.1` SHA-256 `18763534506a...` preserved), `requirements-audit.mjs`
+  (142/142) and `verify-acceptance.mjs --skip-analyzer --skip-standalone`
+  (11 steps, 0 failures) passed offline after the change.
+- Remaining primary verification: cherry-pick the corrective commit into the
+  integration tree and rerun the two sequential standalone commands above. The
+  `7000.0.0b2` run must finish package compilation before any PlayMode or
+  support conclusion; evidence should record the actual compiler output. If it
+  still fails, capture the full raw log (the extractor now keeps up to 200
+  unique errors) and retain the disposable fixture for diagnosis.
