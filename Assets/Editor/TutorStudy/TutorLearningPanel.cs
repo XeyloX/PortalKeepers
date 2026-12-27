@@ -295,8 +295,9 @@ namespace TutorStudy
                 case "exists": return "Add " + target + " to the scene.";
                 case "selected": return "Select " + target + " in the Hierarchy.";
                 case "active": return (step.expected ? "Enable " : "Disable ") + target + ".";
-                case "component": return "Add " + Article(component) + " " + component + " to " + target + ".";
-                case "componentAbsent": return "Remove " + component + " from " + target + ".";
+                case "component":
+                    return "Add " + Article(component) + " " + ChoiceNames(step) + " to " + target + ".";
+                case "componentAbsent": return "Remove " + ChoiceNames(step) + " from " + target + ".";
                 case "trigger": return "Turn " + (step.expected ? "on" : "off") + " Is Trigger on " + target + ".";
                 case "enabled": return (step.expected ? "Enable " : "Disable ") + component + " on " + target + ".";
                 case "position": return "Move " + target + " to " + Fmt(step.position) + ".";
@@ -306,7 +307,10 @@ namespace TutorStudy
                 case "layer": return "Set the layer on " + target + " to " + step.value + ".";
                 case "parent": return string.IsNullOrWhiteSpace(step.value) ? "Remove the parent of " + target + "." : "Parent " + target + " under " + step.value + ".";
                 case "prefabInstance": return "Use the prefab source " + step.value + " for " + target + ".";
-                case "script": return "Attach " + step.value + " to " + target + ".";
+                case "script":
+                    string scriptName = !string.IsNullOrWhiteSpace(step.component) ? step.component :
+                        System.IO.Path.GetFileNameWithoutExtension(step.value ?? "");
+                    return "Attach " + (string.IsNullOrWhiteSpace(scriptName) ? "the script" : scriptName) + " to " + target + ".";
                 case "mesh": return "Assign " + step.value + " to " + target + ".";
                 case "property": return "Set " + step.property + " on " + target + " to " + step.value + ".";
                 case "saved": return "Save the active scene.";
@@ -318,7 +322,9 @@ namespace TutorStudy
                 case "scriptAsset": return "Create or update the script " + target + ".";
                 case "inputAction": return "Set " + step.property + " in " + target + " to " + step.value + ".";
                 case "inputBinding": return "Bind " + step.property + " to " + step.value + " in " + target + ".";
-                case "inputComposite": return "Set up " + step.property + " in " + target + ".";
+                case "inputComposite":
+                    return "Set up " + step.property + " " + step.value + " composite in " + target +
+                        (step.alternatives == null || step.alternatives.Length == 0 ? "." : " with " + string.Join(", ", step.alternatives) + ".");
             }
             return string.IsNullOrWhiteSpace(detail) ? "Complete this step in Unity." : detail;
         }
@@ -328,6 +334,32 @@ namespace TutorStudy
             if(string.IsNullOrEmpty(value)) return "a";
             char first = char.ToLowerInvariant(value[0]);
             return first == 'a' || first == 'e' || first == 'i' || first == 'o' || first == 'u' ? "an" : "a";
+        }
+
+        // Component alternatives are valid solutions, so guidance must name
+        // them instead of steering the learner to only one implementation.
+        private static string[] ChoiceList(Lessons.Step step)
+        {
+            var names = new List<string>();
+            void Add(string raw)
+            {
+                if(string.IsNullOrWhiteSpace(raw)) return;
+                string value = raw.Trim();
+                int dot = value.LastIndexOf('.');
+                if(dot >= 0 && dot < value.Length - 1) value = value.Substring(dot + 1);
+                int plus = value.LastIndexOf('+');
+                if(plus >= 0 && plus < value.Length - 1) value = value.Substring(plus + 1);
+                if(!names.Contains(value)) names.Add(value);
+            }
+            Add(step.component);
+            if(step.alternatives != null) foreach(string alternative in step.alternatives) Add(alternative);
+            return names.ToArray();
+        }
+
+        private static string ChoiceNames(Lessons.Step step)
+        {
+            string[] names = ChoiceList(step);
+            return names.Length == 0 ? "the component" : string.Join(" or ", names);
         }
 
         public static string Feedback(Lessons.Step step, Lessons.Check check)
@@ -438,6 +470,28 @@ namespace TutorStudy
             auto = available && TutorHub.TrustedHighlightAllowed && !EditorApplication.isPlayingOrWillChangePlaymode && !string.IsNullOrEmpty(step.target);
         }
 
+        private static string PropertyValue(SerializedProperty property)
+        {
+            switch(property.propertyType)
+            {
+                case SerializedPropertyType.Boolean: return property.boolValue ? "true" : "false";
+                case SerializedPropertyType.Integer: return property.longValue.ToString(CultureInfo.InvariantCulture);
+                case SerializedPropertyType.Float: return property.doubleValue.ToString("F3", CultureInfo.InvariantCulture);
+                case SerializedPropertyType.String: return string.IsNullOrEmpty(property.stringValue) ? "(empty)" : property.stringValue;
+                case SerializedPropertyType.Vector2: return "(" + Fmt(property.vector2Value.x) + "," + Fmt(property.vector2Value.y) + ")";
+                case SerializedPropertyType.Vector3: return Fmt(property.vector3Value);
+                case SerializedPropertyType.Enum:
+                    return property.enumValueIndex >= 0 && property.enumValueIndex < property.enumNames.Length
+                        ? property.enumNames[property.enumValueIndex] : "(unknown)";
+                case SerializedPropertyType.ObjectReference:
+                    var reference = property.objectReferenceValue;
+                    if(reference == null) return "None";
+                    string path = AssetDatabase.GetAssetPath(reference);
+                    return string.IsNullOrEmpty(path) ? reference.name : path;
+                default: return property.propertyType.ToString();
+            }
+        }
+
         private static string Expected(Lessons.Step s)
         {
             if(s == null) return "";
@@ -463,7 +517,12 @@ namespace TutorStudy
                 case "prefabInstance": return s.target + " is prefab instance of " + s.value;
                 case "asset": return "Asset exists: " + s.target;
                 case "folder": return "Folder exists: " + s.target;
-                case "scriptAsset": return "Compiled script asset: " + s.target;
+                case "scriptAsset": return "Compiled MonoBehaviour script: " + s.target + (string.IsNullOrEmpty(s.value) ? "" : " (" + s.value + ")");
+                case "inputAction": return "Input action " + s.property + " in " + s.target + " has expected control type " + s.value;
+                case "inputBinding": return "Input action " + s.property + " in " + s.target + " includes binding " + s.value;
+                case "inputComposite":
+                    return "Input action " + s.property + " in " + s.target + " has composite " + s.value +
+                        (s.alternatives == null || s.alternatives.Length == 0 ? "" : " with " + string.Join(", ", s.alternatives));
                 case "saved": return "Active scene saved (not dirty)";
                 case "package": return "Package registered: " + s.target + (string.IsNullOrEmpty(s.value) ? "" : " version " + s.value);
                 case "inputSystem": return "Input System enabled and supported";
@@ -482,7 +541,9 @@ namespace TutorStudy
             {
                 switch(s.kind)
                 {
-                    case "exists": return go != null ? "Object present in active scene (" + go.name + ")" : "No matching scene object";
+                    case "exists":
+                        int count = FindMatches(s.target).Length;
+                        return count == 1 ? "Object present in active scene (" + go.name + ")" : count == 0 ? "No matching scene object" : count + " matching scene objects; use a hierarchy path";
                     case "selected": return Selection.activeGameObject != null ? "Selected: " + Selection.activeGameObject.name : "No active selected GameObject";
                     case "active": return go != null ? go.name + " active=" + go.activeInHierarchy : "Object not found";
                     case "position": return go != null ? go.name + " world position=" + Fmt(go.transform.position) : check.detail;
@@ -491,6 +552,49 @@ namespace TutorStudy
                     case "tag": return go != null ? go.name + " tag=" + go.tag : check.detail;
                     case "layer": return go != null ? go.name + " layer=" + LayerMask.LayerToName(go.layer) : check.detail;
                     case "parent": return go != null ? go.name + " parent=" + (go.transform.parent != null ? go.transform.parent.name : "none") : check.detail;
+                    case "component":
+                    case "componentAbsent":
+                        if(go != null)
+                        {
+                            var wanted = new HashSet<string>(ChoiceList(s), StringComparer.Ordinal);
+                            var present = go.GetComponents<Component>()
+                                .Where(x => x != null && (wanted.Contains(x.GetType().Name) || wanted.Contains(x.GetType().FullName)))
+                                .Select(x => x.GetType().Name).Distinct().ToArray();
+                            if(s.kind == "componentAbsent")
+                                return present.Length == 0 ? "None of " + ChoiceNames(s) + " on " + go.name : "Still attached to " + go.name + ": " + string.Join(", ", present);
+                            return present.Length > 0 ? go.name + " has " + string.Join(" or ", present) : "Missing " + ChoiceNames(s) + " on " + go.name;
+                        }
+                        break;
+                    case "property":
+                        if(go != null)
+                        {
+                            var wanted = new HashSet<string>(ChoiceList(s), StringComparer.Ordinal);
+                            var components = go.GetComponents<Component>()
+                                .Where(x => x != null && (wanted.Contains(x.GetType().Name) || wanted.Contains(x.GetType().FullName))).ToArray();
+                            if(components.Length == 1)
+                            {
+                                using var serialized = new SerializedObject(components[0]);
+                                var property = serialized.FindProperty(s.property);
+                                if(property == null) return "Missing serialized property " + s.property + " on " + components[0].GetType().Name;
+                                return go.name + " " + components[0].GetType().Name + "." + s.property + "=" + PropertyValue(property);
+                            }
+                            if(components.Length > 1) return "Multiple matching components on " + go.name + "; specify one component type.";
+                            return "Missing " + ChoiceNames(s) + " on " + go.name;
+                        }
+                        break;
+                    case "script":
+                        if(go != null)
+                        {
+                            var attached = go.GetComponents<MonoBehaviour>().Where(x => x != null)
+                                .Select(x => AssetDatabase.GetAssetPath(MonoScript.FromMonoBehaviour(x)))
+                                .Where(x => !string.IsNullOrEmpty(x)).Distinct().ToArray();
+                            return attached.Length == 0 ? "No scripts attached to " + go.name : "Attached to " + go.name + ": " + string.Join(", ", attached);
+                        }
+                        break;
+                    case "scriptAsset":
+                        var script = AssetDatabase.LoadAssetAtPath<MonoScript>(s.target);
+                        var type = script != null ? script.GetClass() : null;
+                        return type != null ? "Compiled script: " + type.FullName : string.IsNullOrEmpty(check.detail) ? "Missing or uncompiled script." : check.detail;
                     case "trigger":
                         if(go != null)
                         {
@@ -501,10 +605,17 @@ namespace TutorStudy
                     case "enabled":
                         if(go != null)
                         {
-                            var c = go.GetComponents<Component>().FirstOrDefault(x => x != null && (x.GetType().Name == s.component || x.GetType().FullName == s.component));
+                            var wanted = new HashSet<string>(ChoiceList(s), StringComparer.Ordinal);
+                            var c = go.GetComponents<Component>().FirstOrDefault(x => x != null && (wanted.Contains(x.GetType().Name) || wanted.Contains(x.GetType().FullName)));
                             if(c is Behaviour b) return c.GetType().Name + " enabled=" + b.enabled;
+                            if(c is Collider collider) return c.GetType().Name + " enabled=" + collider.enabled;
+                            if(c is Renderer renderer) return c.GetType().Name + " enabled=" + renderer.enabled;
                         }
                         break;
+                    case "inputAction":
+                    case "inputBinding":
+                    case "inputComposite":
+                        return check.passed ? "Input Actions configuration matches." : check.detail;
                     case "saved":
                         var scene = SceneManager.GetActiveScene();
                         return "Scene " + (scene.IsValid() ? scene.name : "invalid") + " dirty=" + (scene.IsValid() && scene.isDirty);
@@ -512,7 +623,11 @@ namespace TutorStudy
                 }
             }
             catch { }
-            return check.passed ? "Verified: " + (check.detail ?? "") : (check.detail ?? "Expectation not met");
+            string detail = check.detail ?? "";
+            if(check.passed)
+                return string.IsNullOrEmpty(detail) || detail == "Verified" ? "Verified" :
+                    detail.StartsWith("Verified", StringComparison.Ordinal) ? detail : "Verified: " + detail;
+            return string.IsNullOrEmpty(detail) ? "Expectation not met" : detail;
         }
 
         private static string Classify(TutorTeaching.Assessment assess)

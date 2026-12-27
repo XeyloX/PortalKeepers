@@ -110,6 +110,7 @@ namespace TutorStudy
                 limitations = new[]
                 {
                     "Plans target the optional Input System virtual transport for keyboard/mouse, gamepad and touch when phases request them. Execution requires one active PlayerInput control scheme covering the requested virtual devices; a mixed device combination needs a combined scheme or separate sequences.",
+                    "Camera-relative plans resolve the active MainCamera-tagged camera unless a runtime assertion specifies an explicit reference transform.",
                     "Assertions evaluate generic transforms, grounding, input/application focus and measurements; project-specific gameplay outcomes still need project validators or runtime assertions.",
                     "A plan is not execution evidence. Submit its phases and measurements through the approved input.sequence/input.start bridge or tutor_input MCP path and inspect returned checks, measurements, cleanup and evidence. Physical observations require a separate approved focused input.observe session."
                 }
@@ -362,6 +363,7 @@ namespace TutorStudy
             result.limitations = new[]
             {
                 "Calibrate generic assertions for actor speed, jump force, camera rig and colliders.",
+                "Camera-relative movement compares against the active MainCamera-tagged camera unless an explicit reference transform is supplied.",
                 "Play Mode and a matching PlayerInput scheme are required; capture returned evidence."
             };
             return result;
@@ -381,7 +383,7 @@ namespace TutorStudy
             list.Add(new PrerequisiteCheck {id = "input-system", satisfied = input, environmentOnly = false,
                 detail = input ? "VirtualInput/GameplayTakes registered." : "Optional Input System support is unavailable."});
             bool playing = EditorApplication.isPlaying;
-            list.Add(new PrerequisiteCheck {id = "playmode", satisfied = playing, environmentOnly = false,
+            list.Add(new PrerequisiteCheck {id = "playmode", satisfied = playing, environmentOnly = true,
                 detail = playing ? "Play Mode is active." : "Plan is valid; execution requires Play Mode."});
             GameObject found = null;
             string targetDetail = "";
@@ -389,12 +391,29 @@ namespace TutorStudy
             catch(Exception e) { targetDetail = e.Message; }
             list.Add(new PrerequisiteCheck {id = "target", satisfied = found != null, environmentOnly = false, detail = targetDetail});
             bool actor = found != null && (found.GetComponent<CharacterController>() != null || found.GetComponent<Rigidbody>() != null || found.GetComponent<Rigidbody2D>() != null);
-            if(pattern == "walk-forward" || pattern == "run-sprint" || pattern == "strafe-right" || pattern == "movement-stop" || pattern == "coyote-buffer")
+            if(pattern == "walk-forward" || pattern == "run-sprint" || pattern == "strafe-right" || pattern == "movement-stop" ||
+               pattern == "coyote-buffer" || pattern == "camera-relative" || pattern == "jump-arc" || pattern == "gamepad-move" || pattern == "gamepad-jump")
                 list.Add(new PrerequisiteCheck {id = "actor-motion", satisfied = actor, environmentOnly = false,
                     detail = actor ? "CharacterController/Rigidbody component found." : "Target has no CharacterController or Rigidbody."});
-            if(pattern == "jump-arc" || pattern == "coyote-buffer")
-                list.Add(new PrerequisiteCheck {id = "grounding", satisfied = found != null, environmentOnly = false,
-                    detail = found != null ? "Grounding check will evaluate at runtime." : "Target missing."});
+            if(pattern == "jump-arc" || pattern == "coyote-buffer" || pattern == "gamepad-jump")
+            {
+                bool controller = found != null && found.GetComponent<CharacterController>() != null;
+                list.Add(new PrerequisiteCheck {id = "grounding", satisfied = controller, environmentOnly = false,
+                    detail = controller ? "CharacterController found for grounded observations." :
+                        found == null ? "Target missing." : "Grounded checks require a CharacterController on the target."});
+            }
+            if(pattern == "camera-relative")
+            {
+                bool mainCamera = Camera.main != null;
+                list.Add(new PrerequisiteCheck {id = "camera-reference", satisfied = mainCamera, environmentOnly = false,
+                    detail = mainCamera ? "Active MainCamera-tagged camera found." : "Camera-relative movement requires an active camera tagged MainCamera."});
+            }
+            Type playerInputType = Type.GetType("UnityEngine.InputSystem.PlayerInput, Unity.InputSystem");
+            Behaviour playerInput = found != null && playerInputType != null ? found.GetComponent(playerInputType) as Behaviour : null;
+            bool hasPlayerInput = playerInput != null && playerInput.enabled;
+            list.Add(new PrerequisiteCheck {id = "player-input", satisfied = hasPlayerInput, environmentOnly = false,
+                detail = hasPlayerInput ? "PlayerInput component found on the target." :
+                    found == null ? "Target missing." : "Approved virtual-input execution requires an enabled PlayerInput on the target."});
             if(pattern == "gamepad-move" || pattern == "gamepad-jump")
                 list.Add(new PrerequisiteCheck {id = "gamepad-transport", satisfied = VirtualInput.GamepadSupported, environmentOnly = false,
                     detail = VirtualInput.GamepadSupported ? "Optional Input System gamepad transport is available." : "Optional Input System gamepad support is unavailable."});
