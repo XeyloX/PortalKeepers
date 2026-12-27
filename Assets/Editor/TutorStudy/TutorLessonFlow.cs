@@ -33,7 +33,6 @@ namespace TutorStudy
         static string suppressKey="";
         static double suppressUntil;
         static int pendingIndex=-1;
-
         public sealed class Observation
         {
             public bool valid;

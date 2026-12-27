@@ -51,11 +51,13 @@ namespace TutorStudy
         [SerializeField] private StudyNavigationState navigation = new StudyNavigationState();
         [SerializeField] private TutorSettingsDrawerState settingsDrawer = new TutorSettingsDrawerState();
         [NonSerialized] private TutorAccessibilitySession accessibility;
+        [NonSerialized] private bool windowEnabled;
         private TutorAccessibilitySession Accessibility => accessibility ??= new TutorAccessibilitySession();
         private StudyNavigationState Navigation => navigation ?? (navigation = new StudyNavigationState());
         private TutorSettingsDrawerState SettingsDrawer => settingsDrawer ?? (settingsDrawer = new TutorSettingsDrawerState());
         private void OnEnable()
         {
+            windowEnabled=true;
             accessibility = new TutorAccessibilitySession();
             if(navigation == null) navigation = new StudyNavigationState();
             if(settingsDrawer == null) settingsDrawer = new TutorSettingsDrawerState();
@@ -63,6 +65,7 @@ namespace TutorStudy
         }
         private void OnDisable()
         {
+            windowEnabled=false;
             TutorVisualGuidance.ClearContext("study");
             TutorLessonFlow.NotifyUiInactive();
         }
@@ -178,9 +181,13 @@ namespace TutorStudy
             if(state.View == StudyView.Lessons) TutorLessonFlow.SetViewActive(true);
             Repaint();
         }
-        private void OnInspectorUpdate() => Repaint();
+        private void OnInspectorUpdate() { if(windowEnabled) Repaint(); }
         private void OnGUI()
         {
+            // A docked native view can deliver queued OnGUI callbacks after the
+            // managed window has been closed/disabled. Never let those stale
+            // callbacks cancel the active lesson flow or draw another window.
+            if(!windowEnabled) return;
             var session = Accessibility;
             TutorAccessibilityUI.Begin(session, position.width);
             try

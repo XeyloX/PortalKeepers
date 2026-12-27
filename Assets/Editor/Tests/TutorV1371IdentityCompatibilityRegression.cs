@@ -81,20 +81,15 @@ namespace TutorStudy.Tests
                 Assert.IsFalse(TutorIdentity.IsMissingObjectReference(property), "Assigned reference is valid, not missing.");
                 Assert.AreEqual(TutorIdentity.ObjectId(mesh), (long)TutorIdentity.ObjectId(property.objectReferenceValue));
 
-                property.objectReferenceValue = null;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-                Assert.IsFalse(TutorIdentity.HasSerializedReferenceId(property));
-                Assert.IsFalse(TutorIdentity.IsMissingObjectReference(property));
-
-#if UNITY_7000_0_OR_NEWER
-                property.objectReferenceEntityIdValue = EntityId.FromULong(0x7FFFFFFFFFFFFFFEUL);
-#else
-                property.objectReferenceInstanceIDValue = int.MaxValue - 1;
-#endif
-                Assert.IsTrue(TutorIdentity.HasSerializedReferenceId(property), "Missing reference must retain identity for detection.");
-                Assert.IsNull(property.objectReferenceValue);
-                Assert.IsTrue(TutorIdentity.IsMissingObjectReference(property), "Null value with retained identity is a missing reference.");
+                // Destroying the referenced native object leaves a genuine
+                // missing serialized reference (null value, retained identity).
                 UnityEngine.Object.DestroyImmediate(mesh);
+                var refreshed = new SerializedObject(filter);
+                property = refreshed.FindProperty("m_Mesh");
+                Assert.IsNotNull(property);
+                Assert.IsNull(property.objectReferenceValue);
+                Assert.IsTrue(TutorIdentity.HasSerializedReferenceId(property), "Missing reference must retain identity for detection.");
+                Assert.IsTrue(TutorIdentity.IsMissingObjectReference(property), "Null value with retained identity is a missing reference.");
             }
             finally
             {

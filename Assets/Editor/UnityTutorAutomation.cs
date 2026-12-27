@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using RuntimeChecks = TutorStudy.RuntimeChecks;
+using TutorIdentity = TutorStudy.TutorIdentity;
 
 internal static partial class UnityTutorTools
 {

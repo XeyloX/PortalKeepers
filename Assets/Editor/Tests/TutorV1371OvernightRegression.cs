@@ -25,6 +25,11 @@ namespace TutorStudy.Tests
             public GameObject[] objects=Array.Empty<GameObject>();
             public Fixture(params string[] names)
             {
+                // Another fixture may leave the shared study window open on
+                // Review; its repaint legitimately deactivates lesson flow.
+                // Start each flow fixture from a closed window.
+                foreach(var open in Resources.FindObjectsOfTypeAll<StudyWindow>().ToArray())
+                    if(open!=null) UnityEngine.Object.DestroyImmediate(open);
                 oldDeveloper=Lessons.ActiveDeveloper;
                 oldAutoAdvance=TutorHub.AutoAdvance;
                 oldAutoHighlight=TutorHub.AutoHighlight;
@@ -496,7 +501,9 @@ namespace TutorStudy.Tests
                 deadline=EditorApplication.timeSinceStartup+3d;
                 while(EditorApplication.timeSinceStartup<deadline && TutorLessonFlow.Current().state!="pending") yield return null;
                 Assert.AreEqual("pending",TutorLessonFlow.Current().state);
-                window.Close();
+                var closing=window;
+                closing.Close();
+                if(closing!=null) UnityEngine.Object.DestroyImmediate(closing);
                 window=null;
                 yield return null;
                 Assert.IsFalse(TutorLessonFlow.ViewActive,"Closing the lesson window deactivates progression.");
@@ -513,7 +520,7 @@ namespace TutorStudy.Tests
             }
             finally
             {
-                if(window!=null) window.Close();
+                if(window!=null){ window.Close(); UnityEngine.Object.DestroyImmediate(window); }
             }
         }
 
@@ -536,8 +543,12 @@ namespace TutorStudy.Tests
             Assert.IsTrue(TutorLessonFlow.ViewActive);
             while((DateTime.UtcNow-startedUtc).TotalSeconds<4.0 && Lessons.ProgressFor(Lessons.FindPack(pack.id)).index==0)
                 yield return null;
+            var diag=TutorLessonFlow.Current();
             Assert.AreEqual(1,Lessons.ProgressFor(Lessons.FindPack(pack.id)).index,
-                "The real EditorApplication.update tick must commit the verified step after the DONE pulse.");
+                "The real EditorApplication.update tick must commit the verified step after the DONE pulse. state="+diag.state+
+                ";msg="+diag.message+";active="+TutorLessonFlow.ViewActive+";auto="+TutorHub.AutoAdvance+
+                ";updating="+EditorApplication.isUpdating+";compiling="+EditorApplication.isCompiling+
+                ";playing="+EditorApplication.isPlaying+";busy="+(Lessons.BusyOverrideForTest!=null&&Lessons.BusyOverrideForTest()));
             DateTime advancedUtc=DateTime.UtcNow;
             double elapsed=(advancedUtc-startedUtc).TotalSeconds;
             Assert.GreaterOrEqual(elapsed,TutorLessonFlow.DonePulseSeconds-0.15d,"Pulse must not be skipped.");
