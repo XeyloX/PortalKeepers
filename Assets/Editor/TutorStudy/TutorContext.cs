@@ -338,10 +338,11 @@ namespace TutorStudy
         {
             try
             {
-                var source = TutorCodeAnalysis.RefreshSourceIndex();
-                facts.Add("source.revision=" + source.revision);
-                facts.Add("source.files=" + source.trackedFiles + ";truncated=" + (source.truncated ? "true" : "false") +
-                    ";readErrors=" + (source.readErrors ? "true" : "false"));
+                var batch = TutorCodeAnalysis.RefreshSourceIndex();
+                facts.Add("source.revision=" + batch.revision);
+                facts.Add("source.files=" + batch.trackedFiles + ";truncated=" + (batch.truncated ? "true" : "false") +
+                    ";readErrors=" + (batch.readErrors ? "true" : "false") + ";changed=" + (batch.changed ? "true" : "false") +
+                    ";changes=" + batch.changeCount);
             }
             catch(Exception e)
             {

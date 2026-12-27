@@ -41,7 +41,7 @@ const INSTRUCTIONS = [
   'Start with tutor_onboarding (minimal context) or tutor_status (add detail=full only when needed), then tutor_guide topic=quickstart depth=summary.',
   'Use tutor_context for revisioned project/editor/lesson facts and attempt continuity; use sinceRevision for incremental refresh, expected revisions/attributes/attempt/TTL for staleness, and never infer hidden hints or learner mastery from checks alone. Stale expectations require re-reading and re-verifying, never replaying mutating requests.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
-  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_source_index, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations. tutor_source_index surfaces bounded optional compiler provenance/status/diagnostics with explicit source-only fallback and is not compiler proof.',
+  'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_source_index, tutor_project_intelligence, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations. tutor_source_index surfaces bounded optional compiler provenance/status/diagnostics with explicit source-only fallback and is not compiler proof. tutor_project_intelligence separates observed saved-source/live evidence from inferred dependencies/domain hints and never claims semantic or runtime proof.',
   'Use tutor_client_setup for the 9 supported clients (claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli, generic-stdio): discover, plan and validate are read-only previews; apply/rollback require explicit learner approved=true and server --allow-config-write. claude-code is command-configured; generic-stdio provides a portable JSON template.',
   'Use tutor_input for read-only input status or explicitly approved keyboard/mouse/gamepad/touch input.sequence/input.start/cancel and focused physical input observation; the MCP tool requires approved=true for sequence/start/observe (the bridge also accepts a local trusted bounded input task scope for sequence/start only), and physical observation never runs as a background capture.',
   'Use tutor_visual_capture for explicit focused unpaused Play Mode Game view PNG capture: status/list/replay/frame/compare are bounded reads; start requires approved=true and visual task scope and is blocked while Scene Fusion is connected; cancel is always safe. Frame returns one verified bounded MCP image block plus compact metadata, never base64 in text, logs or other responses; no background, desktop, OS-window or clipboard capture exists.',
@@ -52,8 +52,13 @@ const INSTRUCTIONS = [
   'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
 ].join(' ');
 
-const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'gameplay-verification', 'input-verification', 'unity-adapters', 'visual-evidence', 'visual-capture', 'collab-learning', 'lesson-sharing', 'lesson-packs', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'attempt-history', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
+const TOPICS = ['overview', 'quickstart', 'teaching', 'adaptive-teaching', 'learning-ui', 'code-analysis', 'project-intelligence', 'gameplay-verification', 'input-verification', 'unity-adapters', 'visual-evidence', 'visual-capture', 'collab-learning', 'lesson-sharing', 'lesson-packs', 'mastery-assessment', 'controlled-editing', 'compatibility-architecture', 'security-recovery', 'distribution-maintenance', 'acceptance-matrix', 'attempt-history', 'context', 'inspection', 'evidence', 'collaboration', 'troubleshooting', 'environment', 'fallback', 'client-config', 'handoff', 'bridge-protocol'];
 const DOCS = {
+  'project-intelligence': {
+    title: 'Project intelligence: evidence-backed relationships and change impact',
+    summary: 'Read-only tutor_project_intelligence returns bounded tutor-project-intelligence-1 project-aware retrieval, script/component/prefab/scene relationship summaries with observed vs inferred evidence, and change-affected candidate systems without claiming semantic or runtime proof.',
+    full: ['Call tutor_project_intelligence with optional query (<=128 chars), scope all/scripts/components/prefabs/scenes/affected, sinceRevision from a prior source revision and detail=compact|full. It maps to bridge action project.intelligence; schema is tutor-project-intelligence-1 with readOnly=true and bounded=true. No UI, files, scenes or progress are modified.', 'Evidence entries and relationships distinguish observed (saved source text, saved asset GUID token references, live Editor active-scene observations, compiler-verified symbols when present) from inferred (source name resolution or generic component-type domain hints). Confidence, basis, path and line are explicit; inferred hints are low-confidence and never gameplay semantic analysis.', 'Affected candidates use the latest source change revision or changes after sinceRevision: changed scripts, direct one-hop dependent scripts, saved prefab/scene assets referencing affected script GUIDs, matching active-scene components/prefab instances and generic domain hints inferred from component type/base names. No call graph, transitive runtime coupling, other scenes, unsaved buffers or runtime-spawned objects are analyzed.', 'Coverage is bounded to indexed source files, at most 96 saved prefab/scene assets, active-scene walk 256 objects/512 components, and response caps (64 evidence, 64 relationships, 24 affected entries, 12 changes, 32 limitations, 160 items). truncated and limitations report any cap; use scope/query to narrow. Durable bridge response remains recoverable by request id when compact output omits entries or full exceeds the MCP cap.', 'Privacy and safety: project-relative paths only, no absolute paths, trust keys, client ids or secrets; read-only local observation, no network, execution, writes or asset imports. Observed wiring is line-level saved GUID evidence and does not prove runtime instantiation or serialization validity. Use with tutor_source_index, tutor_inspect, tutor_adapters and tutor_context; verify runtime claims with measured tests or approved checks.'].join('\n')
+  },
   'attempt-history': {
     title: 'Durable local attempt history',
     summary: 'Read-only tutor_attempts returns bounded tutor-attempt-history-1 per-learner attempts, outcome counts, recent entries and grouped mistakes. Approved tutor_attempt_record appends one bounded attempt locally (approved=true); never mutates lesson progress, mastery, scene or network state.',
@@ -482,7 +487,7 @@ if (flag('print-config')) {
 }
 
 function clip(text, limit) { const s = String(text ?? ''); if (s.length <= limit) return s; const note = '\n[tutor-mcp truncated at ' + limit + ' chars; narrow the request or use a summary]'; return s.slice(0, Math.max(0, limit - note.length)) + note; }
-const JSON_BUDGET_PRIORITY = ['id','schema','status','detail','version','tutorVersion','readOnly','errorCode','revision','sinceRevision','sourceIndex','context','inspection','environment','adapters','evidence','items','sections','tools','resources','prompts','bridge','server','error'];
+const JSON_BUDGET_PRIORITY = ['id','schema','status','detail','version','tutorVersion','readOnly','errorCode','revision','sinceRevision','sourceIndex','projectIntelligence','context','inspection','environment','adapters','evidence','items','sections','tools','resources','prompts','bridge','server','error'];
 function orderedJsonKeys(obj, limit) {
   const keys = Object.keys(obj);
   if (keys.length <= limit) return keys;
@@ -1010,6 +1015,10 @@ const TOOLS = [
   {
     name: 'tutor_source_index', description: 'Read-only bounded source index for C# symbols and changes, refreshed without waiting for compilation, with optional reflection-only local compiler provenance/status/diagnostics. Source-only fallback is deterministic and explicit; inferred references are not compiler proof.', readOnlyHint:true, destructiveHint:false, idempotentHint:true, openWorldHint:false,
     inputSchema:{type:'object',properties:{filter:{type:'string',maxLength:128},detail:{type:'string',enum:['compact','full'],default:'compact',description:'compact returns the bounded indexed summary; full returns the complete bounded source index when it fits the MCP result cap.'},project:{type:'string'}},additionalProperties:false}
+  },
+  {
+    name: 'tutor_project_intelligence', description: 'Read-only bounded project intelligence: project-aware retrieval and observed/inferred script, component, prefab and scene relationship summaries plus change-affected candidate systems. Separates observed evidence from inferred hints; never claims semantic or runtime proof.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+    inputSchema: {type: 'object', properties: {query: {type: 'string', maxLength: 128, description: 'Optional type, member, script path, prefab/scene asset or active-scene object substring to rank bounded evidence.'}, scope: {type: 'string', enum: ['all', 'scripts', 'components', 'prefabs', 'scenes', 'affected'], default: 'all'}, sinceRevision: {type: 'string', maxLength: 16, description: 'Optional prior integer source revision; affected candidates cover changes after it.'}, detail: {type: 'string', enum: ['compact', 'full'], default: 'compact'}, project: {type: 'string'}}, additionalProperties: false}
   },
   {
     name: 'tutor_code_analysis', description: 'Read-only portable C# structural/heuristic source analysis with bounded files/findings/items, lifecycle and serialized-field inventory, lexical references, suspected hot-path risks and alternatives. Not a compiler; no Roslyn dependency; never proves runtime behavior or returns secrets. Read-only.', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -1621,7 +1630,7 @@ function compactStatusCapabilities(caps) {
   const picked = [];
   const add = c => { if (list.includes(c) && !picked.includes(c)) picked.push(c); };
   add('input.sequence');
-  for (const c of ['context.snapshot','code.index','code.analyze','inspect.all','teaching.plan','learning.view','lesson.assessment','attempt.list','verification.plan','visual.capture','compatibility.report','security.audit','distribution.status','adapters.query','environment.status','task.begin','window.state','play.enter','play.exit']) add(c);
+  for (const c of ['context.snapshot','code.index','project.intelligence','code.analyze','inspect.all','teaching.plan','learning.view','lesson.assessment','attempt.list','verification.plan','visual.capture','compatibility.report','security.audit','distribution.status','adapters.query','environment.status','task.begin','window.state','play.enter','play.exit']) add(c);
   for (const c of list) if (c.startsWith('input.')) add(c);
   if (!picked.length) for (const c of list) if (picked.length < 12) add(c);
   return picked.slice(0, 24);
@@ -1994,6 +2003,67 @@ async function callTool(name, a = {}) {
       out.recoverHint = 'The durable bounded bridge response is stored locally under Library/TutorStudy by request id ' + r.response.id + '; retrieve omitted/full evidence with node TutorTools/bridge.mjs recover ' + r.response.id + (detail === 'full' ? ' (the full report exceeded the MCP result cap).' : ' (trusted responses require the matching local trust selection).');
     }
     return {text:JSON.stringify(out), error:responseError(r)};
+  }
+  if (name === 'tutor_project_intelligence') {
+    const detail = a.detail === undefined ? 'compact' : String(a.detail);
+    if (!['compact', 'full'].includes(detail)) return {text: 'detail must be compact or full.', error: true};
+    const query = a.query === undefined ? '' : String(a.query).trim();
+    if (query.length > 128) return {text: 'query must be at most 128 characters.', error: true};
+    if (/[\x00-\x1f\x7f]/.test(query)) return {text: 'query must not contain control characters.', error: true};
+    const scope = a.scope === undefined ? 'all' : String(a.scope).trim().toLowerCase();
+    if (!['all', 'scripts', 'components', 'prefabs', 'scenes', 'affected'].includes(scope)) return {text: 'scope must be all, scripts, components, prefabs, scenes or affected.', error: true};
+    const sinceRevision = a.sinceRevision === undefined ? '' : String(a.sinceRevision).trim();
+    if (sinceRevision && !/^\d{1,9}$/.test(sinceRevision)) return {text: 'sinceRevision must be a non-negative integer string.', error: true};
+    const payload = {id: makeId(), action: 'project.intelligence', scope};
+    if (query) payload.query = query;
+    if (sinceRevision) payload.sinceRevision = sinceRevision;
+    const r = sendBridge(payload, project);
+    const c = r.response?.projectIntelligence;
+    if (!c) return {text: responseText(r), error: responseError(r)};
+    if (detail === 'full') {
+      const full = JSON.stringify({id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, readOnly: true, projectIntelligence: c});
+      if (full.length <= MAX_RESULT) return {text: full, error: responseError(r)};
+    }
+    const allEvidence = Array.isArray(c.evidence) ? c.evidence : [], allRelationships = Array.isArray(c.relationships) ? c.relationships : [];
+    const allAffected = Array.isArray(c.affected) ? c.affected : [], allChanges = Array.isArray(c.changes) ? c.changes : [];
+    const allLimitations = Array.isArray(c.limitations) ? c.limitations : [], allItems = Array.isArray(c.items) ? c.items : [];
+    const out = {id: r.response.id, schema: c.schema, version: c.version, generatedUtc: c.generatedUtc, query: c.query || '', scope: c.scope || scope,
+      sinceRevision: c.sinceRevision || '', affectedBasis: c.affectedBasis || '', readOnly: true, bounded: true, truncated: c.truncated === true, initialIndex: c.initialIndex === true,
+      sourceRevision: c.sourceRevision, latestChangeRevision: c.latestChangeRevision, typeCount: c.typeCount, scriptTypeCount: c.scriptTypeCount,
+      wiringLinkCount: c.wiringLinkCount, liveComponentCount: c.liveComponentCount, affectedTypeCount: c.affectedTypeCount,
+      evidenceObserved: c.evidenceObserved, evidenceInferred: c.evidenceInferred,
+      evidence: allEvidence.slice(0, 24), relationships: allRelationships.slice(0, 24), affected: allAffected.slice(0, 12),
+      changes: allChanges.slice(-8), limitations: allLimitations.slice(0, 16), items: allItems.slice(0, 24), compacted: true};
+    const budget = MAX_RESULT - 1400;
+    const trimOutArray = (key, keep) => {
+      const arr = out[key];
+      if (!arr.length || JSON.stringify(out).length <= budget) return;
+      let lo = 0, hi = arr.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        const previous = out[key]; out[key] = keep(arr, mid);
+        const fits = JSON.stringify(out).length <= budget;
+        out[key] = previous;
+        if (fits) lo = mid; else hi = mid - 1;
+      }
+      out[key] = keep(arr, lo);
+    };
+    trimOutArray('evidence', (arr, n) => arr.slice(0, n));
+    trimOutArray('relationships', (arr, n) => arr.slice(0, n));
+    trimOutArray('affected', (arr, n) => arr.slice(0, n));
+    trimOutArray('changes', (arr, n) => arr.slice(arr.length - n));
+    trimOutArray('limitations', (arr, n) => arr.slice(0, n));
+    trimOutArray('items', (arr, n) => arr.slice(0, n));
+    const omitted = {evidence: Math.max(0, allEvidence.length - out.evidence.length), relationships: Math.max(0, allRelationships.length - out.relationships.length),
+      affected: Math.max(0, allAffected.length - out.affected.length), changes: Math.max(0, allChanges.length - out.changes.length),
+      limitations: Math.max(0, allLimitations.length - out.limitations.length), items: Math.max(0, allItems.length - out.items.length)};
+    const omittedTotal = Object.values(omitted).reduce((sum, n) => sum + n, 0);
+    out.omitted = omitted;
+    if (omittedTotal > 0 || detail === 'full' || c.truncated === true) {
+      out.recoveredFromFullDetail = detail === 'full';
+      out.recoverHint = 'The durable bounded bridge response is stored locally under Library/TutorStudy by request id ' + r.response.id + '; retrieve omitted/full evidence with node TutorTools/bridge.mjs recover ' + r.response.id + (detail === 'full' ? ' (the full report exceeded the MCP result cap).' : ' (trusted responses require the matching local trust selection).');
+    }
+    return {text: JSON.stringify(out), error: responseError(r)};
   }
   if (name === 'tutor_code_analysis') { const payload = {id: makeId(), action: 'code.analyze'}; if (a.filter) payload.target = String(a.filter).slice(0, 128); const r = sendBridge(payload, project); return codeToolResult(r, a); }
   if (name === 'tutor_input') {

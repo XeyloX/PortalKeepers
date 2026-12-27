@@ -117,6 +117,17 @@ function sourceIndex(big, small) {
     compilerDiagnostics: big ? Array.from({length: 15}, (_, i) => 'unit: diagnostic ' + i) : [], limitations: Array.from({length: big ? 15 : 1}, (_, i) => 'limitation ' + i),
     items, changes, files: [{path: 'Assets/A.cs', types: []}], types: [{fullName: 'A'}], references: [], readOnly: true, bounded: true};
 }
+function projectIntelligence(big) {
+  const evidence = Array.from({length: big ? 40 : 1}, (_, i) => ({kind: 'script-type', subject: 'Game.Type' + i, detail: 'bounded detail ' + (big ? 'x'.repeat(big ? 420 : 10) : 'small'), path: 'Assets/T' + i + '.cs', evidence: i === 0 ? 'observed' : 'inferred', basis: i === 0 ? 'saved-source' : 'source-symbol-resolution', confidence: i === 0 ? 'medium' : 'low'}));
+  const relationships = Array.from({length: big ? 40 : 1}, (_, i) => ({kind: 'script-prefab', from: 'Assets/T' + i + '.cs', to: 'Assets/P' + i + '.prefab', evidence: 'observed', basis: 'saved-asset-guid', confidence: 'medium', detail: 'Saved asset contains script GUID token.', path: 'Assets/P' + i + '.prefab', line: i + 1}));
+  const affected = Array.from({length: big ? 20 : 2}, (_, i) => ({id: i === 0 ? 'changed-scripts' : 'dependent-scripts', evidence: i === 0 ? 'observed' : 'inferred', basis: i === 0 ? 'source-change-tracker' : 'source-name-resolution', confidence: 'medium', reason: 'bounded reason', subjects: ['Game.Type0 (Assets/T0.cs)'], total: 1, truncated: false}));
+  const changes = Array.from({length: big ? 16 : 1}, (_, i) => ({kind: 'modified', path: 'Assets/F' + i + '.cs', revision: i + 1}));
+  const limitations = Array.from({length: big ? 24 : 2}, (_, i) => 'bounded limitation ' + i);
+  const items = big ? Array.from({length: 40}, (_, i) => 'project.intelligence.item=' + i + ' ' + 'y'.repeat(300)) : ['project.intelligence.schema=tutor-project-intelligence-1'];
+  return {schema: 'tutor-project-intelligence-1', version: '1.37.1', generatedUtc: '2026-12-27T00:00:00.0000000Z', query: payload.query || '', scope: payload.scope || 'all', sinceRevision: payload.sinceRevision || '', affectedBasis: 'latest-change-revision',
+    readOnly: true, bounded: true, truncated: big, initialIndex: false, sourceRevision: 2, latestChangeRevision: 2, typeCount: 1, scriptTypeCount: 1, wiringLinkCount: 1, liveComponentCount: 0, affectedTypeCount: 1, evidenceObserved: 1, evidenceInferred: 1,
+    evidence, relationships, affected, changes, limitations, items};
+}
 let body;
 if (payload.action === 'context.snapshot') {
   let ctx;
@@ -136,6 +147,9 @@ if (payload.action === 'context.snapshot') {
 } else if (payload.action === 'code.index') {
   const c = mode === 'source-small' ? sourceIndex(false, true) : sourceIndex(true, false);
   body = {id: payload.id || 'fake', status: 'OK', detail: 'Bounded source index', tutorVersion: '1.37.1', sourceIndex: c, items: c.items};
+} else if (payload.action === 'project.intelligence') {
+  const c = projectIntelligence(mode === 'project-big');
+  body = {id: payload.id || 'fake', status: 'OK', detail: 'Bounded project intelligence', tutorVersion: '1.37.1', projectIntelligence: c, items: c.items};
 } else if (payload.action === 'input.sequence') {
   if (mode === 'input-blocked') {
     body = {id: payload.id || 'fake', status: 'ERROR', detail: 'Runtime checks and input sequences require Play mode.', tutorVersion: '1.37.1',
@@ -376,6 +390,63 @@ async function main() {
       assert(r.isError === true && /detail must be compact or full/.test(textOf(r)), textOf(r));
       assert(sentPayloads().length === 0, 'invalid detail reached bridge');
       return 'rejected';
+    });
+
+    await check('project intelligence compact projection forwards query/scope/sinceRevision and bounds arrays with recover hint', async () => {
+      fs.writeFileSync(modeFile, 'project-big'); resetCalls();
+      const r = await c.call('tutor_project_intelligence', {query: 'PlayerController', scope: 'scripts', sinceRevision: '1'});
+      assert(!r.isError, textOf(r));
+      const text = textOf(r), o = JSON.parse(text);
+      const sent = sentPayloads();
+      assert(sent.length === 1 && sent[0].action === 'project.intelligence' && sent[0].query === 'PlayerController' && sent[0].scope === 'scripts' && sent[0].sinceRevision === '1', JSON.stringify(sent));
+      assert(/^[0-9a-f]{32}$/.test(o.id || '') && o.compacted === true && text.length <= 24000, 'compact id/cap missing: ' + text.slice(0, 200));
+      assert(o.schema === 'tutor-project-intelligence-1' && o.readOnly === true && o.bounded === true && o.truncated === true, 'schema flags missing');
+      assert(o.query === 'PlayerController' && o.scope === 'scripts' && o.sinceRevision === '1' && o.affectedBasis === 'latest-change-revision', 'echo fields missing');
+      assert(o.evidence.length <= 24 && o.omitted.evidence > 0 && o.relationships.length <= 24 && o.omitted.relationships > 0, JSON.stringify(o.omitted));
+      assert(o.affected.length <= 12 && o.omitted.affected > 0 && o.changes.length <= 8 && o.omitted.changes > 0, JSON.stringify(o.omitted));
+      assert(o.limitations.length <= 16 && o.items.length <= 24 && o.evidence.every(e => e.evidence === 'observed' || e.evidence === 'inferred') && o.relationships.every(x => x.evidence === 'observed' || x.evidence === 'inferred'), 'evidence basis not preserved');
+      assert(typeof o.recoverHint === 'string' && o.recoverHint.includes(o.id) && o.recoverHint.includes('recover') && o.recoverHint.includes('Library/TutorStudy'), o.recoverHint || 'missing recoverHint');
+      return 'evidence=' + o.evidence.length + ' omittedEvidence=' + o.omitted.evidence + ' chars=' + text.length;
+    });
+
+    await check('project intelligence full detail returns complete bounded report when it fits', async () => {
+      fs.writeFileSync(modeFile, 'project-small'); resetCalls();
+      const r = await c.call('tutor_project_intelligence', {detail: 'full'});
+      assert(!r.isError, textOf(r));
+      const text = textOf(r), o = JSON.parse(text);
+      assert(o.projectIntelligence && o.projectIntelligence.schema === 'tutor-project-intelligence-1' && o.projectIntelligence.evidence.length === 1 && o.projectIntelligence.relationships.length === 1, text.slice(0, 300));
+      assert(o.readOnly === true && typeof o.id === 'string' && o.id.length === 32 && text.length <= 24000, 'full detail envelope invalid');
+      return 'fullEvidence=' + o.projectIntelligence.evidence.length + ' chars=' + text.length;
+    });
+
+    await check('oversized project intelligence full detail falls back to compact projection with omissions and recover hint', async () => {
+      fs.writeFileSync(modeFile, 'project-big');
+      const r = await c.call('tutor_project_intelligence', {detail: 'full'});
+      assert(!r.isError, textOf(r));
+      const text = textOf(r), o = JSON.parse(text);
+      assert(o.compacted === true && o.recoveredFromFullDetail === true, text.slice(0, 300));
+      assert(o.omitted && o.omitted.evidence > 0, JSON.stringify(o.omitted));
+      assert(text.length <= 24000, 'oversized full fallback exceeded MCP cap: ' + text.length);
+      assert(typeof o.recoverHint === 'string' && o.recoverHint.includes(o.id), 'recoverHint missing');
+      return 'omittedEvidence=' + o.omitted.evidence + ' chars=' + text.length;
+    });
+
+    await check('invalid project intelligence arguments are rejected before bridge send', async () => {
+      resetCalls();
+      const cases = [
+        [{detail: 'huge'}, /detail must be compact or full/],
+        [{scope: 'ui'}, /scope must be all, scripts, components, prefabs, scenes or affected/],
+        [{query: 'x'.repeat(129)}, /query must be at most 128/],
+        [{query: 'bad\u0007query'}, /query must not contain control characters/],
+        [{sinceRevision: '-1'}, /sinceRevision must be a non-negative integer string/],
+        [{sinceRevision: '1.5'}, /sinceRevision must be a non-negative integer string/]
+      ];
+      for (const [args, pattern] of cases) {
+        const r = await c.call('tutor_project_intelligence', args);
+        assert(r.isError === true && pattern.test(textOf(r)), 'unexpected validation: ' + textOf(r).slice(0, 200));
+      }
+      assert(sentPayloads().length === 0, 'invalid project intelligence arguments reached bridge');
+      return cases.length + ' rejected';
     });
 
     await check('compact input failures expose targeted explanation basis and evidence-based next checks', async () => {

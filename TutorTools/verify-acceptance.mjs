@@ -65,6 +65,8 @@ if (!has('--skip-mcp')) {
 run('distribution package/maintenance suite', process.execPath, ['TutorTools/test-distribution.mjs']);
 run('deterministic benchmark fixture corpus', process.execPath, ['TutorTools/test-fixtures.mjs']);
   run('compatibility path harness offline', process.execPath, ['TutorTools/test-compatibility.mjs']);
+  run('project intelligence offline core suite', process.execPath, ['TutorTools/test-project-intelligence-offline.mjs']);
+  run('MCP intelligence offline suite', process.execPath, ['TutorTools/test-mcp-intelligence.mjs']);
 }
 if (!has('--skip-uninstall-independence')) {
   run('uninstall independence offline regression suite', process.execPath, ['TutorTools/test-uninstall-independence.mjs']);

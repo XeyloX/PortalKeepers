@@ -11,7 +11,8 @@ The MCP server uses the local bridge action `context.snapshot`.
   collaboration mode. No trust key values.
 - `project`: project name and hashed fingerprint (no absolute path), bounded
   working-tree source index facts (`source.revision` and
-  `source.files=<n>;truncated=...;readErrors=...`), active scene
+  `source.files=<n>;truncated=...;readErrors=...;changed=...;changes=...`),
+  active scene
   name/relative path/dirty state, bounded hierarchy and assembly counts,
   script/scene asset counts and bounded project-relative references, selection
   name, one/two dependency statuses and context/teaching doc references.
