@@ -31,23 +31,23 @@ public class TutorScenarioFixture : MonoBehaviour
         if(damage == null) damage = input.actions.FindAction("Damage", false);
         if(heal == null) heal = input.actions.FindAction("Heal", false);
         if(toggleUi == null) toggleUi = input.actions.FindAction("ToggleUi", false);
-        if(interact != null && interact.WasPressedThisFrame)
+        if(interact != null && interact.WasPressedThisFrame())
         {
             interactionCount++;
             inventoryCount++;
             doorOpen = !doorOpen;
         }
-        if(damage != null && damage.WasPressedThisFrame)
+        if(damage != null && damage.WasPressedThisFrame())
         {
             damageEvents++;
             health = Mathf.Max(0f, health - 25f);
         }
-        if(heal != null && heal.WasPressedThisFrame)
+        if(heal != null && heal.WasPressedThisFrame())
         {
             healEvents++;
             health = Mathf.Min(100f, health + 10f);
         }
-        if(toggleUi != null && toggleUi.WasPressedThisFrame)
+        if(toggleUi != null && toggleUi.WasPressedThisFrame())
         {
             uiEvents++;
             uiVisible = !uiVisible;

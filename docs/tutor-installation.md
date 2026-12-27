@@ -3,19 +3,19 @@
 ## Install in a Unity project
 
 1. Keep the release archive outside or inside the project at a stable path, for
-   example `F:\Temp\TutorStudy\com.tutorstudy.editor-1.39.0.tgz`. Always keep
+   example `F:\Temp\TutorStudy\com.tutorstudy.editor-1.40.0.tgz`. Always keep
    earlier archives instead of overwriting them. From the checkout,
    `node TutorTools/release-audit.mjs` verifies registered bytes, SHA-256,
    archive entries/versions and commit ancestry before use. For the private
-   v1.39.0 archive the manifest-recorded size is `525544` bytes and SHA-256 is
-   `897d084ed29f7142de4991d3cd3cc980b548b90f0ffc58bb778f9f868e2d2fa2`
-   (`TutorTools/Releases/com.tutorstudy.editor-1.39.0.tgz`). The v1.38.0 archive
-   (`519042` bytes, SHA-256 `eafc9d4c26bc3de7676cd6e0817a5881d6a38884a16c48b96643b585fd4d8f80`)
+   v1.40.0 archive the manifest-recorded size is `570352` bytes and SHA-256 is
+   `d509a54b155cdd90eddfd29a6fcdf55a273d7defeaf4d165ef935b1fa4b220b1`
+   (`TutorTools/Releases/com.tutorstudy.editor-1.40.0.tgz`). The v1.39.0 archive
+   (`525544` bytes, SHA-256 `897d084ed29f7142de4991d3cd3cc980b548b90f0ffc58bb778f9f868e2d2fa2`)
    and all earlier registered archives remain preserved. Private archives are
    not publicly published.
 2. Add the package to `Packages/manifest.json` under `dependencies`:
    `"com.tutorstudy.editor": "file:<stable path to the .tgz>"` (use forward
-   slashes in JSON, for example `file:F:/Temp/TutorStudy/com.tutorstudy.editor-1.39.0.tgz`).
+   slashes in JSON, for example `file:F:/Temp/TutorStudy/com.tutorstudy.editor-1.40.0.tgz`).
    Alternatively, run `node TutorTools/install-maintenance.mjs migrate` without
    `--approved` to preview the change, then repeat with `--approved`.
 3. In Unity open **Window > Package Manager**, refresh/resolve packages or use

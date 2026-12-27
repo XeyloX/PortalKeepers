@@ -1066,7 +1066,7 @@ namespace TutorStudy
             var component = ResolvePropertyComponent(s, go, out string error);
             if(component == null) throw new InvalidOperationException(error);
             if(string.IsNullOrWhiteSpace(s.property)) throw new ArgumentException("Property is required for propertyChange checks.");
-            return go.GetInstanceID().ToString(CultureInfo.InvariantCulture) + "|" +
+            return TutorIdentity.ObjectIdText(go) + "|" +
                 component.GetType().FullName + "|" + s.property.Trim();
         }
         public static bool TryCaptureProperty(Step s, out string canonical, out string detail)

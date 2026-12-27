@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.39.0',
-  description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.40.0',
+  description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, project intelligence, primitive identity validation, adaptive teaching continuity, reusable gameplay scenarios, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
 const entries=new Map();
@@ -27,7 +27,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorAccessibilityModel.cs','TutorAccessibilityUI.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorProjectIntelligence.cs','TutorPrimitiveIdentity.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorVisualCaptureCodec.cs','TutorVisualCaptureStore.cs','TutorVisualCapture.cs','TutorVisualCaptureRunner.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorLessonPacks.cs','TutorLessonDrafts.cs','TutorLessonPackUI.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorIdentity.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef','Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','TutorLessonFlow.cs','TutorLessonGuide.cs','TutorVisualGuidance.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptivePolicy.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorAccessibilityModel.cs','TutorAccessibilityUI.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorProjectIntelligence.cs','TutorPrimitiveIdentity.cs','TutorGameplayScenarios.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorVisualCaptureCodec.cs','TutorVisualCaptureStore.cs','TutorVisualCapture.cs','TutorVisualCaptureRunner.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorLessonPacks.cs','TutorLessonDrafts.cs','TutorLessonPackUI.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorIdentity.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef','Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','TutorLessonFlow.cs','TutorLessonGuide.cs','TutorVisualGuidance.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b12\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -36,7 +36,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.39.0
+add('README.md',`# Tutor Study 1.40.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -46,14 +46,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.39.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.40.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
-4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.39.0 archive. Lesson progress, review
+4. To upgrade from an earlier package with package identifier
+   com.tutorstudy.editor, select the 1.40.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -65,6 +65,25 @@ network connection.
 
 The package identifier is neutral. Sharing this archive does not share lesson
 progress, reviews, captures, takes or local bridge requests.
+
+## v1.40.0 private integration release
+
+Tutor Study 1.40.0 adds read-only evidence-backed project intelligence
+(project.intelligence / tutor_project_intelligence): bounded project-aware
+retrieval, observed-versus-inferred script/component/prefab/scene relationship
+summaries and change-affected candidate systems, with context source change
+signal and no semantic or runtime overclaim. Primitive identity validation
+inspects actual mesh geometry, collider/controller dimensions and scale for
+lesson checks, rejects wrong primitives such as a Sphere named Player for a
+Capsule requirement, supports explicit compatible alternatives, and
+revalidates earlier observable prerequisites before DONE auto-advance or
+legacy queue completion. Adaptive teaching adds durable repeated-mistake
+guidance, bounded learner-controlled assistance preferences, concrete
+solutions, separated independent versus assisted evidence and failure
+explanations. Gameplay verification adds multi-stage scenario plans,
+serialized-property change baselines, bounded outcome evidence and named
+regression comparison with an isolated generic fixture. Private development
+release only; no public release or external acceptance claim.
 
 ## Discover the package and capabilities
 
@@ -1403,6 +1422,36 @@ Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-hi
 ## Gamepad, touch and physical input verification (1.34.0)
 
 Tutor Study 1.34.0 extends optional Input System virtual input with validated gamepad buttons/sticks/triggers and normalized touch points while preserving keyboard/mouse pairing and no-Input-System portability. The runner creates at most one virtual keyboard, mouse, gamepad and touchscreen for the requested phases, requires one matching PlayerInput control scheme, restores devices/settings/background behavior and reports sanitized per-phase input evidence plus independent device-count restoration. A single approved input.observe action (and MCP tutor_input observe) performs bounded focused-only physical device observation for 0.1-10 seconds with no device creation and no background capture; it stops on focus loss, pause, exit or cancel and reports hardwareIdentityVerified=false and explicit limitations. The verification catalog adds gamepad-move, gamepad-jump and touch-drag-look; MCP adds tutor_input and the input-verification docs topic. No public release or external acceptance is claimed.
+
+## Project intelligence, primitive identity, adaptive teaching and gameplay scenarios (1.40.0)
+
+Tutor Study 1.40.0 adds bounded read-only project intelligence
+(tutor-project-intelligence-1, bridge project.intelligence, MCP
+tutor_project_intelligence): project-aware retrieval, observed versus inferred
+script/component/prefab/scene relationships, active-scene and saved GUID
+evidence, and change-affected candidate systems. It never claims semantic,
+gameplay-intent or runtime proof and uses explicit bounds and limitations.
+Context source.files now includes a compact changed/changes signal within
+the existing 24-fact cap.
+
+Primitive identity validation (tutor-primitive-identity-1) identifies mesh
+geometry from bounds/vertices plus collider/controller dimensions instead of
+object or mesh names. A Sphere named Player fails a Capsule requirement;
+custom capsule-equivalent geometry and explicit compatible alternatives can
+pass only with verified support dimensions; missing, ambiguous, wrong-dimension
+and unknown evidence fail closed with actionable Inspector guidance and no
+automatic changes. Modern lesson flow and the legacy Unity Tutor queue
+revalidate earlier observable steps before DONE auto-advance or completion.
+
+Adaptive teaching adds durable repeated-mistake guidance, advisory prerequisite
+recommendations, bounded learner-controlled assistance preferences
+(fixed/less/more), concrete valid solutions, separated independent versus
+assisted/unmarked evidence and failure explanations. Gameplay scenario
+verification adds bounded additive scenario plans, serialized-property
+change/state baselines, retained check/measurement evidence and named
+regression comparisons plus an isolated generic fixture; existing catalog
+counts remain unchanged. Private development release only; no public release or
+external acceptance claim.
 
 ## Defensive review hardening and atomic recovery (1.39.0)
 

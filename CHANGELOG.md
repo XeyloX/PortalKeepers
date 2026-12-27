@@ -1,5 +1,13 @@
 # Tutor Study changelog (private development)
 
+## v1.40.0 - private project intelligence, primitive identity, adaptive teaching and gameplay scenarios
+
+- Adds bounded read-only project intelligence (`tutor-project-intelligence-1`): bridge `project.intelligence`, MCP `tutor_project_intelligence`, project-aware retrieval, observed versus inferred script/component/prefab/scene relationship summaries, saved GUID/active-scene evidence and change-affected candidate systems with explicit limits. Context `source.files` appends `changed`/`changes` within the existing fact cap; no semantic/gameplay/runtime overclaim and no new UI buttons.
+- Adds primitive identity validation (`tutor-primitive-identity-1`) for modern lessons and legacy Unity Tutor packs/queues: geometry is identified from mesh bounds/vertices plus collider/controller dimensions, not object/mesh names; Sphere named Player fails Capsule requirements; custom capsule-equivalent geometry and explicit compatible alternatives require verified dimensions; missing/ambiguous/unknown evidence fails closed. Modern flow and legacy queue revalidate earlier observable prerequisites before DONE/advance/completion with precise actionable guidance and no automatic edits.
+- Integrates adaptive teaching/learning continuity: durable repeated-mistake and prerequisite guidance, bounded learner-controlled assistance preference, independent versus assisted/unmarked evidence separation, concrete valid solutions and observed-versus-hypothesized failure explanations plus read-only learning contract.
+- Integrates reusable gameplay scenario verification: additive scenario catalog/plan schemas, serialized-property change/state baselines (`propertyChange`), bounded outcome evidence, named regression comparison and an isolated generic fixture/PlayMode contract; existing verification catalog counts remain unchanged.
+- Preserves all prior private archives (including v1.39.0), learner progress, `.serena`, live sandbox/owner lesson and unrelated projects. Verification evidence and remaining manual acceptance are recorded in the integration report; private development release only, no public release or external acceptance claim.
+
 ## v1.39.0 - private defensive integration hardening
 
 - Fixes defensive review findings while preserving the registered v1.38.0 and earlier private archives: trusted automation replies always bind the owning client hash; bridge recovery fails closed (`TRUST_CLIENT_UNBOUND`) for trusted replies missing that binding and still rejects selected-client mismatches. Absolute-path redaction/validation now covers UNC, Unix root and home paths without rejecting ordinary prose, and export names reject Windows reserved device names and trailing spaces.
