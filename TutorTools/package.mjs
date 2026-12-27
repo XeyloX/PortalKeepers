@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.40.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.41.0',
   description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, project intelligence, primitive identity validation, adaptive teaching continuity, reusable gameplay scenarios, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -27,7 +27,7 @@ add('package.json.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac6
 add('README.md.meta','fileFormatVersion: 2\nguid: 91c49e562d1e4bb9ad3095d6ac620bd2\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Editor.meta',fs.readFileSync(source+'.meta'));
 add('Editor/Actions.meta',fs.readFileSync(path.join(source,'Actions.meta')));
-for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptivePolicy.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorAccessibilityModel.cs','TutorAccessibilityUI.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorProjectIntelligence.cs','TutorPrimitiveIdentity.cs','TutorGameplayScenarios.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorVisualCaptureCodec.cs','TutorVisualCaptureStore.cs','TutorVisualCapture.cs','TutorVisualCaptureRunner.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorLessonPacks.cs','TutorLessonDrafts.cs','TutorLessonPackUI.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorIdentity.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef','Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','TutorLessonFlow.cs','TutorLessonGuide.cs','TutorVisualGuidance.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
+for(const file of ['LessonBuilder.cs','MotionRun.cs','Wiring.cs','DebugLab.cs','RuntimeLab.cs','ProgressStore.cs','RuntimeChecks.cs','VirtualInput.cs','TutorInspection.cs','TutorEvidence.cs','TutorProjectInspection.cs','TutorPerformanceInspection.cs','TutorEditorInspection.cs','TutorSubsystemInspection.cs','TutorTeaching.cs','TutorLessonEvidence.cs','TutorContext.cs','TutorContextRevision.cs','TutorAdaptivePolicy.cs','TutorAdaptiveTeaching.cs','TutorLearningPanel.cs','TutorAccessibilityModel.cs','TutorAccessibilityUI.cs','TutorCodeAnalysis.cs','TutorSourceLexer.cs','TutorSourceSyntax.cs','TutorSourceIndexModels.cs','TutorSourceIndexResolver.cs','TutorSourceIndexReferences.cs','TutorSourceIndexTracker.cs','TutorSourceIndexCompiler.cs','TutorSourceIndexWatcher.cs','TutorProjectIntelligence.cs','TutorPrimitiveIdentity.cs','TutorGameplayScenarios.cs','TutorGameplayVerification.cs','TutorAdapterHub.cs','TutorVisualEvidence.cs','TutorVisualCaptureCodec.cs','TutorVisualCaptureStore.cs','TutorVisualCapture.cs','TutorVisualCaptureRunner.cs','TutorCollaborationLearning.cs','TutorLessonSharing.cs','TutorLessonPacks.cs','TutorLessonDrafts.cs','TutorLessonPackUI.cs','TutorMasteryAssessment.cs','TutorControlledEditing.cs','TutorCompatibility.cs','TutorIdentity.cs','TutorHub.cs','TutorEnvironment.cs','TutorSecurityPrivacy.cs','TutorDistribution.cs','TutorAcceptanceMatrix.cs','TutorAttemptLedger.cs','TutorCollaboration.cs','RuntimeMeasurements.cs','TutorAutomation.cs','TutorTrust.cs','Actions/GameplayTakes.cs','Actions/PhysicalInputObserver.cs','Actions/TutorStudy.Input.Editor.asmdef','Lessons.cs','LocalBridge.cs','Review.cs','StudyWindow.cs','TutorLessonFlow.cs','TutorLessonGuide.cs','TutorVisualGuidance.cs','UnityTutorWatch.cs','TutorStudy.Editor.asmdef'])
   for(const ext of ['','.meta']) add('Editor/'+file+ext,fs.readFileSync(path.join(source,file+ext)));
 add('Tools.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b11\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
 add('Tools/tutor-mcp.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b12\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
@@ -36,7 +36,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.40.0
+add('README.md',`# Tutor Study 1.41.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -46,14 +46,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.40.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.41.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from an earlier package with package identifier
-   com.tutorstudy.editor, select the 1.40.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.41.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -65,6 +65,27 @@ network connection.
 
 The package identifier is neutral. Sharing this archive does not share lesson
 progress, reviews, captures, takes or local bridge requests.
+
+## v1.41.0 private integration release
+
+Tutor Study 1.41.0 separates setup checks, attached-script implementation
+evidence, Play Mode runtime evidence and learner review attestations. Static
+script inspection distinguishes empty lifecycle stubs from executable method
+bodies; gameplay lessons with stub or missing implementation and unverified
+runtime evidence remain Steps finished - evidence pending instead of
+reporting complete. Review confirmation is explicitly an attestation, never
+gameplay or mastery proof. runtime.assert and verify.run record bounded
+per-developer runtime evidence in local UserSettings files; manual and
+non-script lessons do not require runtime evidence. Authoring audit adds
+non-blocking advisories for missing implementation guidance or runtime
+verification and preserves flexible authored formats. The representative
+PlayerMovement lesson teaches concrete intermediate implementation steps.
+Adaptive teaching plans and learning views expose the separated evidence
+fields, and auto-advance survives domain reload and transient capture failures
+without stopping pacing. A read-only teaching-guide resource and advisory
+presentation style options are available through the optional MCP server.
+Private development release only; no public release, external acceptance or
+manual visual acceptance claim.
 
 ## v1.40.0 private integration release
 

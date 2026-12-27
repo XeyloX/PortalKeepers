@@ -1,5 +1,13 @@
 # Tutor Study changelog (private development)
 
+## v1.41.0 - private evidence integrity, implementation/runtime separation and reload-safe pacing
+
+- Separates setup/structure checks, attached-script implementation inspection, Play Mode runtime evidence and learner review attestations. Static script inspection detects empty lifecycle stubs; gameplay lessons with stub or missing implementation and unverified runtime evidence stay steps-finished/evidence-pending instead of reporting complete. Review confirmation is explicitly an attestation, never gameplay or mastery proof.
+- Adds bounded read-only runtime evidence ledger records from runtime.assert/verify.run per active lesson and developer profile, manual/non-script lessons require no runtime evidence, and adaptive teaching/learning views expose separated evidence fields and labels.
+- Adds non-blocking authoring audit advisories (implementation guidance missing, runtime verification missing, explanation checkpoint missing) while preserving flexible authored formats and redacting hints, plus concrete intermediate implementation guidance in the representative PlayerMovement lesson.
+- Fixes auto-advance reload pacing: full capture exception boundary, transient capture retries without stopping active view ticks, honest inactive state during context reload, and regression coverage; integrates UI task panel and teaching MCP guide/advisory style work.
+- Focused disposable Unity EditMode run passed 30/30 (v141 evidence, UI, overnight flow and primitive identity tests); full acceptance, packaged live/standalone runs and manual visual acceptance remain pending and are tracked in the coordination report. Private development release only; no public release or external acceptance claim.
+
 ## v1.40.0 - private project intelligence, primitive identity, adaptive teaching and gameplay scenarios
 
 - Adds bounded read-only project intelligence (`tutor-project-intelligence-1`): bridge `project.intelligence`, MCP `tutor_project_intelligence`, project-aware retrieval, observed versus inferred script/component/prefab/scene relationship summaries, saved GUID/active-scene evidence and change-affected candidate systems with explicit limits. Context `source.files` appends `changed`/`changes` within the existing fact cap; no semantic/gameplay/runtime overclaim and no new UI buttons.

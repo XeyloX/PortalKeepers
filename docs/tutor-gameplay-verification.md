@@ -143,3 +143,16 @@ The fixture proves replayable verification mechanics, not project gameplay
 correctness or physical hardware; actual Unity EditMode, PlayMode and standalone
 execution requires the primary verification owner to run them and retain the
 logs as evidence.
+
+## Lesson evidence integration (v1.41.0)
+
+Play Mode `runtime.assert` and `verify.run` outcomes now append a bounded
+read-only runtime record for the active lesson in the per-developer
+`TutorRuntimeEvidence-*.json` store (bounded to 64 lesson records and 16 check
+summaries, no hidden hints or learner identifiers). Assessment verifies runtime
+evidence only when the latest record has status OK and all relevant checks
+passed; failed, unrelated or absent records remain unverified. Setup structure
+checks and review confirmation are separate evidence and never count as
+gameplay proof. Manual/non-script lessons require neither implementation nor
+runtime evidence. Runtime records are local check evidence, not proof of durable
+understanding or independent mastery.

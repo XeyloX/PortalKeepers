@@ -165,3 +165,11 @@ If pacing stalls, capture `StateItems()` from the running window. Since
 v1.41 it includes `progressViewActive=true|false` alongside `progressMode`
 and `progressState`, distinguishing a genuinely active idle view from an
 inactive flow whose state was reset to idle by reload/context notification.
+
+Primary v1.41 integration hardening: context reload with an inactive lesson view
+now reports `progressState=inactive` alongside `progressViewActive=false` and
+auto mode; opening or focusing the Lesson view re-arms pacing. Transient lesson
+capture failures keep the active view tick registered and retry on the next
+interval instead of deactivating pacing. Focused EditMode tests passed 30/30
+including reload/transient pacing, but manual visual and live reload acceptance
+on a disposable Editor remains pending.

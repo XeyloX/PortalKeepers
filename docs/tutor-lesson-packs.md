@@ -399,3 +399,16 @@ through `ValidatePortable` and the combined set through `Lessons.Validate`.
   `TutorV137HardeningRegression` cover bridge/UI gates, redaction, explicit
   replacement/backup, stale-preview rejection, path/reparse denial, rollback
   safety, objective-id/progress preservation and no hidden progress writes.
+
+## Evidence-aware authoring diagnostics (v1.41.0)
+
+`TutorTeaching.Audit` keeps portability checks unchanged and adds advisory
+diagnostics for authored script lessons that omit implementation guidance,
+runtime verification, or a learner explanation checkpoint
+(`implementation-guidance-missing`, `runtime-verification-missing`,
+`explanation-checkpoint-missing`). Advisories are non-blocking, inspect only
+authored step text (never hidden hints), and preserve flexible authored text,
+narrative formats and custom lesson structures without forcing a teaching
+schema or full parser. Setup/implementation/runtime/knowledge evidence stays
+separated when lessons are assessed; review confirmation is never gameplay
+proof.

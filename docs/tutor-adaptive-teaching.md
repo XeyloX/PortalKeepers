@@ -138,3 +138,15 @@ regressions live in `Assets/Editor/Tests/TutorV140TeachingRegression.cs` and
 require the primary integrator's Unity EditMode run. Local offline evidence and
 pending Unity/manual acceptance are tracked in the coordination progress/report.
 Learning evidence remains read-only and does not change mastery or progress.
+
+## Integration status (v1.41.0)
+
+`TutorAdaptiveTeaching.Create` adds an additive `lessonEvidence` field and
+evidence-pending classifications (`implementation-evidence-required`,
+`runtime-evidence-required`) before completion. Setup checks, attached-script
+implementation inspection, Play Mode runtime evidence and learner review
+attestations remain distinct; review confirmation is not gameplay proof.
+Existing plan fields, the six-argument signature and read-only behavior are
+preserved. Evidence regression coverage lives in
+`Assets/Editor/Tests/TutorV141TeachingEvidenceRegression.cs` and the offline
+contract suite `TutorTools/test-evidence-integrity-offline.mjs`.
