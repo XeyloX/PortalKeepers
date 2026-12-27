@@ -99,6 +99,7 @@ async function main() {
       assert(cli.status === 0); const cfg = JSON.parse(cli.stdout); assert(cfg.config.servers['tutor-study'].type === 'stdio'); return names.length + ' templates';
     });
     await check('tutor_teaching_plan rejects out-of-range assistance before bridge', async () => { const bad = await c.request('tools/call', {name: 'tutor_teaching_plan', arguments: {assistanceLevel: 6}}); assert(bad.isError === true && /assistanceLevel must be/.test(textOf(bad))); return 'level range rejected'; });
+    await check('tutor_teaching_plan rejects invalid assistancePreference before bridge', async () => { const bad = await c.request('tools/call', {name: 'tutor_teaching_plan', arguments: {assistancePreference: 'always'}}); assert(bad.isError === true && /assistancePreference must be fixed, less or more/.test(textOf(bad))); return 'preference rejected'; });
     await check('tutor_context rejects invalid expectation fields before bridge', async () => {
       const cases = [
         [{expectedAttributes: Array.from({length: 33}, () => ({key: 'lesson.hint', revision: '0'.repeat(16)}))}, /expectedAttributes must be an array of at most 32/],

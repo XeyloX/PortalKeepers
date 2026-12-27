@@ -25,6 +25,11 @@ Tutor Study 1.32.0 implements corrective scope M04/M11: a bounded durable local 
 - `TutorAdaptiveTeaching.Create` integrates the same continuity as `attemptContinuity`, `durableAttempts`, `durableMistakes`, `attemptRevision` and `resumeGuidance`, while keeping caller-reported `priorAttempts`/`recurringMistakes` separate. Failed/blocked durable attempts lower `adaptiveDifficulty` to guided support; no progress, mastery or attempt store mutation occurs. Existing bridge signatures remain compatible; MCP/bridge expectation forwarding and richer teaching output are documented integration steps in `v135-context.md`.
 - Offline harness and Unity tests cover revisions, isolation, notes redaction, resume modes, stale expectations and teaching integration. The attempts store remains capped at 512 globally and is never expanded by continuity reads.
 
+## Independence and failure groups (v1.40.0)
+
+- `GetLessonContinuity` remains read-only and additive: it now reports `independentCount`, `assistedOrUnmarkedCount`, `independentPassed`, `assistedOrUnmarkedPassed`, `independentFailedOrBlocked`, `assistedOrUnmarkedFailedOrBlocked`, `failureGroupCount`, `totalFailureGroupCount` and up to 8 `failureGroups`. Each failure group summarizes failed and blocked attempts by `stepIndex` and `kind`, including `independentCount` and `assistedOrUnmarkedCount`; groups are ordered by count descending then step/kind and include `failureGroup=...` summary items.
+- Existing counts, failed-by-kind `mistakes`, `recent` summaries, `resumeMode`, `guidance`, revision and limitations remain unchanged. Non-independent attempts are labeled assisted/unmarked rather than assumed AI-assisted, and neither independence split nor failure groups proves mastery. Notes and learner identifiers remain excluded from continuity JSON and items.
+
 ## Note exposure
 
 - Direct authenticated bridge reports retain bounded, validated `note` text in report JSON `recent[].note`; bridge summary `items` (including `attempts.recent=...`) omit notes.

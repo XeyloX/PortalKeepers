@@ -1,4 +1,4 @@
-# Tutor Study adaptive teaching intelligence (v1.15.0, M04 v1.35.0)
+# Tutor Study adaptive teaching intelligence (v1.15.0, M04 v1.35.0, v1.40.0)
 
 `tutor-teaching-plan-1` is a bounded, read-only teaching planner exposed by the
 Unity read-only bridge action `teaching.plan` and the MCP tool
@@ -10,12 +10,14 @@ lesson, edits the scene or reveals raw unrevealed hint text.
 Optional lesson id (defaults to the current lesson), optional step index
 (defaults to the current progress index), mode (`teaching`, `practice`,
 `diagnostic`, `review`, `implement`), `assistanceLevel` 0-5 (default 2),
-optional `independent` boolean and up to 8 learner-reported prior attempt notes
-(max 120 characters each). Invalid modes and levels fail explicitly. The module
-also accepts an optional learner override for tests; the bridge continues to
-use the active developer profile bound by `Lessons.UseDeveloper`.
+optional `independent` boolean, up to 8 learner-reported prior attempt notes
+(max 120 characters each), optional learner override for tests and optional
+`assistancePreference` (`fixed`, `less` or `more`; default `fixed`). Invalid
+modes, levels and preferences fail explicitly, including when no lesson is
+active. The bridge binds the learner to the active developer profile by
+default.
 
-## Assistance levels
+## Assistance levels and bounded learner preference
 
 0. Socratic objective-only question; no hint disclosure.
 1. Concept cue / prerequisite reminder.
@@ -24,57 +26,99 @@ use the active developer profile bound by `Lessons.UseDeveloper`.
 4. Guided comparison of expected vs observed evidence.
 5. Verbal walkthrough / decomposition plan.
 
-The planner enforces the requested level. `hint.rawHintDisclosed` is always
-false and `hint.redacted` true in the structured plan; `hint.available` and
-`hint.revealed` reflect learner-facing hint state only. A learner can still
-choose the existing UI hint control. The planner never emits hidden hint text,
-trust keys, absolute project paths, raw client identifiers, attempt notes,
-secrets or unbounded history.
+The planner always enforces the requested `assistanceLevel`; `hint.progressiveSteps`
+and `progressiveSupport` are derived from that level only. `hint.rawHintDisclosed`
+is always false and `hint.redacted` true; `hint.available` and `hint.revealed`
+reflect learner-facing hint state only. A learner can still reveal a hidden hint
+only through the existing UI Hint control.
+
+`assistancePreference` controls an additive recommendation, not an automatic
+change. `assistanceAdaptation` reports `requestedLevel` and `recommendedLevel`:
+
+- `fixed` keeps the requested level.
+- `more` recommends the requested level + 1 (capped at 5) only when struggle
+  evidence exists: prerequisite blocked, repeated mistakes, durable failure,
+  observed runtime failure or unverified implementation. Otherwise it keeps the
+  requested level.
+- `less` recommends the requested level - 1 (floored at 0) only after verified
+  implementation with no blocked prerequisite and no observed/durable/repeated
+  failure evidence. Otherwise it keeps the requested level.
+
+The recommendation is at most ±1, sets `automaticChange=false` and
+`learnerControlled=true`, and never changes the plan's requested
+`assistanceLevel`, revealed hint state or lesson progress. The learner decides
+whether to request the suggested level.
 
 ## Teaching output
 
-- `oneNextStep` plus up to three `alternatives` and `progressiveSupport` up to
-  the requested level.
-- `partialObjective`, learner-controlled advancement (`learnerControlledAdvancement`
-  true; `automaticAdvance` and `automaticProgressMutation` false).
-- prerequisite-aware `adaptiveDifficulty` and a safe project-aware practice
-  exercise generic to the lesson kind. Failed or blocked durable attempts also
-  lower the recommendation to guided support without mutating progress.
-- `priorAttempts`, `recurringMistakes` (case-insensitive duplicate grouping of
-  caller-reported history), `observedFailures` from bounded runtime evidence,
-  and reported limitations. Caller-reported values remain separate from durable
-  history so existing clients keep their semantics.
-- Durable attempt continuity added in v1.35: `attemptHistoryAvailable`,
-  `attemptRevision`, `attemptContinuity` (read-only per-lesson counts, last
-  outcome/kind/step, bounded failure groups, resume mode and guidance),
-  `durableAttempts` (at most 8 recent outcome summaries without notes),
-  `durableMistakes` (kind:count summaries) and `resumeGuidance`. Attempts are
-  candidate evidence only, never a mastery claim.
-- `assessmentBoundary` separating implementation evidence from learner
-  knowledge; `classification` distinguishes prerequisite gaps, diagnostic-only
-  observation, knowledge-evidence needs, implementation practice and complete
-  independent review. `explanationBoundary` separates independent practice from
-  AI-assisted practice.
-- deterministic structured items and limitations, no mastery claims from a
-  single check pass. Durable continuity is read through `TutorAttemptLedger`;
-  unavailable/corrupt ledgers degrade to an unavailable note without breaking
-  the plan or disclosing store details.
+Existing v1.15/v1.35 fields keep their semantics: `oneNextStep`, `alternatives`
+(now concrete accepted solutions first, still at most 3), `progressiveSupport`,
+`partialObjective`, learner-controlled advancement flags, prerequisite-aware
+`adaptiveDifficulty`, `practiceExercise`, `priorAttempts`, `recurringMistakes`
+(caller-reported duplicate grouping), `observedFailures`, `assessmentBoundary`,
+`explanationBoundary`, durable `attemptContinuity`/`durableAttempts`/
+`durableMistakes`/`resumeGuidance` and limitations.
+
+v1.40 adds read-only fields derived from supplied and durable evidence:
+
+- `repeatedMistakes`, `repeatedMistakeSummary` and `mistakePlan`: durable
+  failure groups with failed/blocked counts split into independent versus
+  assisted/unmarked counts, plus repeated reported patterns. Caller-reported
+  history remains separate from durable groups and the legacy
+  `recurringMistakes` list stays caller-history-only.
+- `prerequisiteTitle`, `prerequisiteRecommendation`, `prerequisiteAction` and
+  `prerequisitePlan`: concrete recommendation to complete or revisit the
+  lesson's declared prerequisite (`requires`) or a foundational sub-skill when
+  repeated/durable failures occur without a named prerequisite. A blocked
+  prerequisite is reported exactly; a recommendation is advisory and never
+  mutates progress.
+- `assistancePreference`, `recommendedAssistanceLevel`,
+  `assistanceRecommendation`, `assistanceBoundary` and `assistanceAdaptation`:
+  bounded learner-controlled advice as described above.
+- `evidence`: separate counts for independent versus assisted/unmarked attempts
+  and mastery-kind evidence, activity counts (implementation checks,
+  diagnostics, completion/elapsed time, assisted practice, review), summaries,
+  a recommendation and a boundary. It never infers a mastery verdict, and
+  checks, completion, elapsed time and assisted work are never counted as
+  independent mastery. `masteryEvidence` carries the read-only per-lesson
+  evidence summary (`tutor-lesson-evidence-1`) when available, without notes,
+  student ids or sources.
+- `validSolutions` and `failure`/`failureExplanation`/`failureHypothesis`/
+  `failureNextCheck`/`failurePossibilities`: concrete valid solutions derived
+  from the lesson step's component and accepted alternatives (or input/property
+  bindings), and a failure explanation that separates observed check detail
+  from the expected rule and clearly labeled unproven hypotheses. Runtime
+  observations are included when present. Passing or missing steps report no
+  failure explanation.
+- `learningContract` (`tutor-learning-contract-1`): explicit read-only,
+  learner-controlled contract flags (no automatic progress/advance, hidden
+  hints protected, independent evidence separated, checks never prove mastery,
+  learner may decline recommendations), bounds and principles.
+
+Unavailable or corrupt attempt/mastery stores degrade safely without breaking
+the plan or disclosing store details. Hidden hints, attempt notes, mastery
+notes, sources, learner identifiers, secrets and absolute paths are excluded
+from plan output. No plan field mutates lesson progress, scene state, attempt
+history or mastery evidence.
 
 ## MCP and privacy
 
-MCP v1.15.0 exposes `tutor_teaching_plan` (readOnlyHint true), progressive topic
+MCP exposes `tutor_teaching_plan` (`readOnlyHint` true), progressive topic
 `tutor://docs/adaptive-teaching` and prompt `guide_next_teaching_step`.
-Inputs are validated before contacting the Unity bridge; output is bounded by
-the MCP result cap (24,000 characters). Combine with `tutor_context` and
-`tutor_lesson_info` assessment. Ask the learner before any approved=true action.
+`assistancePreference` is validated before contacting the Unity bridge; output
+is bounded by the MCP result cap (24,000 characters). Combine with
+`tutor_context` and `tutor_lesson_info` assessment. Ask the learner before any
+approved=true action.
 
-## Integration status (v1.35.0 M04)
+## Integration status (v1.40.0)
 
-`TutorAdaptiveTeaching.Create` keeps its original six-argument signature (the
-learner override is optional and not required by `LocalBridge`), so the shared
-bridge action continues to compile and operate. No bridge or MCP edit was made
-in this scoped change. Future MCP integration may surface `attemptContinuity`,
-`durableAttempts` and `resumeGuidance` in compact/full teaching output while
-omitting notes; until then they are present in the bridge response and JSON
-plan. Learning evidence remains read-only and does not change mastery or
-progress.
+`TutorAdaptiveTeaching.Create` keeps its original six-argument signature by
+appending optional `assistancePreference` after the existing optional learner
+override. `LocalBridge.Request` accepts `assistancePreference` and forwards it
+for `teaching.plan`; `tutor_teaching_plan` accepts and validates the same
+field. `TutorAdaptivePolicy` is a Unity-free deterministic policy engine tested
+offline with `node TutorTools/test-adaptive-teaching-offline.mjs`; integration
+regressions live in `Assets/Editor/Tests/TutorV140TeachingRegression.cs` and
+require the primary integrator's Unity EditMode run. Local offline evidence and
+pending Unity/manual acceptance are tracked in the coordination progress/report.
+Learning evidence remains read-only and does not change mastery or progress.

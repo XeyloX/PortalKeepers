@@ -51,6 +51,15 @@ namespace TutorStudy
             public string schema = BundleSchema, version, student, exportedUtc;
             public Evidence[] evidence;
         }
+        [Serializable] public class LessonEvidenceSummary
+        {
+            public string schema = "tutor-lesson-evidence-1", lesson;
+            public bool available = true, readOnly = true, bounded = true, progressMutation = false;
+            public int total, independentCount, aiAssistedCount, independentLearningEvidence, independentUnderstandingEvidence;
+            public int independentApplicationEvidence, independentBelowThresholdEvidence, implementationCheckEvidence;
+            public int diagnosticTestEvidence, completionOrTimeEvidence, aiAssistedPracticeEvidence, reviewEvidence;
+            public string[] evidenceKinds, items, limitations;
+        }
 
         private static readonly string[] Kinds = {
             "implementation-check", "diagnostic-test", "explanation", "reconstruction", "debugging",
@@ -176,6 +185,51 @@ namespace TutorStudy
                 total += e.score * e.weight * decay; weight += e.weight * decay + 0.0001f;
             }
             return weight > 0f ? Mathf.Clamp(total / weight, 0f, 100f) : 0f;
+        }
+        // Read-only per-lesson evidence counts for adaptive teaching. Notes,
+        // student ids and sources are never included; activity/assisted entries
+        // remain separate from independent learning evidence and no mastery
+        // verdict is inferred here.
+        public static LessonEvidenceSummary GetLessonEvidence(string student, string lesson)
+        {
+            student = (student ?? "").Trim();
+            lesson = (lesson ?? "").Trim();
+            if(!ValidId(student)) throw new ArgumentException("Student id must be 1-64 portable characters.");
+            if(!ValidText(lesson, 64, true)) throw new ArgumentException("Lesson id is too long or invalid.");
+            var store = Load();
+            var list = store.items.Where(e => e.student == student && e.lesson == lesson).ToList();
+            var independent = list.Where(e => e.independent && MasteryKinds.Contains(e.kind)).ToList();
+            var summary = new LessonEvidenceSummary {
+                lesson = lesson, total = list.Count,
+                independentCount = list.Count(e => e.independent), aiAssistedCount = list.Count(e => e.aiAssisted),
+                independentLearningEvidence = independent.Count,
+                independentUnderstandingEvidence = independent.Count(e => e.kind != "independent-application"),
+                independentApplicationEvidence = independent.Count(e => e.kind == "independent-application"),
+                independentBelowThresholdEvidence = independent.Count(e => e.score < 70),
+                implementationCheckEvidence = list.Count(e => e.kind == "implementation-check"),
+                diagnosticTestEvidence = list.Count(e => e.kind == "diagnostic-test"),
+                completionOrTimeEvidence = list.Count(e => e.kind == "completion" || e.kind == "elapsed-time"),
+                aiAssistedPracticeEvidence = list.Count(e => e.aiAssisted || e.kind == "ai-assisted-practice"),
+                reviewEvidence = list.Count(e => e.kind == "review"),
+                evidenceKinds = list.Select(e => e.kind).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                limitations = new[] {
+                    "Read-only bounded per-lesson evidence counts; notes, student identifiers and evidence sources are excluded.",
+                    "Implementation checks, diagnostics, completion, elapsed time and AI-assisted practice never prove mastery and are reported separately from independent evidence.",
+                    "Counts are candidate evidence summaries only; they do not mutate mastery, progress or the evidence store."
+                }
+            };
+            summary.items = new[] {
+                "evidence.schema=" + summary.schema, "evidence.lesson=" + summary.lesson,
+                "evidence.readOnly=true;bounded=true;progressMutation=false",
+                "evidence.total=" + summary.total + ";independent=" + summary.independentCount + ";aiAssisted=" + summary.aiAssistedCount +
+                    ";independentLearning=" + summary.independentLearningEvidence + ";understanding=" + summary.independentUnderstandingEvidence +
+                    ";application=" + summary.independentApplicationEvidence + ";belowThreshold=" + summary.independentBelowThresholdEvidence,
+                "evidence.activity=implementationChecks:" + summary.implementationCheckEvidence + ";diagnostics:" + summary.diagnosticTestEvidence +
+                    ";completionOrTime:" + summary.completionOrTimeEvidence + ";assistedPractice:" + summary.aiAssistedPracticeEvidence +
+                    ";review:" + summary.reviewEvidence,
+                "evidence.kinds=" + string.Join(",", summary.evidenceKinds)
+            };
+            return summary;
         }
         public static Report Capture(string student = "")
         {

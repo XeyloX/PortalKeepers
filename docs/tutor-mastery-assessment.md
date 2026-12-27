@@ -80,6 +80,20 @@ bounded to 128 KiB so payloads fit the local file protocol.
   live MCP checks verify mismatched-student rejection without mutation and
   evidence-based assessment/export for the bound profile.
 
+## Per-lesson evidence summary (v1.40.0)
+
+`GetLessonEvidence(student, lesson)` returns a read-only, bounded
+`tutor-lesson-evidence-1` summary used by adaptive teaching. It counts entries
+filtered to the exact student and lesson: total, independent, AI-assisted,
+independent learning-kind evidence, independent understanding
+(non-application), independent application, below-threshold independent
+evidence, implementation checks, diagnostics, completion/elapsed-time,
+assisted practice and review. Notes, student identifiers and sources are
+excluded from the summary JSON/items, and the store is never mutated. The
+counts are candidate evidence only; checks, completion, elapsed time and
+assisted practice remain separate from independent learning evidence and never
+prove mastery.
+
 No network calls, no project/scene/progress mutation, no trust keys or absolute
 paths are returned. Live learner acceptance of long-term mastery remains an
 external human/learning-outcome validation item.

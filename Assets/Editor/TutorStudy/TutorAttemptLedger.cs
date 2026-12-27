@@ -48,13 +48,21 @@ namespace TutorStudy
             public Mistake[] mistakes;
             public string[] items, limitations;
         }
+        [Serializable] public class FailureGroup
+        {
+            public string kind;
+            public int stepIndex, failed, blocked, count, independentCount, assistedOrUnmarkedCount;
+        }
         [Serializable] public class LessonContinuity
         {
             public string schema = "tutor-attempt-continuity-1", lesson, revision, lastOutcome, lastKind, lastTimestampUtc, resumeMode, guidance;
             public bool hasHistory, lastIndependent, readOnly = true, bounded = true, progressMutation = false;
             public int total, passed, failed, blocked, cancelled, lastStepIndex, mistakeCount, totalMistakeCount;
+            public int independentCount, assistedOrUnmarkedCount, independentPassed, assistedOrUnmarkedPassed;
+            public int independentFailedOrBlocked, assistedOrUnmarkedFailedOrBlocked, failureGroupCount, totalFailureGroupCount;
             public string[] recent, items, limitations;
             public Mistake[] mistakes;
+            public FailureGroup[] failureGroups;
         }
 
         private static string StorePath => string.IsNullOrWhiteSpace(StorePathOverride)
@@ -252,6 +260,22 @@ namespace TutorStudy
                     .Select(g => new Mistake {lesson = lesson, kind = g.Key, count = g.Count()})
                     .OrderByDescending(m => m.count).ThenBy(m => m.kind, StringComparer.Ordinal).ToArray();
                 var mistakes = allMistakes.Take(8).ToArray();
+                int independentCount = all.Count(a => a.independent);
+                int independentPassed = all.Count(a => a.independent && a.outcome == "passed");
+                int independentFailedOrBlocked = all.Count(a => a.independent && (a.outcome == "failed" || a.outcome == "blocked"));
+                int assistedOrUnmarkedCount = all.Length - independentCount;
+                int assistedOrUnmarkedPassed = all.Count(a => !a.independent && a.outcome == "passed");
+                int assistedOrUnmarkedFailedOrBlocked = all.Count(a => !a.independent && (a.outcome == "failed" || a.outcome == "blocked"));
+                var allFailureGroups = all.Where(a => a.outcome == "failed" || a.outcome == "blocked")
+                    .GroupBy(a => a.stepIndex + "|" + a.kind, StringComparer.Ordinal)
+                    .Select(g => new FailureGroup {
+                        stepIndex = g.First().stepIndex, kind = g.First().kind,
+                        failed = g.Count(x => x.outcome == "failed"), blocked = g.Count(x => x.outcome == "blocked"),
+                        count = g.Count(), independentCount = g.Count(x => x.independent),
+                        assistedOrUnmarkedCount = g.Count(x => !x.independent)
+                    })
+                    .OrderByDescending(g => g.count).ThenBy(g => g.stepIndex).ThenBy(g => g.kind, StringComparer.Ordinal).ToArray();
+                var failureGroups = allFailureGroups.Take(8).ToArray();
                 string mode = latest == null ? "fresh-start"
                     : latest.outcome == "passed" ? "continue-after-pass"
                     : latest.outcome == "cancelled" ? "restart-step" : "revisit-step";
@@ -274,11 +298,18 @@ namespace TutorStudy
                     lastStepIndex = latest != null ? latest.stepIndex : -1,
                     lastTimestampUtc = latest != null ? latest.timestampUtc : "", lastIndependent = latest != null && latest.independent,
                     mistakeCount = mistakes.Length, totalMistakeCount = allMistakes.Length, recent = recent, mistakes = mistakes,
+                    independentCount = independentCount, assistedOrUnmarkedCount = assistedOrUnmarkedCount,
+                    independentPassed = independentPassed, assistedOrUnmarkedPassed = assistedOrUnmarkedPassed,
+                    independentFailedOrBlocked = independentFailedOrBlocked,
+                    assistedOrUnmarkedFailedOrBlocked = assistedOrUnmarkedFailedOrBlocked,
+                    failureGroupCount = failureGroups.Length, totalFailureGroupCount = allFailureGroups.Length,
+                    failureGroups = failureGroups,
                     resumeMode = mode, guidance = guidance,
                     limitations = new[] {
                         "Durable local candidate-attempt summary only; attempt notes and learner identifiers are excluded and it never proves mastery.",
                         "Safe-resume guidance is advisory and never replays actions or mutates lesson progress or scene state.",
-                        "Bounded to the active learner's attempts for this lesson; at most 8 recent summaries and 8 returned failure groups."
+                        "Bounded to the active learner's attempts for this lesson; at most 8 recent summaries and 8 returned failure groups.",
+                        "Independent attempts are separated from assisted or unmarked attempts; non-independent practice is never counted as independent evidence and neither proves mastery."
                     }
                 };
                 var items = new List<string> {
@@ -289,9 +320,16 @@ namespace TutorStudy
                         ";blocked=" + continuity.blocked + ";cancelled=" + continuity.cancelled,
                     "attemptContinuity.mistakes=" + continuity.mistakeCount + ";totalMistakes=" + continuity.totalMistakeCount,
                     "attemptContinuity.resume=" + continuity.resumeMode + ";hasHistory=" + (continuity.hasHistory ? "true" : "false"),
+                    "attemptContinuity.independence=independent:" + independentCount + ";independentPassed:" + independentPassed +
+                        ";independentFailedOrBlocked:" + independentFailedOrBlocked + ";assistedOrUnmarked:" + assistedOrUnmarkedCount +
+                        ";assistedOrUnmarkedPassed:" + assistedOrUnmarkedPassed + ";assistedOrUnmarkedFailedOrBlocked:" + assistedOrUnmarkedFailedOrBlocked,
+                    "attemptContinuity.failureGroups=returned:" + failureGroups.Length + ";total:" + allFailureGroups.Length,
                     "attemptContinuity.guidance=" + continuity.guidance
                 };
                 foreach(var m in mistakes) items.Add("attemptContinuity.mistake=" + m.kind + ";count=" + m.count);
+                foreach(var g in failureGroups)
+                    items.Add("attemptContinuity.failureGroup=step=" + g.stepIndex + ";kind=" + g.kind + ";failed=" + g.failed + ";blocked=" + g.blocked +
+                        ";count=" + g.count + ";independent=" + g.independentCount + ";assistedOrUnmarked=" + g.assistedOrUnmarkedCount);
                 foreach(var limitation in continuity.limitations) items.Add("attemptContinuity.limitation=" + limitation);
                 continuity.items = items.Take(32).ToArray();
                 return continuity;

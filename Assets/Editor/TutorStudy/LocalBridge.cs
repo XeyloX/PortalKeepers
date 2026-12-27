@@ -15,7 +15,7 @@ namespace TutorStudy
         public const string ProtocolVersion = "tutor-study-bridge-2";
         [Serializable] public class Request
         {
-            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, query, scope, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome;
+            public string id, action, lesson, target, clientId, trustKey, lessonJson, protocolVersion, summary, category, sinceRevision, mode, suite, pattern, baseline, adapter, detail, query, scope, displayName, role, objectiveTitle, sharedWith, participantId, objectiveId, operation, author, student, concept, kind, source, note, evidenceJson, component, property, value, planId, entryId, runtimePath, outcome, assistancePreference;
             public string expectedRevision, expectedLessonRevision, expectedProjectRevision, expectedAttemptRevision, observedUtc;
             public string visualLabel, visualSessionId, visualBeforeSessionId, visualAfterSessionId;
             public string packageJson, templateId, prerequisiteLessonId, expectedStateFingerprint;
@@ -384,7 +384,7 @@ namespace TutorStudy
                         (r.context.stale ? " stale conflicts=" + r.context.conflicts.Length : "");
                     break;
                 case "teaching.plan":
-                    r.teaching = TutorAdaptiveTeaching.Create(q.lesson, q.index, q.mode, q.assistanceLevel < 0 ? 2 : q.assistanceLevel, q.independent, q.history);
+                    r.teaching = TutorAdaptiveTeaching.Create(q.lesson, q.index, q.mode, q.assistanceLevel < 0 ? 2 : q.assistanceLevel, q.independent, q.history, null, q.assistancePreference);
                     r.items = r.teaching.items;
                     r.detail = "Teaching plan " + r.teaching.schema + " mode=" + r.teaching.mode + " level=" + r.teaching.assistanceLevel + "/5 classification=" + r.teaching.classification;
                     break;

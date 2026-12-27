@@ -44,21 +44,36 @@ namespace TutorStudy
             public TutorAttemptLedger.LessonContinuity attemptContinuity;
             public string[] durableAttempts, durableMistakes;
             public string[] alternatives, progressiveSupport, recurringMistakes, priorAttempts, observedFailures, items, limitations;
+            // v1.40 additive adaptive fields. Existing fields keep v1.15/v1.35 semantics.
+            public string assistancePreference, assistanceRecommendation, assistanceBoundary;
+            public int recommendedAssistanceLevel;
+            public string[] repeatedMistakes, validSolutions, failurePossibilities;
+            public string repeatedMistakeSummary, prerequisiteTitle, prerequisiteRecommendation, prerequisiteAction;
+            public string failureExplanation, failureHypothesis, failureNextCheck;
+            public TutorAdaptivePolicy.MistakePlan mistakePlan;
+            public TutorAdaptivePolicy.AssistancePlan assistanceAdaptation;
+            public TutorAdaptivePolicy.PrerequisitePlan prerequisitePlan;
+            public TutorAdaptivePolicy.EvidencePlan evidence;
+            public TutorAdaptivePolicy.FailureExplanation failure;
+            public TutorAdaptivePolicy.LearningContract learningContract;
+            public TutorMasteryAssessment.LessonEvidenceSummary masteryEvidence;
         }
 
         public static Plan Create(string lessonId = null, int index = -1, string mode = "teaching",
-            int assistanceLevel = 2, bool independent = false, string[] reportedHistory = null, string learner = null)
+            int assistanceLevel = 2, bool independent = false, string[] reportedHistory = null, string learner = null,
+            string assistancePreference = null)
         {
             string requestedMode = (mode ?? "teaching").Trim().ToLowerInvariant();
             if(!Modes.Contains(requestedMode)) throw new ArgumentException("Teaching mode must be teaching, practice, diagnostic, review or implement.");
             if(assistanceLevel < MinAssistance || assistanceLevel > MaxAssistance)
                 throw new ArgumentException("assistanceLevel must be between 0 and 5.");
+            string preference = TutorAdaptivePolicy.NormalizePreference(assistancePreference);
             if(string.IsNullOrWhiteSpace(lessonId))
             {
                 var current = Lessons.Current();
                 lessonId = current.items.FirstOrDefault(x => x.StartsWith("id=", StringComparison.Ordinal))?.Substring(3);
                 if(string.IsNullOrEmpty(lessonId) || lessonId == "none")
-                    return NoLessonPlan(requestedMode, assistanceLevel, independent, reportedHistory, learner);
+                    return NoLessonPlan(requestedMode, assistanceLevel, independent, reportedHistory, learner, preference);
             }
             var pack = Lessons.FindPack(lessonId);
             int total = pack.steps.Length;
@@ -163,12 +178,12 @@ namespace TutorStudy
             }
             var recurring = history.GroupBy(x => x.ToLowerInvariant()).Where(g => g.Count() > 1).Select(g => g.Key).Take(4).ToList();
 
+            string activeLearner = string.IsNullOrWhiteSpace(learner) ? Lessons.ActiveDeveloper : learner.Trim();
             TutorAttemptLedger.LessonContinuity continuity = null;
-            try
-            {
-                string activeLearner = string.IsNullOrWhiteSpace(learner) ? Lessons.ActiveDeveloper : learner.Trim();
-                continuity = TutorAttemptLedger.GetLessonContinuity(activeLearner, pack.id);
-            }
+            try { continuity = TutorAttemptLedger.GetLessonContinuity(activeLearner, pack.id); }
+            catch { }
+            TutorMasteryAssessment.LessonEvidenceSummary masteryEvidence = null;
+            try { masteryEvidence = TutorMasteryAssessment.GetLessonEvidence(activeLearner, pack.id); }
             catch { }
             var durableAttempts = continuity != null ? continuity.recent : Array.Empty<string>();
             var durableMistakes = continuity != null
@@ -177,6 +192,76 @@ namespace TutorStudy
             string resumeGuidance = continuity != null ? continuity.guidance
                 : "Durable attempt history is unavailable; use current observed lesson state and ask before changes.";
             bool durableFailure = continuity != null && (continuity.failed + continuity.blocked) > 0;
+
+            var mistakeInputs = new List<TutorAdaptivePolicy.MistakeInput>();
+            if(continuity != null && continuity.failureGroups != null)
+            {
+                foreach(var group in continuity.failureGroups)
+                    mistakeInputs.Add(new TutorAdaptivePolicy.MistakeInput {
+                        source = "durable", kind = group.kind, summary = "step " + group.stepIndex + " " + group.kind,
+                        stepIndex = group.stepIndex, count = group.count,
+                        independentCount = group.independentCount, assistedCount = group.assistedOrUnmarkedCount
+                    });
+            }
+            foreach(var group in history.GroupBy(x => x.ToLowerInvariant()).Where(g => g.Count() > 1))
+                mistakeInputs.Add(new TutorAdaptivePolicy.MistakeInput {
+                    source = "reported", kind = "reported", summary = group.Key, count = group.Count()
+                });
+            var mistakePlan = TutorAdaptivePolicy.BuildMistakePlan(mistakeInputs.ToArray());
+
+            var stepInput = new TutorAdaptivePolicy.StepInput {
+                kind = step.kind ?? "", target = step.target ?? "", component = step.component ?? "",
+                property = step.property ?? "", value = step.value ?? "", expected = step.expected,
+                alternatives = step.alternatives != null ? (string[])step.alternatives.Clone() : Array.Empty<string>()
+            };
+            bool observedFailure = observedFailures.Count > 0;
+            var assistancePlan = TutorAdaptivePolicy.BuildAssistancePlan(assistanceLevel, preference, blocked,
+                mistakePlan.repeatedCount > 0, durableFailure, observedFailure, assessment.implementation == "verified");
+            string prerequisiteTitle = "";
+            if(!string.IsNullOrWhiteSpace(pack.requires))
+            {
+                try { var prerequisitePack = Lessons.FindPack(pack.requires); if(prerequisitePack != null) prerequisiteTitle = prerequisitePack.title ?? ""; }
+                catch { }
+            }
+            var prerequisitePlan = TutorAdaptivePolicy.BuildPrerequisitePlan(pack.requires, prerequisiteTitle, blocked,
+                !string.IsNullOrWhiteSpace(pack.requires) && !blocked, mistakePlan, durableFailure);
+            var evidenceInput = new TutorAdaptivePolicy.EvidenceInput {
+                attemptHistoryAvailable = continuity != null,
+                masteryAvailable = masteryEvidence != null,
+                independentAttempts = continuity != null ? continuity.independentCount : 0,
+                assistedOrUnmarkedAttempts = continuity != null ? continuity.assistedOrUnmarkedCount : 0,
+                independentPassed = continuity != null ? continuity.independentPassed : 0,
+                assistedPassed = continuity != null ? continuity.assistedOrUnmarkedPassed : 0,
+                independentFailedOrBlocked = continuity != null ? continuity.independentFailedOrBlocked : 0,
+                assistedFailedOrBlocked = continuity != null ? continuity.assistedOrUnmarkedFailedOrBlocked : 0,
+                masteryTotal = masteryEvidence != null ? masteryEvidence.total : 0,
+                masteryIndependentCount = masteryEvidence != null ? masteryEvidence.independentCount : 0,
+                masteryAiAssistedCount = masteryEvidence != null ? masteryEvidence.aiAssistedCount : 0,
+                masteryAssistedPractice = masteryEvidence != null ? masteryEvidence.aiAssistedPracticeEvidence : 0,
+                masteryIndependentLearningEvidence = masteryEvidence != null ? masteryEvidence.independentLearningEvidence : 0,
+                masteryIndependentUnderstanding = masteryEvidence != null ? masteryEvidence.independentUnderstandingEvidence : 0,
+                masteryIndependentApplication = masteryEvidence != null ? masteryEvidence.independentApplicationEvidence : 0,
+                masteryImplementationChecks = masteryEvidence != null ? masteryEvidence.implementationCheckEvidence : 0,
+                masteryDiagnostics = masteryEvidence != null ? masteryEvidence.diagnosticTestEvidence : 0,
+                masteryCompletionOrTime = masteryEvidence != null ? masteryEvidence.completionOrTimeEvidence : 0,
+                masteryIndependentBelowThreshold = masteryEvidence != null ? masteryEvidence.independentBelowThresholdEvidence : 0
+            };
+            var evidencePlan = TutorAdaptivePolicy.BuildEvidencePlan(evidenceInput);
+            var validSolutionItems = TutorAdaptivePolicy.BuildValidSolutions(stepInput);
+            var failurePlan = TutorAdaptivePolicy.BuildFailureExplanation(stepInput, assessment.detail, assessment.checkPassed, observedFailures.ToArray());
+            var learningContract = TutorAdaptivePolicy.BuildLearningContract();
+
+            var combinedAlternatives = new List<string>();
+            foreach(var solution in validSolutionItems)
+            {
+                string detail = Sanitize(solution.detail);
+                if(detail.Length > 0 && !combinedAlternatives.Contains(detail, StringComparer.OrdinalIgnoreCase)) combinedAlternatives.Add(detail);
+            }
+            foreach(var generic in alternatives)
+                if(!combinedAlternatives.Contains(generic, StringComparer.OrdinalIgnoreCase)) combinedAlternatives.Add(generic);
+            if(combinedAlternatives.Count < 3) combinedAlternatives.Add("Open the relevant Unity window and inspect before editing.");
+            if(combinedAlternatives.Count < 3) combinedAlternatives.Add("Use a second explanation path if the first does not fit the project.");
+            alternatives = combinedAlternatives;
 
             string difficulty;
             if(blocked || recurring.Count > 0 || durableFailure) difficulty = "foundational-guided-support";
@@ -214,13 +299,26 @@ namespace TutorStudy
                 attemptHistoryAvailable = continuity != null, attemptRevision = continuity != null ? continuity.revision : "",
                 attemptContinuity = continuity, durableAttempts = durableAttempts, durableMistakes = durableMistakes,
                 resumeGuidance = resumeGuidance,
+                assistancePreference = preference, assistanceRecommendation = assistancePlan.reason,
+                assistanceBoundary = assistancePlan.learnerAction, recommendedAssistanceLevel = assistancePlan.recommendedLevel,
+                repeatedMistakes = mistakePlan.repeated, repeatedMistakeSummary = mistakePlan.summary,
+                prerequisiteTitle = prerequisitePlan.prerequisiteTitle,
+                prerequisiteRecommendation = prerequisitePlan.recommendation, prerequisiteAction = prerequisitePlan.action,
+                validSolutions = validSolutionItems.Select(s => s.detail).ToArray(),
+                failureExplanation = failurePlan.available ? failurePlan.summary : "",
+                failureHypothesis = failurePlan.hypothesis, failureNextCheck = failurePlan.nextCheck,
+                failurePossibilities = failurePlan.possibilities, mistakePlan = mistakePlan,
+                assistanceAdaptation = assistancePlan, prerequisitePlan = prerequisitePlan, evidence = evidencePlan,
+                failure = failurePlan, learningContract = learningContract, masteryEvidence = masteryEvidence,
                 limitations = new[]
                 {
                     "Plan is read-only and never advances or resets lesson progress.",
                     "Hidden hint text is never disclosed; learner must use the Hint control.",
                     "Caller-reported history is unverified; durable attempts are read-only candidate evidence and neither proves mastery.",
                     "Safe-resume guidance never replays actions or mutates progress, scene state or attempt history.",
-                    "Adaptive difficulty is a recommendation, not a mastery judgment."
+                    "Adaptive difficulty is a recommendation, not a mastery judgment.",
+                    "Assistance adaptation is a bounded learner-controlled recommendation; requested level is unchanged and no hint is revealed automatically.",
+                    "Repeated-mistake, prerequisite and failure explanations are advisory; hypotheses are unproven and checks or assisted work never prove mastery."
                 }
             };
             var items = new List<string> {
@@ -237,15 +335,54 @@ namespace TutorStudy
                 "attempt.total=" + (continuity != null ? continuity.total : 0),
                 "attempt.resume=" + (continuity != null ? continuity.resumeMode : "unavailable"),
                 "durableAttempts=" + plan.durableAttempts.Length, "durableMistakes=" + plan.durableMistakes.Length,
-                "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary
+                "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary,
+                "assistance.preference=" + assistancePlan.preference,
+                "assistance.requested=" + assistancePlan.requestedLevel + "/" + MaxAssistance,
+                "assistance.recommended=" + assistancePlan.recommendedLevel,
+                "assistance.bounded=true;maxChange=1;automaticChange=false;learnerControlled=true",
+                "repeatedMistakes=" + mistakePlan.repeatedCount,
+                "mistake.evidence=" + mistakePlan.evidence.Length,
+                "prerequisite.id=" + (prerequisitePlan.hasPrerequisite ? prerequisitePlan.prerequisiteId : "none"),
+                "prerequisite.blocked=" + (prerequisitePlan.blocked ? "true" : "false"),
+                "prerequisite.recommended=" + (prerequisitePlan.blocked || (mistakePlan.repeatedCount > 0 || durableFailure) ? "true" : "false"),
+                "prerequisite.progressMutation=false",
+                "validSolutions=" + validSolutionItems.Length,
+                "failure.available=" + (failurePlan.available ? "true" : "false"),
+                "evidence.independentAttempts=" + evidencePlan.independentAttempts,
+                "evidence.assistedOrUnmarkedAttempts=" + evidencePlan.assistedOrUnmarkedAttempts,
+                "evidence.masteryIndependent=" + evidencePlan.masteryIndependentCount,
+                "evidence.masteryAiAssisted=" + evidencePlan.masteryAiAssistedCount,
+                "evidence.recommendation=" + evidencePlan.recommendation,
+                "learningContract.schema=" + learningContract.schema,
+                "learningContract.checksNeverProveMastery=true;rawHintDisclosed=false;progressMutation=false"
             };
             plan.items = items.ToArray();
             return plan;
         }
 
-        private static Plan NoLessonPlan(string mode, int assistanceLevel, bool independent, string[] reportedHistory, string learner)
+        private static Plan NoLessonPlan(string mode, int assistanceLevel, bool independent, string[] reportedHistory, string learner, string preference)
         {
             string next = "Ask the learner what they want to learn in this project, then help them start or choose a lesson with their AI tutor.";
+            var emptyMistakes = TutorAdaptivePolicy.BuildMistakePlan(null);
+            var noLessonAssistance = new TutorAdaptivePolicy.AssistancePlan {
+                preference = preference, label = AssistanceLabels[assistanceLevel], requestedLevel = assistanceLevel,
+                recommendedLevel = assistanceLevel, bounded = true, automaticChange = false, learnerControlled = true,
+                reason = "No lesson is active; requested assistance level is unchanged.",
+                learnerAction = "Start or resume a lesson before requesting assistance; hidden hints remain unavailable.",
+                lines = new[] {
+                    "assistance.preference=" + preference, "assistance.requested=" + assistanceLevel,
+                    "assistance.recommended=" + assistanceLevel, "assistance.bounded=true;maxChange=1;automaticChange=false;learnerControlled=true",
+                    "assistance.reason=No lesson is active; requested assistance level is unchanged."
+                },
+                limitations = new[] {
+                    "No lesson is active; no assistance adaptation, hint or progress change is applied.",
+                    "Learner controls assistance level once a lesson is active."
+                }
+            };
+            var emptyPrerequisite = TutorAdaptivePolicy.BuildPrerequisitePlan("", "", false, false, emptyMistakes, false);
+            var emptyEvidence = TutorAdaptivePolicy.BuildEvidencePlan(new TutorAdaptivePolicy.EvidenceInput());
+            var noFailure = TutorAdaptivePolicy.BuildFailureExplanation(null, "", false, null);
+            var contract = TutorAdaptivePolicy.BuildLearningContract();
             var plan = new Plan {
                 version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 lesson = "none", title = "No lesson active", mode = mode, assistanceLevel = assistanceLevel,
@@ -264,10 +401,19 @@ namespace TutorStudy
                 priorAttempts = Array.Empty<string>(), observedFailures = Array.Empty<string>(), attemptHistoryAvailable = false,
                 attemptRevision = "", durableAttempts = Array.Empty<string>(), durableMistakes = Array.Empty<string>(),
                 resumeGuidance = "No lesson is active; start or resume one before applying teaching evidence.",
+                assistancePreference = preference, assistanceRecommendation = noLessonAssistance.reason,
+                assistanceBoundary = noLessonAssistance.learnerAction, recommendedAssistanceLevel = assistanceLevel,
+                repeatedMistakes = Array.Empty<string>(), repeatedMistakeSummary = emptyMistakes.summary,
+                prerequisiteTitle = "", prerequisiteRecommendation = emptyPrerequisite.recommendation,
+                prerequisiteAction = emptyPrerequisite.action, validSolutions = Array.Empty<string>(),
+                failureExplanation = "", failureHypothesis = "", failureNextCheck = "", failurePossibilities = Array.Empty<string>(),
+                mistakePlan = emptyMistakes, assistanceAdaptation = noLessonAssistance, prerequisitePlan = emptyPrerequisite,
+                evidence = emptyEvidence, failure = noFailure, learningContract = contract, masteryEvidence = null,
                 limitations = new[] {
                     "Plan is read-only and never selects, creates or advances a lesson.",
                     "No lesson is selected; no assessment is inferred from built-in demos or defaults.",
-                    "Hidden hint text is never disclosed."
+                    "Hidden hint text is never disclosed.",
+                    "No-lesson plans apply no assistance adaptation, prerequisite recommendation or mastery inference."
                 }
             };
             plan.items = new[] {
@@ -276,7 +422,15 @@ namespace TutorStudy
                 "classification=" + plan.classification, "implementation=not-assessed", "knowledge=not-assessed",
                 "adaptiveDifficulty=" + plan.adaptiveDifficulty, "automaticProgressMutation=false", "learnerControlledAdvancement=true",
                 "hint.available=false", "hint.revealed=false", "hint.rawHintDisclosed=false", "hint.redacted=true",
-                "attempt.resume=no-lesson", "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary
+                "attempt.resume=no-lesson", "oneNextStep=" + plan.oneNextStep, "assessmentBoundary=" + plan.assessmentBoundary,
+                "assistance.preference=" + preference, "assistance.requested=" + assistanceLevel + "/" + MaxAssistance,
+                "assistance.recommended=" + assistanceLevel,
+                "assistance.bounded=true;maxChange=1;automaticChange=false;learnerControlled=true",
+                "repeatedMistakes=0", "prerequisite.id=none", "prerequisite.blocked=false", "prerequisite.progressMutation=false",
+                "validSolutions=0", "failure.available=false", "evidence.independentAttempts=0",
+                "evidence.assistedOrUnmarkedAttempts=0", "evidence.recommendation=" + emptyEvidence.recommendation,
+                "learningContract.schema=" + contract.schema,
+                "learningContract.checksNeverProveMastery=true;rawHintDisclosed=false;progressMutation=false"
             };
             return plan;
         }
