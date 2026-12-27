@@ -331,6 +331,14 @@
       "bytes": 519042,
       "sha256": "eafc9d4c26bc3de7676cd6e0817a5881d6a38884a16c48b96643b585fd4d8f80",
       "milestone": "Practical lesson flow, teaching feedback, context recovery and Unity 7 identity integration"
+    },
+    {
+      "version": "1.39.0",
+      "commit": "bc97f67e43c80a9118f16a564f587a7d26e864eb",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.39.0.tgz",
+      "bytes": 525544,
+      "sha256": "897d084ed29f7142de4991d3cd3cc980b548b90f0ffc58bb778f9f868e2d2fa2",
+      "milestone": "Defensive review hardening: trusted response binding, bounded store reads, atomic replacement and symlink-aware client setup"
     }
   ]
 }
