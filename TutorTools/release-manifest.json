@@ -350,10 +350,10 @@
     },
     {
       "version": "1.41.0",
-      "commit": "3be36b31f727f70ab6c6f0da484af8d3d601761b",
+      "commit": "4ec043552cd1eef403b5746999200e9b86766acc",
       "archive": "TutorTools/Releases/com.tutorstudy.editor-1.41.0.tgz",
       "bytes": 589957,
-      "sha256": "d193535dbf9266c83ee36d315b8a8217b840d674bfa45f3272e14e55367ba8d4",
+      "sha256": "bfcd7fffd7fb5903f4b874cd5542ab7ddee102de3acd01d577ac06da3db6ad4c",
       "milestone": "Evidence integrity, implementation/runtime separation, teaching guide and reload-safe pacing"
     }
   ]

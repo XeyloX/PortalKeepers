@@ -6,7 +6,7 @@ Generated from source-controlled snapshots by `node TutorTools/acceptance-matrix
 
 - Original requirements (142): 0 verified complete; 142 pending, partial or externally blocked. Current classifications come from the corrective remediation ledger; historical optimistic completions are preserved in historicalStatus.
 - Expansion roadmap: 0/18 entries currently marked verified-local in the corrective ledger.
-- Private archives: 44 through v1.41.0; latest SHA-256 `d193535dbf9266c83ee36d315b8a8217b840d674bfa45f3272e14e55367ba8d4`.
+- Private archives: 44 through v1.41.0; latest SHA-256 `bfcd7fffd7fb5903f4b874cd5542ab7ddee102de3acd01d577ac06da3db6ad4c`.
 - Benchmark envelope: 9/9 checks passed; startup median 91.9 ms; compact onboarding 3133 chars; compact status 1994 chars; 0 external network calls.
 - Fixture corpus: 9 categories (`TutorTools/test-fixtures.mjs`).
 
