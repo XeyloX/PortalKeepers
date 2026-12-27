@@ -23,6 +23,32 @@ unverified compatibility targets until tested. The bridge protocol version
 (`tutor-study-bridge-2`) and MCP negotiation versions are documented in
 `docs/tutor-protocol.md`.
 
+## v1.38.0 private release verification
+
+The registered private archive `TutorTools/Releases/com.tutorstudy.editor-1.38.0.tgz`
+(`149` entries, `519042` bytes, SHA-256
+`eafc9d4c26bc3de7676cd6e0817a5881d6a38884a16c48b96643b585fd4d8f80`) was verified
+from its packaging commit `48e500b` / registration commit `0ca2148` on
+2026-12-27 using disposable fixtures only:
+
+- Unity `6000.3.28f1` EditMode batch from a clean archive extraction of the
+  release commit: `269/269` passed, `0` failed/skipped/inconclusive.
+- The actual registered archive on Unity `6000.3.28f1` and, as an
+  outside-declared-range beta probe, Unity `7000.0.0b2`: no-input PlayMode
+  `2/2`, with-input PlayMode `17/17`, lifecycle `PlayExit`/`Reload` and
+  autonomy all passed on both Editors.
+- Uninstall independence on the actual archive with Unity `6000.3.28f1`:
+  `52/52` checks passed, installed/removed player smoke `30/30` equivalent,
+  `14` game assets unchanged, no Tutor build residue.
+- Offline acceptance `11/11` steps passed (release audit, requirements audit,
+  MCP, lesson packs, onboarding, client setup, deterministic rebuild,
+  compatibility, fixtures and negative uninstall checks); analyzer gate
+  `18` baseline UNT diagnostics and `0` new.
+
+Unity `7000.0.0b2` remains `outside-declared-range` by package metadata and is
+not a broad Unity 7 support claim. Evidence is stored under
+`TutorCoordination-v132/v138-release-evidence/`.
+
 ## v1.37.1 portable compatibility harness checkpoint
 
 `TutorTools/compatibility-matrix.json` records declared dependencies,

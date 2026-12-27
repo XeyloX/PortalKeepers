@@ -3,10 +3,19 @@
 ## Install in a Unity project
 
 1. Keep the release archive outside or inside the project at a stable path, for
-   example `F:\Temp\TutorStudy\com.tutorstudy.editor-1.9.0.tgz`.
+   example `F:\Temp\TutorStudy\com.tutorstudy.editor-1.38.0.tgz`. Always keep
+   earlier archives instead of overwriting them. From the checkout,
+   `node TutorTools/release-audit.mjs` verifies registered bytes, SHA-256,
+   archive entries/versions and commit ancestry before use. For the private
+   v1.38.0 archive the manifest-recorded size is `519042` bytes and SHA-256 is
+   `eafc9d4c26bc3de7676cd6e0817a5881d6a38884a16c48b96643b585fd4d8f80`
+   (`TutorTools/Releases/com.tutorstudy.editor-1.38.0.tgz`). Private archives are
+   not publicly published.
 2. Add the package to `Packages/manifest.json` under `dependencies`:
    `"com.tutorstudy.editor": "file:<stable path to the .tgz>"` (use forward
-   slashes in JSON).
+   slashes in JSON, for example `file:F:/Temp/TutorStudy/com.tutorstudy.editor-1.38.0.tgz`).
+   Alternatively, run `node TutorTools/install-maintenance.mjs migrate` without
+   `--approved` to preview the change, then repeat with `--approved`.
 3. In Unity open **Window > Package Manager**, refresh/resolve packages or use
    `UnityEditor.PackageManager.Client.Resolve()`. The package cache contains
    `com.tutorstudy.editor@<hash>` with the matching version in its
@@ -14,15 +23,41 @@
 4. Open the Tutor Study window and review local Trust/authorization. Trust
    enablement is explicit; read-only diagnostics, routine actions and runtime
    actions remain separately controlled. Never share trust credentials.
+5. Confirm the installed version and environment with `tutor_status` and the
+   read-only compatibility diagnostics (`tutor_compatibility` over MCP, or
+   `compatibility.report` over the Editor bridge). Compatibility output is
+   advisory: Windows Editor with Unity `6000.3.28f1` is the declared verified
+   baseline; other hosts and versions remain unverified unless separate evidence
+   exists. Unity `7000.0.0b2` probe results are outside that declared range.
 
 ## Upgrade safely
 
-Copy the new archive to a stable temp path, update the manifest package path,
-resolve packages, and confirm `tutorVersion` in diagnostics. Learner progress,
-review history, developer-scoped lesson profiles, deferred issues and local
-trust configuration are stored outside the package in project `UserSettings/`
-and `Library/` locations so upgrades preserve them. Back up those files before
-major upgrades. Do not delete prior release archives if rollback is needed.
+Copy the new archive to a stable temp path, update the manifest package path
+(`install-maintenance.mjs migrate --archive <new.tgz>` previews by default;
+add `--approved` after reviewing the plan), resolve packages, and confirm
+`tutorVersion` plus compatibility diagnostics. Learner progress, review history,
+developer-scoped lesson profiles, deferred issues and local trust configuration
+are stored outside the package in project `UserSettings/` and `Library/`
+locations so upgrades preserve them. Back up those files before major upgrades.
+Do not delete prior release archives if rollback is needed.
+
+## Roll back safely
+
+- **Package version rollback:** point the manifest dependency back to the
+  previous archive's stable path (for example with
+  `node TutorTools/install-maintenance.mjs migrate --project <project>
+  --config-root <config-root> --archive <previous.tgz> --approved`), reopen or
+  resolve Unity, and confirm `tutorVersion` returns to the previous version.
+  Learner data and trust in `UserSettings/` are preserved; never delete newer or
+  older archives to force a rollback.
+- **Maintenance-change rollback:** list journals with
+  `node TutorTools/install-maintenance.mjs history --backup-root <backup-root> --json`
+  and preview `rollback --backup-root <backup-root> --journal <id>`. Repeat with
+  `--approved` only after reviewing the plan. Rollback refuses with
+  `ROLLBACK_CONFLICT` when a target changed after the Tutor operation, so merge
+  manually rather than overwriting learner or client edits. `packages-lock.json`
+  and `Library/PackageCache` are never edited by maintenance tooling; Unity
+  resolves those after manifest changes.
 
 ## Connect an AI client with MCP
 
@@ -105,3 +140,30 @@ Interrupted read claims can resume for 10 minutes; after that the Editor turns
 an abandoned read claim into durable `INTERRUPTED_NOT_REPLAYED` evidence and
 never replays it. See `docs/tutor-known-limitations.md` for documented bounds and environment
 limitations.
+
+## Verify a private release before distributing it
+
+Run these from the checkout on the release commit; keep all Unity runs
+sequential and point disposable work directories at empty folders under the
+system temp directory:
+
+```powershell
+node TutorTools/release-audit.mjs
+node TutorTools/requirements-audit.mjs
+node TutorTools/check-analyzers.mjs
+node TutorTools/verify-acceptance.mjs --skip-analyzer --skip-standalone --report <evidence-dir>\offline-acceptance.json
+node TutorTools/verify-standalone.mjs --archive TutorTools/Releases/com.tutorstudy.editor-<version>.tgz --editor-version 6000.3.28f1 --work <empty-temp-dir> --evidence <evidence-dir>\standalone
+node TutorTools/verify-uninstall-independence.mjs --archive TutorTools/Releases/com.tutorstudy.editor-<version>.tgz --work <empty-temp-dir> --evidence <evidence-dir>\uninstall
+```
+
+The offline acceptance covers MCP, lesson packs, onboarding, client setup,
+deterministic package rebuild, fixtures, compatibility helpers and negative
+uninstall-independence checks. Standalone verification installs the actual
+registered archive into disposable NoInput/WithInput fixtures. The
+uninstall-independence gate builds and runs a disposable Windows player before
+and after an approved safe uninstall and reports `blocked` (exit code 2), never
+pass, when required Editor/build support is missing. Full Unity EditMode
+verification uses a disposable copy of the project with Unity `6000.3.28f1`
+batch mode; it must not be pointed at a live sandbox project. These checks
+establish local private-release evidence only, not owner acceptance, public
+release approval or independent security certification.
