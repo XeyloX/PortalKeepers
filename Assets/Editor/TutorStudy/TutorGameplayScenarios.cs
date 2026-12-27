@@ -260,39 +260,39 @@ namespace TutorStudy
             return result;
         }
 
-        private static PrerequisiteCheck[] Prerequisites(string target, string scenario)
+        private static TutorGameplayVerification.PrerequisiteCheck[] Prerequisites(string target, string scenario)
         {
-            var list = new List<PrerequisiteCheck>();
+            var list = new List<TutorGameplayVerification.PrerequisiteCheck>();
             bool input = VirtualInput.Available;
-            list.Add(new PrerequisiteCheck {id = "input-system", satisfied = input, environmentOnly = false,
+            list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "input-system", satisfied = input, environmentOnly = false,
                 detail = input ? "VirtualInput/GameplayTakes registered." : "Optional Input System support is unavailable."});
             bool playing = EditorApplication.isPlaying;
-            list.Add(new PrerequisiteCheck {id = "playmode", satisfied = playing, environmentOnly = true,
+            list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "playmode", satisfied = playing, environmentOnly = true,
                 detail = playing ? "Play Mode is active." : "Plan is valid; execution requires Play Mode."});
             GameObject found = null;
             string targetDetail = "";
             try { found = RuntimeChecks.Resolve(target); targetDetail = "Resolved " + found.name + "."; }
             catch(Exception e) { targetDetail = e.Message; }
-            list.Add(new PrerequisiteCheck {id = "target", satisfied = found != null, environmentOnly = false, detail = targetDetail});
+            list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "target", satisfied = found != null, environmentOnly = false, detail = targetDetail});
             bool fixture = found != null && found.GetComponents<Component>()
                 .Any(c => c != null && c.GetType().Name == FixtureComponent);
-            list.Add(new PrerequisiteCheck {id = "fixture-component", satisfied = fixture, environmentOnly = false,
+            list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "fixture-component", satisfied = fixture, environmentOnly = false,
                 detail = fixture ? FixtureComponent + " found on the target." :
                     found == null ? "Target missing." : "Target needs the isolated generic " + FixtureComponent + " component."});
             Type playerInputType = Type.GetType("UnityEngine.InputSystem.PlayerInput, Unity.InputSystem");
             Behaviour playerInput = found != null && playerInputType != null ? found.GetComponent(playerInputType) as Behaviour : null;
             bool hasPlayerInput = playerInput != null && playerInput.enabled;
-            list.Add(new PrerequisiteCheck {id = "player-input", satisfied = hasPlayerInput, environmentOnly = false,
+            list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "player-input", satisfied = hasPlayerInput, environmentOnly = false,
                 detail = hasPlayerInput ? "PlayerInput component found on the target." :
                     found == null ? "Target missing." : "Approved virtual-input execution requires an enabled PlayerInput on the target."});
             if(scenario == "gameplay-loop")
             {
                 bool actor = found != null && (found.GetComponent<CharacterController>() != null ||
                     found.GetComponent<Rigidbody>() != null || found.GetComponent<Rigidbody2D>() != null);
-                list.Add(new PrerequisiteCheck {id = "actor-motion", satisfied = actor, environmentOnly = false,
+                list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "actor-motion", satisfied = actor, environmentOnly = false,
                     detail = actor ? "CharacterController/Rigidbody component found." : "Target has no CharacterController or Rigidbody."});
             }
-            list.Add(new PrerequisiteCheck {id = "cleanup-contract", satisfied = true, environmentOnly = true,
+            list.Add(new TutorGameplayVerification.PrerequisiteCheck {id = "cleanup-contract", satisfied = true, environmentOnly = true,
                 detail = "The approved sequence runner restores devices, settings, background behavior and checks independentRestoration."});
             return list.ToArray();
         }

@@ -121,7 +121,7 @@ namespace TutorStudy.Tests
                     SequencePropertyBaseline = step => "float:100"
                 });
                 Assert.IsTrue(net.passed, net.detail);
-                Assert.AreEqual("-15", net.expected);
+                Assert.AreEqual("eq -15", net.expected);
                 Assert.IsTrue(net.actual.Contains("-15") || net.actual.Contains("85"), net.actual);
 
                 var wrong = RuntimeChecks.Evaluate(health, new RuntimeChecks.Context {
@@ -129,7 +129,7 @@ namespace TutorStudy.Tests
                 });
                 Assert.IsTrue(wrong.passed);
 
-                var missing = RuntimeChecks.Evaluate(health, null);
+                var missing = RuntimeChecks.Evaluate(health, new RuntimeChecks.Context());
                 Assert.IsFalse(missing.passed);
                 Assert.IsTrue(missing.detail.ToLowerInvariant().Contains("baseline"), missing.detail);
 
