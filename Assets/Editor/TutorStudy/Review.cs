@@ -151,7 +151,7 @@ namespace TutorStudy
             }
             var now=DateTime.UtcNow;
             var c=Select(cards,history,now);
-            scroll=EditorGUILayout.BeginScrollView(scroll);
+            scroll=TutorAccessibilityUI.BeginScrollView(scroll);
             try {
                 TutorAccessibilityUI.Label(session,"Concepts",bold:true);
                 foreach(var group in cards.GroupBy(x=>x.concept)){
@@ -194,7 +194,7 @@ namespace TutorStudy
                         Advance(history,r);Save();scroll=Vector2.zero;
                     }
                 }
-            } finally { EditorGUILayout.EndScrollView(); }
+            } finally { TutorAccessibilityUI.EndScrollView(); }
         }
     }
 }

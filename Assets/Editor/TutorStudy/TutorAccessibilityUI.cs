@@ -3,8 +3,25 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("UnityTutor.EditModeTests")]
+
 namespace TutorStudy
 {
+    internal sealed class TutorLayoutRecord
+    {
+        public string Kind;
+        public string Id;
+        public string Text;
+        public string Label;
+        public Rect Rect;
+        public bool Enabled = true;
+        public int FontSize;
+        public bool Bold;
+        public bool Mini;
+        public bool Muted;
+        public bool WordWrap = true;
+    }
+
     // Per-window immediate-mode accessibility state. The keyboard model and
     // contrast/layout rules live in TutorAccessibilityModel for offline tests.
     public sealed class TutorAccessibilitySession
@@ -157,14 +174,31 @@ namespace TutorStudy
 
     public static class TutorAccessibilityUI
     {
+        private const float ScrollViewGutter = 16f;
         private static TutorAccessibilitySession active;
+        private static int scrollDepth;
         private static readonly Dictionary<int, Texture2D> solidTextures = new Dictionary<int, Texture2D>();
+        internal static readonly List<TutorLayoutRecord> LastFrame = new List<TutorLayoutRecord>();
         public static TutorAccessibilitySession Active => active;
 
         public static void Begin(TutorAccessibilitySession session, float windowWidth)
         {
             active = session;
+            scrollDepth = 0;
+            LastFrame.Clear();
             if(session != null) session.BeginFrame(windowWidth, Event.current);
+        }
+
+        public static Vector2 BeginScrollView(Vector2 scroll, params GUILayoutOption[] options)
+        {
+            scrollDepth++;
+            return EditorGUILayout.BeginScrollView(scroll, options);
+        }
+
+        public static void EndScrollView()
+        {
+            EditorGUILayout.EndScrollView();
+            scrollDepth = Mathf.Max(0, scrollDepth - 1);
         }
 
         public static void End(TutorAccessibilitySession session)
@@ -180,15 +214,18 @@ namespace TutorStudy
             var source = bold ? EditorStyles.boldLabel : (mini ? EditorStyles.miniLabel : EditorStyles.label);
             var style = TextStyle(source, ScaleFor(session), muted ? palette.MutedText : palette.Text, wrap, plan.Alignment);
             style.clipping = TextClipping.Clip;
+            style.margin = new RectOffset(0, 0, 0, 0);
+            style.padding = new RectOffset(0, 0, 0, 0);
             var content = new GUIContent(plan.Text);
             float minHeight = Mathf.Max(mini ? 15f : 18f, style.fontSize + 5f);
-            Rect rect;
-            if(width > 0f)
-                rect = GUILayoutUtility.GetRect(content, style, GUILayout.Width(width), GUILayout.MinHeight(minHeight));
-            else if(wrap)
-                rect = GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(minHeight));
-            else
-                rect = GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(false), GUILayout.MinHeight(minHeight));
+            float targetWidth = width > 0f ? width : AccessibleWidth(session);
+            float height = WrappedHeight(style, content, targetWidth, minHeight, wrap);
+            Rect rect = width > 0f
+                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height))
+                : wrap
+                    ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height))
+                    : GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(false), GUILayout.Height(height));
+            RecordLayout("label", null, plan.Text, text, rect, true, style.fontSize, bold, mini, muted, wrap);
             if(Event.current != null && Event.current.type == EventType.Repaint)
                 GUI.Label(rect, content, style);
         }
@@ -204,11 +241,28 @@ namespace TutorStudy
             style.margin = new RectOffset(0, 0, 0, 0);
             var content = new GUIContent(plan.Text);
             float minHeight = Mathf.Max(18f, style.fontSize + 5f);
+            float targetWidth = width > 0f ? width : AccessibleWidth(session);
+            float height = WrappedHeight(style, content, targetWidth, minHeight, true);
             Rect rect = width > 0f
-                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(width), GUILayout.MinHeight(minHeight))
-                : GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(minHeight));
+                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height))
+                : GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height));
+            RecordLayout("status", null, plan.Text, AccessibilityStatusPresentation.Text(status), rect, true, style.fontSize, false, false, false, true);
             if(Event.current != null && Event.current.type == EventType.Repaint)
                 GUI.Label(rect, content, style);
+        }
+
+        public static void SelectableText(TutorAccessibilitySession session, string text, float minHeight = 72f)
+        {
+            var palette = PaletteFor(session);
+            var plan = AccessibilityText.Plan(text, TutorLearningPanel.RightToLeft);
+            var style = TextStyle(EditorStyles.textArea, ScaleFor(session), palette.Text, true, plan.Alignment);
+            style.clipping = TextClipping.Clip;
+            var content = new GUIContent(plan.Text);
+            float targetWidth = AccessibleWidth(session);
+            float height = WrappedHeight(style, content, targetWidth, minHeight, true);
+            EditorGUILayout.SelectableLabel(plan.Text, style, GUILayout.Width(targetWidth), GUILayout.Height(height));
+            Rect rect = GUILayoutUtility.GetLastRect();
+            RecordLayout("selectable", null, plan.Text, text, rect, true, style.fontSize, false, false, false, true);
         }
 
         public static void Progress(TutorAccessibilitySession session, int index, int total)
@@ -217,7 +271,8 @@ namespace TutorStudy
             var palette = PaletteFor(session);
             int current = Mathf.Clamp(index, 0, total - 1);
             Label(session, (current + 1).ToString() + " of " + total.ToString(), mini: true, muted: true);
-            Rect track = GUILayoutUtility.GetRect(0f, 3f, GUILayout.ExpandWidth(true), GUILayout.Height(3f));
+            float trackWidth = Mathf.Max(1f, AccessibleWidth(session));
+            Rect track = GUILayoutUtility.GetRect(0f, 3f, GUILayout.Width(trackWidth), GUILayout.Height(3f));
             if(Event.current != null && Event.current.type == EventType.Repaint)
             {
                 EditorGUI.DrawRect(track, ToColor(palette.ButtonBackground));
@@ -233,7 +288,8 @@ namespace TutorStudy
         {
             var palette = PaletteFor(session);
             GUILayout.Space(2f);
-            Rect rect = GUILayoutUtility.GetRect(0f, 1f, GUILayout.ExpandWidth(true), GUILayout.Height(1f));
+            float dividerWidth = Mathf.Max(1f, AccessibleWidth(session));
+            Rect rect = GUILayoutUtility.GetRect(0f, 1f, GUILayout.Width(dividerWidth), GUILayout.Height(1f));
             if(Event.current != null && Event.current.type == EventType.Repaint)
                 EditorGUI.DrawRect(rect, ToColor(palette.ButtonBackground));
             GUILayout.Space(4f);
@@ -269,9 +325,12 @@ namespace TutorStudy
             style.padding = new RectOffset(8, 8, 6, 6);
             style.margin = new RectOffset(0, 0, 0, 0);
             var content = new GUIContent(plan.Text);
+            float targetWidth = width > 0f ? width : AccessibleWidth(session);
+            float height = WrappedHeight(style, content, targetWidth, 26f, true);
             Rect rect = width > 0f
-                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(width), GUILayout.MinHeight(26f))
-                : GUILayoutUtility.GetRect(content, style, GUILayout.ExpandWidth(true), GUILayout.MinHeight(26f));
+                ? GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height))
+                : GUILayoutUtility.GetRect(content, style, GUILayout.Width(targetWidth), GUILayout.Height(height));
+            RecordLayout("banner", null, plan.Text, AccessibilityStatusPresentation.Text(status), rect, true, style.fontSize, false, false, false, true);
             if(Event.current == null || Event.current.type != EventType.Repaint) return;
             EditorGUI.DrawRect(rect, ToColor(background));
             DrawBorder(rect, ToColor(foreground), 1f);
@@ -304,6 +363,7 @@ namespace TutorStudy
             bool activated = enabled && (clicked || keyActivated);
             if(activated && session != null) session.FocusControl(control);
             Rect rect = GUILayoutUtility.GetLastRect();
+            RecordLayout("button", id, plan.Text, label ?? "", rect, enabled, style.fontSize, selected, false, false, true);
             if(Event.current != null && Event.current.type == EventType.Repaint)
             {
                 var borderVisual = AccessibilityButtonVisual.Resolve(palette, role, enabled, selected, false, false);
@@ -368,6 +428,52 @@ namespace TutorStudy
             }
         }
 
+        // Fixed four-slot lesson toolbar. The same four controls reserve the
+        // same geometry for the entire active lesson; callers only change
+        // Enabled, never the button list or labels.
+        public static void LessonToolbar(TutorAccessibilitySession session, IList<TutorAccessibilityButton> buttons)
+        {
+            if(buttons == null || buttons.Count == 0) return;
+            if(buttons.Count != 4)
+            {
+                ButtonRow(session, buttons, false, 6f);
+                return;
+            }
+            var palette = PaletteFor(session);
+            int scale = ScaleFor(session);
+            float available = AccessibleWidth(session);
+            var rows = AccessibilityLayout.ComputeLessonToolbar(available, scale, 6f);
+            for(int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                float rowHeight = 0f;
+                for(int k = 0; k < row.Indices.Length; k++)
+                {
+                    var button = buttons[row.Indices[k]];
+                    if(button == null) continue;
+                    rowHeight = Mathf.Max(rowHeight, MeasureButtonHeight(palette, scale, button, row.Widths[k]));
+                }
+                if(rowHeight <= 0f) rowHeight = 28f;
+                if(r > 0) GUILayout.Space(6f);
+                GUILayout.BeginHorizontal();
+                try
+                {
+                    for(int k = 0; k < row.Indices.Length; k++)
+                    {
+                        if(k > 0) GUILayout.Space(6f);
+                        var button = buttons[row.Indices[k]];
+                        if(button == null) continue;
+                        if(Button(session, button.Id, button.Label, button.Enabled, button.Selected, button.Toolbar, false, row.Widths[k], false, rowHeight) && button.OnClick != null)
+                            button.OnClick();
+                    }
+                }
+                finally
+                {
+                    GUILayout.EndHorizontal();
+                }
+            }
+        }
+
         public static void TabRow(TutorAccessibilitySession session, IList<TutorAccessibilityButton> buttons, float gap = 6f)
         {
             if(buttons == null || buttons.Count == 0) return;
@@ -414,6 +520,14 @@ namespace TutorStudy
 
         private static float AccessibleWidth(TutorAccessibilitySession session)
         {
+            if(scrollDepth > 0)
+            {
+                // A scroll view reserves a scrollbar gutter. Derive the width
+                // from the window content instead of allocating a full-width
+                // probe inside the scroll content, which would itself create a
+                // horizontal scrollbar.
+                return Mathf.Max(80f, ContentWidthFor(session) - ScrollViewGutter * scrollDepth);
+            }
             Rect probe = GUILayoutUtility.GetRect(0f, 0f, GUILayout.ExpandWidth(true), GUILayout.Height(0f));
             if(probe.width > 1f && !float.IsNaN(probe.width) && !float.IsInfinity(probe.width))
                 return probe.width;
@@ -424,11 +538,37 @@ namespace TutorStudy
 
         private static float NaturalButtonWidth(GUIStyle style, GUIContent content) => Mathf.Ceil(style.CalcSize(content).x) + 2f;
 
+        private static float WrappedHeight(GUIStyle style, GUIContent content, float width, float minHeight, bool wrap)
+        {
+            float safeWidth = Mathf.Max(1f, width);
+            float measured = style.CalcHeight(content, safeWidth);
+            if(float.IsNaN(measured) || float.IsInfinity(measured) || measured <= 0f) measured = minHeight;
+            if(wrap) measured = Mathf.Ceil(measured);
+            return Mathf.Max(minHeight, measured);
+        }
+
         private static float ButtonHeight(GUIStyle style, GUIContent content, float width)
         {
             float minHeight = Mathf.Max(28f, style.fontSize + 16f);
-            float height = Mathf.Ceil(style.CalcHeight(content, Mathf.Max(1f, width)));
-            return Mathf.Max(minHeight, height);
+            return WrappedHeight(style, content, width, minHeight, true);
+        }
+
+        private static void RecordLayout(string kind, string id, string text, string label, Rect rect, bool enabled, int fontSize, bool bold, bool mini, bool muted, bool wordWrap)
+        {
+            LastFrame.Add(new TutorLayoutRecord
+            {
+                Kind = kind,
+                Id = id,
+                Text = text ?? "",
+                Label = label ?? "",
+                Rect = rect,
+                Enabled = enabled,
+                FontSize = fontSize,
+                Bold = bold,
+                Mini = mini,
+                Muted = muted,
+                WordWrap = wordWrap
+            });
         }
 
         private static float MeasureButtonHeight(AccessibilityPalette palette, int scale, TutorAccessibilityButton button, float width)

@@ -728,6 +728,82 @@ namespace TutorStudy
                 rows.Add(new AccessibilityRow { Indices = new[] {i}, Widths = new[] {available}, Width = available });
             return rows;
         }
+
+        // The active lesson toolbar always reserves the same four slots in the
+        // fixed order Hint, Highlight, Back, Next. Placement depends only on
+        // available width and text scale, never on lesson state.
+        public static List<AccessibilityRow> ComputeLessonToolbar(float availableWidth, int scalePercent, float gap = 6f)
+        {
+            float available = float.IsNaN(availableWidth) || float.IsInfinity(availableWidth) || availableWidth <= 0f
+                ? 320f
+                : (float)Math.Max(1.0, availableWidth);
+            float spacing = float.IsNaN(gap) || float.IsInfinity(gap) ? 6f : (float)Math.Max(0.0, gap);
+            float scale = (float)Math.Max(1.0, scalePercent / 100.0);
+            float comfortable = 88f * scale;
+            bool oneRow = available + 0.001f >= comfortable * 4f + spacing * 3f;
+            var rows = new List<AccessibilityRow>();
+            if(oneRow)
+            {
+                float each = (float)Math.Max(1.0, (available - spacing * 3f) / 4f);
+                rows.Add(new AccessibilityRow
+                {
+                    Indices = new[] {0, 1, 2, 3},
+                    Widths = new[] {each, each, each, each},
+                    Width = each * 4f + spacing * 3f
+                });
+                return rows;
+            }
+            float half = (float)Math.Max(1.0, (available - spacing) / 2f);
+            rows.Add(new AccessibilityRow
+            {
+                Indices = new[] {0, 1},
+                Widths = new[] {half, half},
+                Width = half * 2f + spacing
+            });
+            rows.Add(new AccessibilityRow
+            {
+                Indices = new[] {2, 3},
+                Widths = new[] {half, half},
+                Width = half * 2f + spacing
+            });
+            return rows;
+        }
+    }
+
+    // Immutable-ish snapshot of the conditions behind the four stable lesson
+    // controls. Lessons revalidates this snapshot before acting on a click.
+    public sealed class LessonControlState
+    {
+        public bool Valid;
+        public string PackId = "";
+        public string PackHash = "";
+        public string Developer = "";
+        public string Storage = "";
+        public bool Temporary;
+        public int Index = -1;
+        public string StepKind = "";
+        public int HighlightInstanceId;
+        public bool ReviewCheckpoint;
+        public bool Passed;
+        public bool HintAvailable;
+        public bool HintRevealed;
+        public bool HighlightAvailable;
+        public bool BackAvailable;
+        public bool NextAvailable;
+        public bool Busy;
+        public bool Compiling;
+        public bool PlayMode;
+        public bool ConfirmationPending;
+        public bool CloseConfirmationPending;
+        public bool Complete;
+        public bool PrerequisiteBlocked;
+
+        public bool Ready => Valid && !Busy && !Compiling && !PlayMode && !ConfirmationPending && !CloseConfirmationPending;
+        public bool CanOperate => Ready && !Complete && !PrerequisiteBlocked;
+        public bool HintEnabled => CanOperate && HintAvailable && !HintRevealed;
+        public bool HighlightEnabled => CanOperate && HighlightAvailable;
+        public bool BackEnabled => CanOperate && BackAvailable && Index > 0;
+        public bool NextEnabled => CanOperate && (ReviewCheckpoint ? true : Passed && NextAvailable);
     }
 
     public enum FocusMove

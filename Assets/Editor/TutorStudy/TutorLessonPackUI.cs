@@ -244,7 +244,7 @@ namespace TutorStudy
             try
             {
                 if (session.ConsumeCancel()) TutorLessonPackController.ClearMessages();
-                scroll = EditorGUILayout.BeginScrollView(scroll);
+                scroll = TutorAccessibilityUI.BeginScrollView(scroll);
                 TutorAccessibilityUI.Label(session, "Lesson Packs", bold: true);
                 TutorAccessibilityUI.Label(session, "Preview is read-only. Apply requires an explicit button click; replacement conflicts require a separate confirmation. Progress and selection are never changed automatically.", mini: true);
                 if (!string.IsNullOrEmpty(TutorLessonPackController.StatusMessage))
@@ -306,7 +306,7 @@ namespace TutorStudy
                     }
                 }
                 DrawDraft(session);
-                EditorGUILayout.EndScrollView();
+                TutorAccessibilityUI.EndScrollView();
             }
             finally
             {

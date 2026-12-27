@@ -382,7 +382,7 @@ namespace TutorStudy
             if(!string.IsNullOrEmpty(state.preview))
             {
                 TutorAccessibilityUI.Label(session, "Preview or command (read-only; select and copy if you configure the client yourself):", muted: true);
-                EditorGUILayout.SelectableLabel(state.preview, EditorStyles.textArea, GUILayout.MinHeight(96f));
+                TutorAccessibilityUI.SelectableText(session, state.preview, 96f);
                 TutorAccessibilityUI.Label(session, "To apply or roll back this client configuration with a backup, ask your AI assistant to use tutor_client_setup with your explicit approval. This window does not edit client configuration files.", muted: true);
             }
             GUILayout.Space(6);
@@ -487,12 +487,12 @@ namespace TutorStudy
             TutorAccessibilityUI.Begin(session, position.width);
             try
             {
-                flow.scroll = EditorGUILayout.BeginScrollView(flow.scroll);
+                flow.scroll = TutorAccessibilityUI.BeginScrollView(flow.scroll);
                 TutorSetupFlowUI.Draw(flow, session, false, this);
             }
             finally
             {
-                EditorGUILayout.EndScrollView();
+                TutorAccessibilityUI.EndScrollView();
                 TutorAccessibilityUI.End(session);
             }
         }
@@ -514,7 +514,7 @@ namespace TutorStudy
         public static void Draw(TutorAccessibilitySession session, TutorSettingsDrawerState state, string returnLabel, Action returnAction, Action repaint)
         {
             if(state == null) return;
-            state.scroll = EditorGUILayout.BeginScrollView(state.scroll);
+            state.scroll = TutorAccessibilityUI.BeginScrollView(state.scroll);
             try
             {
                 TutorAccessibilityUI.ButtonRow(session, new List<TutorAccessibilityButton> {
@@ -599,7 +599,7 @@ namespace TutorStudy
             }
             finally
             {
-                EditorGUILayout.EndScrollView();
+                TutorAccessibilityUI.EndScrollView();
             }
         }
 
@@ -689,12 +689,12 @@ namespace TutorStudy
             TutorAccessibilityUI.Begin(session, position.width);
             try
             {
-                flow.scroll = EditorGUILayout.BeginScrollView(flow.scroll);
+                flow.scroll = TutorAccessibilityUI.BeginScrollView(flow.scroll);
                 TutorSetupFlowUI.Draw(flow, session, true, this);
             }
             finally
             {
-                EditorGUILayout.EndScrollView();
+                TutorAccessibilityUI.EndScrollView();
                 TutorAccessibilityUI.End(session);
             }
         }

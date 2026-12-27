@@ -4,7 +4,12 @@ Tutor Study 1.37.1 keeps four primary entries under **Tools > Unity Tutor**:
 
 - **Open Unity Tutor** - primary learning window focused on the active lesson:
   one title, progress, one objective, one actionable verification message,
-  optional hint, safe highlight and Back/Next only when appropriate. A fresh
+  optional hint and safe highlight. Hint, Highlight, Back and Next occupy fixed
+  order slots above the scrolling step body (Hint | Highlight | Back | Next;
+  width-based single row or predictable 2x2) and disable instead of moving or
+  disappearing. Review confirmation remains explicit in the body. Wrapped
+  labels, statuses and selectable previews allocate real wrapped height at
+  narrow widths, RTL and supported text scales. A fresh
   profile shows a friendly no-lesson state with a selectable starter prompt,
   AI Connection/Guided Setup links and an optional lesson library. Built-in
   demos are never auto-selected; saved progress is kept. The window toolbar is
