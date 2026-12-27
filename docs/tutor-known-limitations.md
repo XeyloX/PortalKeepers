@@ -68,6 +68,19 @@ and destructive-operation safeguards are not relaxed.
   narration. Visual capture live pixel/orientation and focus/cancel behavior
   require a focused interactive Editor and are not verified in headless or
   unfocused runners.
+- v1.40 project intelligence, adaptive teaching, reusable gameplay scenarios
+  and primitive identity validation have bounded local/disposable-fixture
+  evidence only; they do not claim semantic/gameplay reasoning or external
+  learner acceptance. Project intelligence is bounded to indexed source,
+  bounded saved prefab/scene GUID scans and the active scene; inferred
+  dependencies/domain hints are explicitly low/medium confidence and not
+  compiler proof. Primitive identity is a bounded mesh-bounds/vertex and
+  collider/controller heuristic; unknown/unreadable custom geometry fails
+  closed unless corroborated and allowed, and custom prefab/owner-lesson
+  behavior was verified only in disposable fixtures, not the preserved live
+  sandbox or owner lesson. Adaptive teaching remains advisory and never proves
+  mastery; gameplay scenario execution requires explicit approval/Play Mode
+  and its synthetic fixture is not physical-device or learner-game coverage.
 - Independent new-user acceptance, multi-client interoperability acceptance and
   live external Scene Fusion acceptance are not complete; those items remain
   pending acceptance rather than silently verified.

@@ -23,6 +23,47 @@ unverified compatibility targets until tested. The bridge protocol version
 (`tutor-study-bridge-2`) and MCP negotiation versions are documented in
 `docs/tutor-protocol.md`.
 
+## v1.40.0 private release verification
+
+The registered private archive `TutorTools/Releases/com.tutorstudy.editor-1.40.0.tgz`
+(`157` entries, `570352` bytes, SHA-256
+`d509a54b155cdd90eddfd29a6fcdf55a273d7defeaf4d165ef935b1fa4b220b1`) was verified
+from packaging commit `75c0791` / registration commit `222ddb2` on
+2026-12-27 using disposable fixtures only; the v1.39.0 archive and all earlier
+archives were preserved unchanged:
+
+- Unity `6000.3.28f1` EditMode batch from a disposable copy of the final source
+  tree with `Library` excluded: `291/291` passed, `0` failed/skipped/inconclusive.
+  This includes the new v1.40 teaching, gameplay-scenario, project-intelligence
+  and primitive-identity regression suites plus existing tests.
+- The actual registered archive on Unity `6000.3.28f1` and, as an
+  outside-declared-range beta probe, Unity `7000.0.0b2`: no-input PlayMode
+  `2/2`, with-input PlayMode `19/19` (including the new reusable scenario
+  fixture tests), lifecycle `PlayExit`/`Reload` and autonomy all passed on both
+  Editors.
+- Uninstall independence on the actual archive with Unity `6000.3.28f1`:
+  `52/52` checks passed (`manifestRecorded=true`), installed/removed player
+  smoke `30/30` equivalent, `14` game assets unchanged, no Tutor build residue.
+- Offline acceptance `15/15` steps passed (release audit over `43` private
+  archives, requirements audit `142/142` IDs with `132` verified, `7` awaiting
+  acceptance and `3` external-blocked, MCP `22`, lesson packs `4`, MCP PlayMode
+  offline `26`, onboarding `9`, client setup `12`, deterministic distribution
+  `5`, fixtures `5`, compatibility `5`, project-intelligence offline, MCP
+  intelligence `18`, adaptive teaching policy, gameplay scenario contracts `7`
+  and uninstall offline `21`). The analyzer gate reported `12` UNT diagnostics
+  across the three development projects, `0` new entries and `1` resolved.
+- Live MCP on a disposable fixture project with the actual archive:
+  `tutor_project_intelligence` (bounded `tutor-project-intelligence-1`
+  observed/inferred report), `tutor_teaching_plan` and the full live read-only
+  MCP suite passed `65/65`. Dedicated approved MCP Play Mode acceptance on the
+  actual archive passed `16` cases (virtual keyboard/mouse, gamepad, touch,
+  runtime assertions, cancellation/cleanup and task scope end).
+
+Evidence is stored under `TutorCoordination-v132/v140-evidence/`; detailed
+scope, limits and manual/external acceptance distinctions are in
+`v140-integration.md`. Unity `7000.0.0b2` remains outside the declared range
+and is not a broad Unity 7 support claim.
+
 ## v1.39.0 private release verification
 
 The registered private archive `TutorTools/Releases/com.tutorstudy.editor-1.39.0.tgz`
