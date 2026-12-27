@@ -152,9 +152,14 @@ async function bridgeTests() {
     const legacy = run(['recover', id, '--project', p.dir, '--json']);
     assert(legacy.status === 1 && /TRUST_MIGRATION_REQUIRED/.test(legacy.stderr + legacy.stdout) && !legacy.stdout.includes('secret-trusted-content'));
     const keyA = key('b'), keyB = key('c');
+    writeJson(p.trustFile, trustV2([client('profile-a', keyA)]));
+    const singleUnbound = run(['recover', id, '--project', p.dir, '--json']);
+    assert(singleUnbound.status === 1 && /TRUST_CLIENT_UNBOUND/.test(singleUnbound.stderr + singleUnbound.stdout) && !singleUnbound.stdout.includes('secret-trusted-content'), singleUnbound.stdout + singleUnbound.stderr);
     writeJson(p.trustFile, trustV2([client('profile-a', keyA), client('profile-b', keyB)]));
     const ambiguous = run(['recover', id, '--project', p.dir, '--json']);
     assert(ambiguous.status === 1 && /TRUST_CLIENT_REQUIRED/.test(ambiguous.stderr + ambiguous.stdout) && !ambiguous.stdout.includes('secret-trusted-content'));
+    const unboundSelected = run(['recover', id, '--project', p.dir, '--trust-client', 'profile-a', '--json']);
+    assert(unboundSelected.status === 1 && /TRUST_CLIENT_UNBOUND/.test(unboundSelected.stderr + unboundSelected.stdout) && !unboundSelected.stdout.includes('secret-trusted-content'), unboundSelected.stdout + unboundSelected.stderr);
     const bound = {...refused, trustedClientHash: crypto.createHash('sha256').update('profile-a', 'utf8').digest('hex')};
     writeJson(path.join(p.library, id + '.json'), bound);
     const mismatch = run(['recover', id, '--project', p.dir, '--trust-client', 'profile-b', '--json']);
@@ -162,7 +167,7 @@ async function bridgeTests() {
     const selected = run(['recover', id, '--project', p.dir, '--trust-client', 'profile-a', '--json']);
     assert(selected.status === 0 && selected.json && selected.json.trusted === true && selected.json.items.includes('secret-trusted-content'), selected.stdout + selected.stderr);
     assert(!selected.stdout.includes(keyA) && !selected.stdout.includes(keyB), 'recover leaked trust key');
-    return 'trusted recover refused anonymous/legacy/ambiguous/mismatched; selected bound client succeeds';
+    return 'trusted recover refused anonymous/legacy/ambiguous/unbound/mismatched; selected bound client succeeds';
   });
 }
 

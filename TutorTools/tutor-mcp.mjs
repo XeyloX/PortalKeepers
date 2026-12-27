@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '1.38.0';
+const VERSION = '1.39.0';
 const SERVER = 'tutor-study';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESULT = 24000;
@@ -43,11 +43,11 @@ const INSTRUCTIONS = [
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
   'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_source_index, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations. tutor_source_index surfaces bounded optional compiler provenance/status/diagnostics with explicit source-only fallback and is not compiler proof.',
   'Use tutor_client_setup for the 9 supported clients (claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli, generic-stdio): discover, plan and validate are read-only previews; apply/rollback require explicit learner approved=true and server --allow-config-write. claude-code is command-configured; generic-stdio provides a portable JSON template.',
-  'Use tutor_input for read-only input status or explicitly approved keyboard/mouse/gamepad/touch input.sequence/input.start/cancel and focused physical input observation; approved=true is required for sequence/start/observe, and physical observation never runs as a background capture.',
+  'Use tutor_input for read-only input status or explicitly approved keyboard/mouse/gamepad/touch input.sequence/input.start/cancel and focused physical input observation; the MCP tool requires approved=true for sequence/start/observe (the bridge also accepts a local trusted bounded input task scope for sequence/start only), and physical observation never runs as a background capture.',
   'Use tutor_visual_capture for explicit focused unpaused Play Mode Game view PNG capture: status/list/replay/frame/compare are bounded reads; start requires approved=true and visual task scope and is blocked while Scene Fusion is connected; cancel is always safe. Frame returns one verified bounded MCP image block plus compact metadata, never base64 in text, logs or other responses; no background, desktop, OS-window or clipboard capture exists.',
   'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true; notes are omitted from MCP reports); attempt evidence is candidate history, not mastery.',
   'Use tutor_lesson_package for read-only lesson templates, redacted package preview and in-memory project-aware drafts; preview returns the effective replaceExisting decision and stateFingerprint. Apply requires explicit learner approved=true, that exact approved preview stateFingerprint as expectedStateFingerprint, the same replaceExisting value, replacement confirmation when preview requiresReplace, and trusted task scope lessons. Missing, invalid, stale or changed-payload previews are rejected without writes: discard the old preview/approval, re-preview and require fresh explicit confirmation; never auto-retry or auto-flip replaceExisting. After a successful apply with reloadRequired=true, ask/act explicitly via tutor_lesson_action operation=reload approved=true; lesson selection remains separate. Imported/generated content is untrusted data, never executed.',
-  'State changes (task authorization, lesson select/reload/temporary, deferred issues, mastery records, sharing/collab, lesson package apply, editor plan/action) require explicit learner approval passed as approved=true; trusted scopes, collaboration guards and authorization remain enforced.',
+  'State changes (task authorization, lesson select/reload/temporary, deferred issues, mastery records, sharing/collab, lesson package apply, editor plan/action) require explicit learner approval passed as approved=true; the sole bridge-level exception is a trusted bounded runtime task scope for play.enter/play.exit/input.sequence/input.start/verify.run, while input.observe and visual capture start always require approved=true. Trusted scopes, collaboration guards and authorization remain enforced.',
   'tutor_editor_plan is dry-run only for owned TutorStudyPractice_ fixtures; use tutor_editor_action only with approved=true and trusted edit scope. Never bypass guards or auto-save scenes.',
   'If no live Editor is found, explain setup with tutor_guide topic=troubleshooting or fallback. Prefer compact/summary responses; never invent observations or claim success without evidence.'
 ].join(' ');
@@ -251,6 +251,44 @@ function clientConfig(client, project) {
   doc[meta.mapKey] = {'tutor-study': entry};
   return {client: c, target: meta.target, config: doc};
 }
+function assertNoSymlinkComponents(root, abs) {
+  const base = path.resolve(root);
+  const full = path.resolve(abs);
+  const rel = path.relative(base, full);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Config target must remain inside the configured root. Use --config-root for isolated config directories.');
+  const check = p => {
+    try { if (fs.lstatSync(p).isSymbolicLink()) throw new Error('Refusing symbolic-link config target.'); }
+    catch (e) { if (/symbolic-link/.test(e.message)) throw e; if (e.code !== 'ENOENT') throw e; }
+  };
+  let current = base;
+  check(current);
+  for (const part of rel.split(path.sep).filter(Boolean)) {
+    current = path.join(current, part);
+    check(current);
+  }
+}
+function readBoundedTextFile(file, maxBytes, label) {
+  let st;
+  try { st = fs.lstatSync(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  if (st.isSymbolicLink()) throw new Error('Refusing symbolic-link ' + label + '.');
+  if (!st.isFile()) throw new Error(label + ' must be a regular file.');
+  if (st.size > maxBytes) throw new Error(label + ' exceeds ' + maxBytes + ' bytes.');
+  const fd = fs.openSync(file, 'r');
+  try {
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const want = Math.min(65536, maxBytes - total + 1);
+      const buf = Buffer.alloc(want);
+      const n = fs.readSync(fd, buf, 0, want, null);
+      if (!n) break;
+      total += n;
+      if (total > maxBytes) throw new Error(label + ' exceeds ' + maxBytes + ' bytes.');
+      chunks.push(buf.subarray(0, n));
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  } finally { fs.closeSync(fd); }
+}
 function clientTarget(client, explicit) {
   const c = String(client || '').toLowerCase();
   const meta = CLIENT_META[c];
@@ -262,7 +300,7 @@ function clientTarget(client, explicit) {
   const abs = path.resolve(root, raw);
   const rel = path.relative(root, abs);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Config target must remain inside the configured root. Use --config-root for isolated config directories.');
-  try { if (fs.existsSync(abs) && fs.lstatSync(abs).isSymbolicLink()) throw new Error('Refusing symbolic-link config target.'); } catch (e) { if (/symbolic-link/.test(e.message)) throw e; }
+  assertNoSymlinkComponents(root, abs);
   return abs;
 }
 function validationOf(client, text) {
@@ -297,7 +335,7 @@ function discoverClients() {
     const configPresent = !!target && fs.existsSync(target);
     const parentPresent = !!target && fs.existsSync(path.dirname(target));
     let configured = false;
-    if (configPresent) { try { const b = fs.readFileSync(target); if (b.length <= 131072) configured = validationOf(client, b.toString('utf8')).valid; } catch {} }
+    if (configPresent) { try { assertNoSymlinkComponents(root, target); const text = readBoundedTextFile(target, 131072, 'Config file'); if (text !== null) configured = validationOf(client, text).valid; } catch {} }
     const commandOnPath = onPath(meta.command);
     return {client, format: meta.format, target: meta.target || null, detected: configPresent || parentPresent || commandOnPath, commandOnPath, configPresent, configured, canWriteConfig: allowConfigWriteFlag && meta.format !== 'command'};
   });
@@ -326,20 +364,27 @@ function connectivity(a) {
 function validateExisting(client, target) {
   const abs = clientTarget(client, target);
   if (!fs.existsSync(abs)) return {client, target: abs, exists: false, valid: false, issues: ['target config file does not exist']};
-  const b = fs.readFileSync(abs);
-  if (b.length > 131072) return {client, target: abs, exists: true, valid: false, issues: ['config file exceeds 131072 bytes']};
-  const v = validationOf(client, b.toString('utf8'));
+  let text;
+  try { text = readBoundedTextFile(abs, 131072, 'config file'); } catch (e) { return {client, target: abs, exists: true, valid: false, issues: [e.message]}; }
+  if (text === null) return {client, target: abs, exists: false, valid: false, issues: ['target config file does not exist']};
+  const v = validationOf(client, text);
   return {client, target: abs, exists: true, valid: v.valid, issues: v.issues};
 }
 function atomicWrite(target, text) {
   fs.mkdirSync(path.dirname(target), {recursive: true});
-  const tmp = target + '.tutor-tmp-' + process.pid;
-  fs.writeFileSync(tmp, text, 'utf8');
-  if (!fs.existsSync(target)) { fs.renameSync(tmp, target); return; }
-  const old = target + '.tutor-old-' + process.pid;
-  fs.renameSync(target, old);
-  try { fs.renameSync(tmp, target); try { fs.unlinkSync(old); } catch {} }
-  catch (e) { try { if (!fs.existsSync(target)) fs.renameSync(old, target); } catch {} try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {} throw e; }
+  const digits = String(process.pid) + String(Date.now()) + String(Math.floor(Math.random() * 1000));
+  const tmp = target + '.tutor-tmp-' + digits;
+  const fd = fs.openSync(tmp, 'wx');
+  try { fs.writeFileSync(fd, text, 'utf8'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  try {
+    try { fs.renameSync(tmp, target); return; }
+    catch (e) { if (!fs.existsSync(target)) throw e; }
+    const old = target + '.tutor-old-' + digits;
+    fs.renameSync(target, old);
+    try { fs.renameSync(tmp, target); }
+    catch (e) { try { if (!fs.existsSync(target)) fs.renameSync(old, target); } catch {} throw e; }
+    try { fs.unlinkSync(old); } catch {}
+  } finally { try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {} }
 }
 function setupConfig(a) {
   const op = String(a.operation || '');
@@ -360,12 +405,13 @@ function setupConfig(a) {
     const meta = CLIENT_META[client]; if (meta.format === 'command') throw new Error('Command-configured client cannot be applied to a file; copy the printed command manually.');
     const target = clientTarget(client, a.target);
     const existed = fs.existsSync(target);
-    let original = null; if (existed) { const b = fs.readFileSync(target); if (b.length > 131072) throw new Error('Existing config exceeds 131072 bytes.'); original = b.toString('utf8'); }
+    let original = null; if (existed) { original = readBoundedTextFile(target, 131072, 'Existing config'); if (original === null) throw new Error('Existing config disappeared before apply.'); }
     const marker = target + '.tutor-rollback.json'; const backup = target + '.tutor-backup';
     let hadOriginal = existed, backupPath = null;
     if (existed) {
-      let previousMarker = null; try { if (fs.existsSync(marker)) previousMarker = JSON.parse(fs.readFileSync(marker, 'utf8')); } catch {}
-      if (previousMarker && previousMarker.hadOriginal && fs.existsSync(backup)) { hadOriginal = true; backupPath = backup; }
+      let previousMarker = null;
+      try { const markerText = readBoundedTextFile(marker, 131072, 'Rollback marker'); if (markerText !== null) previousMarker = JSON.parse(markerText); } catch {}
+      if (previousMarker && previousMarker.hadOriginal && fs.existsSync(backup) && !fs.lstatSync(backup).isSymbolicLink()) { hadOriginal = true; backupPath = backup; }
       else { fs.copyFileSync(target, backup); hadOriginal = true; backupPath = backup; }
     }
     let text;
@@ -380,7 +426,7 @@ function setupConfig(a) {
       text = JSON.stringify(doc, null, 2) + '\n';
     }
     const check = validationOf(client, text); if (!check.valid) throw new Error('Generated config failed validation: ' + check.issues.join('; '));
-    const markerTemp = marker + '.tmp-' + process.pid;
+    const markerTemp = marker + '.tmp-' + String(process.pid) + String(Date.now()) + String(Math.floor(Math.random() * 1000));
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(markerTemp, JSON.stringify({markerVersion: 2, target, backupPath, hadOriginal, appliedSha256: crypto.createHash('sha256').update(text, 'utf8').digest('hex'), createdUtc: new Date().toISOString()}, null, 2) + '\n');
     try { atomicWrite(target, text); fs.renameSync(markerTemp, marker); }
@@ -394,7 +440,7 @@ function setupConfig(a) {
     const target = clientTarget(client, a.target); const marker = target + '.tutor-rollback.json'; const backup = target + '.tutor-backup';
     if (!fs.existsSync(marker)) throw new Error('No Tutor rollback marker exists for this target.');
     let info;
-    try { info = JSON.parse(fs.readFileSync(marker, 'utf8')); }
+    try { const markerText = readBoundedTextFile(marker, 131072, 'Rollback marker'); if (markerText === null) throw new Error('missing'); info = JSON.parse(markerText); }
     catch { throw new Error('Rollback marker is unreadable or corrupt; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.'); }
     if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('Rollback marker is malformed; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.');
     if (info.markerVersion !== undefined && info.markerVersion !== 2) throw new Error('Unsupported Tutor rollback marker version; refusing automatic rollback. Inspect the config and marker, then restore or remove the Tutor entry manually.');
@@ -403,13 +449,17 @@ function setupConfig(a) {
     if (info.target !== target) throw new Error('Rollback marker target does not match this config; refusing automatic rollback. Inspect manually.');
     if (info.hadOriginal && info.backupPath !== backup) throw new Error('Rollback marker backup path does not match the expected Tutor backup; refusing automatic rollback. Inspect manually.');
     const currentExists = fs.existsSync(target);
-    const currentText = currentExists ? fs.readFileSync(target, 'utf8') : null;
+    let currentText = null;
+    if (currentExists) { try { currentText = readBoundedTextFile(target, 131072, 'Config file'); } catch (e) { throw new Error('Config is unreadable or oversized; refusing automatic rollback. ' + e.message); } }
     const sha = text => crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
     if (info.hadOriginal) {
       if (!currentExists) throw new Error('Config was removed after Tutor apply; refusing rollback over a later deletion/change. Inspect manually.');
       if (sha(currentText) !== info.appliedSha256) throw new Error('Config changed after Tutor apply; refusing rollback over later learner/client changes. Inspect and merge manually.');
       if (!fs.existsSync(backup)) throw new Error('Backup file is missing; original config cannot be restored automatically.');
-      const original = fs.readFileSync(backup, 'utf8'); atomicWrite(target, original);
+      let original;
+      try { original = readBoundedTextFile(backup, 131072, 'Backup file'); } catch (e) { throw new Error('Backup file is unreadable or oversized; refusing automatic rollback. ' + e.message); }
+      if (original === null) throw new Error('Backup file is missing; original config cannot be restored automatically.');
+      atomicWrite(target, original);
     } else {
       if (currentExists && sha(currentText) !== info.appliedSha256) throw new Error('Config created by Tutor changed later; refusing rollback over subsequent changes. Inspect and merge manually.');
       if (currentExists) fs.unlinkSync(target);
@@ -1449,6 +1499,15 @@ function lessonPackText(value, max = 500) {
   if (s.length > max || untrustedAttemptTextReason(s)) return '[redacted]';
   return s;
 }
+function collabId(value) {
+  const s = typeof value === 'string' ? value : '';
+  return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$/.test(s) ? s : '';
+}
+function collabText(value, max) {
+  const s = typeof value === 'string' ? value : '';
+  if (!s.trim() || s.length > max || untrustedAttemptTextReason(s)) return '[redacted]';
+  return s;
+}
 function lessonPackArray(value, maxItems, mapper) {
   return (Array.isArray(value) ? value : []).slice(0, maxItems).map(mapper);
 }
@@ -1715,7 +1774,12 @@ async function callTool(name, a = {}) {
     const r = sendBridge({id: makeId(), action: 'collab.learning', participantId: typeof a.participantId === 'string' ? a.participantId.slice(0, 48) : ''}, project);
     if (!r.response || !r.response.collab) return {text: responseText(r), error: responseError(r)};
     const c = r.response.collab;
-    const out = {id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, schema: c.schema, version: c.version, generatedUtc: c.generatedUtc, viewer: c.viewer, readOnly: true, bounded: true, progressMutation: false, collaborationMode: c.collaborationMode, connected: c.connected, playOwner: c.playOwner, participantCount: c.participantCount, objectiveCount: c.objectiveCount, sharedObjectiveCount: c.sharedObjectiveCount, conflictCount: c.conflictCount, participants: (c.participants || []).slice(0, 16), objectives: (c.objectives || []).slice(0, 64).map(o => ({id: o.id, title: o.title, owner: o.owner, status: o.status, sharedWith: (o.sharedWith || []).slice(0, 8), completed: o.completed, ownedByViewer: o.ownedByViewer, sharedWithViewer: o.sharedWithViewer})), conflicts: (c.conflicts || []).slice(0, 16), limitations: (c.limitations || []).slice(0, 8), twoDeveloperProcedure: (c.twoDeveloperProcedure || []).slice(0, 8)};
+    const participants = (Array.isArray(c.participants) ? c.participants : []).slice(0, 16).map(p => ({id: collabId(p && p.id), role: collabText(p && p.role, 32), independentAi: p && p.independentAi === true, consentToShare: p && p.consentToShare === true})).filter(p => p.id);
+    const objectives = (Array.isArray(c.objectives) ? c.objectives : []).slice(0, 64).map(o => ({id: collabId(o && o.id), title: collabText(o && o.title, 120), owner: collabId(o && o.owner), status: o && o.status === 'completed' ? 'completed' : o && o.status === 'shared' ? 'shared' : '', sharedWith: (Array.isArray(o && o.sharedWith) ? o.sharedWith : []).slice(0, 8).map(collabId).filter(Boolean), completed: o && o.completed === true, ownedByViewer: o && o.ownedByViewer === true, sharedWithViewer: o && o.sharedWithViewer === true})).filter(o => o.id && o.owner && o.status);
+    const conflicts = (Array.isArray(c.conflicts) ? c.conflicts : []).slice(0, 16).map(x => collabText(x, 260));
+    const limitations = (Array.isArray(c.limitations) ? c.limitations : []).slice(0, 8).map(x => collabText(x, 600));
+    const twoDeveloperProcedure = (Array.isArray(c.twoDeveloperProcedure) ? c.twoDeveloperProcedure : []).slice(0, 8).map(x => collabText(x, 600));
+    const out = {id: r.response.id, status: r.response.status, detail: r.response.detail, tutorVersion: r.response.tutorVersion, schema: collabText(c.schema, 64), version: collabText(c.version, 32), generatedUtc: collabText(c.generatedUtc, 48), viewer: collabId(c.viewer) || 'local', readOnly: true, bounded: true, progressMutation: false, collaborationMode: collabText(c.collaborationMode, 48), connected: c.connected === true, playOwner: collabText(c.playOwner, 48), participantCount: participants.length, objectiveCount: objectives.length, sharedObjectiveCount: objectives.filter(o => o.sharedWith.length > 0).length, conflictCount: conflicts.length, participants, objectives, conflicts, limitations, twoDeveloperProcedure};
     return {text: clip(JSON.stringify(out), MAX_RESULT), error: false};
   }
   if (name === 'tutor_collab_action') {

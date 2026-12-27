@@ -28,14 +28,19 @@ rewritten implicitly). Multiple clients require `--trust-client <id>` or
 matching request credentials. Supplied invalid credentials fail closed
 (`AUTH_FAILED`) instead of using session allowances; untrusted callers cannot
 cancel another client's dependent operation; trusted response recovery requires
-an active local trust selection matching the response client binding hash when present. State-changing MCP tools require
-`approved=true`; trust keys are never printed in tool output, logs, diagnostics
-or configuration templates.
+an active local trust selection matching the response client binding hash, which
+must always be present on trusted replies (missing binding fails closed with
+`TRUST_CLIENT_UNBOUND`, mismatches fail with `TRUST_CLIENT_MISMATCH`).
+State-changing MCP tools require `approved=true`; trust keys are never printed
+in tool output, logs, diagnostics or configuration templates.
 
 Bounded task scopes authorize runtime work such as `play.enter`, `play.exit`,
-`input.sequence` and `verify.run`. Collaboration mode blocks unsafe
-Play/input/verification requests with `COLLABORATION_BLOCKED` while preserving
-safe read-only and learner-controlled operations.
+`input.sequence`, `input.start` and `verify.run`: a local trusted client holding
+the matching task capability may perform these bridge actions without a separate
+per-request `approved=true`. `input.observe` and visual capture start always
+require explicit `approved=true` in addition to their scopes. Collaboration mode
+blocks unsafe Play/input/verification requests with `COLLABORATION_BLOCKED`
+while preserving safe read-only and learner-controlled operations.
 
 ## Transport and bounds
 

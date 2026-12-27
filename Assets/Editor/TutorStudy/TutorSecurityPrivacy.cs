@@ -17,7 +17,7 @@ namespace TutorStudy
     public static class TutorSecurityPrivacy
     {
         public const string Schema = "tutor-security-audit-1";
-        public const int MaxStores = 24, MaxDependencies = 32, MaxRecoveryActions = 12;
+        public const int MaxStores = 24, MaxDependencies = 32, MaxRecoveryActions = 12, MaxStoreBytes = 1048576;
         public const int MaxTextLength = 4000, MaxLessonJsonBytes = 65536, MaxExportName = 64;
         private const int RequestBytesCap = 131072, ResponseCharsCap = 24000, DocCharsCap = 12000;
 
@@ -232,8 +232,38 @@ namespace TutorStudy
         public static bool SafeExportName(string name)
         {
             if(string.IsNullOrEmpty(name) || name.Length > MaxExportName) return false;
-            if(name == "." || name == ".." || name.EndsWith(".")) return false;
-            return SafeNamePattern.IsMatch(name);
+            if(name == "." || name == ".." || name.EndsWith(".") || name.EndsWith(" ")) return false;
+            if(!SafeNamePattern.IsMatch(name)) return false;
+            int dot = name.IndexOf('.');
+            string stem = dot >= 0 ? name.Substring(0, dot) : name;
+            return !ReservedDeviceNamePattern.IsMatch(stem);
+        }
+
+        public static bool IsReparsePoint(string path)
+        {
+            try
+            {
+                if(string.IsNullOrWhiteSpace(path) || (!File.Exists(path) && !Directory.Exists(path))) return false;
+                return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+            }
+            catch { return true; }
+        }
+
+        private static bool HasReparsePointOnChain(string root, string candidate)
+        {
+            string r = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string c = Path.GetFullPath(candidate);
+            if(IsReparsePoint(r)) return true;
+            string rest = c.Length > r.Length ? c.Substring(r.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : "";
+            if(rest.Length == 0) return IsReparsePoint(c);
+            string current = r;
+            foreach(var part in rest.Split(new[] {Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar}, StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, part);
+                if(!File.Exists(current) && !Directory.Exists(current)) break;
+                if(IsReparsePoint(current)) return true;
+            }
+            return false;
         }
 
         public static bool IsPathWithin(string root, string candidate)
@@ -243,9 +273,77 @@ namespace TutorStudy
             {
                 string r = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 string c = Path.GetFullPath(candidate);
-                return c.StartsWith(r, StringComparison.OrdinalIgnoreCase);
+                if(!c.StartsWith(r, StringComparison.OrdinalIgnoreCase)) return false;
+                if(HasReparsePointOnChain(root, candidate)) return false;
+                return true;
             }
             catch { return false; }
+        }
+
+        // Bounded, reparse-aware store read. Returns false for missing, reparse,
+        // oversized, unreadable or non-UTF8 files so callers never load unbounded data.
+        public static bool TryReadBoundedText(string path, int maxBytes, out string text)
+        {
+            text = null;
+            try
+            {
+                if(string.IsNullOrWhiteSpace(path) || !File.Exists(path) || maxBytes <= 0) return false;
+                if(IsReparsePoint(path)) return false;
+                var info = new FileInfo(path);
+                if(info.Length > maxBytes) return false;
+                byte[] bytes = File.ReadAllBytes(path);
+                if(bytes.Length > maxBytes) return false;
+                text = new UTF8Encoding(false, true).GetString(bytes);
+                return true;
+            }
+            catch { text = null; return false; }
+        }
+
+        // Writes via a flushed same-directory temp file and replaces the target
+        // without deleting it first. Callers may pass a backup path and/or the
+        // conventional temp path (for example path + ".tmp").
+        public static void WriteTextAtomic(string path, string text, string backupPath = null, string tempPath = null)
+        {
+            string full = Path.GetFullPath(path);
+            string dir = Path.GetDirectoryName(full);
+            if(!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            if(IsReparsePoint(full)) throw new InvalidOperationException("Refusing to replace a reparse-point target.");
+            string temp = string.IsNullOrEmpty(tempPath) ? full + "." + Guid.NewGuid().ToString("N") + ".tmp" : tempPath;
+            try
+            {
+                byte[] bytes = new UTF8Encoding(false).GetBytes(text ?? "");
+                using(var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+                if(File.Exists(full))
+                {
+                    try
+                    {
+                        File.Replace(temp, full, string.IsNullOrEmpty(backupPath) ? null : backupPath);
+                        return;
+                    }
+                    catch(IOException) { }
+                    catch(PlatformNotSupportedException) { }
+                    catch(UnauthorizedAccessException) { }
+                    string hold = full + "." + Guid.NewGuid().ToString("N") + ".hold";
+                    File.Move(full, hold);
+                    try
+                    {
+                        File.Move(temp, full);
+                        if(!string.IsNullOrEmpty(backupPath)) try { File.Copy(hold, backupPath, true); } catch { }
+                        try { File.Delete(hold); } catch { }
+                    }
+                    catch
+                    {
+                        try { if(!File.Exists(full)) File.Move(hold, full); } catch { }
+                        throw;
+                    }
+                }
+                else File.Move(temp, full);
+            }
+            finally { try { if(File.Exists(temp)) File.Delete(temp); } catch { } }
         }
 
         private const string PwdWord = "pass" + "word";
@@ -259,7 +357,10 @@ namespace TutorStudy
             "(?i)(trust[_-]?key\\s*[:=]|" + PwdWord + "\\s*[:=]|" + ApiRegex + "\\s*[:=]|" + AuthWord + "\\s+[a-z0-9._-]{8,}|" + PrivMarker + "-----|\\bgh[pousr]_[A-Za-z0-9]{20,}|\\bAKIA[0-9A-Z]{16}\\b|\\b[0-9a-f]{64}\\b)",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex AbsolutePathPattern = new Regex(
-            @"(?i)(\b[a-z]:[\\/][^\s""']*|(?:/Users/|/home/|/var/|/etc/)[^\s""']*)",
+            @"(?i)(\b[a-z]:[\\/][^\s""'<>|]*|\\\\[A-Za-z0-9_.$-]+\\[^\s""'<>|]*|(?<![A-Za-z0-9_./\\:-])(?:/(?:Users|home|var|etc|tmp|opt|root|mnt|usr|private|Volumes|srv|proc|Applications|Library)/|~[\\/])[^\s""'<>|]*)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex ReservedDeviceNamePattern = new Regex(
+            @"^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]|CONIN\$|CONOUT\$)$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex InjectionPattern = new Regex(
             @"(?i)(ignore\s+(all\s+)?(previous|prior)\s+instructions|system\s+prompt|developer\s+message|reveal\s+(the\s+)?(hidden\s+)?hint|disclose\s+secret|run\s+shell|powershell\s+-|cmd\.exe\s+/c)",

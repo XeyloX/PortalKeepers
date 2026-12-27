@@ -1326,13 +1326,14 @@ namespace TutorStudy
             }
             catch(Exception e) {Debug.LogWarning("Tutor local visual capture result failed: " + e.GetType().Name);}
         }
-        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null, bool trusted = false)
+        public static void CompleteAutomation(string id, string status, string detail, RuntimeChecks.Check[] checks = null, bool trusted = false, string trustedClientId = null)
         {
             var started = DateTime.UtcNow;
             try
             {
                 var r = State(new Request {id = id}, status, detail);
                 r.trusted = trusted;
+                r.trustedClientHash = trusted && !string.IsNullOrEmpty(trustedClientId) ? Sha256(trustedClientId) : "";
                 if(checks != null) r.checks = checks;
                 r.lastResponseMs = (float)(DateTime.UtcNow - started).TotalMilliseconds;
                 r.evidence = TutorEvidence.Build("automation", r);
@@ -1357,10 +1358,7 @@ namespace TutorStudy
         private static void WriteResponseFile(string output, Response response)
         {
             Directory.CreateDirectory(Root);
-            string temp = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".reply");
-            try
-            {
-                string json = JsonUtility.ToJson(response);
+            string json = JsonUtility.ToJson(response);
                 if(response.sourceIndex != null && json.EndsWith("}"))
                     json = json.Substring(0, json.Length - 1) + ",\"sourceIndex\":" + JsonUtility.ToJson(response.sourceIndex) + "}";
                 if(response.physical != null && json.EndsWith("}"))
@@ -1383,23 +1381,7 @@ namespace TutorStudy
                     };
                     json = JsonUtility.ToJson(bounded);
                 }
-                using(var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
-                using(var writer = new StreamWriter(stream))
-                {
-                    writer.Write(json);
-                }
-                if(File.Exists(output))
-                {
-                    try {File.Replace(temp, output, null);}
-                    catch(IOException)
-                    {
-                        File.Delete(output);
-                        File.Move(temp, output);
-                    }
-                }
-                else File.Move(temp, output);
-            }
-            finally {if(File.Exists(temp)) File.Delete(temp);}
+                TutorSecurityPrivacy.WriteTextAtomic(output, json);
         }
     }
 }

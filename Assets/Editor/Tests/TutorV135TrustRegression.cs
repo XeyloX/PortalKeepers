@@ -359,5 +359,52 @@ namespace TutorStudy.Tests
                 TutorAutomation.PublishDiscovery();
             }
         }
+
+        [Test]
+        public void TrustedAutomationCompletionBindsOwnerClientIdentity()
+        {
+            string oldPath = TutorAutomation.TrustPathOverride;
+            string file = NewTrustPath("automation-binding");
+            string trustedId = NewRequestId();
+            string missingId = NewRequestId();
+            string untrustedId = NewRequestId();
+            try
+            {
+                TutorAutomation.TrustPathOverride = file;
+                TutorAutomation.ClearAllScopes();
+                var owner = TutorAutomation.EnableTrust("automation-owner");
+                string ownerHash;
+                using(var sha = System.Security.Cryptography.SHA256.Create())
+                {
+                    byte[] bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(owner.clientId));
+                    var sb = new System.Text.StringBuilder(bytes.Length * 2);
+                    foreach(byte b in bytes) sb.Append(b.ToString("x2"));
+                    ownerHash = sb.ToString();
+                }
+                LocalBridge.CompleteAutomation(trustedId, "OK", "completed", null, true, owner.clientId);
+                var trusted = ReadResponse(trustedId);
+                Assert.IsTrue(trusted.trusted);
+                Assert.AreEqual(ownerHash, trusted.trustedClientHash, "Trusted automation results must stay bound to the submitting client.");
+                StringAssert.Contains("\"trustedClientHash\":\"" + ownerHash + "\"", File.ReadAllText(Path.Combine(LocalBridge.Root, trustedId + ".json")));
+
+                LocalBridge.CompleteAutomation(missingId, "OK", "completed", null, true, null);
+                var missing = ReadResponse(missingId);
+                Assert.IsTrue(missing.trusted);
+                Assert.IsTrue(string.IsNullOrEmpty(missing.trustedClientHash), "A trusted automation completion without an owner identity must stay unbound so recovery fails closed.");
+
+                LocalBridge.CompleteAutomation(untrustedId, "OK", "completed", null, false, owner.clientId);
+                var untrusted = ReadResponse(untrustedId);
+                Assert.IsFalse(untrusted.trusted);
+                Assert.AreEqual("", untrusted.trustedClientHash, "Untrusted automation results must not carry a trusted client binding.");
+            }
+            finally
+            {
+                TutorAutomation.ClearAllScopes();
+                TutorAutomation.TrustPathOverride = oldPath;
+                try { if(File.Exists(file)) File.Delete(file); } catch { }
+                foreach(var id in new[] {trustedId, missingId, untrustedId})
+                    try { string response = Path.Combine(LocalBridge.Root, id + ".json"); if(File.Exists(response)) File.Delete(response); } catch { }
+            }
+        }
     }
 }

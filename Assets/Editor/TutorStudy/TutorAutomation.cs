@@ -577,22 +577,7 @@ namespace TutorStudy
         }
         private static void WriteAtomic(string path, string text)
         {
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temp, text, new UTF8Encoding(false));
-                if(File.Exists(path))
-                {
-                    try { File.Replace(temp, path, null); }
-                    catch
-                    {
-                        File.Delete(path);
-                        File.Move(temp, path);
-                    }
-                }
-                else File.Move(temp, path);
-            }
-            finally { if(File.Exists(temp)) try { File.Delete(temp); } catch { } }
+            TutorSecurityPrivacy.WriteTextAtomic(path, text);
         }
 
         private static void Tick()
@@ -774,11 +759,12 @@ namespace TutorStudy
             if(driver == null) return;
             string id = driver.id;
             bool trusted = driver.trusted;
+            string trustedClientId = trusted ? (driver.clientId ?? "") : "";
             driver.active = false;
             SaveDriver();
             driver = new Driver();
             SaveDriver();
-            LocalBridge.CompleteAutomation(id, status, detail, checks, trusted);
+            LocalBridge.CompleteAutomation(id, status, detail, checks, trusted, trustedClientId);
             PublishDiscovery();
         }
         private static void Fail(string detail)

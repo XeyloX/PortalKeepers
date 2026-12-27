@@ -13,8 +13,8 @@ namespace TutorStudy
         private static T Read<T>(string path,Func<T,bool> valid) where T:class
         {
             if(!File.Exists(path)) return null;
+            if(!TutorSecurityPrivacy.TryReadBoundedText(path,TutorSecurityPrivacy.MaxStoreBytes,out var json)) return null;
             try {
-                var json=File.ReadAllText(path);
                 if(!System.Text.RegularExpressions.Regex.IsMatch(json,@"""items""\s*:\s*\[")) return null;
                 var state=JsonUtility.FromJson<T>(json);
                 return state!=null && valid(state)?state:null;
@@ -45,9 +45,7 @@ namespace TutorStudy
             var primary=Read(path,valid);
             if(primary==null && Read(tmp,valid)!=null)
                 File.Copy(tmp,path+".previous",true);
-            File.WriteAllText(tmp,JsonUtility.ToJson(value,true));
-            if(File.Exists(path)) File.Replace(tmp,path,primary==null?null:path+".previous");
-            else File.Move(tmp,path);
+            TutorSecurityPrivacy.WriteTextAtomic(path,JsonUtility.ToJson(value,true),primary==null?null:path+".previous",tmp);
         }
         public static bool ValidBook(Lessons.Book b)=>b.items!=null && b.items.All(x=>x!=null && !string.IsNullOrEmpty(x.id) &&
             !string.IsNullOrEmpty(x.version) && x.index>=0 && x.index<=100);

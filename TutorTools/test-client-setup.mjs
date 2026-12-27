@@ -157,6 +157,56 @@ async function main() {
       assert(fs.readFileSync(path.join(root, target), 'utf8') === original);
       return 'single managed block';
     });
+    await check('symlinked or junction parent target is refused without writing outside root', async () => {
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-mcp-outside-'));
+      const link = path.join(root, 'junction-parent');
+      try { fs.symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir'); }
+      catch (e) { try { fs.rmSync(outside, {recursive: true, force: true}); } catch {} return 'skipped: ' + e.message; }
+      try {
+        for (const operation of ['plan', 'validate', 'apply']) {
+          const r = await c.call('tutor_client_setup', {operation, client: 'cursor', target: 'junction-parent/config.json', approved: true});
+          assert(r.isError && /symbolic-link/i.test(textOf(r)), operation + ': ' + textOf(r));
+        }
+        assert(!fs.existsSync(path.join(outside, 'config.json')), 'symlinked parent must not be written through');
+        return 'plan/validate/apply refused';
+      } finally {
+        try { fs.unlinkSync(link); } catch {}
+        try { fs.rmSync(outside, {recursive: true, force: true}); } catch {}
+      }
+    });
+    await check('oversized config, marker and backup are rejected with bounded reads', async () => {
+      const target = 'oversized-config.json'; const abs = path.join(root, target);
+      const huge = '{"padding":"' + 'x'.repeat(131080) + '"}';
+      fs.writeFileSync(abs, huge);
+      const apply = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target, approved: true});
+      assert(apply.isError && /exceeds 131072 bytes/i.test(textOf(apply)), textOf(apply));
+      assert(fs.readFileSync(abs, 'utf8') === huge && !fs.existsSync(abs + '.tutor-rollback.json'));
+      const validate = await c.call('tutor_client_setup', {operation: 'validate', client: 'cursor', target});
+      const v = JSON.parse(textOf(validate)); assert(v.exists === true && v.valid === false && v.issues.join('; ').includes('exceeds 131072 bytes'));
+      const markerTarget = 'oversized-marker.json'; const markerAbs = path.join(root, markerTarget);
+      fs.writeFileSync(markerAbs, JSON.stringify({keep: true}) + '\n');
+      const appliedMarker = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target: markerTarget, approved: true});
+      assert(!appliedMarker.isError, textOf(appliedMarker));
+      const marker = markerAbs + '.tutor-rollback.json';
+      fs.writeFileSync(marker, '{"padding":"' + 'y'.repeat(131080) + '"}');
+      const markerBefore = fs.readFileSync(marker, 'utf8');
+      const rbMarker = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target: markerTarget, approved: true});
+      assert(rbMarker.isError && /unreadable or corrupt/i.test(textOf(rbMarker)), textOf(rbMarker));
+      assert(fs.readFileSync(marker, 'utf8') === markerBefore && fs.existsSync(markerAbs));
+      const backupTarget = 'oversized-backup.json'; const backupAbs = path.join(root, backupTarget);
+      fs.writeFileSync(backupAbs, JSON.stringify({keep: true}) + '\n');
+      const appliedBackup = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target: backupTarget, approved: true});
+      assert(!appliedBackup.isError, textOf(appliedBackup));
+      const backup = backupAbs + '.tutor-backup';
+      fs.writeFileSync(backup, '{"padding":"' + 'z'.repeat(131080) + '"}');
+      const appliedText = fs.readFileSync(backupAbs, 'utf8');
+      const rbBackup = await c.call('tutor_client_setup', {operation: 'rollback', client: 'cursor', target: backupTarget, approved: true});
+      assert(rbBackup.isError && /unreadable or oversized/i.test(textOf(rbBackup)), textOf(rbBackup));
+      assert(fs.readFileSync(backupAbs, 'utf8') === appliedText && fs.existsSync(backup) && fs.existsSync(backupAbs + '.tutor-rollback.json'));
+      const leftovers = fs.readdirSync(root).filter(n => n.startsWith('oversized-') && /\.tutor-(tmp|old)-/.test(n));
+      assert(leftovers.length === 0, 'unexpected temp artifacts: ' + leftovers.join(', '));
+      return 'config/marker/backup rejected';
+    });
     await check('path traversal, command client apply, invalid JSON and unsupported client fail safely', async () => {
       const outside = await c.call('tutor_client_setup', {operation: 'apply', client: 'cursor', target: '../escape.json', approved: true});
       assert(outside.isError && /inside the configured root/i.test(textOf(outside))); assert(!fs.existsSync(path.join(root, '..', 'escape.json')));

@@ -143,14 +143,15 @@ namespace TutorStudy
         {
             preview = InspectPreview(bundleJson);
             if(!preview.valid || !preview.portable) throw new InvalidDataException("Shared lesson bundle is not valid/portable.");
-            Directory.CreateDirectory(SharedDirectory);
-            string file = Path.Combine(SharedDirectory, preview.lessonId + "-" + preview.packSha256.Substring(0, 12) + ".json");
-            if(!Path.GetFullPath(file).StartsWith(SharedDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            string root = SharedDirectory;
+            Directory.CreateDirectory(root);
+            string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            foreach(var rel in new[] {"Library", "Library/TutorStudy", "Library/TutorStudy/Shared"})
+                if(TutorSecurityPrivacy.IsReparsePoint(Path.Combine(project, rel))) throw new InvalidOperationException("Unsafe share directory.");
+            string file = Path.Combine(root, preview.lessonId + "-" + preview.packSha256.Substring(0, 12) + ".json");
+            if(!TutorSecurityPrivacy.IsPathWithin(root, file) || !TutorSecurityPrivacy.SafeExportName(Path.GetFileName(file)))
                 throw new InvalidOperationException("Unsafe share path.");
-            string tmp = file + ".tmp";
-            File.WriteAllText(tmp, bundleJson);
-            if(File.Exists(file)) File.Delete(file);
-            File.Move(tmp, file);
+            TutorSecurityPrivacy.WriteTextAtomic(file, bundleJson, null, file + ".tmp");
             preview.file = "Library/TutorStudy/Shared/" + Path.GetFileName(file);
             var items = (preview.items ?? Array.Empty<string>()).ToList();
             items.Add("share.file=" + preview.file);

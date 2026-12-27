@@ -447,12 +447,12 @@ async function main(){
         throw new Error('TRUST_CLIENT_UNKNOWN: no local trust credential matches --trust-client.');
       if(!trust.present || !trust.clientId || !trust.trustKey)
         throw new Error('TRUST_REQUIRED: trusted response recovery requires an active local trust client.');
-      const boundClient=typeof response.trustedClientHash==='string' ? response.trustedClientHash : '';
-      if(boundClient){
-        const selectedHash=crypto.createHash('sha256').update(trust.clientId,'utf8').digest('hex');
-        if(boundClient!==selectedHash)
-          throw new Error('TRUST_CLIENT_MISMATCH: trusted response is bound to a different local trust client.');
-      }
+      const boundClient=typeof response.trustedClientHash==='string' ? response.trustedClientHash.trim() : '';
+      if(!boundClient)
+        throw new Error('TRUST_CLIENT_UNBOUND: trusted response is missing its local trust client binding; refusing cross-client recovery.');
+      const selectedHash=crypto.createHash('sha256').update(trust.clientId,'utf8').digest('hex');
+      if(boundClient!==selectedHash)
+        throw new Error('TRUST_CLIENT_MISMATCH: trusted response is bound to a different local trust client.');
     }
     print({...response,id,deliveryState:result.state},flag('json') || response.status!=='OK');
     if(response.status==='ERROR' || response.status==='FAIL' || response.status==='CANCELLED' || response.status==='UNSUPPORTED' || result.state==='conflict') process.exitCode=1;

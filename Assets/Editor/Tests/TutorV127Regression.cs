@@ -57,6 +57,16 @@ namespace TutorStudy.Tests
             StringAssert.Contains("Prompt-injection", reason);
             Assert.IsFalse(TutorSecurityPrivacy.ValidateUntrustedText("See C:\\Users\\someone\\secret.txt", out reason));
             StringAssert.Contains("Absolute", reason);
+            foreach(var localPath in new[] {"\\\\server\\share\\secret.txt", "/tmp/tutor/private.txt", "/opt/private/config.json", "~/Documents/secret.txt", "/Users/someone/secret.txt", "C:\\Users\\someone\\secret.txt"})
+            {
+                Assert.IsFalse(TutorSecurityPrivacy.ValidateUntrustedText("See " + localPath, out reason), localPath);
+                StringAssert.Contains("Absolute", reason, localPath);
+                string safePath = TutorSecurityPrivacy.Redact("Location: " + localPath);
+                Assert.IsFalse(safePath.Contains("secret") || safePath.Contains("private"), safePath);
+                StringAssert.Contains("[path]", safePath);
+            }
+            Assert.IsTrue(TutorSecurityPrivacy.ValidateUntrustedText("The link https://example.com/home/page and path and/or options work.", out reason), reason);
+            Assert.IsTrue(TutorSecurityPrivacy.ValidateUntrustedText("Explain the software update and common controls.", out reason), reason);
             Assert.IsFalse(TutorSecurityPrivacy.ValidateUntrustedText("has\u0001control", out reason));
             Assert.IsFalse(TutorSecurityPrivacy.ValidateUntrustedText(new string('a', TutorSecurityPrivacy.MaxTextLength + 1), out reason));
             Assert.IsTrue(TutorSecurityPrivacy.IsCredentialLike("bearer abcdefghijklmnop"));
@@ -68,6 +78,11 @@ namespace TutorStudy.Tests
             Assert.IsFalse(TutorSecurityPrivacy.SafeExportName("../evil.json"));
             Assert.IsFalse(TutorSecurityPrivacy.SafeExportName("a/b.json"));
             Assert.IsFalse(TutorSecurityPrivacy.SafeExportName("name."));
+            Assert.IsFalse(TutorSecurityPrivacy.SafeExportName("name "));
+            foreach(var reserved in new[] {"CON", "con.json", "PRN.txt", "AUX", "NUL", "COM1", "com9.json", "LPT1.log", "CONOUT$"})
+                Assert.IsFalse(TutorSecurityPrivacy.SafeExportName(reserved), reserved);
+            Assert.IsTrue(TutorSecurityPrivacy.SafeExportName("console.json"));
+            Assert.IsTrue(TutorSecurityPrivacy.SafeExportName("lesson-com1.json"));
             Assert.IsFalse(TutorSecurityPrivacy.SafeExportName(""));
             Assert.IsFalse(TutorSecurityPrivacy.SafeExportName(new string('x', TutorSecurityPrivacy.MaxExportName + 1)));
             string temp = Path.Combine(Path.GetTempPath(), "tutor-security-" + Guid.NewGuid().ToString("N"));

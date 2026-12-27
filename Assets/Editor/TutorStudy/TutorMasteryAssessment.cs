@@ -68,7 +68,7 @@ namespace TutorStudy
             ? Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), "UserSettings", "TutorMastery-v1.json")
             : StorePathOverride;
         private static bool ValidId(string s) => !string.IsNullOrWhiteSpace(s) && Regex.IsMatch(s, "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$");
-        private static bool ValidText(string s, int max, bool allowEmpty) => s != null && s.Length <= max && (allowEmpty || s.Trim().Length > 0) && !s.Any(char.IsControl);
+        private static bool ValidText(string s, int max, bool allowEmpty) => s != null && s.Length <= max && (allowEmpty || s.Trim().Length > 0) && !s.Any(char.IsControl) && !TutorSecurityPrivacy.IsCredentialLike(s);
         private static void CredentialCheck(string s, string label)
         {
             string lower = (s ?? "").ToLowerInvariant();
@@ -82,17 +82,10 @@ namespace TutorStudy
                 e.score >= 0 && e.score <= 100 && e.weight >= 1 && e.weight <= 5 && !(e.independent && e.aiAssisted));
         private static Store Load()
         {
-            try
-            {
-                string path = StorePath;
-                if(File.Exists(path))
-                {
-                    var s = ProgressStore.Load<Store>(path, Valid, false);
-                    if(s != null && Valid(s)) return s;
-                }
-            }
-            catch { }
-            return new Store();
+            string path = StorePath;
+            if(!File.Exists(path) && !File.Exists(path + ".tmp") && !File.Exists(path + ".previous")) return new Store();
+            var s = ProgressStore.Load<Store>(path, Valid, false);
+            return s ?? new Store();
         }
         private static void Save(Store store)
         {

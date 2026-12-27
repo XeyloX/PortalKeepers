@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.38.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.39.0',
   description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -36,7 +36,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.38.0
+add('README.md',`# Tutor Study 1.39.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -46,14 +46,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.38.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.39.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from 1.5.0 or earlier with package identifier
-   com.tutorstudy.editor, select the 1.38.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.39.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -486,7 +486,10 @@ can be validated the files are retained for manual recovery. An interrupted
 read from the last ten minutes can resume when local checks are enabled.
 Mutating requests need local actions enabled and explicit approval; interrupted
 mutating claims are never replayed. Input, captures and changes to play state
-are unavailable over the local read toggle alone.
+are unavailable over the local read toggle alone. A local trusted client with a
+bounded task scope may run documented runtime actions (play/input sequence or
+start/verify) without per-request approval; observation and capture start still
+require approval.
 
 ## Trusted local automation, discovery and autonomous matching (1.6.0)
 
@@ -946,7 +949,11 @@ responses are compacted into valid JSON summaries under the 24000-character
 result bound rather than cutting JSON mid-value. State-changing tools
 require explicit learner approved=true, remain bounded by the local bridge
 permissions, trust, task scopes, collaboration guard and authorization rules,
-and never accept raw project mutation actions. Trust keys are read only by the
+and never accept raw project mutation actions. Bridge-level trusted bounded task
+scopes are the only exception: a local trusted client with the matching scope may
+call play.enter, play.exit, input.sequence/start or verify.run without
+per-request approval; input.observe and visual capture start always require
+approved=true. Trust keys are read only by the
 bridge helper and are never printed by the MCP server or this documentation.
 
 Resources provide progressive documentation under tutor://docs/index with one
@@ -1396,6 +1403,34 @@ Tutor Study 1.32.0 adds a bounded durable local attempt ledger (tutor-attempt-hi
 ## Gamepad, touch and physical input verification (1.34.0)
 
 Tutor Study 1.34.0 extends optional Input System virtual input with validated gamepad buttons/sticks/triggers and normalized touch points while preserving keyboard/mouse pairing and no-Input-System portability. The runner creates at most one virtual keyboard, mouse, gamepad and touchscreen for the requested phases, requires one matching PlayerInput control scheme, restores devices/settings/background behavior and reports sanitized per-phase input evidence plus independent device-count restoration. A single approved input.observe action (and MCP tutor_input observe) performs bounded focused-only physical device observation for 0.1-10 seconds with no device creation and no background capture; it stops on focus loss, pause, exit or cancel and reports hardwareIdentityVerified=false and explicit limitations. The verification catalog adds gamepad-move, gamepad-jump and touch-drag-look; MCP adds tutor_input and the input-verification docs topic. No public release or external acceptance is claimed.
+
+## Defensive review hardening and atomic recovery (1.39.0)
+
+Tutor Study 1.39.0 is a private defensive-integration release following the
+v1.38.0 integration and independent source review. Trusted automation replies now
+always record the hashed owning client identity at completion; bridge recovery
+fails closed with TRUST_CLIENT_UNBOUND when a trusted reply lacks that binding
+and TRUST_CLIENT_MISMATCH on a different selected client. Absolute-path
+redaction and portable-content validation cover UNC, Unix root and home paths
+while preserving ordinary prose; export names reject Windows reserved device
+stems and trailing spaces.
+
+Progress, mastery and collaboration stores use bounded, reparse-aware reads.
+Corrupt, oversized or tampered stores fail closed and retain the original files
+instead of silently resetting or trusting stored metadata; collaboration fields
+are validated strictly and MCP projections redact unsafe legacy values. Atomic
+replace helpers fsync the temporary file and never delete the existing target
+before moving the replacement; bridge replies, automation writes and shared
+bundles use them (with reparse checks for shared bundles).
+
+MCP client setup rejects symlinked or junction parent components, bounds reads
+of configs, rollback markers and backups, and fsyncs temporary config files
+before replacement. Documentation now states that local trusted bounded task
+scopes are the only bridge-level exception to per-request approval for
+play/input-sequence-start/verify, while input observation and visual capture
+start always require approval, and clarifies that security-audit reports omit
+local paths while operator diagnostics may include them. Private development
+release only; no public release or external acceptance claim.
 
 ## Practical integration and release hardening (1.38.0)
 

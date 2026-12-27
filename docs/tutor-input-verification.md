@@ -105,7 +105,10 @@ current `Screen.width`/`Screen.height` (minimum 1 pixel each) when queued.
   and bounds locally before any bridge send, requires strict boolean
   `approved=true` for sequence/start/observe, rejects unknown operations/detail
   values, bounds the request payload (120,000 characters), and defaults to a
-  compact bounded summary with `detail=full` for the bridge payload.
+  compact bounded summary with `detail=full` for the bridge payload. The bridge
+  itself still accepts a local trusted client's bounded `input` task scope for
+  `sequence`/`start` without per-request approval; `observe` never bypasses
+  `approved=true`.
   `tutor_input` is annotated `readOnlyHint=false` because its approved operations
   mutate runtime input state; its status operation performs no input.
 - MCP progressive docs add `tutor://docs/input-verification`; the existing

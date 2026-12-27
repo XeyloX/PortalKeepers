@@ -1,4 +1,4 @@
-# Tutor Study MCP (v1.38.0)
+# Tutor Study MCP (v1.39.0)
 
 The optional dedicated Tutor Study MCP stdio server (`TutorTools/tutor-mcp.mjs`,
 packaged as `Tools/tutor-mcp.mjs` with `Tools/bridge.mjs`) lets AI clients use a

@@ -73,43 +73,42 @@ namespace TutorStudy
 
         private static Store Load()
         {
-            try
+            string path = StorePath;
+            if(!File.Exists(path) && !File.Exists(path + ".tmp") && !File.Exists(path + ".previous")) return new Store();
+            foreach(var suffix in new[] { "", ".tmp", ".previous" })
             {
-                if(File.Exists(StorePath))
+                string candidate = path + suffix;
+                if(!TutorSecurityPrivacy.TryReadBoundedText(candidate, TutorSecurityPrivacy.MaxStoreBytes, out var json)) continue;
+                try
                 {
-                    var s = JsonUtility.FromJson<Store>(File.ReadAllText(StorePath));
+                    var s = JsonUtility.FromJson<Store>(json);
                     if(Valid(s)) return s;
                 }
+                catch { }
             }
-            catch { }
-            return new Store();
+            throw new InvalidDataException("Cannot validate collaboration learning store. Original files retained.");
         }
+        private static bool ValidLabel(string value, int max, bool allowEmpty)
+        {
+            string s = value ?? "";
+            if((!allowEmpty && s.Trim().Length == 0) || s.Length > max || s.Any(char.IsControl)) return false;
+            return !TutorSecurityPrivacy.IsCredentialLike(s);
+        }
+        private static bool ValidUtc(string value) =>
+            !string.IsNullOrWhiteSpace(value) && DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
         private static bool Valid(Store s) => s != null && s.schema == Schema && s.participants != null && s.objectives != null &&
             s.participants.Count <= MaxParticipants && s.objectives.Count <= MaxObjectives &&
-            s.participants.All(p => p != null && ValidId(p.id) && p.displayName != null && p.displayName.Length <= 64 &&
-                p.role != null && p.role.Length <= 32) &&
-            s.objectives.All(o => o != null && ValidId(o.id) && o.title != null && o.title.Length <= 120 &&
-                o.owner != null && o.sharedWith != null && o.sharedWith.Length <= MaxSharedWith &&
-                (o.status == "shared" || o.status == "completed"));
+            s.participants.All(p => p != null && ValidId(p.id) && ValidLabel(p.displayName, 64, false) &&
+                ValidLabel(p.role, 32, false) && ValidUtc(p.updatedUtc)) &&
+            s.objectives.All(o => o != null && ValidId(o.id) && ValidLabel(o.title, 120, false) &&
+                o.owner != null && ValidId(o.owner) && ValidUtc(o.updatedUtc) && o.sharedWith != null && o.sharedWith.Length <= MaxSharedWith &&
+                o.sharedWith.All(peer => ValidId(peer)) &&
+                (o.status == "shared" || o.status == "completed") &&
+                s.participants.Any(p => p.id == o.owner));
         private static void Save(Store s)
         {
             if(!Valid(s)) throw new InvalidDataException("Invalid collaboration learning store.");
-            string dir = Path.GetDirectoryName(StorePath);
-            if(!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            string tmp = StorePath + ".tmp";
-            File.WriteAllText(tmp, JsonUtility.ToJson(s, true));
-            if(File.Exists(StorePath))
-            {
-                string prev = StorePath + ".previous";
-                try { File.Replace(tmp, StorePath, prev); }
-                catch
-                {
-                    File.Copy(StorePath, prev, true);
-                    File.Delete(StorePath);
-                    File.Move(tmp, StorePath);
-                }
-            }
-            else File.Move(tmp, StorePath);
+            TutorSecurityPrivacy.WriteTextAtomic(StorePath, JsonUtility.ToJson(s, true), StorePath + ".previous", StorePath + ".tmp");
         }
 
         public static Participant RegisterParticipant(string id, string displayName, string role, bool independentAi, bool consentToShare)

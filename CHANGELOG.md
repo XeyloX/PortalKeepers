@@ -1,5 +1,13 @@
 # Tutor Study changelog (private development)
 
+## v1.39.0 - private defensive integration hardening
+
+- Fixes defensive review findings while preserving the registered v1.38.0 and earlier private archives: trusted automation replies always bind the owning client hash; bridge recovery fails closed (`TRUST_CLIENT_UNBOUND`) for trusted replies missing that binding and still rejects selected-client mismatches. Absolute-path redaction/validation now covers UNC, Unix root and home paths without rejecting ordinary prose, and export names reject Windows reserved device names and trailing spaces.
+- Hardens stores and sharing: bounded reparse-aware reads for progress, mastery and collaboration data; corrupt/oversized/tampered stores fail closed and retain originals instead of silently resetting or trusting stored metadata; collaboration fields are validated strictly and MCP redacts unsafe legacy values; atomic replace helpers fsync temp files and never delete the existing target before moving the replacement; shared bundles reject reparse directories/targets.
+- Hardens MCP client setup: symlinked/junction parent components are refused, configs/markers/backups are read with byte bounds, and atomic config writes fsync temp files before replacement.
+- Aligns documentation/tool descriptions for the trusted bounded task-scope exception to per-request approval (`play.enter`, `play.exit`, `input.sequence`/`input.start`, `verify.run`; `input.observe` and visual capture start always require `approved=true`) and clarifies that security-audit reports omit local paths while operator diagnostics (connectivity/environment/client setup/onboarding) may include them.
+- Private development release only; no public release, owner acceptance or external acceptance claim.
+
 ## v1.38.0 - private integration release (practical flow, teaching, context recovery and Unity 7 identity)
 
 - Collects the verified post-1.37.1 integration work into a private development archive while preserving the registered v1.37.1 archive and all earlier private archives.
