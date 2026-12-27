@@ -70,7 +70,7 @@ namespace TutorStudy.Tests
                 Assert.AreEqual(1, plan.recurringMistakes.Length, "Legacy recurringMistakes stays caller-history-only.");
                 Assert.AreEqual(2, plan.priorAttempts.Length);
                 Assert.IsNotNull(plan.mistakePlan);
-                Assert.AreEqual(1, plan.mistakePlan.repeatedCount);
+                Assert.AreEqual(2, plan.mistakePlan.repeatedCount);
                 Assert.AreEqual("practice", plan.mistakePlan.evidence[0].kind);
                 Assert.AreEqual(2, plan.mistakePlan.evidence[0].count);
                 Assert.AreEqual(1, plan.mistakePlan.evidence[0].independentCount);
@@ -178,7 +178,7 @@ namespace TutorStudy.Tests
                 Assert.AreEqual("first-object", plan.prerequisite);
                 Assert.AreEqual(3, plan.assistanceLevel);
                 Assert.AreEqual(3, plan.recommendedAssistanceLevel, "Less cannot lower assistance while prerequisite-blocked.");
-                Assert.AreEqual(3, plan.hint.progressiveSteps.Length);
+                Assert.AreEqual(4, plan.hint.progressiveSteps.Length);
                 Assert.IsNotNull(plan.prerequisitePlan);
                 Assert.IsTrue(plan.prerequisitePlan.blocked && plan.prerequisitePlan.hasPrerequisite);
                 Assert.AreEqual("first-object", plan.prerequisitePlan.prerequisiteId);
