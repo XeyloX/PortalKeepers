@@ -65,10 +65,27 @@ listener; Node.js is required only for this adapter.
   client configuration remains behind the existing `tutor_client_setup`
   explicit approval, backup and rollback contract.
 
+## Supported-client onboarding discoverability (v1.38 development)
+
+- Initialize instructions name all nine supported clients and the read-only
+  `tutor_client_setup` discover/plan/validate path; apply/rollback require both
+  `approved=true` and server `--allow-config-write`.
+- Compact `tutor_onboarding` includes a bounded `clientSetup` summary with the
+  supported client ids, read-only operations, write requirements,
+  command-configured client (`claude-code`) and portable template
+  (`generic-stdio`), without increasing the four-step/few-tool onboarding shape.
+- Compact `tutor_status` includes a `clientSetup` summary and curated bridge
+  capability names (`capabilityCount`/`capabilitiesTruncated` signal that
+  `detail=full` has the complete list). `tutor_client_setup` discover/plan
+  metadata is explicit about supported clients and read-only versus write
+  operations; no trust key is returned.
+
 ## Verification boundary
 
 `node TutorTools/test-mcp.mjs` (offline 21 checks),
-`node TutorTools/test-client-setup.mjs` (10 isolated checks) and
+`node TutorTools/test-client-setup.mjs` (10 isolated checks),
+`node TutorTools/test-fresh-onboarding.mjs` (9 offline checks, including
+supported-client onboarding) and
 `node TutorTools/test-mcp-attempt-protections.mjs` (4 isolated fake-bridge
 checks) verify discovery, all nine mappings, validation, backup, idempotence,
 rollback, legacy-marker refusal, attempt input/approval checks, note omission,

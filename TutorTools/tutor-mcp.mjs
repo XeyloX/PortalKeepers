@@ -42,6 +42,7 @@ const INSTRUCTIONS = [
   'Use tutor_context for revisioned project/editor/lesson facts and attempt continuity; use sinceRevision for incremental refresh, expected revisions/attributes/attempt/TTL for staleness, and never infer hidden hints or learner mastery from checks alone. Stale expectations require re-reading and re-verifying, never replaying mutating requests.',
   'Use tutor_lesson_info and tutor_teaching_plan for implementation-vs-knowledge assessment, one next step, assistanceLevel 0-5 and redacted hints; choose modes teaching/practice/diagnostic/review/implement.',
   'Use tutor_inspect, tutor_environment, tutor_connectivity, tutor_compatibility, tutor_security_audit, tutor_distribution, tutor_acceptance_matrix, tutor_adapters, tutor_code_analysis, tutor_source_index, tutor_verification and tutor_visual_evidence for bounded read-only diagnostics; report explicit limitations. tutor_source_index surfaces bounded optional compiler provenance/status/diagnostics with explicit source-only fallback and is not compiler proof.',
+  'Use tutor_client_setup for the 9 supported clients (claude-desktop, claude-code, cursor, vscode, windsurf, opencode, codex, gemini-cli, generic-stdio): discover, plan and validate are read-only previews; apply/rollback require explicit learner approved=true and server --allow-config-write. claude-code is command-configured; generic-stdio provides a portable JSON template.',
   'Use tutor_input for read-only input status or explicitly approved keyboard/mouse/gamepad/touch input.sequence/input.start/cancel and focused physical input observation; approved=true is required for sequence/start/observe, and physical observation never runs as a background capture.',
   'Use tutor_visual_capture for explicit focused unpaused Play Mode Game view PNG capture: status/list/replay/frame/compare are bounded reads; start requires approved=true and visual task scope and is blocked while Scene Fusion is connected; cancel is always safe. Frame returns one verified bounded MCP image block plus compact metadata, never base64 in text, logs or other responses; no background, desktop, OS-window or clipboard capture exists.',
   'Use tutor_attempts/tutor_attempt_record for durable bounded local attempt history and mistake patterns (record requires approved=true; notes are omitted from MCP reports); attempt evidence is candidate history, not mastery.',
@@ -297,7 +298,8 @@ function discoverClients() {
     const parentPresent = !!target && fs.existsSync(path.dirname(target));
     let configured = false;
     if (configPresent) { try { const b = fs.readFileSync(target); if (b.length <= 131072) configured = validationOf(client, b.toString('utf8')).valid; } catch {} }
-    return {client, format: meta.format, target: meta.target || null, detected: configPresent || parentPresent || onPath(meta.command), commandOnPath: onPath(meta.command), configPresent, configured, canWriteConfig: allowConfigWriteFlag && meta.format !== 'command'};
+    const commandOnPath = onPath(meta.command);
+    return {client, format: meta.format, target: meta.target || null, detected: configPresent || parentPresent || commandOnPath, commandOnPath, configPresent, configured, canWriteConfig: allowConfigWriteFlag && meta.format !== 'command'};
   });
 }
 function discoverEditors(project) {
@@ -342,7 +344,7 @@ function atomicWrite(target, text) {
 function setupConfig(a) {
   const op = String(a.operation || '');
   const client = String(a.client || '').toLowerCase();
-  if (op === 'discover') return {schema: 'tutor-client-setup-1', operation: op, configRoot: configRoot(), configWriteEnabled: allowConfigWriteFlag, clients: discoverClients(), recovery: 'Use plan with a client and project to preview; apply and rollback additionally require server --allow-config-write and approved=true.'};
+  if (op === 'discover') return {schema: 'tutor-client-setup-1', operation: op, configRoot: configRoot(), configWriteEnabled: allowConfigWriteFlag, supportedClients: CLIENT_IDS, readOnlyOperations: ['discover', 'plan', 'validate'], writeOperations: ['apply', 'rollback'], writeRequirements: ['--allow-config-write', 'approved=true'], commandConfiguredClients: ['claude-code'], portableTemplateClient: 'generic-stdio', clients: discoverClients(), recovery: 'Use plan with a client and project to preview; apply and rollback additionally require server --allow-config-write and approved=true.'};
   if (!CLIENT_META[client]) throw new Error('Unsupported client. Choose ' + CLIENT_IDS.join(', ') + '.');
   const project = a.project || projectArg;
   if (op === 'plan') {
@@ -430,6 +432,66 @@ if (flag('print-config')) {
 }
 
 function clip(text, limit) { const s = String(text ?? ''); if (s.length <= limit) return s; const note = '\n[tutor-mcp truncated at ' + limit + ' chars; narrow the request or use a summary]'; return s.slice(0, Math.max(0, limit - note.length)) + note; }
+const JSON_BUDGET_PRIORITY = ['id','schema','status','detail','version','tutorVersion','readOnly','errorCode','revision','sinceRevision','sourceIndex','context','inspection','environment','adapters','evidence','items','sections','tools','resources','prompts','bridge','server','error'];
+function orderedJsonKeys(obj, limit) {
+  const keys = Object.keys(obj);
+  if (keys.length <= limit) return keys;
+  const out = [];
+  for (const k of JSON_BUDGET_PRIORITY) if (Object.prototype.hasOwnProperty.call(obj, k)) out.push(k);
+  for (const k of keys) if (!out.includes(k) && out.length < limit) out.push(k);
+  return out.slice(0, limit);
+}
+function shrinkJsonValue(value, depth, stage) {
+  if (typeof value === 'string') return value.length > stage.maxString ? value.slice(0, stage.maxString) + '…' : value;
+  if (value === null || typeof value !== 'object') return value;
+  if (depth <= 0) return Array.isArray(value) ? '[array:' + value.length + ']' : '[object:' + Object.keys(value).length + ' keys]';
+  if (Array.isArray(value)) return value.slice(0, stage.maxArray).map(v => shrinkJsonValue(v, depth - 1, stage));
+  const out = {};
+  const keys = Object.keys(value);
+  for (const k of keys.slice(0, stage.maxKeys)) out[k] = shrinkJsonValue(value[k], depth - 1, stage);
+  if (keys.length > stage.maxKeys) out.omittedKeyCount = keys.length - stage.maxKeys;
+  return out;
+}
+function budgetedJsonCandidate(parsed, stage, metadata) {
+  let base;
+  if (Array.isArray(parsed)) base = {itemCount: parsed.length, items: shrinkJsonValue(parsed, stage.maxDepth - 1, stage)};
+  else if (parsed && typeof parsed === 'object') {
+    base = {};
+    for (const k of orderedJsonKeys(parsed, stage.maxRootKeys)) base[k] = shrinkJsonValue(parsed[k], stage.maxDepth - 1, stage);
+  } else base = {value: shrinkJsonValue(parsed, stage.maxDepth - 1, stage)};
+  return {...base, compacted: true, originalChars: metadata.originalChars, mcpBudget: metadata};
+}
+function boundToolText(text, limit) {
+  const s = String(text ?? '');
+  if (s.length <= limit) return s;
+  let parsed;
+  try { parsed = JSON.parse(s); } catch { return clip(s, limit); }
+  const metadata = {truncated: true, originalChars: s.length, limitChars: limit,
+    note: 'Response exceeded the MCP result bound; this is a valid-JSON compact projection with bounded strings/arrays.',
+    recoverHint: 'Narrow the scope/filter, request detail=summary, or follow a tool-provided request id/recoverHint.'};
+  const stages = [
+    {maxDepth: 6, maxString: 1400, maxArray: 48, maxKeys: 40, maxRootKeys: 40},
+    {maxDepth: 5, maxString: 800, maxArray: 30, maxKeys: 30, maxRootKeys: 32},
+    {maxDepth: 4, maxString: 420, maxArray: 18, maxKeys: 24, maxRootKeys: 28},
+    {maxDepth: 3, maxString: 220, maxArray: 10, maxKeys: 20, maxRootKeys: 24},
+    {maxDepth: 2, maxString: 120, maxArray: 6, maxKeys: 16, maxRootKeys: 20},
+    {maxDepth: 1, maxString: 72, maxArray: 4, maxKeys: 12, maxRootKeys: 16}
+  ];
+  for (const stage of stages) {
+    const candidate = budgetedJsonCandidate(parsed, stage, metadata);
+    const json = JSON.stringify(candidate);
+    if (json.length <= limit) return json;
+  }
+  const minimal = {};
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    for (const k of orderedJsonKeys(parsed, 12)) {
+      const v = parsed[k];
+      if (v === null || typeof v !== 'object') minimal[k] = typeof v === 'string' ? v.slice(0, 72) : v;
+      else minimal[k] = Array.isArray(v) ? '[array:' + v.length + ']' : '[object:' + Object.keys(v).length + ' keys]';
+    }
+  } else minimal.summary = 'bounded non-object response';
+  return JSON.stringify({...minimal, compacted: true, originalChars: s.length, mcpBudget: metadata});
+}
 function makeId() { return crypto.randomBytes(16).toString('hex'); }
 function runBridge(argv) {
   if (!fs.existsSync(bridgePath)) return {exitCode: 2, stdout: '', stderr: 'bridge.mjs not found beside tutor-mcp.mjs'};
@@ -1056,19 +1118,50 @@ function promptText(name, a) {
 const lessonOps = {
   catalog: {action: 'catalog'}, current: {action: 'lesson.current'}, issues: {action: 'lesson.issues'}, developer: {action: 'lesson.developer'}
 };
+function contextSectionsOf(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(s => s && typeof s === 'object' && !Array.isArray(s) && typeof s.name === 'string' && s.name &&
+    typeof s.revision === 'string' && s.revision && Array.isArray(s.attributes))
+    .map(s => ({...s, attributes: s.attributes.filter(a => a && typeof a === 'object' && typeof a.key === 'string' && a.key)}));
+}
+function contextCacheGet(key) {
+  if (!contextCache.has(key)) return null;
+  const value = contextCache.get(key);
+  contextCache.delete(key); contextCache.set(key, value);
+  return value;
+}
+function contextCacheSet(key, value) {
+  if (!key) return;
+  if (contextCache.has(key)) contextCache.delete(key);
+  contextCache.set(key, value);
+  while (contextCache.size > MAX_CONTEXT_CACHE) contextCache.delete(contextCache.keys().next().value);
+}
 function contextToolResult(result, args, project) {
   if (!result.response || !result.response.context) return {text: responseText(result), error: responseError(result)};
   const ctx = result.response.context;
+  const rawSections = contextSectionsOf(ctx.sections);
   const baseKey = project || '';
-  const cacheKey = baseKey + '|' + ctx.revision;
+  const revision = typeof ctx.revision === 'string' ? ctx.revision : '';
+  const cacheKey = revision ? baseKey + '|' + revision : '';
   const since = String(args.sinceRevision || '').trim();
-  const previous = since ? contextCache.get(baseKey + '|' + since) : null;
-  const section = n => (ctx.sections || []).find(s => s.name === n);
+  const previous = since ? contextCacheGet(baseKey + '|' + since) : null;
+  let sections = rawSections;
+  if (previous && rawSections.length) {
+    // Recover a complete baseline if the bridge returned only changed sections;
+    // unchanged cached sections are retained until a newer revision replaces them.
+    const byName = new Map(previous.sections.map(s => [s.name, s]));
+    for (const s of rawSections) byName.set(s.name, s);
+    const merged = [], used = new Set();
+    for (const prior of previous.sections) if (byName.has(prior.name)) { merged.push(byName.get(prior.name)); used.add(prior.name); }
+    for (const s of rawSections) if (!used.has(s.name)) merged.push(s);
+    sections = merged;
+  }
+  const section = n => sections.find(s => s.name === n);
   let conflicts;
   if (Array.isArray(ctx.conflicts)) {
     conflicts = ctx.conflicts.slice(0, 32).map(c => {
-      const scope = String(c.scope || '').slice(0, 32), key = String(c.key || '').slice(0, 160);
-      const item = {scope, key, expected: String(c.expected ?? '').slice(0, 128), current: String(c.current ?? '').slice(0, 128)};
+      const scope = String(c?.scope || '').slice(0, 32), key = String(c?.key || '').slice(0, 160);
+      const item = {scope, key, expected: String(c?.expected ?? '').slice(0, 128), current: String(c?.current ?? '').slice(0, 128)};
       if (scope === 'section') item.section = key;
       return item;
     });
@@ -1082,16 +1175,16 @@ function contextToolResult(result, args, project) {
   const resumeMode = ctx.resumeMode || (requiresFreshVerification ? 'reverify-required' : 'safe-resume');
   const changedAttributes = Array.isArray(ctx.changedAttributes) ? ctx.changedAttributes.slice(0, 128) : [];
   let diffAttributes = changedAttributes;
-  if (previous) {
+  if (previous && rawSections.length) {
     // Recompute attribute-level invalidation from the cached snapshot so a
     // bridge baseline loss (domain reload/restart) cannot report every
     // attribute as changed when only a few (or none) actually differ.
     const priorAttrs = new Map();
-    for (const s of previous.sections || []) for (const a of s.attributes || []) if (a && a.key) priorAttrs.set(a.key, a.revision);
+    for (const s of previous.sections) for (const a of s.attributes) priorAttrs.set(a.key, a.revision);
     const currentAttrs = new Map();
-    for (const s of ctx.sections || []) for (const a of s.attributes || []) if (a && a.key) currentAttrs.set(a.key, a.revision);
+    for (const s of sections) for (const a of s.attributes) currentAttrs.set(a.key, a.revision);
     diffAttributes = [];
-    for (const [key, revision] of currentAttrs) if (priorAttrs.get(key) !== revision) diffAttributes.push(key);
+    for (const [key, attributeRevision] of currentAttrs) if (priorAttrs.get(key) !== attributeRevision) diffAttributes.push(key);
     for (const key of priorAttrs.keys()) if (!currentAttrs.has(key)) diffAttributes.push(key);
   }
   const out = {schema: ctx.schema, version: ctx.version, generatedUtc: ctx.generatedUtc, ttlSeconds: ctx.ttlSeconds, fresh: ctx.fresh,
@@ -1100,36 +1193,39 @@ function contextToolResult(result, args, project) {
     staleReasons: Array.isArray(ctx.staleReasons) ? ctx.staleReasons.slice(0, 32) : [],
     conflicts, changedAttributes: ctx.unchanged ? [] : changedAttributes,
     attemptContinuity: ctx.attemptContinuity || null, notObserved: ctx.notObserved, limitations: ctx.limitations};
-  const bridgeDiffers = (ctx.sections || []).some(s => s.included === false || s.changed === true) || changedAttributes.length > 0;
+  const bridgeDiffers = rawSections.some(s => s.included === false || s.changed === true) || changedAttributes.length > 0;
   const bridgeCacheMiss = !!ctx.cacheMiss;
+  const canUsePrevious = !!(previous && rawSections.length);
   if (ctx.unchanged) {
     out.incremental = true; out.sections = []; out.changedSections = []; out.changedAttributes = [];
-    out.unchangedSections = (ctx.sections || []).map(s => s.name);
+    out.unchangedSections = sections.map(s => s.name);
     out.instruction = 'No context changed since the supplied revision. Do not repeat stateful actions; continue from known observed evidence and ask for learner progress.';
-  } else if (previous || (since && !bridgeCacheMiss && bridgeDiffers)) {
+  } else if (canUsePrevious || (since && !bridgeCacheMiss && bridgeDiffers)) {
     out.incremental = true; out.previousRevision = since; out.sections = []; out.changedSections = [];
     out.unchangedSections = [];
     const changedFromBridge = Array.isArray(ctx.changedSections) ? ctx.changedSections : null;
-    for (const s of ctx.sections || []) {
-      const priorRevision = previous ? (previous.sections.find(p => p.name === s.name) || {}).revision : null;
-      const changed = previous ? priorRevision !== s.revision : (s.changed === true || s.included !== false);
+    for (const s of sections) {
+      const priorRevision = canUsePrevious ? (previous.sections.find(p => p.name === s.name) || {}).revision : null;
+      const changed = canUsePrevious ? priorRevision !== s.revision : (s.changed === true || s.included !== false);
       if (!changed) out.unchangedSections.push(s.name);
       else {
         out.changedSections.push(s.name);
         out.sections.push({...s, changed: true, included: true});
       }
     }
-    if (!previous && out.changedSections.length === 0 && changedFromBridge && changedFromBridge.length) out.changedSections = changedFromBridge.slice(0, 12);
-    out.changedAttributes = previous ? diffAttributes.slice(0, 128) : changedAttributes;
+    if (!canUsePrevious && out.changedSections.length === 0 && changedFromBridge && changedFromBridge.length) out.changedSections = changedFromBridge.slice(0, 12);
+    out.changedAttributes = canUsePrevious ? diffAttributes.slice(0, 128) : changedAttributes;
     out.instruction = out.changedSections.length ? 'Only changed sections are included. Treat changed facts as newly observed; re-verify before any state-changing action.' : 'Section revisions match; no new facts are repeated.';
   } else {
-    out.incremental = false; out.sections = ctx.sections || [];
+    out.incremental = false; out.sections = sections;
     out.changedSections = Array.isArray(ctx.changedSections) ? ctx.changedSections : [];
-    if (since) out.cacheMiss = true;
+    if (since) {
+      out.cacheMiss = true;
+      out.recoveryHint = 'Revision ' + since.slice(0, 64) + ' was not found in the bridge or MCP cache; this full snapshot starts a new baseline for subsequent sinceRevision calls.';
+    }
     out.instruction = 'Treat facts as observed at generatedUtc. Current lesson implementation checks do not prove learner knowledge; hidden hints remain redacted. Ask before every approved=true action.';
   }
-  contextCache.set(cacheKey, {revision: ctx.revision, sections: ctx.sections || []});
-  if (contextCache.size > MAX_CONTEXT_CACHE) contextCache.delete(contextCache.keys().next().value);
+  if (revision && sections.length > 0) contextCacheSet(cacheKey, {revision, sections});
   return {text: JSON.stringify(out), error: false};
 }
 const INPUT_MOUSE_BUTTONS = new Set(['left', 'right', 'middle']);
@@ -1461,6 +1557,16 @@ function lessonPackApplyOut(a, response) {
   };
 }
 
+function compactStatusCapabilities(caps) {
+  const list = Array.isArray(caps) ? caps.map(String) : [];
+  const picked = [];
+  const add = c => { if (list.includes(c) && !picked.includes(c)) picked.push(c); };
+  add('input.sequence');
+  for (const c of ['context.snapshot','code.index','code.analyze','inspect.all','teaching.plan','learning.view','lesson.assessment','attempt.list','verification.plan','visual.capture','compatibility.report','security.audit','distribution.status','adapters.query','environment.status','task.begin','window.state','play.enter','play.exit']) add(c);
+  for (const c of list) if (c.startsWith('input.')) add(c);
+  if (!picked.length) for (const c of list) if (picked.length < 12) add(c);
+  return picked.slice(0, 24);
+}
 async function callTool(name, a = {}) {
   const project = a.project || '';
   if (name === 'tutor_context') {
@@ -1795,18 +1901,31 @@ async function callTool(name, a = {}) {
     const allItems = Array.isArray(c.items) ? c.items : [], allChanges = Array.isArray(c.changes) ? c.changes : [];
     const allDiagnostics = Array.isArray(c.compilerDiagnostics) ? c.compilerDiagnostics : [], allProvenance = Array.isArray(c.provenance) ? c.provenance : [];
     const allLimitations = Array.isArray(c.limitations) ? c.limitations : [];
-    const out = {id:r.response.id, schema:c.schema, version:c.version, mode:c.mode, revision:c.revision, filesIndexed:c.filesIndexed, typeCount:c.typeCount, memberCount:c.memberCount, referenceCount:c.referenceCount, resolvedReferenceCount:c.resolvedReferenceCount, unresolvedReferenceCount:c.unresolvedReferenceCount, changeCount:c.changeCount, truncated:c.truncated, semanticBackend:c.semanticBackend, semanticStatus:c.semanticStatus, fallback:c.fallback, fallbackReason:c.fallbackReason, compilerAvailable:c.compilerAvailable, compilerVersion:c.compilerVersion, compilerLocationPresent:!!c.compilerLocation, provenance:allProvenance.slice(0, 12), compilerRunCount:c.compilerRunCount, compilerUnitsCompiled:c.compilerUnitsCompiled, compilerUnitsReused:c.compilerUnitsReused, compilerUnitsFailed:c.compilerUnitsFailed, compilerSyntaxTreesParsed:c.compilerSyntaxTreesParsed, compilerSyntaxTreesReused:c.compilerSyntaxTreesReused, compilerFilesCovered:c.compilerFilesCovered, compilerFilesTotal:c.compilerFilesTotal, compilerDiagnosticCount:c.compilerDiagnosticCount, compilerErrorCount:c.compilerErrorCount, compilerWarningCount:c.compilerWarningCount, compilerMissingReferenceCount:c.compilerMissingReferenceCount, compilerValidatedReferenceCount:c.compilerValidatedReferenceCount, compilerUpgradedReferenceCount:c.compilerUpgradedReferenceCount, compilerExternalReferenceCount:c.compilerExternalReferenceCount, compilerConflictCount:c.compilerConflictCount, compilerAmbiguousReferenceCount:c.compilerAmbiguousReferenceCount, compilerUnresolvedReferenceCount:c.compilerUnresolvedReferenceCount, compilerTypeVerifiedCount:c.compilerTypeVerifiedCount, compilerTypeConflictCount:c.compilerTypeConflictCount, compilerDiagnostics:allDiagnostics.slice(0, 12), limitations:allLimitations.slice(0, 12), items:allItems.slice(0,24), changes:allChanges.slice(-12), readOnly:true, compacted:true};
-    while (JSON.stringify(out).length > MAX_RESULT && out.items.length) out.items.pop();
-    while (JSON.stringify(out).length > MAX_RESULT && out.changes.length) out.changes.shift();
-    while (JSON.stringify(out).length > MAX_RESULT && out.compilerDiagnostics.length) out.compilerDiagnostics.pop();
-    while (JSON.stringify(out).length > MAX_RESULT && out.provenance.length) out.provenance.pop();
-    while (JSON.stringify(out).length > MAX_RESULT && out.limitations.length) out.limitations.pop();
+    const out = {id:r.response.id, schema:c.schema, version:c.version, mode:c.mode, revision:c.revision, generatedUtc:c.generatedUtc, filesIndexed:c.filesIndexed, filesSkipped:c.filesSkipped, skippedLarge:c.skippedLarge, skippedBudget:c.skippedBudget, totalBytes:c.totalBytes, typeCount:c.typeCount, symbolCount:c.symbolCount, memberCount:c.memberCount, methodCount:c.methodCount, fieldCount:c.fieldCount, propertyCount:c.propertyCount, eventCount:c.eventCount, lifecycleHookCount:c.lifecycleHookCount, serializedFieldCount:c.serializedFieldCount, diagnosticCount:c.diagnosticCount, referenceCount:c.referenceCount, resolvedReferenceCount:c.resolvedReferenceCount, unresolvedReferenceCount:c.unresolvedReferenceCount, crossFileReferenceCount:c.crossFileReferenceCount, changeCount:c.changeCount, truncated:c.truncated, filesRehashed:c.filesRehashed, filesStatReused:c.filesStatReused, fullContentVerification:c.fullContentVerification, semanticBackend:c.semanticBackend, semanticStatus:c.semanticStatus, fallback:c.fallback, fallbackReason:c.fallbackReason, compilerAvailable:c.compilerAvailable, compilerVersion:c.compilerVersion, compilerLocationPresent:!!c.compilerLocation, provenance:allProvenance.slice(0, 12), compilerRunCount:c.compilerRunCount, compilerUnitsCompiled:c.compilerUnitsCompiled, compilerUnitsReused:c.compilerUnitsReused, compilerUnitsFailed:c.compilerUnitsFailed, compilerSyntaxTreesParsed:c.compilerSyntaxTreesParsed, compilerSyntaxTreesReused:c.compilerSyntaxTreesReused, compilerFilesCovered:c.compilerFilesCovered, compilerFilesTotal:c.compilerFilesTotal, compilerDiagnosticCount:c.compilerDiagnosticCount, compilerErrorCount:c.compilerErrorCount, compilerWarningCount:c.compilerWarningCount, compilerMissingReferenceCount:c.compilerMissingReferenceCount, compilerValidatedReferenceCount:c.compilerValidatedReferenceCount, compilerUpgradedReferenceCount:c.compilerUpgradedReferenceCount, compilerExternalReferenceCount:c.compilerExternalReferenceCount, compilerConflictCount:c.compilerConflictCount, compilerAmbiguousReferenceCount:c.compilerAmbiguousReferenceCount, compilerUnresolvedReferenceCount:c.compilerUnresolvedReferenceCount, compilerTypeVerifiedCount:c.compilerTypeVerifiedCount, compilerTypeConflictCount:c.compilerTypeConflictCount, compilerDiagnostics:allDiagnostics.slice(0, 12), limitations:allLimitations.slice(0, 12), items:allItems.slice(0,24), changes:allChanges.slice(-12), readOnly:true, compacted:true};
+    const trimOutArray = (key, keep) => {
+      const arr = out[key];
+      if (!arr.length || JSON.stringify(out).length <= MAX_RESULT) return;
+      let lo = 0, hi = arr.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        const previous = out[key]; out[key] = keep(arr, mid);
+        const fits = JSON.stringify(out).length <= MAX_RESULT;
+        out[key] = previous;
+        if (fits) lo = mid; else hi = mid - 1;
+      }
+      out[key] = keep(arr, lo);
+    };
+    trimOutArray('items', (arr, n) => arr.slice(0, n));
+    trimOutArray('changes', (arr, n) => arr.slice(arr.length - n));
+    trimOutArray('compilerDiagnostics', (arr, n) => arr.slice(0, n));
+    trimOutArray('provenance', (arr, n) => arr.slice(0, n));
+    trimOutArray('limitations', (arr, n) => arr.slice(0, n));
     const omitted = {items: Math.max(0, allItems.length - out.items.length), changes: Math.max(0, allChanges.length - out.changes.length),
       compilerDiagnostics: Math.max(0, allDiagnostics.length - out.compilerDiagnostics.length),
       provenance: Math.max(0, allProvenance.length - out.provenance.length), limitations: Math.max(0, allLimitations.length - out.limitations.length)};
     const omittedTotal = Object.values(omitted).reduce((sum, n) => sum + n, 0);
     out.omitted = omitted;
-    if (omittedTotal > 0 || detail === 'full') {
+    if (omittedTotal > 0 || detail === 'full' || c.truncated === true) {
       out.recoveredFromFullDetail = detail === 'full';
       out.recoverHint = 'The durable bounded bridge response is stored locally under Library/TutorStudy by request id ' + r.response.id + '; retrieve omitted/full evidence with node TutorTools/bridge.mjs recover ' + r.response.id + (detail === 'full' ? ' (the full report exceeded the MCP result cap).' : ' (trusted responses require the matching local trust selection).');
     }
@@ -1871,13 +1990,14 @@ async function callTool(name, a = {}) {
     const detail = a.detail === 'full' ? 'full' : 'compact';
     const body = {schema: 'tutor-onboarding-1', version: VERSION, server: SERVER, protocolVersion: state.protocolVersion, transport: 'stdio', readOnlyFirst: true,
       steps: ['Call tutor_status (compact default) to check live Editor health, state and permissions.', 'Read tutor_guide(topic=quickstart, depth=summary) only; request full docs for one topic when needed.', 'Use tutor_context and tutor_lesson_info current/assessment before suggesting a step; inspect only relevant scopes.', 'Propose one small learner step, wait, verify with measured tool evidence, and separate implementation checks from knowledge.'],
-      tools: ['tutor_status', 'tutor_guide', 'tutor_context', 'tutor_inspect', 'tutor_lesson_info', 'tutor_teaching_plan'],
+      tools: ['tutor_status', 'tutor_guide', 'tutor_context', 'tutor_inspect', 'tutor_lesson_info', 'tutor_teaching_plan', 'tutor_client_setup'],
       resources: ['tutor://docs/index', 'tutor://docs/quickstart', 'tutor://docs/fallback'],
       prompts: ['start_tutor_lesson', 'diagnose_unity_issue', 'review_unity_work'],
+      clientSetup: {schema: 'tutor-client-setup-1', supportedClients: CLIENT_IDS, tool: 'tutor_client_setup', readOnly: ['discover', 'plan', 'validate'], writeRequires: ['--allow-config-write', 'approved=true'], commandConfigured: 'claude-code', portableTemplate: 'generic-stdio', note: 'Preview first; config writes are opt-in and never include trust keys.'},
       approvalRule: 'Ask the learner before any approved=true tool call; local trust, task scopes, collaboration guard and built-in authorization still apply.',
       privacy: 'Never request or print trust keys or secrets; prefer compact/summary outputs, narrow scopes and incremental tutor_context sinceRevision.',
       contextEfficiency: 'tutor_status, tutor_context, learning/mastery/adapters/verification tools default to compact or summary; use detail=full only when needed. External network calls: 0.'};
-    if (detail === 'full') { body.fullGuidance = 'For deeper topics call tutor_guide(topic, depth=summary) first; use tutor_compatibility and tutor_environment for diagnostics. All state changes require explicit approval.'; body.toolCount = TOOLS.length; body.resourceCount = RESOURCE_DOCS.length; body.promptCount = PROMPTS.length; }
+    if (detail === 'full') { body.fullGuidance = 'For deeper topics call tutor_guide(topic, depth=summary) first; use tutor_compatibility and tutor_environment for diagnostics. Use tutor_client_setup discover/plan/validate for read-only client config previews; apply/rollback need explicit approved=true and --allow-config-write. All state changes require explicit approval.'; body.toolCount = TOOLS.length; body.resourceCount = RESOURCE_DOCS.length; body.promptCount = PROMPTS.length; }
     return {text: clip(JSON.stringify(body), MAX_RESULT), error: false};
   }
   if (name === 'tutor_status') {
@@ -1886,9 +2006,11 @@ async function callTool(name, a = {}) {
     const mem = process.memoryUsage(); const cpu = process.cpuUsage();
     const serverFull = {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, supportedProtocols: PROTOCOLS, initialized: state.initialized, requests: state.requests, memory: {rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, externalBytes: mem.external}, cpu: {userMs: Math.round(cpu.user / 1000), systemMs: Math.round(cpu.system / 1000)}};
     if (a.detail === 'full') return {text: JSON.stringify({server: serverFull, bridge, tools: TOOLS.map(t => t.name), resources: RESOURCE_DOCS.map(t => 'tutor://docs/' + t), prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true}), error: false};
-    const compactBridge = {health: bridge.health, version: bridge.version, protocolVersion: bridge.protocolVersion, state: bridge.state, projectName: bridge.projectName, heartbeatAgeSeconds: bridge.heartbeatAgeSeconds, readsEnabled: bridge.readsEnabled, actionsEnabled: bridge.actionsEnabled, capabilities: bridge.capabilities};
-    const keyTools = ['tutor_onboarding', 'tutor_status', 'tutor_guide', 'tutor_context', 'tutor_inspect', 'tutor_lesson_info', 'tutor_teaching_plan', 'tutor_environment', 'tutor_connectivity', 'tutor_task', 'tutor_editor_plan', 'tutor_lesson_package'];
-    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, initialized: state.initialized}, bridge: compactBridge, tools: keyTools, toolCount: TOOLS.length, resources: ['tutor://docs/index'], resourceCount: RESOURCE_DOCS.length, prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true, detail: 'compact', fullDetail: 'Call tutor_status with detail=full for server memory/cpu, complete tool/resource lists and full bridge fields.'}), error: false};
+    const capabilities = compactStatusCapabilities(bridge.capabilities);
+    const compactBridge = {health: bridge.health, version: bridge.version, protocolVersion: bridge.protocolVersion, state: bridge.state, projectName: bridge.projectName, heartbeatAgeSeconds: bridge.heartbeatAgeSeconds, readsEnabled: bridge.readsEnabled, actionsEnabled: bridge.actionsEnabled, capabilities, capabilityCount: Array.isArray(bridge.capabilities) ? bridge.capabilities.length : 0, capabilitiesTruncated: Array.isArray(bridge.capabilities) && capabilities.length < bridge.capabilities.length};
+    const keyTools = ['tutor_onboarding', 'tutor_status', 'tutor_guide', 'tutor_context', 'tutor_client_setup', 'tutor_inspect', 'tutor_lesson_info', 'tutor_teaching_plan', 'tutor_environment', 'tutor_connectivity', 'tutor_task', 'tutor_editor_plan', 'tutor_lesson_package'];
+    const clientSetup = {supportedClients: CLIENT_IDS, tool: 'tutor_client_setup', readOnly: ['discover', 'plan', 'validate'], writeRequires: ['--allow-config-write', 'approved=true'], configWriteEnabled: allowConfigWriteFlag};
+    return {text: JSON.stringify({server: {name: SERVER, version: VERSION, protocolVersion: state.protocolVersion, initialized: state.initialized}, bridge: compactBridge, clientSetup, tools: keyTools, toolCount: TOOLS.length, resources: ['tutor://docs/index'], resourceCount: RESOURCE_DOCS.length, prompts: PROMPTS.map(p => p.name), dynamicCapabilities: true, detail: 'compact', fullDetail: 'Call tutor_status with detail=full for server memory/cpu, complete tool/resource lists and full bridge fields.'}), error: false};
   }
   if (name === 'tutor_environment') { const r = sendBridge({id: makeId(), action: 'environment.status'}, project); return {text: a.detail === 'full' ? responseText(r) : environmentText(r), error: responseError(r)}; }
   if (name === 'tutor_guide') {
@@ -2015,7 +2137,7 @@ async function handle(msg) {
     const tool = TOOLS.find(t => t.name === params.name); if (!tool) return fail(id, -32602, 'Unknown tool: ' + params.name);
     try {
       const r = await callTool(tool.name, params.arguments || {});
-      const content = [{type: 'text', text: clip(r.text, MAX_RESULT)}];
+      const content = [{type: 'text', text: boundToolText(r.text, MAX_RESULT)}];
       if (!r.error && r.image && typeof r.image.data === 'string' && r.image.data.length > 0 && r.image.data.length <= VISUAL_CAPTURE_MAX_BASE64_CHARS && r.image.mimeType === 'image/png') content.push({type: 'image', data: r.image.data, mimeType: 'image/png'});
       ok(id, {content, isError: !!r.error});
     } catch (e) {

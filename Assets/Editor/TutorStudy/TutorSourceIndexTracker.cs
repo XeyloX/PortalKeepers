@@ -23,8 +23,13 @@ namespace TutorStudy
         private string _cachedContextKey;
         internal Func<string, IEnumerable<string>> EnumerateOverride;
         private int _revision, _totalChanges, _filesSkipped, _skippedLarge, _skippedBudget;
+        private int _refreshGeneration, _filesRehashed, _filesStatReused;
         private string _limitationsKey = "";
-        private bool _truncated, _readErrors;
+        private bool _truncated, _readErrors, _fullContentVerification;
+        // Metadata-unchanged files skip content reads/hashing for speed. A full
+        // content verification still runs periodically to bound same-size,
+        // same-timestamp edits that a stat signature cannot observe.
+        private const int FullVerificationInterval = 10;
 
         public TutorSourceChangeTracker(string rootPath, string displayPrefix = "Assets")
         {
@@ -49,7 +54,8 @@ namespace TutorStudy
                 _limitationsKey = "";
                 _compilerCache.Reset();
                 _revision = _totalChanges = _filesSkipped = _skippedLarge = _skippedBudget = 0;
-                _truncated = _readErrors = false;
+                _refreshGeneration = _filesRehashed = _filesStatReused = 0;
+                _truncated = _readErrors = _fullContentVerification = false;
             }
         }
 
@@ -62,7 +68,9 @@ namespace TutorStudy
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 var limits = new List<string>();
                 int filesSkipped = 0, skippedLarge = 0, skippedBudget = 0, readErrors = 0;
-                int totalBytes = 0, admitted = 0;
+                int totalBytes = 0, admitted = 0, filesRehashed = 0, filesStatReused = 0;
+                _refreshGeneration++;
+                bool forceFullContentVerification = _refreshGeneration % FullVerificationInterval == 0;
                 bool enumerationFailed = false;
                 bool rootExists = !string.IsNullOrEmpty(_rootPath) && Directory.Exists(_rootPath);
 
@@ -108,7 +116,13 @@ namespace TutorStudy
                                 continue;
                             }
                             long length;
-                            try { length = new FileInfo(fullPath).Length; }
+                            DateTime lastWrite;
+                            try
+                            {
+                                var info = new FileInfo(fullPath);
+                                length = info.Length;
+                                lastWrite = info.LastWriteTimeUtc;
+                            }
                             catch
                             {
                                 readErrors++;
@@ -127,12 +141,45 @@ namespace TutorStudy
                                 filesSkipped++;
                                 continue;
                             }
+                            SourceTrackedEntry existing;
+                            bool hasExisting = _entries.TryGetValue(displayPath, out existing);
+                            bool canReuseMetadata = hasExisting && !forceFullContentVerification &&
+                                existing.FileLength == length && existing.LastWriteUtc == lastWrite &&
+                                string.Equals(existing.FullPath, fullPath, StringComparison.Ordinal);
+                            if(canReuseMetadata)
+                            {
+                                // Probe readability without reading content so locked
+                                // files still surface as read errors and retain evidence.
+                                try
+                                {
+                                    using(var probe = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                                    {
+                                    }
+                                }
+                                catch
+                                {
+                                    readErrors++;
+                                    seen.Add(displayPath);
+                                    continue;
+                                }
+                                if(totalBytes + existing.Bytes > TutorSourceIndex.MaxTotalBytes)
+                                {
+                                    skippedBudget++;
+                                    filesSkipped++;
+                                    continue;
+                                }
+                                totalBytes += existing.Bytes;
+                                admitted++;
+                                seen.Add(displayPath);
+                                filesStatReused++;
+                                continue;
+                            }
                             string source;
                             try { source = File.ReadAllText(fullPath, Encoding.UTF8); }
                             catch
                             {
                                 readErrors++;
-                                if(_entries.ContainsKey(displayPath)) seen.Add(displayPath);
+                                if(hasExisting) seen.Add(displayPath);
                                 continue;
                             }
                             int bytes = source.Length > 0 ? Encoding.UTF8.GetByteCount(source) : 0;
@@ -144,14 +191,14 @@ namespace TutorStudy
                             }
                             totalBytes += bytes;
                             admitted++;
+                            filesRehashed++;
                             string sha = Sha256(source);
-                            SourceTrackedEntry existing;
-                            if(!_entries.TryGetValue(displayPath, out existing))
+                            if(!hasExisting)
                             {
                                 var parsed = TutorSourceSyntax.Parse(displayPath, source);
                                 _entries[displayPath] = new SourceTrackedEntry {
                                     Path = displayPath, FullPath = fullPath, Sha256 = sha, Bytes = bytes,
-                                    Lines = parsed.Lines, LastWriteUtc = LastWrite(fullPath), Parse = parsed, Source = source
+                                    Lines = parsed.Lines, FileLength = length, LastWriteUtc = lastWrite, Parse = parsed, Source = source
                                 };
                                 seen.Add(displayPath);
                                 changes.Add(new SourceIndexChange {
@@ -163,16 +210,17 @@ namespace TutorStudy
                             else
                             {
                                 seen.Add(displayPath);
+                                existing.FullPath = fullPath;
+                                existing.FileLength = length;
+                                existing.LastWriteUtc = lastWrite;
                                 if(existing.Sha256 != sha)
                                 {
                                     var parsed = TutorSourceSyntax.Parse(displayPath, source);
                                     string beforeSha = existing.Sha256;
                                     int beforeBytes = existing.Bytes;
-                                    existing.FullPath = fullPath;
                                     existing.Sha256 = sha;
                                     existing.Bytes = bytes;
                                     existing.Lines = parsed.Lines;
-                                    existing.LastWriteUtc = LastWrite(fullPath);
                                     existing.Parse = parsed;
                                     existing.Source = source;
                                     changes.Add(new SourceIndexChange {
@@ -208,6 +256,9 @@ namespace TutorStudy
                 _filesSkipped = filesSkipped;
                 _skippedLarge = skippedLarge;
                 _skippedBudget = skippedBudget;
+                _filesRehashed = filesRehashed;
+                _filesStatReused = filesStatReused;
+                _fullContentVerification = forceFullContentVerification && rootExists && !enumerationFailed;
                 _readErrors = readErrors > 0;
                 _truncated = filesSkipped > 0;
                 _limitations.Clear();
@@ -273,6 +324,9 @@ namespace TutorStudy
                 _cached.filesSkipped = _filesSkipped;
                 _cached.skippedLarge = _skippedLarge;
                 _cached.skippedBudget = _skippedBudget;
+                _cached.filesRehashed = _filesRehashed;
+                _cached.filesStatReused = _filesStatReused;
+                _cached.fullContentVerification = _fullContentVerification;
                 _cached.version = version ?? "";
                 if(_truncated) _cached.truncated = true;
                 string filterText = (filter ?? "").Trim();
@@ -326,6 +380,8 @@ namespace TutorStudy
                 filter = filter, readOnly = true, bounded = true, truncated = source.truncated,
                 revision = source.revision, filesIndexed = files.Length, filesSkipped = source.filesSkipped,
                 skippedLarge = source.skippedLarge, skippedBudget = source.skippedBudget,
+                filesRehashed = source.filesRehashed, filesStatReused = source.filesStatReused,
+                fullContentVerification = source.fullContentVerification,
                 totalBytes = files.Sum(f => (long)f.bytes) > int.MaxValue ? int.MaxValue : files.Sum(f => f.bytes),
                 typeCount = matchedTypes.Count, memberCount = matchedTypes.Sum(t => t.memberCount),
                 changeCount = source.changeCount, files = files, types = matchedTypes.ToArray(),

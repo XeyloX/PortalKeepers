@@ -117,6 +117,13 @@ shared bridge and MCP adapter:
   and attribute differences from the cached snapshot: unchanged sections are
   not repeated and `changedAttributes` lists only added/changed/removed
   attribute keys rather than the full snapshot's attribute list.
+- MCP context caching is a true LRU bounded to 8 revision entries (the bridge
+  keeps up to 32 baseline revisions, also LRU). A cache hit refreshes recency;
+  a partial bridge snapshot merges with the cached baseline by section name so
+  a later `sinceRevision` still compares against all six sections without a
+  cache miss. Malformed/non-array or incomplete section snapshots are
+  normalized safely, never poison the cache, and an unknown `sinceRevision`
+  full fallback includes a `recoveryHint` that a fresh baseline was started.
 - The context path is read-only and does not mutate progress, attempts, scenes
   or trust. Client-supplied learner overrides are rejected for trusted profile
   binding and are never used for context or attempt continuity.

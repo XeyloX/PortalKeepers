@@ -302,6 +302,52 @@ namespace Demo
         }
 
         [Test]
+        public void SourceIndexTrackerReusesUnchangedMetadataAndPeriodicallyRehashesContent()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "tutor-source-reuse-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                string aPath = Path.Combine(root, "A.cs");
+                string original = "namespace T { public class Alpha { public int Value; } }";
+                File.WriteAllText(aPath, original, Encoding.UTF8);
+                var tracker = new TutorSourceChangeTracker(root, "Assets");
+                var first = tracker.Refresh();
+                Assert.AreEqual(1, first.added);
+                var firstReport = tracker.Capture();
+                Assert.AreEqual(1, firstReport.filesRehashed);
+                Assert.AreEqual(0, firstReport.filesStatReused);
+                Assert.IsFalse(firstReport.fullContentVerification);
+
+                var reused = tracker.Refresh();
+                var reusedReport = tracker.Capture();
+                Assert.IsFalse(reused.changed);
+                Assert.AreEqual(0, reusedReport.filesRehashed);
+                Assert.AreEqual(1, reusedReport.filesStatReused);
+
+                // Generations 1-9 use metadata reuse; generation 10 forces a full
+                // content verification so same-size/same-timestamp edits are bounded.
+                for(int i = 0; i < 7; i++) Assert.IsFalse(tracker.Refresh().changed);
+                DateTime oldWrite = File.GetLastWriteTimeUtc(aPath);
+                string changed = original.Replace("Value", "Valu3");
+                Assert.AreEqual(original.Length, changed.Length);
+                File.WriteAllText(aPath, changed, Encoding.UTF8);
+                File.SetLastWriteTimeUtc(aPath, oldWrite);
+                var verified = tracker.Refresh();
+                var verifiedReport = tracker.Capture();
+                Assert.IsTrue(verified.changed);
+                Assert.AreEqual(1, verified.modified);
+                Assert.IsTrue(verifiedReport.fullContentVerification);
+                Assert.AreEqual(1, verifiedReport.filesRehashed);
+                Assert.AreEqual(0, verifiedReport.filesStatReused);
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        [Test]
         public void SourceIndexTrackerBoundsCandidatesRetainsEntriesOnReadAndEnumerationFailures()
         {
             string root = Path.Combine(Path.GetTempPath(), "tutor-source-bounds-" + Guid.NewGuid().ToString("N"));

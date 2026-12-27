@@ -37,7 +37,13 @@ async function main() {
     await check('initialize reports current version and opt-in config write mode', () => { assert(init.serverInfo.version === expectedVersion); return init.serverInfo.version; });
     await check('discover finds candidates under isolated root without writing', async () => {
       const r = await c.call('tutor_client_setup', {operation: 'discover'}); assert(!r.isError, textOf(r)); const o = JSON.parse(textOf(r));
-      assert(o.configRoot === root && o.configWriteEnabled === true && o.clients.length === 9); assert(o.clients.every(x => x.configPresent === false)); return o.clients.length + ' clients';
+      const expectedClients = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'opencode', 'codex', 'gemini-cli', 'generic-stdio'];
+      assert(o.configRoot === root && o.configWriteEnabled === true && o.clients.length === 9); assert(o.clients.every(x => x.configPresent === false));
+      assert(JSON.stringify(o.supportedClients) === JSON.stringify(expectedClients), 'supportedClients mismatch: ' + JSON.stringify(o.supportedClients));
+      assert(JSON.stringify(o.readOnlyOperations) === JSON.stringify(['discover', 'plan', 'validate']) && JSON.stringify(o.writeOperations) === JSON.stringify(['apply', 'rollback']), 'operation boundaries missing');
+      assert(Array.isArray(o.writeRequirements) && o.writeRequirements.includes('--allow-config-write') && o.writeRequirements.includes('approved=true'), 'write requirements missing');
+      assert(o.commandConfiguredClients.includes('claude-code') && o.portableTemplateClient === 'generic-stdio', 'client setup notes missing');
+      return o.clients.length + ' clients';
     });
     await check('json apply preserves unrelated keys, validation, backup and rollback', async () => {
       const target = 'existing-cursor.json'; const original = JSON.stringify({keep: true, mcpServers: {other: {command: 'other'}}}, null, 2) + '\n';

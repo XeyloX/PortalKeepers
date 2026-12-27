@@ -46,7 +46,7 @@ try {
   const initChars = JSON.stringify(init).length;
   transcriptChars += initChars;
   check('initialize supplies first-run onboarding without prior context', () => {
-    if (!init.instructions.includes('tutor_status') || !init.instructions.includes('tutor_guide') || !init.instructions.includes('approved=true')) throw new Error('instructions missing onboarding or permission boundaries');
+    if (!init.instructions.includes('tutor_status') || !init.instructions.includes('tutor_guide') || !init.instructions.includes('approved=true') || !init.instructions.includes('tutor_client_setup')) throw new Error('instructions missing onboarding, client setup or permission boundaries');
     return 'instructionsChars=' + init.instructions.length;
   });
   const onboarding = await c.req('tools/call', {name: 'tutor_onboarding', arguments: project ? {project} : {}});
@@ -62,6 +62,18 @@ try {
     if (minimumOnboardingTokens > 2000) throw new Error('minimum onboarding exceeds 2000 tokens: ' + minimumOnboardingTokens);
     if (project && onboardingText.includes(project)) throw new Error('onboarding leaks absolute project path');
     return 'minimalChars=' + minimumOnboardingChars + ' minimalTokens=' + minimumOnboardingTokens + ' onboardingChars=' + onboardingText.length;
+  });
+  check('onboarding exposes supported client setup with read-only-first boundaries', () => {
+    const j = JSON.parse(onboardingText);
+    const expectedClients = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf', 'opencode', 'codex', 'gemini-cli', 'generic-stdio'];
+    const setup = j.clientSetup || {};
+    if (JSON.stringify(setup.supportedClients) !== JSON.stringify(expectedClients)) throw new Error('client setup supportedClients mismatch: ' + JSON.stringify(setup.supportedClients));
+    if (setup.tool !== 'tutor_client_setup' || !j.tools.includes('tutor_client_setup')) throw new Error('client setup tool not discoverable');
+    if (JSON.stringify(setup.readOnly) !== JSON.stringify(['discover', 'plan', 'validate'])) throw new Error('read-only setup operations missing');
+    if (JSON.stringify(setup.writeRequires) !== JSON.stringify(['--allow-config-write', 'approved=true'])) throw new Error('write approval boundaries missing');
+    if (setup.commandConfigured !== 'claude-code' || setup.portableTemplate !== 'generic-stdio') throw new Error('client-specific setup notes missing');
+    if (!init.instructions.includes(expectedClients[0]) || !expectedClients.slice(1).every(x => init.instructions.includes(x))) throw new Error('initialize instructions omit supported client names');
+    return 'clients=' + setup.supportedClients.length + ' readOnly=' + setup.readOnly.join('/');
   });
   const status = await c.req('tools/call', {name: 'tutor_status', arguments: project ? {project} : {}});
   transcriptChars += text(status).length;

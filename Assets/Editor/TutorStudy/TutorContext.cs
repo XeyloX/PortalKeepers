@@ -45,7 +45,7 @@ namespace TutorStudy
         private static readonly object BaselineSync = new object();
         private static readonly Dictionary<string, ContextBaseline> Baselines =
             new Dictionary<string, ContextBaseline>(StringComparer.OrdinalIgnoreCase);
-        private static readonly Queue<string> BaselineOrder = new Queue<string>();
+        private static readonly LinkedList<string> BaselineOrder = new LinkedList<string>();
         private const int MaxCachedBaselines = 32;
 
         public static Report Capture(string sinceRevision = null, ContextExpectation expectation = null, string learner = null)
@@ -201,18 +201,37 @@ namespace TutorStudy
         private static ContextBaseline GetBaseline(string revision)
         {
             lock(BaselineSync)
-                return Baselines.TryGetValue(revision, out var baseline) ? baseline : null;
+            {
+                if(!Baselines.TryGetValue(revision, out var baseline)) return null;
+                var node = BaselineOrder.Find(revision);
+                if(node != null)
+                {
+                    BaselineOrder.Remove(node);
+                    BaselineOrder.AddLast(node);
+                }
+                return baseline;
+            }
         }
         private static void StoreBaseline(string revision, string generatedUtc, SectionRevisions[] states)
         {
             lock(BaselineSync)
             {
-                if(Baselines.ContainsKey(revision)) return;
-                Baselines[revision] = TutorContextRevision.CreateBaseline(revision, generatedUtc, states);
-                BaselineOrder.Enqueue(revision);
-                while(Baselines.Count > MaxCachedBaselines && BaselineOrder.Count > 0)
+                if(Baselines.ContainsKey(revision))
                 {
-                    string oldest = BaselineOrder.Dequeue();
+                    var existing = BaselineOrder.Find(revision);
+                    if(existing != null)
+                    {
+                        BaselineOrder.Remove(existing);
+                        BaselineOrder.AddLast(existing);
+                    }
+                    return;
+                }
+                Baselines[revision] = TutorContextRevision.CreateBaseline(revision, generatedUtc, states);
+                BaselineOrder.AddLast(revision);
+                while(Baselines.Count > MaxCachedBaselines && BaselineOrder.First != null)
+                {
+                    string oldest = BaselineOrder.First.Value;
+                    BaselineOrder.RemoveFirst();
                     Baselines.Remove(oldest);
                 }
             }

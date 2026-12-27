@@ -8,6 +8,7 @@ namespace TutorStudy
     {
         public string Path = "", FullPath = "", Sha256 = "";
         public int Bytes, Lines;
+        public long FileLength;
         public DateTime LastWriteUtc;
         public SourceFileParse Parse;
         public string Source = "";

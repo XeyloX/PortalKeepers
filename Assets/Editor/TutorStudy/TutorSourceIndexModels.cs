@@ -118,6 +118,8 @@ namespace TutorStudy
         public string mode = TutorSourceIndex.Mode, filter = "";
         public bool readOnly = true, bounded = true, truncated;
         public int revision, filesIndexed, filesSkipped, skippedLarge, skippedBudget, totalBytes;
+        public int filesRehashed, filesStatReused;
+        public bool fullContentVerification;
         public int typeCount, symbolCount, memberCount, methodCount, fieldCount, propertyCount;
         public int eventCount, lifecycleHookCount, serializedFieldCount, diagnosticCount;
         public int referenceCount, resolvedReferenceCount, unresolvedReferenceCount, crossFileReferenceCount;
@@ -175,6 +177,7 @@ namespace TutorStudy
             "Source-only name resolution: engine, package and BCL members are external and are not resolved without compiler/assembly evidence.",
             "The index parses the current working tree directly and never waits for compilation, but it does not prove compilation, serialization or runtime behavior.",
             "Source snapshots read saved working-tree files directly; unsaved Editor buffers are not visible and a compiler-validated report does not imply Unity's own last compilation succeeded.",
+            "Metadata-unchanged files (same path, length and last-write time) reuse parsed content between periodic full content-verification refreshes; filesRehashed, filesStatReused and fullContentVerification expose the most recent refresh path.",
             "Preprocessor directives are skipped and both conditional branches are indexed as ordinary source; disabled branches can produce extra symbols.",
             "Lifecycle ordering is canonical Unity message order, not execution evidence; static hooks and overloads with more than one parameter are excluded from lifecycle summaries.",
             "Partial declarations are merged by full type name and arity; per-file, per-type, token and report caps mark the report truncated when reached."

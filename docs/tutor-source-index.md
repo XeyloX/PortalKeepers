@@ -208,26 +208,33 @@ remain bounded and never claim runtime proof.
 - `Revision`, `TrackedFileCount`, `TotalChangeCount` synchronous snapshots.
 
 Rules: every `Refresh` enumerates `*.cs` under root in deterministic sorted
-order, reads UTF-8 content directly from disk and compares SHA-256 of
-content. Unchanged files keep their parsed model (no reparse). Added files
-and content-modified files are parsed immediately; modified files whose
-content now fails to parse still update (with diagnostics/unbalanced flag)
-without waiting for compilation. Removed files leave the tracked set and
-emit `removed` relative to the previous refresh; first refresh emits all
-present files as `added` at revision 1 (revision 0 when nothing changed/
-tracked). A refresh with one or more changes increments `revision` once for
-the whole batch and increments `changeCount`/`TotalChangeCount` per change;
-the persisted `changes` log keeps the last 128 entries while totals remain
-accurate. Unchanged refresh keeps revision and returns `changed=false`.
-Read failures retain prior entries where available and report `readErrors`
-plus a limitation; enumeration failures also retain all prior entries and the
-revision instead of fabricating removals. Missing root is safe (entries cleared
-with limitation, revision unchanged if empty). Directory budget overflow is
-explicit via `filesSkipped`/`skippedLarge`/`skippedBudget` and `truncated`; the
-refresh keeps only a bounded sorted candidate window (`MaxFiles + 64`) while
-enumerating instead of materializing every `*.cs` path. Source snapshots read
-saved working-tree files only: unsaved Editor buffers are not visible and a
-compiler-validated report does not imply Unity's own last compilation
+order and bounds candidates to the sorted `MaxFiles + 64` window. For each
+admitted file it computes length and last-write UTC metadata; new files and
+files whose path, length or last-write time changed are read as UTF-8 from disk
+and compared by SHA-256 content hash. Metadata-unchanged files are probed for
+readability without reading content (so exclusive locks still report
+`readErrors` and retain the prior entry) and reuse their existing parsed model
+without re-reading, rehashing or reparsing. Every 10th refresh generation forces
+a full content verification of all admitted files, bounding same-size and
+same-timestamp edits to at most 10 refresh generations; the most recent report
+exposes `filesRehashed`, `filesStatReused` and `fullContentVerification` as
+explicit freshness-path telemetry. Added files and content-modified files are
+parsed immediately; modified files whose content now fails to parse still
+update (with diagnostics/unbalanced flag) without waiting for compilation.
+Removed files leave the tracked set and emit `removed` relative to the previous
+refresh; first refresh emits all present files as `added` at revision 1
+(revision 0 when nothing changed/tracked). A refresh with one or more changes
+increments `revision` once for the whole batch and increments
+`changeCount`/`TotalChangeCount` per change; the persisted `changes` log keeps
+the last 128 entries while totals remain accurate. Unchanged refresh keeps
+revision and returns `changed=false`. Read failures retain prior entries where
+available and report `readErrors` plus a limitation; enumeration failures also
+retain all prior entries and the revision instead of fabricating removals.
+Missing root is safe (entries cleared with limitation, revision unchanged if
+empty). Directory budget overflow is explicit via
+`filesSkipped`/`skippedLarge`/`skippedBudget` and `truncated`. Source snapshots
+read saved working-tree files only: unsaved Editor buffers are not visible and
+a compiler-validated report does not imply Unity's own last compilation
 succeeded; fallback reasons/provenance strings never include the absolute
 local compiler directory.
 
@@ -247,6 +254,7 @@ The existing `TutorCodeAnalysis.Capture(filter)` (`tutor-code-analysis-1`,
   - `SourceIndexCapturesSignaturesFieldsInterfacesEventsAndLifecycleOrder`
   - `SourceIndexResolvesCrossFileSymbolsPartialsAliasesAndDependencies`
   - `SourceIndexTrackerTracksChangesWithoutCompilationAndHonorsFilter`
+  - `SourceIndexTrackerReusesUnchangedMetadataAndPeriodicallyRehashesContent`
   - `ExistingHeuristicSchemaAndAdditiveSourceIndexApiRemainCompatible`
 - Compiler regression tests: `Assets/Editor/Tests/TutorV135SemanticCompilerRegression.cs`
   (`TutorV135SemanticCompilerRegression`):
@@ -256,6 +264,16 @@ The existing `TutorCodeAnalysis.Capture(filter)` (`tutor-code-analysis-1`,
   - `IncrementalCompilerTrackingReusesUnitsAndSyntaxTreesAndSupportsFiltering`
 - Existing `TutorV117Regression`/`TutorV131RemediationRegression` code-analysis
   tests are untouched and must remain passing.
+- Offline disposable-workload regression: `node TutorTools/test-source-index-offline.mjs`
+  compiles the seven pure `TutorSource*.cs` files with the local dotnet SDK in
+  a temporary directory (no Unity launch or repo build artifact) and runs 512
+  synthetic files (~2.3 MB). It checks initial rehash/parse, metadata reuse for
+  all files on unchanged refresh, single-file rehash after an edit, forced full
+  verification on generation 10 catching a same-size/same-timestamp edit,
+  locked-file read-error retention, and 600-file bounds (`512` indexed, `88`
+  skipped). Point-in-time dev host observation: initial refresh 327 ms,
+  unchanged reuse refresh 130 ms; telemetry `filesRehashed 512 -> 0`,
+  `filesStatReused 0 -> 512`.
 - Unity was deliberately **not** launched in this worker (shared-editor
   policy). Local verification (v1.35) used a temporary .NET 11 console harness
   in `C:\Users\itays\AppData\Local\Temp\opencode\sourceindex-harness` that

@@ -599,6 +599,8 @@ namespace TutorStudy
                 mode = source.mode, filter = source.filter, readOnly = source.readOnly, bounded = source.bounded,
                 truncated = source.truncated, revision = source.revision, filesIndexed = source.filesIndexed,
                 filesSkipped = source.filesSkipped, skippedLarge = source.skippedLarge, skippedBudget = source.skippedBudget,
+                filesRehashed = source.filesRehashed, filesStatReused = source.filesStatReused,
+                fullContentVerification = source.fullContentVerification,
                 totalBytes = source.totalBytes, typeCount = source.typeCount, symbolCount = source.symbolCount,
                 memberCount = source.memberCount, methodCount = source.methodCount, fieldCount = source.fieldCount,
                 propertyCount = source.propertyCount, eventCount = source.eventCount, lifecycleHookCount = source.lifecycleHookCount,

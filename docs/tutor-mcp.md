@@ -307,3 +307,43 @@ Client-side corrective protections in this checkpoint (see the scoped report for
 - `tutor_source_index` surfaces bounded semanticBackend, semanticStatus (compiler-validated/compiler-partial/fallback), fallback, fallbackReason, compilerAvailable, compilerVersion, provenance, compilerDiagnostics and compiler counters. compilerLocation is reduced to compilerLocationPresent; no absolute compiler path is returned. Compiler evidence remains bounded point-in-time support and does not replace runtime/scene verification or learner assessment.
 - Trust is per-client `tutor-trust-2`. Legacy single-client stores return TRUST_MIGRATION_REQUIRED until explicitly migrated in Unity (Tools > Unity Tutor > Advanced Tools > Assistant Trust > Migrate legacy single-client trust). Multiple clients require `--trust-client <id>` (MCP server, bridge send/status/discover/recover) or an explicit matching request clientId. Invalid/unsupported stores return TRUST_STORE_INVALID without rewriting or printing keys; invalid credentials fail closed instead of using session allowances; untrusted callers cannot cancel another client's operation; trusted response recovery requires an active local trust selection whose client matches the response client binding hash when present. Existing Trust UI buttons target the default local-assistant/all-revoke flows; per-client enable/revoke APIs and migration menu are available, with per-client UI management still a documented limitation.
 - Offline verification: test-trust.mjs, test-mcp.mjs (schema/validation/docs), test-mcp-attempt-protections.mjs and related scripts; EditMode coverage includes TutorV135ContextRegression, TutorV135SemanticCompilerRegression, TutorV135TrustRegression and updated V152 expectations. Live sandbox and standalone evidence are recorded in the coordination integration report.
+
+## v1.38 connectivity, response compactness and source freshness (development)
+
+Version metadata remains unchanged in this development branch.
+
+- Supported-client onboarding: initialize instructions name all nine supported
+  clients and the read-only `tutor_client_setup` discover/plan/validate flow.
+  Compact `tutor_onboarding` adds a bounded `clientSetup` object (supported
+  clients, read-only/write operations, `claude-code` command-configured and
+  `generic-stdio` portable template) and recommends `tutor_client_setup`
+  (7 tools, still <=8); compact `tutor_status` adds a `clientSetup` summary and
+  curated capability names with `capabilityCount`/`capabilitiesTruncated`
+  while `detail=full` retains the complete list.
+- MCP result compactness: oversized JSON tool results are bounded at the
+  `tools/call` boundary into valid JSON <=24,000 chars with `compacted:true`,
+  `originalChars` and `mcpBudget` (`truncated`, `limitChars`, note and recovery
+  hint) rather than a plain-text slice that breaks JSON. Non-JSON documents
+  retain plain clipping. `tutor_source_index` compact output exposes source
+  bounds/freshness/reuse scalars (`filesSkipped`, `skippedLarge`,
+  `skippedBudget`, `totalBytes`, symbol/member/diagnostic counts,
+  `filesRehashed`, `filesStatReused`, `fullContentVerification`) and trims
+  arrays by measured JSON size.
+- Context recovery: MCP `tutor_context` cache is LRU (8 revisions), merges
+  partial bridge snapshots with the cached six-section baseline, normalizes
+  malformed section arrays without caching them, and returns `recoveryHint` on
+  an unknown `sinceRevision` full fallback. Bridge context baselines use LRU
+  bounded to 32 revisions.
+- Source freshness/performance: `TutorSourceChangeTracker` reuses unchanged
+  file metadata (path/length/last-write) after a readability probe instead of
+  re-reading/hashing/reparsing every file on each watcher poll; every 10th
+  refresh generation forces full content verification, and locked files still
+  produce `readErrors` while retaining prior entries.
+- Regression coverage: `test-mcp-intelligence.mjs` 14 checks (adds LRU cache,
+  partial merge, malformed snapshot, oversized valid-JSON bound and source
+  scalars), `test-fresh-onboarding.mjs` 9 checks (adds supported-client setup
+  onboarding), `test-client-setup.mjs` 10 checks (adds discover metadata),
+  and `test-source-index-offline.mjs` (disposable dotnet synthetic 512-file
+  workload). Unity EditMode tests were not run by this worker (no Unity
+  launch); the C# tracker assertions are in `TutorV132SourceIndexRegression.cs`
+  and the pure-engine tracker was executed by the offline dotnet harness.

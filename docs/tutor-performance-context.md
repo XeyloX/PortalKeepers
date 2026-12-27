@@ -65,3 +65,32 @@ Limitations:
 - Token estimates use 4 characters/token; real client tokenizers may differ.
 - Full tool/resource lists (`tutor_status detail=full`, `tools/list`) are
   larger and intentionally opt-in for discovery, not initial onboarding.
+
+## v1.38 development measurements (point-in-time, not a guarantee)
+
+Host: Windows development host, Node v26.15.1, Unity 6000.3.28f1; no Unity
+launch or project mutation was performed by this worker. Offline benchmark
+(`node TutorTools/benchmark.mjs --out <temp>`):
+
+- MCP startup median: ~147-159 ms; tools/list: 37,562 chars; initialize: 4,410
+  chars (including protocol metadata).
+- `tutor_onboarding`: 1,831 chars (7 recommended tools including
+  `tutor_client_setup` plus bounded `clientSetup`); minimal initialize +
+  onboarding 6,241 chars / ~1,561 estimated tokens (target < 2,000).
+- Compact `tutor_status`: 1,686 chars / ~422 tokens (target < 500 tokens).
+  Curated capability names plus `capabilityCount`/`capabilitiesTruncated`,
+  `detail=full` for the complete inventory.
+- Full fresh acceptance transcript in the offline/non-live run: 9,533 chars /
+  ~2,384 estimated tokens (live optional checks vary by project state).
+
+Offline synthetic source-index workload
+(`node TutorTools/test-source-index-offline.mjs`, disposable dotnet SDK
+project compiling the pure `TutorSource*.cs` engine; no Unity launch):
+512 synthetic C# files, 2,299,904 bytes total. Initial refresh (read, SHA-256
+and parse): 327 ms; unchanged refresh (metadata probe + reuse, no reparse):
+130 ms; `filesRehashed` 512 -> 0, `filesStatReused` 0 -> 512. Editing one file
+rehashes only that file; the 10th refresh generation forces full content
+verification and catches a same-size/same-timestamp edit; locked files still
+report `readErrors` and retain their prior entry; 600-file input indexes the
+first 512 deterministically and reports 88 skipped. Wall-clock values vary by
+host/filesystem and are reported as point-in-time observations.
