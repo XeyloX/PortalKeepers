@@ -339,6 +339,14 @@
       "bytes": 525544,
       "sha256": "897d084ed29f7142de4991d3cd3cc980b548b90f0ffc58bb778f9f868e2d2fa2",
       "milestone": "Defensive review hardening: trusted response binding, bounded store reads, atomic replacement and symlink-aware client setup"
+    },
+    {
+      "version": "1.40.0",
+      "commit": "75c07913693493fb6f92b241922a4d3c3cef8203",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.40.0.tgz",
+      "bytes": 570352,
+      "sha256": "d509a54b155cdd90eddfd29a6fcdf55a273d7defeaf4d165ef935b1fa4b220b1",
+      "milestone": "Project intelligence, primitive identity validation, adaptive teaching continuity and reusable gameplay scenarios"
     }
   ]
 }
