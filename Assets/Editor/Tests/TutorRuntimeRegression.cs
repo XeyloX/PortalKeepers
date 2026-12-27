@@ -592,4 +592,47 @@ public sealed class TutorRuntimeRegression
             if(backupRequest != null) File.WriteAllText(requestFile, backupRequest);
         }
     }
+
+    [Test] public void ExpiredReadClaimsBecomeInterruptionEvidenceWhileFreshReadsResume(){
+        bool reads = LocalBridge.ReadsEnabled, actions = LocalBridge.ActionsEnabled;
+        string root = BridgeRoot;
+        Directory.CreateDirectory(root);
+        string requestFile = Path.Combine(root, "request.json");
+        string backupRequest = File.Exists(requestFile) ? File.ReadAllText(requestFile) : null;
+        string expiredId = Guid.NewGuid().ToString("N");
+        string freshId = Guid.NewGuid().ToString("N");
+        string expiredPath = Path.Combine(root, "read-" + expiredId + ".tmp");
+        string freshPath = Path.Combine(root, "read-" + freshId + ".tmp");
+        string mismatchedPath = Path.Combine(root, "read-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try{
+            if(File.Exists(requestFile)) File.Delete(requestFile);
+            SetBridge(true, false);
+            File.WriteAllText(expiredPath, JsonUtility.ToJson(new LocalBridge.Request{id = expiredId, action = "status"}));
+            File.SetLastWriteTimeUtc(expiredPath, DateTime.UtcNow.AddMinutes(-11));
+            File.WriteAllText(freshPath, JsonUtility.ToJson(new LocalBridge.Request{id = freshId, action = "status"}));
+            File.SetLastWriteTimeUtc(freshPath, DateTime.UtcNow);
+            File.WriteAllText(mismatchedPath, JsonUtility.ToJson(new LocalBridge.Request{id = freshId, action = "status"}));
+            File.SetLastWriteTimeUtc(mismatchedPath, DateTime.UtcNow.AddMinutes(-11));
+            RunBridgePoll();
+            Assert.IsFalse(File.Exists(expiredPath), "Expired read claim should be removed after producing terminal evidence.");
+            var expired = ReadBridgeResponse(root, expiredId);
+            Assert.IsNotNull(expired, "Expired read claim must produce durable terminal evidence.");
+            Assert.AreEqual("ERROR", expired.status);
+            Assert.AreEqual("INTERRUPTED_NOT_REPLAYED", expired.errorCode);
+            Assert.IsFalse(expired.retryable);
+            StringAssert.Contains("expired before completion", expired.detail);
+            Assert.IsFalse(File.Exists(mismatchedPath), "Mismatched expired read claim should be removed.");
+            var fresh = ReadBridgeResponse(root, freshId);
+            Assert.IsNotNull(fresh);
+            Assert.AreEqual("OK", fresh.status, fresh.detail);
+            Assert.IsFalse(File.Exists(freshPath), "Fresh read claim should be consumed.");
+        }finally{
+            SetBridge(reads, actions);
+            foreach(var file in new[]{expiredPath, freshPath, mismatchedPath,
+                Path.Combine(root, expiredId + ".json"), Path.Combine(root, freshId + ".json")})
+                if(File.Exists(file)) File.Delete(file);
+            if(File.Exists(requestFile)) File.Delete(requestFile);
+            if(backupRequest != null) File.WriteAllText(requestFile, backupRequest);
+        }
+    }
 }

@@ -101,5 +101,7 @@ node TutorTools/install-maintenance.mjs rollback --backup-root C:\path\to\UnityP
 Use `bridge.diagnostics` or `tutor_status` to check heartbeat, version, read and
 action permissions, task scopes and protocol compatibility. If a request is
 stale, recover by the same request ID instead of sending a new mutating request.
-See `docs/tutor-known-limitations.md` for documented bounds and environment
+Interrupted read claims can resume for 10 minutes; after that the Editor turns
+an abandoned read claim into durable `INTERRUPTED_NOT_REPLAYED` evidence and
+never replays it. See `docs/tutor-known-limitations.md` for documented bounds and environment
 limitations.

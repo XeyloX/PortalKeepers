@@ -693,26 +693,43 @@ namespace TutorStudy
         private static void CleanupAbandoned()
         {
             if(!Directory.Exists(Root)) return;
-            foreach(var pattern in new[] {"claim-*.tmp", "act-*.tmp"})
+            DateTime staleCutoff = DateTime.UtcNow.AddMinutes(-10);
+            foreach(var pattern in new[] {"claim-*.tmp", "act-*.tmp", "read-*.tmp"})
             foreach(var path in Directory.EnumerateFiles(Root, pattern))
             {
+                string name = Path.GetFileName(path);
+                bool readClaim = name.StartsWith("read-", StringComparison.Ordinal);
+                if(readClaim)
+                {
+                    // Fresh read claims remain resumable for Poll; only expired
+                    // ones become durable interruption evidence here.
+                    DateTime written;
+                    try { written = File.GetLastWriteTimeUtc(path); }
+                    catch { continue; }
+                    if(written >= staleCutoff) continue;
+                }
                 try
                 {
-                    string name = Path.GetFileName(path);
                     if(!TryReadBoundedText(path, 131072, out string text)) continue;
                     Request request = null;
                     try { request = JsonUtility.FromJson<Request>(text); } catch { }
-                    if(request != null && !string.IsNullOrEmpty(request.id) && Guid.TryParseExact(request.id, "N", out _))
+                    if(request != null && !string.IsNullOrEmpty(request.id) &&
+                       Guid.TryParseExact(request.id, "N", out _) &&
+                       (!readClaim || string.Equals(name, "read-" + request.id + ".tmp", StringComparison.Ordinal)))
                     {
                         string output = Path.Combine(Root, request.id + ".json");
                         if(!File.Exists(output))
                         {
                             RememberHash(request.id, RequestHash(request));
                             bool uncertainMutation = name.StartsWith("act-", StringComparison.Ordinal);
-                            var response = State(request, "ERROR", uncertainMutation ?
+                            string errorCode = uncertainMutation ? "INTERRUPTED_OUTCOME_UNCERTAIN" : "INTERRUPTED_NOT_REPLAYED";
+                            string detail = uncertainMutation ?
                                 "Interrupted after mutating execution may have started; outcome is uncertain and was not retried automatically. Inspect scene/config/evidence before submitting a new request with fresh explicit approval." :
-                                "Interrupted claim was abandoned before execution and was not replayed. Submit a new request with a fresh id and explicit approval.");
-                            response.errorCode = uncertainMutation ? "INTERRUPTED_OUTCOME_UNCERTAIN" : "INTERRUPTED_NOT_REPLAYED";
+                                readClaim ?
+                                    "Interrupted read claim expired before completion and was not replayed. Submit a new request with a fresh id." :
+                                    "Interrupted claim was abandoned before execution and was not replayed. Submit a new request with a fresh id and explicit approval.";
+                            var response = State(request, "ERROR", detail);
+                            response.errorCode = errorCode;
                             response.retryable = false;
                             WriteResponseFile(output, response);
                         }

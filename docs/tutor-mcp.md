@@ -90,6 +90,13 @@ Never place trust keys in prompts, config templates, logs or shared documents.
   `--timeout 0`, distinguishes queued/in-progress requests (`state=pending`,
   `phase=queued|in-progress`, exit 2) from unknown ids, and leaves RUNNING
   responses pending rather than claiming missing evidence.
+- Interrupted read claims under `Library/TutorStudy` remain resumable by the
+  Editor for up to 10 minutes across reconnects. An older abandoned read claim
+  is converted into a durable path-free `ERROR` response
+  (`INTERRUPTED_NOT_REPLAYED`, `retryable=false`) and removed, while fresh read
+  claims keep resuming and malformed/mismatched stale claim files are not
+  replayed. This prevents `recover` from reporting an abandoned read as pending
+  forever.
 - Compact `tutor_input` results surface bounded `failedChecks` with category,
   expected/actual and `explanationBasis`/explanation (measured/observed) versus
   hypothesis (inferred, must be re-tested), plus `prerequisites`,
