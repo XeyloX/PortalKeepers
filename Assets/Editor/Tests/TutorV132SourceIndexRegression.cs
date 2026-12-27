@@ -302,6 +302,91 @@ namespace Demo
         }
 
         [Test]
+        public void SourceIndexTrackerBoundsCandidatesRetainsEntriesOnReadAndEnumerationFailures()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "tutor-source-bounds-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                // 600 files exceed MaxFiles (512) and the bounded candidate window (576).
+                for(int i = 1; i <= 600; i++)
+                    File.WriteAllText(Path.Combine(root, "F" + i.ToString("D4") + ".cs"),
+                        "namespace Bounds { public class C" + i.ToString("D4") + " { } }", Encoding.UTF8);
+                var tracker = new TutorSourceChangeTracker(root, "Assets");
+                var batch = tracker.Refresh();
+                Assert.IsTrue(batch.changed);
+                Assert.IsTrue(batch.truncated);
+                Assert.AreEqual(TutorSourceIndex.MaxFiles, batch.added);
+                Assert.AreEqual(TutorSourceIndex.MaxFiles, batch.trackedFiles);
+                Assert.AreEqual(600 - TutorSourceIndex.MaxFiles, tracker.Capture().filesSkipped);
+                Assert.AreEqual(1, batch.revision);
+                var full = tracker.Capture();
+                Assert.AreEqual(TutorSourceIndex.MaxFiles, full.filesIndexed);
+                Assert.AreEqual(TutorSourceIndex.MaxFiles, full.files.Length);
+                Assert.IsTrue(full.truncated);
+                Assert.AreEqual(600 - TutorSourceIndex.MaxFiles, full.filesSkipped);
+                Assert.AreEqual("Assets/F0001.cs", full.files[0].path);
+                Assert.AreEqual("Assets/F0512.cs", full.files[full.files.Length - 1].path);
+
+                // A transient read failure keeps the prior parsed entry and revision.
+                string smallRoot = Path.Combine(Path.GetTempPath(), "tutor-source-read-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(smallRoot);
+                try
+                {
+                    File.WriteAllText(Path.Combine(smallRoot, "A.cs"), "namespace T { public class A { } }", Encoding.UTF8);
+                    File.WriteAllText(Path.Combine(smallRoot, "B.cs"), "namespace T { public class B { } }", Encoding.UTF8);
+                    var small = new TutorSourceChangeTracker(smallRoot, "Assets");
+                    var firstSmall = small.Refresh();
+                    Assert.AreEqual(2, firstSmall.added);
+                    string lockedPath = Path.Combine(smallRoot, "A.cs");
+                    using(var lockedFile = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                        var readFailed = small.Refresh();
+                        Assert.IsFalse(readFailed.changed);
+                        Assert.IsTrue(readFailed.readErrors);
+                        Assert.AreEqual(0, readFailed.removed);
+                        Assert.AreEqual(firstSmall.revision, readFailed.revision);
+                        Assert.AreEqual(2, readFailed.trackedFiles);
+                        var readFailedReport = small.Capture();
+                        Assert.AreEqual(2, readFailedReport.filesIndexed);
+                        Assert.AreEqual("Assets/A.cs", readFailedReport.files[0].path);
+                        Assert.IsTrue(readFailedReport.limitations.Any(l => l.Contains("could not be read")));
+                    }
+                }
+                finally { try { Directory.Delete(smallRoot, true); } catch { } }
+
+                // A transient enumeration failure must retain every prior entry
+                // (the limitation text promises retention) and keep the revision.
+                int revisionBefore = tracker.Revision;
+                tracker.EnumerateOverride = _ => { throw new IOException("simulated enumeration failure"); };
+                var enumerationFailed = tracker.Refresh();
+                Assert.IsFalse(enumerationFailed.changed);
+                Assert.IsTrue(enumerationFailed.readErrors);
+                Assert.AreEqual(0, enumerationFailed.removed);
+                Assert.AreEqual(0, enumerationFailed.changeCount);
+                Assert.AreEqual(revisionBefore, enumerationFailed.revision);
+                Assert.AreEqual(TutorSourceIndex.MaxFiles, tracker.TrackedFileCount);
+                var failedReport = tracker.Capture();
+                Assert.AreEqual(revisionBefore, failedReport.revision);
+                Assert.AreEqual(TutorSourceIndex.MaxFiles, failedReport.filesIndexed);
+                Assert.IsTrue(failedReport.limitations.Any(l => l.Contains("previous entries were retained")));
+
+                // Recovery clears the transient limitation without inventing changes.
+                tracker.EnumerateOverride = null;
+                var recovered = tracker.Refresh();
+                Assert.IsFalse(recovered.changed);
+                Assert.IsFalse(recovered.readErrors);
+                Assert.AreEqual(revisionBefore, recovered.revision);
+                Assert.IsFalse(tracker.Capture().limitations.Any(l => l.Contains("previous entries were retained")));
+                Assert.IsFalse(tracker.Capture().limitations.Any(l => l.Contains("could not be read")));
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        [Test]
         public void ExistingHeuristicSchemaAndAdditiveSourceIndexApiRemainCompatible()
         {
             Assert.AreEqual("tutor-code-analysis-1", TutorCodeAnalysis.Schema);

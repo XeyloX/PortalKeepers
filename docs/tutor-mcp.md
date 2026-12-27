@@ -74,6 +74,23 @@ Never place trust keys in prompts, config templates, logs or shared documents.
 - Prompts (5): `start_tutor_lesson`, `diagnose_unity_issue`,
   `review_unity_work`, `guide_next_teaching_step`, `resume_tutor_session`.
 
+## v1.37.1 corrective intelligence notes
+
+- `tutor_context` project facts now include bounded saved-source revision/file
+  facts; unsaved Editor buffers and compiled state are explicitly not implied.
+  MCP incremental context recovers its diff from the bounded MCP cache after a
+  bridge baseline loss instead of misreporting all attributes as changed.
+- `tutor_source_index` supports `detail=compact|full`, includes its request `id`
+  and an `omitted` count summary, and returns a `recoverHint` naming
+  `node TutorTools/bridge.mjs recover <id>` when bounded evidence is omitted or
+  full detail exceeds the MCP cap. Absolute compiler locations are never
+  emitted (`compilerLocationPresent` only; provenance/fallback reasons are
+  path-free). Full durable responses remain locally retrievable by request id.
+- `bridge.mjs recover <id>` checks existing durable responses even with
+  `--timeout 0`, distinguishes queued/in-progress requests (`state=pending`,
+  `phase=queued|in-progress`, exit 2) from unknown ids, and leaves RUNNING
+  responses pending rather than claiming missing evidence.
+
 ## Fallback clients
 
 Clients with tool-only MCP support can use the tools; clients without MCP can

@@ -193,7 +193,10 @@ namespace Demo { public class Enemy : MonoBehaviour { public void Tick() { } } }
                 Assert.IsTrue(report.fallback);
                 Assert.IsFalse(report.compilerAvailable);
                 Assert.IsTrue(report.fallbackReason.Length > 0);
-                Assert.IsTrue(report.limitations.Any(l => l.Contains("Source-only name resolution")));
+                Assert.IsFalse(report.fallbackReason.Contains(root), "fallback reason must not expose the absolute local compiler path");
+                Assert.IsFalse(string.Join("\n", report.provenance).Contains(root), "provenance must not expose the absolute local compiler path");
+                Assert.IsFalse(string.Join("\n", report.items).Contains(root), "items must not expose the absolute local compiler path");
+                Assert.IsTrue(report.limitations.Any(l => l.Contains("unsaved Editor buffers")), "disk-only source snapshot limitation missing");
                 Assert.IsTrue(report.limitations.Any(l => l.Contains("Compiler fallback:")));
                 Assert.IsTrue(report.provenance.Any(p => p.StartsWith("compiler-fallback:", StringComparison.Ordinal)));
                 Assert.IsTrue(report.references.Any(r => !r.resolved && r.target == "MonoBehaviour"), "fallback preserves source-only unresolved external base");

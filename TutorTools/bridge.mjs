@@ -213,12 +213,26 @@ function existingResponse(projectPath,id){
   const output=readBoundedResponse(path.join(folder,id+'.json'));
   return output.state==='ok'?{state:'terminal',response:output.value}:{state:output.state,response:null};
 }
+// Distinguishes a request that is merely queued or claimed (for example while
+// the Editor reloads) from an unknown id, without re-sending anything. Reads
+// bounded local files only and never echoes request contents.
+function requestPhase(folder,id){
+  const queued=readBoundedResponse(path.join(folder,'request.json'));
+  if(queued.state==='ok' && queued.value && queued.value.id===id) return {state:'pending',phase:'queued'};
+  let names=[];
+  try{names=fs.readdirSync(folder).filter(n=>/^(?:claim-|act-|read-)[0-9a-f]{32}\.tmp$/.test(n)).slice(0,64);}catch{}
+  for(const name of names){
+    const item=readBoundedResponse(path.join(folder,name));
+    if(item.state==='ok' && item.value && item.value.id===id) return {state:'pending',phase:'in-progress'};
+  }
+  return {state:'missing',phase:'not-found'};
+}
 function waitResponse(editor,id,timeoutMs){
-  const deadline=Date.now()+timeoutMs;
+  const deadline=Date.now()+Math.max(0,timeoutMs);
   const output=path.join(editor.requestDirectory || path.join(editor.projectPath,'Library','TutorStudy'),id+'.json');
   const conflict=output.replace(/\.json$/,'.conflict.json');
   let last=null;
-  while(Date.now()<deadline){
+  while(true){
     const conflictData=readBoundedResponse(conflict);
     if(conflictData.state==='ok') return {state:'conflict',response:conflictData.value,id};
     if(conflictData.state==='too-large' || conflictData.state==='invalid' || conflictData.state==='unreadable')
@@ -232,9 +246,11 @@ function waitResponse(editor,id,timeoutMs){
       last=response.value;
       if(last.status!=='RUNNING') return {state:'terminal',response:last,id};
     }
+    const remaining=deadline-Date.now();
+    if(remaining<=0) break;
     const current=projectManifest(editor.projectPath);
     if(current) editor={...editor,...current};
-    sleep(100);
+    sleep(Math.min(100,remaining));
   }
   return {state:last?'pending':'timeout',response:last,id};
 }
@@ -404,7 +420,16 @@ async function main(){
     const response=result.response;
     if(!response){
       const blocked=result.state==='too-large' || result.state==='invalid' || result.state==='unreadable';
-      print({id,state:blocked?result.state:'missing',error:result.error,message:blocked?'The local response file could not be read within the bounded response limit; no response payload was exposed. Inspect bridge diagnostics.':'No response found for this id. The request may not have been published, or it was interrupted before durable evidence. Inspect diagnostics; do not resend a mutating request without fresh approval.',recovery:'node TutorTools/bridge.mjs status --json'},flag('json'));
+      if(!blocked){
+        const phase=requestPhase(editor.requestDirectory || path.join(editor.projectPath,'Library','TutorStudy'),id);
+        if(phase.state==='pending'){
+          const recover='node TutorTools/bridge.mjs recover '+id+(project?' --project '+JSON.stringify(project):'')+' --timeout 30';
+          print({id,state:'pending',phase:phase.phase,message:'Request is still '+phase.phase+'; the Editor may be busy, compiling or reloading after reconnect. Keep the same id, wait for recovery/status, and do not resend a state-changing request.',recover},flag('json'));
+          process.exitCode=2;return;
+        }
+      }
+      const blockedMessage=blocked?'The local response file could not be read within the bounded response limit; no response payload was exposed. Inspect bridge diagnostics.':'No response found for this id. The request may not have been published, or it was interrupted before durable evidence. Inspect diagnostics; do not resend a mutating request without fresh approval.';
+      print({id,state:blocked?result.state:'missing',error:result.error,message:blockedMessage,recovery:'node TutorTools/bridge.mjs status --json'},flag('json'));
       process.exitCode=1;return;
     }
     if(response.trusted===true){
@@ -431,6 +456,7 @@ async function main(){
     }
     print({...response,id,deliveryState:result.state},flag('json') || response.status!=='OK');
     if(response.status==='ERROR' || response.status==='FAIL' || response.status==='CANCELLED' || response.status==='UNSUPPORTED' || result.state==='conflict') process.exitCode=1;
+    else if(result.state!=='terminal') process.exitCode=2;
     return;
   }
 

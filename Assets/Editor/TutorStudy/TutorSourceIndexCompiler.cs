@@ -197,7 +197,7 @@ namespace TutorStudy
             report.fallbackReason = "";
             report.provenance = new[] {
                 "source-index: deterministic source-only pass (schema=" + report.schema + ")",
-                "roslyn-compiler: Microsoft.CodeAnalysis " + host.Version + " at " + host.Location +
+                "roslyn-compiler: Microsoft.CodeAnalysis " + host.Version +
                     "; units compiled/reused/failed=" + report.compilerUnitsCompiled + "/" + report.compilerUnitsReused + "/" + report.compilerUnitsFailed
             };
 
@@ -758,8 +758,7 @@ namespace TutorStudy
                     }
                     if(h._core == null || h._cs == null)
                     {
-                        reason = "Roslyn compiler assemblies were not found in the configured location" +
-                            (string.IsNullOrEmpty(context.roslynDirectory) ? " or probe directories." : " (" + context.roslynDirectory + ").");
+                        reason = "Roslyn compiler assemblies were not found in the configured location or probe directories.";
                         return false;
                     }
                     h.CacheMembers();

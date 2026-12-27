@@ -391,5 +391,36 @@ namespace TutorStudy.Tests
                 try { TutorAutomation.PublishDiscovery(); } catch { }
             }
         }
+
+        [Test]
+        public void ContextProjectSourceFactsTrackSavedWorkingTreeRevisionAndNeverExposePaths()
+        {
+            string oldPath = TutorAttemptLedger.StorePathOverride;
+            string temp = NewTempPath("sourcefacts");
+            string dev = "v135-source-" + Guid.NewGuid().ToString("N");
+            TutorAttemptLedger.StorePathOverride = temp;
+            try
+            {
+                Lessons.UseDeveloper(dev);
+                var first = TutorContext.Capture(null, null, "learner-source");
+                var project = first.sections.First(s => s.name == "project");
+                Assert.IsTrue(project.facts.Any(f => f.StartsWith("source.revision=", StringComparison.Ordinal)), "source revision fact missing");
+                Assert.IsTrue(project.facts.Any(f => f.StartsWith("source.files=", StringComparison.Ordinal)), "source file fact missing");
+                Assert.IsTrue(project.attributes.Any(a => a.key == "project.source.revision" && System.Text.RegularExpressions.Regex.IsMatch(a.revision, "^[0-9a-f]{16}$")));
+                Assert.IsTrue(first.limitations.Any(l => l.Contains("saved working-tree files")), "source snapshot limitation missing");
+                string json = JsonUtility.ToJson(first);
+                Assert.IsFalse(json.Contains(Application.dataPath), "context leaked the absolute project data path");
+                var repeat = TutorContext.Capture(null, null, "learner-source");
+                Assert.AreEqual(first.revision, repeat.revision, "unchanged working tree must keep the snapshot revision stable");
+                var unchanged = TutorContext.Capture(first.revision, null, "learner-source");
+                Assert.IsTrue(unchanged.unchanged);
+            }
+            finally
+            {
+                DeleteSuffixes(temp);
+                TutorAttemptLedger.StorePathOverride = oldPath;
+                Lessons.UseDeveloper("");
+            }
+        }
     }
 }

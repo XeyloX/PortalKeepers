@@ -220,9 +220,16 @@ the whole batch and increments `changeCount`/`TotalChangeCount` per change;
 the persisted `changes` log keeps the last 128 entries while totals remain
 accurate. Unchanged refresh keeps revision and returns `changed=false`.
 Read failures retain prior entries where available and report `readErrors`
-plus a limitation; missing root is safe (entries cleared with limitation,
-revision unchanged if empty). Directory budget overflow is explicit via
-`filesSkipped`/`skippedLarge`/`skippedBudget` and `truncated`.
+plus a limitation; enumeration failures also retain all prior entries and the
+revision instead of fabricating removals. Missing root is safe (entries cleared
+with limitation, revision unchanged if empty). Directory budget overflow is
+explicit via `filesSkipped`/`skippedLarge`/`skippedBudget` and `truncated`; the
+refresh keeps only a bounded sorted candidate window (`MaxFiles + 64`) while
+enumerating instead of materializing every `*.cs` path. Source snapshots read
+saved working-tree files only: unsaved Editor buffers are not visible and a
+compiler-validated report does not imply Unity's own last compilation
+succeeded; fallback reasons/provenance strings never include the absolute
+local compiler directory.
 
 The wrapper `TutorCodeAnalysis.CaptureSourceIndex(filter, refresh = true)`
 uses a singleton tracker rooted at `Application.dataPath` and sets

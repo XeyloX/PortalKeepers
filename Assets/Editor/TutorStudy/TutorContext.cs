@@ -151,6 +151,7 @@ namespace TutorStudy
                     "Project facts are point-in-time Editor observations; scene, package or progress changes can make them stale after " + TtlSeconds + " seconds.",
                     "Only bounded project-relative references are included; no absolute paths, trust keys, raw client identifiers or secrets.",
                     "Durable attempts are read-only candidate evidence summarized from the bounded local ledger; they are not saved in this snapshot and never imply mastery.",
+                    "Source facts observe saved working-tree files under Assets only; unsaved Editor buffers and Unity's compiled state are not implied.",
                     "Stale detection is point-in-time; caller-supplied revision, section, attribute, attempt or TTL expectations produce conflicts and require fresh verification before replaying actions."
                 }
             };
@@ -272,6 +273,7 @@ namespace TutorStudy
             var details = TutorEditorInspection.Capture();
             facts.Add("name=" + ProjectName());
             facts.Add("fingerprint=" + Fingerprint(Path.GetFullPath(Path.Combine(Application.dataPath, ".."))));
+            AddSourceFacts(facts);
             facts.Add("scene.name=" + (scene.IsValid() ? scene.name : "none"));
             facts.Add("scene.path=" + SafeAssetPath(scene.IsValid() ? scene.path : ""));
             facts.Add("scene.dirty=" + (scene.IsValid() && scene.isDirty ? "true" : "false"));
@@ -285,38 +287,48 @@ namespace TutorStudy
             {
                 var scripts = AssetDatabase.FindAssets("t:MonoScript", new[] {"Assets"});
                 Array.Sort(scripts, StringComparer.Ordinal);
-                var scriptPaths = scripts.Select(AssetDatabase.GUIDToAssetPath).Where(IsSafeAssetPath).Distinct().Take(8).ToArray();
-                facts.Add("scripts.count=" + scripts.Length);
-                facts.Add("scripts.sample=" + string.Join(",", scriptPaths));
+                var scriptPaths = scripts.Select(AssetDatabase.GUIDToAssetPath).Where(IsSafeAssetPath).Distinct().ToArray();
                 var scenes = AssetDatabase.FindAssets("t:Scene", new[] {"Assets"});
                 Array.Sort(scenes, StringComparer.Ordinal);
+                var scenePaths = scenes.Select(AssetDatabase.GUIDToAssetPath).Where(IsSafeAssetPath).Distinct().ToArray();
+                facts.Add("scripts.count=" + scripts.Length);
+                facts.Add("scripts.sample=" + string.Join(",", scriptPaths.Take(5)));
                 facts.Add("sceneAssets.count=" + scenes.Length);
-                facts.Add("sceneAssets.sample=" + string.Join(",", scenes.Select(AssetDatabase.GUIDToAssetPath)
-                    .Where(IsSafeAssetPath).Distinct().Take(4)));
-                foreach(var path in scriptPaths.Take(4)) facts.Add("ref.script=" + path);
-                foreach(var path in scenes.Select(AssetDatabase.GUIDToAssetPath).Where(IsSafeAssetPath).Distinct().Take(2))
-                    facts.Add("ref.scene=" + path);
+                foreach(var path in scriptPaths.Take(2)) facts.Add("ref.script=" + path);
+                foreach(var path in scenePaths.Take(1)) facts.Add("ref.scene=" + path);
             }
             catch(Exception e)
             {
                 facts.Add("assets.scan=unavailable:" + e.GetType().Name);
             }
             if(details.selection != null)
-            {
                 facts.Add("selection.active=" + (details.selection.activeName ?? "none"));
-                facts.Add("selection.count=" + details.selection.count);
-            }
+            facts.Add("ref.docs=tutor://docs/context");
+            facts.Add("ref.docs=tutor://docs/teaching");
             try
             {
                 var env = TutorEnvironment.Capture();
-                foreach(var dep in env.dependencies.Take(8))
+                foreach(var dep in env.dependencies.Take(2))
                     facts.Add("dependency." + dep.name + "=" + dep.status + (string.IsNullOrEmpty(dep.version) ? "" : "@" + dep.version));
             }
             catch { }
-            facts.Add("ref.docs=tutor://docs/context");
-            facts.Add("ref.docs=tutor://docs/teaching");
-            facts.Add("ref.docs=tutor://docs/inspection");
             return facts;
+        }
+
+        private static void AddSourceFacts(List<string> facts)
+        {
+            try
+            {
+                var source = TutorCodeAnalysis.RefreshSourceIndex();
+                facts.Add("source.revision=" + source.revision);
+                facts.Add("source.files=" + source.trackedFiles + ";truncated=" + (source.truncated ? "true" : "false") +
+                    ";readErrors=" + (source.readErrors ? "true" : "false"));
+            }
+            catch(Exception e)
+            {
+                facts.Add("source.revision=unavailable");
+                facts.Add("source.status=unavailable:" + e.GetType().Name);
+            }
         }
 
         private static List<string> LessonFacts(string learner, out TutorAttemptLedger.LessonContinuity continuity)

@@ -21,6 +21,7 @@ namespace TutorStudy
         private SourceIndexReport _cached;
         private readonly TutorSourceIndexCompilerCache _compilerCache = new TutorSourceIndexCompilerCache();
         private string _cachedContextKey;
+        internal Func<string, IEnumerable<string>> EnumerateOverride;
         private int _revision, _totalChanges, _filesSkipped, _skippedLarge, _skippedBudget;
         private string _limitationsKey = "";
         private bool _truncated, _readErrors;
@@ -62,6 +63,7 @@ namespace TutorStudy
                 var limits = new List<string>();
                 int filesSkipped = 0, skippedLarge = 0, skippedBudget = 0, readErrors = 0;
                 int totalBytes = 0, admitted = 0;
+                bool enumerationFailed = false;
                 bool rootExists = !string.IsNullOrEmpty(_rootPath) && Directory.Exists(_rootPath);
 
                 if(!rootExists)
@@ -70,20 +72,34 @@ namespace TutorStudy
                 }
                 else
                 {
-                    List<string> fullPaths = null;
+                    // Keep memory bounded while selecting the deterministic first
+                    // MaxFiles+64 paths instead of materializing every *.cs path.
+                    int candidateLimit = TutorSourceIndex.MaxFiles + 64;
+                    var candidates = new SortedSet<string>(StringComparer.Ordinal);
+                    int enumerated = 0;
                     try
                     {
-                        fullPaths = Directory.EnumerateFiles(_rootPath, "*.cs", SearchOption.AllDirectories)
-                            .OrderBy(p => p, StringComparer.Ordinal).ToList();
+                        IEnumerable<string> enumeratedPaths = EnumerateOverride != null
+                            ? EnumerateOverride(_rootPath)
+                            : Directory.EnumerateFiles(_rootPath, "*.cs", SearchOption.AllDirectories);
+                        foreach(var path in enumeratedPaths)
+                        {
+                            enumerated++;
+                            candidates.Add(path);
+                            if(candidates.Count > candidateLimit) candidates.Remove(candidates.Max);
+                        }
                     }
                     catch(Exception e)
                     {
+                        enumerationFailed = true;
                         readErrors++;
                         limits.Add("Source enumeration failed (" + e.GetType().Name + "); previous entries were retained.");
                     }
-                    if(fullPaths != null)
+                    if(!enumerationFailed)
                     {
-                        foreach(string fullPath in fullPaths)
+                        int beyondCandidates = Math.Max(0, enumerated - candidates.Count);
+                        filesSkipped += beyondCandidates;
+                        foreach(string fullPath in candidates)
                         {
                             string displayPath = DisplayPath(fullPath);
                             if(admitted >= TutorSourceIndex.MaxFiles)
@@ -170,7 +186,7 @@ namespace TutorStudy
                     }
                 }
 
-                var removed = _entries.Keys.Where(p => !seen.Contains(p)).OrderBy(p => p, StringComparer.Ordinal).ToList();
+                var removed = !enumerationFailed ? _entries.Keys.Where(p => !seen.Contains(p)).OrderBy(p => p, StringComparer.Ordinal).ToList() : new List<string>();
                 foreach(string path in removed)
                 {
                     var old = _entries[path];

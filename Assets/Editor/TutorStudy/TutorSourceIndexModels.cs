@@ -174,6 +174,7 @@ namespace TutorStudy
         public static readonly string[] Limitations = {
             "Source-only name resolution: engine, package and BCL members are external and are not resolved without compiler/assembly evidence.",
             "The index parses the current working tree directly and never waits for compilation, but it does not prove compilation, serialization or runtime behavior.",
+            "Source snapshots read saved working-tree files directly; unsaved Editor buffers are not visible and a compiler-validated report does not imply Unity's own last compilation succeeded.",
             "Preprocessor directives are skipped and both conditional branches are indexed as ordinary source; disabled branches can produce extra symbols.",
             "Lifecycle ordering is canonical Unity message order, not execution evidence; static hooks and overloads with more than one parameter are excluded from lifecycle summaries.",
             "Partial declarations are merged by full type name and arity; per-file, per-type, token and report caps mark the report truncated when reached."

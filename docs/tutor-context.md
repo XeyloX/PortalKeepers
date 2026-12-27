@@ -9,10 +9,18 @@ The MCP server uses the local bridge action `context.snapshot`.
 - `environment`: package version/resolution, Node support, MCP script presence,
   bridge version/freshness, Editor state, protocol, trust/read/action booleans,
   collaboration mode. No trust key values.
-- `project`: project name and hashed fingerprint (no absolute path), active
-  scene name/relative path/dirty state, bounded hierarchy and assembly counts,
-  script/scene asset counts and bounded project-relative references, dependency
-  status and a few non-secret preferences.
+- `project`: project name and hashed fingerprint (no absolute path), bounded
+  working-tree source index facts (`source.revision` and
+  `source.files=<n>;truncated=...;readErrors=...`), active scene
+  name/relative path/dirty state, bounded hierarchy and assembly counts,
+  script/scene asset counts and bounded project-relative references, selection
+  name, one/two dependency statuses and context/teaching doc references.
+  Source facts track saved `Assets` C# file content directly; unsaved Editor
+  buffers and Unity's compiled state are not observed. Editing, adding or
+  removing a saved source file changes `project.source.revision` (and therefore
+  only that attribute plus its section/snapshot revisions), allowing
+  incremental context refresh to flag code changes without claiming compile or
+  runtime success.
 - `lesson`: catalog count, current lesson id/title/step/kind/target,
   index/total/complete, prerequisite, hint availability/revealed flags only,
   implementation versus knowledge assessment, resume mode, hashed developer
@@ -103,7 +111,12 @@ shared bridge and MCP adapter:
   resumeInstruction/changedAttributes/attemptContinuity and per-section
   attributes, and preserves the six-section `tutor-context-1` shape. Bridge
   reports also include a `cacheMiss` flag for an unknown sinceRevision, and the
-  MCP returns the full snapshot with `cacheMiss=true`.
+  MCP returns the full snapshot with `cacheMiss=true`. When the MCP still holds
+  the requested prior snapshot in its bounded cache but the bridge baseline was
+  lost (for example after a domain reload/reconnect), the MCP recomputes section
+  and attribute differences from the cached snapshot: unchanged sections are
+  not repeated and `changedAttributes` lists only added/changed/removed
+  attribute keys rather than the full snapshot's attribute list.
 - The context path is read-only and does not mutate progress, attempts, scenes
   or trust. Client-supplied learner overrides are rejected for trusted profile
   binding and are never used for context or attempt continuity.
