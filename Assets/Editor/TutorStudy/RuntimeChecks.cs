@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
@@ -40,6 +41,8 @@ namespace TutorStudy
             public Func<GameObject, Vector3?> SequencePosition;
             public Func<GameObject, Quaternion?> SequenceRotation;
             public Func<GameObject, bool?> Grounded;
+            public Func<Step, string> PropertyBaseline;
+            public Func<Step, string> SequencePropertyBaseline;
             public RuntimeMeasurements.Result[] Measurements;
         }
 
@@ -50,7 +53,7 @@ namespace TutorStudy
             "exists", "object", "selected", "active",
             "component", "componentAbsent", "componentEnabled", "enabled", "trigger",
             "position", "rotation", "scale", "tag", "layer", "parent", "prefabInstance",
-            "script", "mesh", "property", "asset", "folder", "scriptAsset",
+            "script", "mesh", "property", "propertyChange", "asset", "folder", "scriptAsset",
             "saved", "sceneSaved", "sceneOpen", "package", "inputSystem"
         };
         private static readonly string[] BoolKinds = {"active", "trigger", "componentEnabled", "enabled", "cursorLock", "cursorVisible", "applicationFocus", "gameViewFocus"};
@@ -101,6 +104,8 @@ namespace TutorStudy
                     throw new ArgumentException("Invalid runtime baseline");
                 if(string.Equals(normalizedKind, "measurement", StringComparison.OrdinalIgnoreCase))
                     ValidateMeasurementStep(s);
+                if(string.Equals(normalizedKind, "propertyChange", StringComparison.OrdinalIgnoreCase))
+                    ValidatePropertyChangeStep(s);
                 if(string.Equals(normalizedKind, "cameraMovement", StringComparison.OrdinalIgnoreCase))
                 {
                     string cameraMode = string.IsNullOrWhiteSpace(s.mode) ? "forward" : s.mode.Trim().ToLowerInvariant();
@@ -145,6 +150,27 @@ namespace TutorStudy
             }
             else ParseNumber(s.expected, "Invalid runtime measurement expected value");
         }
+        private static readonly string[] PropertyChangedTokens = {"changed", "any", "anychange", "different", "moved"};
+        private static readonly string[] PropertyUnchangedTokens = {"unchanged", "still", "same", "notchanged", "nochange"};
+        private static bool TryPropertyToken(string expected, out bool wantsChanged)
+        {
+            string normalized = (expected ?? "").Trim().ToLowerInvariant().Replace("_", "").Replace("-", "").Replace(" ", "");
+            if(PropertyChangedTokens.Contains(normalized, StringComparer.Ordinal)) { wantsChanged = true; return true; }
+            if(PropertyUnchangedTokens.Contains(normalized, StringComparer.Ordinal)) { wantsChanged = false; return true; }
+            wantsChanged = true;
+            return false;
+        }
+        private static void ValidatePropertyChangeStep(Step s)
+        {
+            if(string.IsNullOrWhiteSpace(s.component)) throw new ArgumentException("Component is required for propertyChange checks.");
+            if(string.IsNullOrWhiteSpace(s.property)) throw new ArgumentException("Property is required for propertyChange checks.");
+            string expected = (s.expected ?? "").Trim();
+            if(expected.Length == 0) throw new ArgumentException("Expected value is required for propertyChange checks.");
+            if(TryPropertyToken(expected, out _)) return;
+            string op = NormalizeComparison(string.IsNullOrWhiteSpace(s.comparison) ? "eq" : s.comparison);
+            float lower = ParseNumber(s.expected, "Invalid propertyChange expected value");
+            if(op == "between" && s.distance < lower) throw new ArgumentException("Invalid propertyChange range");
+        }
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         public static Check[] Evaluate(Step[] steps)
@@ -183,6 +209,7 @@ namespace TutorStudy
             if(check.kind == "movement" || check.kind == "position" || check.kind == "rotation" ||
                 check.kind == "scale" || check.kind == "facing" || check.kind == "cameramovement") check.component = "Transform";
             else if(check.kind == "grounded" || check.kind == "trigger") check.component = "Collider";
+            else if(check.kind == "propertychange") check.component = "SerializedProperty";
             else if(check.kind == "navigation" || check.kind == "waiting") check.component = "NavMeshAgent";
             else if(check.kind == "measurement") check.component = "RuntimeMeasurements";
             else if(check.kind == "cursorlock" || check.kind == "cursorvisible" || check.kind == "applicationfocus" || check.kind == "gameviewfocus") check.component = "InputSystem/Editor focus";
@@ -225,6 +252,11 @@ namespace TutorStudy
                     try { ValidateMeasurementStep(s); }
                     catch(ArgumentException e) { return Result(label, false, e.Message, s.target); }
                 }
+                if(kind == "propertyChange")
+                {
+                    try { ValidatePropertyChangeStep(s); }
+                    catch(ArgumentException e) { return Result(label, false, e.Message, s.target); }
+                }
                 string rotationMode = string.IsNullOrWhiteSpace(s.mode) ? "local" : s.mode.Trim().ToLowerInvariant();
                 if(kind == "rotation" && !RotationModes.Contains(rotationMode, StringComparer.Ordinal))
                     return Result(label, false, "Invalid runtime rotation mode.", s.target);
@@ -238,6 +270,8 @@ namespace TutorStudy
                         return Waiting(label, s);
                     case "movement":
                         return Movement(label, s, context, baselineMode);
+                    case "propertyChange":
+                        return PropertyChange(label, s, context, baselineMode);
                     case "measurement":
                         return Measurement(label, s, context);
                     case "rotation":
@@ -1023,6 +1057,162 @@ namespace TutorStudy
                 mode + " >= " + minimum.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m",
                 moved.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " m at " +
                 angle.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " deg", s.tolerance, "m", likely);
+        }
+        public static string PropertyBaselineKey(Step s)
+        {
+            if(s == null) throw new ArgumentException("Property change step is required.");
+            var go = Resolve(s.target);
+            if(!go.activeInHierarchy) throw new InvalidOperationException(go.name + " is inactive.");
+            var component = ResolvePropertyComponent(s, go, out string error);
+            if(component == null) throw new InvalidOperationException(error);
+            if(string.IsNullOrWhiteSpace(s.property)) throw new ArgumentException("Property is required for propertyChange checks.");
+            return go.GetInstanceID().ToString(CultureInfo.InvariantCulture) + "|" +
+                component.GetType().FullName + "|" + s.property.Trim();
+        }
+        public static bool TryCaptureProperty(Step s, out string canonical, out string detail)
+        {
+            canonical = "";
+            detail = "";
+            try
+            {
+                if(s == null || string.IsNullOrWhiteSpace(s.target)) { detail = "Target is required for propertyChange checks."; return false; }
+                var go = Resolve(s.target);
+                if(!go.activeInHierarchy) { detail = go.name + " is inactive."; return false; }
+                var component = ResolvePropertyComponent(s, go, out string error);
+                if(component == null) { detail = error; return false; }
+                if(string.IsNullOrWhiteSpace(s.property)) { detail = "Property is required for propertyChange checks."; return false; }
+                using var serialized = new SerializedObject(component);
+                var property = serialized.FindProperty(s.property.Trim());
+                if(property == null) { detail = "Missing serialized property " + s.property.Trim() + " on " + s.component.Trim() + "."; return false; }
+                string prefix;
+                string value;
+                switch(property.propertyType)
+                {
+                    case SerializedPropertyType.Boolean:
+                        prefix = "bool"; value = property.boolValue ? "true" : "false"; break;
+                    case SerializedPropertyType.Integer:
+                        prefix = "int"; value = property.longValue.ToString(CultureInfo.InvariantCulture); break;
+                    case SerializedPropertyType.Float:
+                        prefix = "float"; value = property.doubleValue.ToString("R", CultureInfo.InvariantCulture); break;
+                    case SerializedPropertyType.String:
+                        prefix = "string"; value = property.stringValue ?? ""; break;
+                    case SerializedPropertyType.Vector2:
+                        prefix = "vector2"; value = property.vector2Value.x.ToString("R", CultureInfo.InvariantCulture) + "," +
+                            property.vector2Value.y.ToString("R", CultureInfo.InvariantCulture); break;
+                    case SerializedPropertyType.Vector3:
+                        prefix = "vector3"; value = property.vector3Value.x.ToString("R", CultureInfo.InvariantCulture) + "," +
+                            property.vector3Value.y.ToString("R", CultureInfo.InvariantCulture) + "," +
+                            property.vector3Value.z.ToString("R", CultureInfo.InvariantCulture); break;
+                    case SerializedPropertyType.Enum:
+                        prefix = "enum";
+                        value = property.enumValueIndex >= 0 && property.enumValueIndex < property.enumNames.Length
+                            ? property.enumNames[property.enumValueIndex]
+                            : property.intValue.ToString(CultureInfo.InvariantCulture);
+                        break;
+                    default:
+                        detail = "Unsupported serialized property type " + property.propertyType + " for " + s.property.Trim() + ".";
+                        return false;
+                }
+                canonical = prefix + ":" + value;
+                detail = s.target + "." + s.component.Trim() + "." + s.property.Trim() + "=" + canonical;
+                return true;
+            }
+            catch(Exception e) { detail = e.Message; return false; }
+        }
+        private static Component ResolvePropertyComponent(Step s, GameObject go, out string error)
+        {
+            error = null;
+            if(string.IsNullOrWhiteSpace(s.component))
+            {
+                error = "Component is required for propertyChange checks.";
+                return null;
+            }
+            string name = s.component.Trim();
+            var matches = go.GetComponents<Component>()
+                .Where(c => c && (c.GetType().Name == name || c.GetType().FullName == name)).ToArray();
+            if(matches.Length == 0) { error = "Missing component " + name + " on " + s.target + "."; return null; }
+            if(matches.Length > 1) { error = "More than one " + name + " component on " + s.target + "."; return null; }
+            return matches[0];
+        }
+        private static bool TryPropertyNumber(string canonical, out double value)
+        {
+            value = 0;
+            if(string.IsNullOrEmpty(canonical)) return false;
+            int separator = canonical.IndexOf(':');
+            if(separator <= 0) return false;
+            string prefix = canonical.Substring(0, separator);
+            if(prefix != "int" && prefix != "float") return false;
+            return double.TryParse(canonical.Substring(separator + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+                !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+        private static Check PropertyChange(string label, Step s, Context context, string baselineMode)
+        {
+            var go = Resolve(s.target);
+            if(!go.activeInHierarchy) return Result(label, false, go.name + " is inactive.", s.target, s.expected, "inactive", s.tolerance);
+            if(ResolvePropertyComponent(s, go, out string componentError) == null)
+                return Result(label, false, componentError, s.target, s.expected, "missing component", s.tolerance);
+            string baseline = baselineMode == "sequence"
+                ? context?.SequencePropertyBaseline?.Invoke(s)
+                : context?.PropertyBaseline?.Invoke(s);
+            if(string.IsNullOrWhiteSpace(baseline))
+                return Result(label, false, "Property change requires a " + baselineMode + " baseline captured before the phase or sequence.",
+                    s.target, s.expected, "missing baseline", s.tolerance, "", "Capture the serialized property before input starts using GameplayTakes or pass a baseline delegate.");
+            if(!TryCaptureProperty(s, out string current, out string captureDetail))
+                return Result(label, false, captureDetail, s.target, s.expected, "unavailable", s.tolerance, "",
+                    "Resolve the configured component and serialized property before running gameplay input.");
+            string expected = (s.expected ?? "").Trim();
+            double before = 0, after = 0;
+            bool numeric = TryPropertyNumber(baseline, out before);
+            if(numeric) numeric = TryPropertyNumber(current, out after);
+            bool changed = !string.Equals(baseline, current, StringComparison.Ordinal);
+            if(TryPropertyToken(expected, out bool wantsChanged))
+            {
+                bool ok = wantsChanged ? changed : !changed;
+                string actual = changed ? "changed" : "unchanged";
+                string expectedText = wantsChanged ? "changed" : "unchanged";
+                string detail = captureDetail + " changed from " + baseline + " to " + current +
+                    (numeric ? "; delta " + (after - before).ToString("0.####", CultureInfo.InvariantCulture) : "");
+                string cause = ok ? null :
+                    "The serialized property " + s.property.Trim() + " " + (wantsChanged ? "did not change" : "changed unexpectedly") +
+                    " during the " + baselineMode + ".";
+                return Result(label, ok, detail, s.target, expectedText, actual, s.tolerance, "", cause);
+            }
+            if(!numeric)
+                return Result(label, false, "Property change expected a numeric delta, but baseline=" + baseline +
+                    " and current=" + current + " are not numeric.", s.target, expected, current, s.tolerance, "",
+                    "Use changed/unchanged for non-numeric serialized properties or a numeric property for delta assertions.");
+            string op;
+            float expectedDelta;
+            try
+            {
+                op = NormalizeComparison(string.IsNullOrWhiteSpace(s.comparison) ? "eq" : s.comparison);
+                expectedDelta = ParseNumber(expected, "Invalid propertyChange expected value");
+            }
+            catch(ArgumentException e) { return Result(label, false, e.Message, s.target, expected, current); }
+            double delta = after - before;
+            double slack = Math.Max(0f, s.tolerance);
+            bool passed;
+            switch(op)
+            {
+                case "gt": passed = delta > expectedDelta + slack; break;
+                case "ge": passed = delta >= expectedDelta - slack; break;
+                case "lt": passed = delta < expectedDelta - slack; break;
+                case "le": passed = delta <= expectedDelta + slack; break;
+                case "eq": passed = Math.Abs(delta - expectedDelta) <= Math.Max(slack, .0001d); break;
+                case "ne": passed = Math.Abs(delta - expectedDelta) > Math.Max(slack, .0001d); break;
+                case "between":
+                    double low = Math.Min(expectedDelta, s.distance), high = Math.Max(expectedDelta, s.distance);
+                    passed = delta >= low - slack && delta <= high + slack; break;
+                default: passed = false; break;
+            }
+            string actualDelta = delta.ToString("0.####", CultureInfo.InvariantCulture);
+            string expectedTextNumeric = op + " " + expectedDelta.ToString("0.####", CultureInfo.InvariantCulture) +
+                (op == "between" ? ".." + s.distance.ToString("0.####", CultureInfo.InvariantCulture) : "");
+            string detailNumeric = captureDetail + " changed from " + baseline + " to " + current + " (delta " + actualDelta + ")";
+            string likely = passed ? null :
+                "The serialized property " + s.property.Trim() + " delta " + actualDelta + " did not satisfy " + expectedTextNumeric +
+                " during the " + baselineMode + ".";
+            return Result(label, passed, detailNumeric, s.target, expectedTextNumeric, "delta " + actualDelta, s.tolerance, "", likely);
         }
         private static Check Generic(string label, Step s, string kind)
         {

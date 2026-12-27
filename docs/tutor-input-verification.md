@@ -238,3 +238,17 @@ current `Screen.width`/`Screen.height` (minimum 1 pixel each) when queued.
   non-Windows/older-Unity verification is claimed. Prime owns remediation
   ledger/checklist status updates; sandbox trust migration remains deferred
   without explicit user authorisation.
+
+## v1.40.0 phase and sequence property baselines
+
+`GameplayTakes` captures serialized-property baselines for `propertyChange`
+runtime assertions before queuing approved virtual input. The sequence-start
+snapshot is `propertyBaseline`; each phase start captures `phasePropertyBaseline`
+and uses it for `baseline=phase` assertions, while `baseline=sequence` resolves
+the sequence-start value. Baselines are keyed by resolved target instance,
+component type and serialized property name; capture and evaluation never read
+or write learner progress, saves or network state. Cleanup resets both baseline
+maps along with the existing devices, scheme, settings and held-input cleanup.
+Completed, timed-out or cancelled sequences remain single-consumption and are
+not replayed automatically, including scenarios that assert phase or net
+property/event changes.

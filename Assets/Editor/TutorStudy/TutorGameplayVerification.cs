@@ -18,6 +18,7 @@ namespace TutorStudy
         public const string PlanSchema = "tutor-verification-plan-1";
         public const string OutcomeSchema = "tutor-verification-outcome-1";
         public const int MaxCases = 16, MaxSeed = 999999, MaxRetries = 2, MaxHistory = 16, MaxItems = 160;
+        public const int MaxEvidenceChecks = 32, MaxEvidenceMeasurements = 16, MaxAssertionLabels = 64;
 
         [Serializable] public class PatternInfo
         {
@@ -61,19 +62,36 @@ namespace TutorStudy
             public string[] warnings, limitations, items;
             public PlanCase[] cases;
         }
+        [Serializable] public class OutcomeCheck
+        {
+            public string label, kind, target, detail;
+            public bool passed;
+        }
+        [Serializable] public class OutcomeMeasurement
+        {
+            public string kind, target, reason;
+            public bool valid;
+            public int sampleCount;
+        }
         [Serializable] public class Outcome
         {
             public string schema = OutcomeSchema, caseId, pattern, status, cleanupOverall, summary, evaluatedUtc;
+            public string baselineId, failurePolicy;
             public int checksPassed, checksFailed, measurementsValid, measurementsInvalid;
             public bool passed, unexpectedFailure, expectedFailure, retryable, progressMutation = false;
-            public string[] items, limitations;
+            public string[] items, limitations, assertionLabels, missingAssertions;
+            public OutcomeCheck[] checkEvidence;
+            public OutcomeMeasurement[] measurementEvidence;
         }
         [Serializable] public class Comparison
         {
             public string schema = OutcomeSchema, caseId, pattern, summary;
-            public bool compatible, regression, improved, statusChanged;
+            public string baselineId, currentBaselineId;
+            public bool compatible, baselineCompatible, regression, improved, statusChanged;
             public int checkDelta, measurementDelta;
             public string baselineStatus, currentStatus;
+            public string[] checkRegressions, checkImprovements, measurementRegressions, measurementImprovements;
+            public string[] missingAssertions, details;
         }
         private static readonly List<Outcome> History = new List<Outcome>();
         private static readonly string[] CoreInputs = {
@@ -450,9 +468,10 @@ namespace TutorStudy
         {
             if(planCase == null) throw new ArgumentNullException(nameof(planCase));
             var checks = response?.checks ?? Array.Empty<RuntimeChecks.Check>();
+            var measurements = response?.measurements ?? Array.Empty<RuntimeMeasurements.Result>();
             int passed = checks.Count(c => c != null && c.passed), failed = checks.Length - passed;
             int valid = 0, invalid = 0;
-            foreach(var m in response?.measurements ?? Array.Empty<RuntimeMeasurements.Result>())
+            foreach(var m in measurements)
                 if(m != null && m.valid) valid++; else invalid++;
             string cleanup = cleanupOverall ?? response?.cleanup?.overall ?? "unknown";
             string status = "no-response";
@@ -460,10 +479,30 @@ namespace TutorStudy
             string resp = response?.status ?? "";
             int requiredAssertions = Math.Max(planCase.assertions?.Length ?? 0, (planCase.phases ?? Array.Empty<InputPhase>()).Sum(p => p?.assertions?.Length ?? 0));
             int requiredMeasurements = planCase.measurements?.Length ?? 0;
+            var expectedLabels = new List<string>();
+            void CollectLabels(RuntimeChecks.Step[] steps)
+            {
+                if(steps == null) return;
+                foreach(var step in steps)
+                {
+                    string label = step?.label?.Trim();
+                    if(!string.IsNullOrEmpty(label) && !expectedLabels.Contains(label) && expectedLabels.Count < MaxAssertionLabels)
+                        expectedLabels.Add(label);
+                }
+            }
+            CollectLabels(planCase.assertions);
+            foreach(var phase in planCase.phases ?? Array.Empty<InputPhase>()) CollectLabels(phase?.assertions);
+            bool hasLabeledEvidence = checks.Any(c => c != null && !string.IsNullOrWhiteSpace(c.label));
+            var observedLabels = new HashSet<string>(checks.Where(c => c != null && !string.IsNullOrWhiteSpace(c.label))
+                .Select(c => c.label.Trim()), StringComparer.Ordinal);
+            string[] missingAssertions = hasLabeledEvidence
+                ? expectedLabels.Where(l => !observedLabels.Contains(l)).Take(MaxAssertionLabels).ToArray()
+                : Array.Empty<string>();
             if(response == null) { status = "no-response"; retryable = planCase.boundedRetries > 0; }
             else if(resp == "OK")
             {
-                bool hasRequiredChecks = checks.Length > 0 && checks.Length >= requiredAssertions && passed == checks.Length;
+                bool hasRequiredChecks = checks.Length > 0 && checks.Length >= requiredAssertions &&
+                    passed == checks.Length && missingAssertions.Length == 0;
                 bool hasRequiredMeasurements = requiredMeasurements == 0 || (invalid == 0 && valid >= requiredMeasurements);
                 if(!hasRequiredChecks || !hasRequiredMeasurements)
                 {
@@ -490,28 +529,48 @@ namespace TutorStudy
                 status = "inconclusive";
                 passedOverall = false;
             }
+            bool finalRetryable = retryable || (!passedOverall && planCase.boundedRetries > 0 &&
+                (status == "blocked" || status == "no-response"));
+            var checkEvidence = checks.Where(c => c != null).Take(MaxEvidenceChecks)
+                .Select(c => new OutcomeCheck {
+                    label = Clip(c.label, 120), kind = Clip(c.kind, 80), target = Clip(c.target, 120),
+                    detail = Clip(c.detail, 240), passed = c.passed
+                }).ToArray();
+            var measurementEvidence = measurements.Where(m => m != null).Take(MaxEvidenceMeasurements)
+                .Select(m => new OutcomeMeasurement {
+                    kind = Clip(m.kind, 80), target = Clip(m.target, 120),
+                    reason = Clip(m.reason, 240), valid = m.valid, sampleCount = m.sampleCount
+                }).ToArray();
             var outcome = new Outcome {
                 caseId = planCase.id, pattern = planCase.pattern, status = status, passed = passedOverall,
+                baselineId = planCase.baselineId ?? "", failurePolicy = planCase.failurePolicy ?? "",
                 unexpectedFailure = unexpected, expectedFailure = status == "expected-failure-observed",
-                retryable = retryable || (!passedOverall && planCase.boundedRetries > 0 && (status == "blocked" || status == "no-response")),
+                retryable = finalRetryable,
                 checksPassed = passed, checksFailed = failed, measurementsValid = valid, measurementsInvalid = invalid,
                 cleanupOverall = cleanup, evaluatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                assertionLabels = expectedLabels.ToArray(), missingAssertions = missingAssertions,
+                checkEvidence = checkEvidence, measurementEvidence = measurementEvidence,
                 summary = planCase.pattern + " -> " + status + " (checks " + passed + "/" + checks.Length +
                     ", measurements " + valid + "/" + (valid + invalid) + ", cleanup " + cleanup + ")",
                 items = new[] {
                     "outcome.case=" + planCase.id, "outcome.pattern=" + planCase.pattern, "outcome.status=" + status,
+                    "outcome.baselineId=" + (planCase.baselineId ?? ""),
                     "outcome.passed=" + (passedOverall ? "true" : "false"),
                     "outcome.expectedFailure=" + (status == "expected-failure-observed" ? "true" : "false"),
                     "outcome.unexpectedFailure=" + (unexpected ? "true" : "false"),
                     "outcome.checks=" + passed + "/" + checks.Length,
                     "outcome.measurements=" + valid + "/" + (valid + invalid),
-                    "outcome.cleanup=" + cleanup, "outcome.retryable=" + ((retryable || unexpected) ? "true" : "false")
+                    "outcome.missingAssertions=" + missingAssertions.Length,
+                    "outcome.evidenceChecks=" + checkEvidence.Length,
+                    "outcome.evidenceMeasurements=" + measurementEvidence.Length,
+                    "outcome.cleanup=" + cleanup, "outcome.retryable=" + (finalRetryable ? "true" : "false")
                 },
                 limitations = new[]
                 {
                     "Classification consumes one bounded bridge response; it does not re-run input or modify progress.",
                     "Expected failure is policy input, not a substitute for a known regression or external review.",
-                    "Cleanup must be full; incomplete cleanup marks the outcome unexpected even when gameplay checks passed."
+                    "Cleanup must be full; incomplete cleanup marks the outcome unexpected even when gameplay checks passed.",
+                    "Outcome evidence keeps bounded check/measurement summaries only; full evidence stays in the single bridge response and is never replayed."
                 }
             };
             return outcome;
@@ -529,20 +588,80 @@ namespace TutorStudy
         public static Comparison CompareOutcome(Outcome baseline, Outcome current)
         {
             if(baseline == null || current == null) throw new ArgumentNullException("baseline/current");
-            bool compatible = baseline.caseId == current.caseId && baseline.pattern == current.pattern;
+            bool identityCompatible = baseline.caseId == current.caseId && baseline.pattern == current.pattern;
+            bool baselineCompatible = string.IsNullOrWhiteSpace(baseline.baselineId) ||
+                string.IsNullOrWhiteSpace(current.baselineId) || baseline.baselineId == current.baselineId;
+            bool compatible = identityCompatible && baselineCompatible;
+            var checkRegressions = new List<string>();
+            var checkImprovements = new List<string>();
+            var measurementRegressions = new List<string>();
+            var measurementImprovements = new List<string>();
+            if(compatible)
+            {
+                var currentChecks = (current.checkEvidence ?? Array.Empty<OutcomeCheck>())
+                    .Where(c => c != null && !string.IsNullOrWhiteSpace(c.label))
+                    .GroupBy(c => c.label.Trim(), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+                foreach(var before in (baseline.checkEvidence ?? Array.Empty<OutcomeCheck>())
+                    .Where(c => c != null && !string.IsNullOrWhiteSpace(c.label)).Take(MaxEvidenceChecks))
+                {
+                    string key = before.label.Trim();
+                    if(before.passed && currentChecks.TryGetValue(key, out var after) && !after.passed &&
+                       !checkRegressions.Contains(key)) checkRegressions.Add(key);
+                    if(!before.passed && currentChecks.TryGetValue(key, out after) && after.passed &&
+                       !checkImprovements.Contains(key)) checkImprovements.Add(key);
+                }
+                var currentMeasurements = (current.measurementEvidence ?? Array.Empty<OutcomeMeasurement>())
+                    .Where(m => m != null).GroupBy(MeasurementKey).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+                foreach(var before in (baseline.measurementEvidence ?? Array.Empty<OutcomeMeasurement>())
+                    .Where(m => m != null).Take(MaxEvidenceMeasurements))
+                {
+                    string key = MeasurementKey(before);
+                    if(!currentMeasurements.TryGetValue(key, out var after)) continue;
+                    if(before.valid && !after.valid && !measurementRegressions.Contains(key)) measurementRegressions.Add(key);
+                    if(!before.valid && after.valid && !measurementImprovements.Contains(key)) measurementImprovements.Add(key);
+                }
+            }
+            var details = new List<string>();
+            foreach(var label in checkRegressions.Take(MaxEvidenceChecks)) details.Add("check " + label + " regressed");
+            foreach(var label in checkImprovements.Take(MaxEvidenceChecks)) details.Add("check " + label + " improved");
+            foreach(var key in measurementRegressions.Take(MaxEvidenceMeasurements)) details.Add("measurement " + key + " regressed");
+            foreach(var key in measurementImprovements.Take(MaxEvidenceMeasurements)) details.Add("measurement " + key + " improved");
+            foreach(var missing in (current.missingAssertions ?? Array.Empty<string>()).Take(MaxAssertionLabels))
+                details.Add("missing assertion " + missing);
+            bool regression = compatible && ((baseline.passed && !current.passed) ||
+                checkRegressions.Count > 0 || measurementRegressions.Count > 0);
+            bool improved = compatible && !regression && ((!baseline.passed && current.passed) ||
+                checkImprovements.Count > 0 || measurementImprovements.Count > 0);
+            string summary;
+            if(!identityCompatible) summary = "Baseline belongs to a different case or pattern and cannot be compared.";
+            else if(!baselineCompatible) summary = "Baseline ids " + (baseline.baselineId ?? "") + " and " +
+                (current.baselineId ?? "") + " differ and cannot be compared.";
+            else summary = baseline.pattern + ": " + baseline.status + " -> " + current.status +
+                (regression ? "; regression" : improved ? "; improved" : "; stable");
             return new Comparison {
                 caseId = current.caseId, pattern = current.pattern, compatible = compatible,
+                baselineId = baseline.baselineId ?? "", currentBaselineId = current.baselineId ?? "",
+                baselineCompatible = baselineCompatible,
                 baselineStatus = baseline.status, currentStatus = current.status,
                 statusChanged = baseline.status != current.status,
-                regression = compatible && baseline.passed && !current.passed,
-                improved = compatible && !baseline.passed && current.passed,
+                regression = regression, improved = improved,
                 checkDelta = current.checksPassed - baseline.checksPassed,
                 measurementDelta = current.measurementsValid - baseline.measurementsValid,
-                summary = compatible
-                    ? baseline.pattern + ": " + baseline.status + " -> " + current.status +
-                      (baseline.passed && !current.passed ? "; regression" : !baseline.passed && current.passed ? "; improved" : "; stable")
-                    : "Baseline belongs to a different case or pattern and cannot be compared."
+                checkRegressions = checkRegressions.Take(MaxEvidenceChecks).ToArray(),
+                checkImprovements = checkImprovements.Take(MaxEvidenceChecks).ToArray(),
+                measurementRegressions = measurementRegressions.Take(MaxEvidenceMeasurements).ToArray(),
+                measurementImprovements = measurementImprovements.Take(MaxEvidenceMeasurements).ToArray(),
+                missingAssertions = (current.missingAssertions ?? Array.Empty<string>()).Take(MaxAssertionLabels).ToArray(),
+                details = details.Take(MaxItems).ToArray(),
+                summary = summary
             };
+        }
+        private static string MeasurementKey(OutcomeMeasurement m) =>
+            Clip(m.kind, 80) + "@" + Clip(m.target, 120);
+        private static string Clip(string value, int max)
+        {
+            if(string.IsNullOrEmpty(value)) return "";
+            return value.Length <= max ? value : value.Substring(0, max);
         }
 
         private static string Hex(object value)

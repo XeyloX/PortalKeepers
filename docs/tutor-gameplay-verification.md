@@ -88,3 +88,58 @@ validators still compile and run, `VirtualInput.Available`/device capabilities
 report unavailable, and execution returns an explicit unsupported error. See
 `docs/tutor-input-verification.md` for phase fields, device ownership, scheme
 matching, evidence, cleanup and physical-observation authorization details.
+
+## v1.40.0 reusable gameplay scenarios, state/event evidence and regression comparison
+
+`TutorGameplayScenarios` is an additive layer separate from the unchanged
+twelve-pattern catalog. Its catalog schema is `tutor-gameplay-scenarios-1` and
+its read-only plans use `tutor-gameplay-scenario-plan-1`. Four bounded generic
+scenarios exercise an isolated serialized component contract
+(`TutorScenarioFixture`) without hardcoding project gameplay classes:
+`interaction-inventory` (Interact), `health-damage-heal` (Damage/Heal),
+`ui-toggle` (ToggleUi) and the multi-stage `gameplay-loop` (walk, interact,
+damage, heal, toggle UI and sequence totals). Plans record
+`requiresApproval=true`, `automaticReplay=false`, `progressMutation=false`,
+fixture and cleanup prerequisites, phase-local assertions, deterministic case
+ids/parameters and at most 20 seconds estimated duration. Planning never starts
+input; fixture prerequisites report unsatisfied environment gaps rather than
+fabricated passes.
+
+Runtime assertions add the generic `propertyChange` kind reusing serialized
+property snapshots. `GameplayTakes` captures `propertyBaseline` at phase start
+and sequence start (`phasePropertyBaseline` per phase) for every
+`propertyChange` assertion and passes them into `RuntimeChecks.Context`.
+Assertions support `changed`/`unchanged` tokens plus numeric delta comparisons
+(`gt`, `ge`, `lt`, `le`, `eq`, `ne`, `between`) with tolerance, and report
+missing baselines, missing components/properties and unsupported property types
+explicitly. Generic interaction, inventory, UI or health fixtures can therefore
+verify event counters, toggles and bounded health changes without learner-data
+access or hardcoded gameplay views.
+
+`Classify` now stores bounded outcome evidence: `checkEvidence` (up to
+`MaxEvidenceChecks=32` labeled check summaries) and `measurementEvidence` (up
+to `MaxEvidenceMeasurements=16` summaries), the plan's `baselineId`, expected
+labels and `missingAssertions`. When a response contains labeled checks, every
+planned phase/assertion label must be present for a `passed` outcome; missing
+labels produce `inconclusive` and remain visible in `missingAssertions`.
+Unlabeled legacy synthetic evidence keeps count-based compatibility. Retryable
+items reflect the final computed retryable flag rather than unexpected-failure
+status.
+
+`CompareOutcome` requires matching case id and pattern plus compatible
+`baselineId` values. It reports `baselineCompatible`, `checkRegressions`,
+`checkImprovements`, `measurementRegressions`, `measurementImprovements`,
+`missingAssertions` and bounded `details` in addition to the existing status
+and count deltas. Named check failures and valid-to-invalid measurement drift
+count as regressions even when aggregate statuses alone would look similar;
+baseline-id mismatches are incompatible and explicitly "cannot be compared".
+Outcome evidence is bounded summary data only; it never replays input and never
+writes saves, progress or learner data. The isolated generic fixture and its
+PlayMode tests live in `TutorTools/Verification/WithInput/TutorScenarioPlayTests.cs`
+and are copied into the disposable WithInput verification project by
+`TutorTools/verify-standalone.mjs`. Offline contract checks live in
+`TutorTools/test-gameplay-scenarios.mjs` (included by `verify-acceptance.mjs`).
+The fixture proves replayable verification mechanics, not project gameplay
+correctness or physical hardware; actual Unity EditMode, PlayMode and standalone
+execution requires the primary verification owner to run them and retain the
+logs as evidence.

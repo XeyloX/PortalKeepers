@@ -168,6 +168,8 @@ function writeProject(dir,fixture,withInput){
     fs.copyFileSync(path.join(root,'TutorTools/Verification',withInput?'WithInput':'NoInput',name),
       path.join(dir,'Assets','TutorPlayTests',name));
   if(withInput){
+    fs.copyFileSync(path.join(root,'TutorTools/Verification/WithInput/TutorScenarioPlayTests.cs'),
+      path.join(dir,'Assets','TutorPlayTests','TutorScenarioPlayTests.cs'));
     fs.copyFileSync(path.join(root,'TutorTools/Verification/WithInput/Editor/TutorLifecycleVerify.cs'),
       path.join(dir,'Assets','Editor','TutorLifecycleVerify.cs'));
     fs.copyFileSync(path.join(root,'TutorTools/Verification/WithInput/Editor/TutorAutonomyVerify.cs'),

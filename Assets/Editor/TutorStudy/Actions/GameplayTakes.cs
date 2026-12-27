@@ -53,6 +53,7 @@ namespace TutorStudy
         private static Key[][] inputKeys;
         private static Dictionary<GameObject, Vector3> baseline, phaseBaseline;
         private static Dictionary<GameObject, Quaternion> rotationBaseline, phaseBaselineRotation;
+        private static Dictionary<string, string> propertyBaseline, phasePropertyBaseline;
         private static List<RuntimeChecks.Check> sequenceEvidence;
         private static double sequenceNextPhase, sequenceNextUntil;
         private static RuntimeMeasurements.Session measurementSession;
@@ -348,6 +349,7 @@ namespace TutorStudy
             }
             var starts = new Dictionary<GameObject, Vector3>();
             var rotations = new Dictionary<GameObject, Quaternion>();
+            var properties = new Dictionary<string, string>();
             foreach(var phase in phases)
             foreach(var list in new[] {phase.assertions, phase.until})
             {
@@ -365,6 +367,12 @@ namespace TutorStudy
                     {
                         var go = RuntimeChecks.Resolve(step.target);
                         if(!rotations.ContainsKey(go)) rotations[go] = go.transform.rotation;
+                    }
+                    else if(string.Equals(stepKind, "propertyChange", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string key = RuntimeChecks.PropertyBaselineKey(step);
+                        if(!properties.ContainsKey(key) && RuntimeChecks.TryCaptureProperty(step, out string canonical, out _))
+                            properties[key] = canonical;
                     }
                 }
             }
@@ -390,8 +398,10 @@ namespace TutorStudy
             inputKeys = parsed;
             baseline = starts;
             rotationBaseline = rotations;
+            propertyBaseline = properties;
             phaseBaseline = null;
             phaseBaselineRotation = null;
+            phasePropertyBaseline = null;
             sequenceEvidence = new List<RuntimeChecks.Check>();
             cleanupReport = null;
             measurementResults = null;
@@ -557,10 +567,37 @@ namespace TutorStudy
             }
             return map;
         }
+        private static Dictionary<string, string> CapturePhaseProperties(InputPhase phase)
+        {
+            var map = new Dictionary<string, string>();
+            foreach(var list in new[] {phase.assertions, phase.until})
+            {
+                if(list == null) continue;
+                foreach(var step in list)
+                {
+                    if(step == null || !string.Equals((step.kind ?? "").Trim(), "propertyChange",
+                       StringComparison.OrdinalIgnoreCase)) continue;
+                    string key = RuntimeChecks.PropertyBaselineKey(step);
+                    if(!map.ContainsKey(key) && RuntimeChecks.TryCaptureProperty(step, out string canonical, out _))
+                        map[key] = canonical;
+                }
+            }
+            return map;
+        }
         private static RuntimeMeasurements.Clock CurrentClock() => new RuntimeMeasurements.Clock {
             scaled = Time.time, unscaled = Time.unscaledTime, fixedTime = Time.fixedTime,
             real = Time.realtimeSinceStartup, frame = Time.frameCount
         };
+        private static string PropertyBaselineFor(RuntimeChecks.Step step, Dictionary<string, string> map)
+        {
+            if(step == null || map == null) return null;
+            try
+            {
+                string key = RuntimeChecks.PropertyBaselineKey(step);
+                return map.TryGetValue(key, out string canonical) ? canonical : null;
+            }
+            catch { return null; }
+        }
         private static RuntimeChecks.Check[] EvaluateSequence(RuntimeChecks.Step[] steps) =>
             RuntimeChecks.Evaluate(steps, new RuntimeChecks.Context {
                 Measurements = measurementSession != null ? measurementSession.Results : Array.Empty<RuntimeMeasurements.Result>(),
@@ -571,7 +608,9 @@ namespace TutorStudy
                 SequencePosition = go => baseline != null && baseline.TryGetValue(go, out var sequencePosition)
                     ? sequencePosition : (Vector3?)null,
                 SequenceRotation = go => rotationBaseline != null && rotationBaseline.TryGetValue(go, out var sequenceRotation)
-                    ? sequenceRotation : (Quaternion?)null
+                    ? sequenceRotation : (Quaternion?)null,
+                PropertyBaseline = step => PropertyBaselineFor(step, phasePropertyBaseline),
+                SequencePropertyBaseline = step => PropertyBaselineFor(step, propertyBaseline)
             });
         private static MouseState MouseStateFor(InputPhase phase)
         {
@@ -687,6 +726,7 @@ namespace TutorStudy
             string phaseLabel = string.IsNullOrWhiteSpace(phase.label) ? "phase " + (phaseIndex + 1) : phase.label.Trim();
             phaseBaseline = CapturePhasePositions(phase);
             phaseBaselineRotation = CapturePhaseRotations(phase);
+            phasePropertyBaseline = CapturePhaseProperties(phase);
             if(measurementSession != null) measurementSession.BeginPhase(phaseIndex + 1, phaseLabel, clock, phase.duration);
             TutorEvidence.BeginPhase(phaseIndex + 1, phaseLabel, clock, PhaseObjects(phase), VirtualInput.DescribePhase(phase));
             frame = Time.frameCount;
@@ -951,8 +991,10 @@ namespace TutorStudy
             inputKeys = null;
             baseline = null;
             rotationBaseline = null;
+            propertyBaseline = null;
             phaseBaseline = null;
             phaseBaselineRotation = null;
+            phasePropertyBaseline = null;
             phaseIndex = -1;
             mode = null;
             measurementSession = null;

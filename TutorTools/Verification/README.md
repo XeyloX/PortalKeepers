@@ -308,3 +308,26 @@ TutorV132Regression verifies atomic per-learner attempt record/read, outcome tot
 ## v1.37.1 disposable uninstall independence release gate
 
 Development-only harness `TutorTools/verify-uninstall-independence.mjs` uses the actual private archive in a fresh disposable project and one headless Unity 6000.3.28f1 batch process at a time. Fixture sources under `TutorTools/Verification/UninstallIndependence/Assets` create ordinary gameplay scripts (`PlayerMotor`, `Pickup`, `ScoreKeeper`, `FixtureLevel`, `FixtureSmokeRunner`), serialized references, `Assets/Scenes/Gameplay.unity`, and the `Assets/Prefabs/CrystalPickup.prefab` instance. The fixture-owned `TutorGateProbe` compiles only before uninstall, exercises `TutorProjectInspection.Build`, `TutorInspection.Run("inspect.editor"/"inspect.assets"/"inspect.settings")`, and `RuntimeChecks.Evaluate` on the gameplay scene, then is removed as transient fixture data. The gate builds and runs a real local StandaloneWindows64 player smoke before uninstall, applies `install-maintenance.mjs uninstall` dry-run then `--approved` with isolated project/config/backup roots, clears fixture-owned Tutor/package/compile caches, reimports/recompiles/rebuilds, and reruns the same smoke. It verifies deterministic `tutor-uninstall-smoke-1` equivalence (30/30 checks), 14 unchanged game asset hashes, zero missing scripts/broken references (`tutor-uninstall-reference-1`, 36 checks), manifest-only Tutor dependency removal, equal managed assembly sets (104 entries), zero Tutor content findings in both 140-file builds, and synthetic canary absence. Structured evidence schema `tutor-uninstall-independence-evidence-1` is written by the live gate; missing Unity editor or `windowsstandalonesupport` reports `blocked` exit code 2. Negative offline regression coverage is `TutorTools/test-uninstall-independence.mjs` (21 tests) and is integrated into `verify-acceptance.mjs`; live execution is explicit `--run-uninstall-independence`. Scope is local Windows x64 Mono fixture verification only—no public release, licensing, cross-platform, host-client/real-data, or unrelated feature claim. Required retained passing evidence before v2.0.
+
+## v1.40.0 reusable gameplay scenario fixture
+
+- `TutorGameplayScenarios` defines the additive `tutor-gameplay-scenarios-1`
+  catalog and deterministic `tutor-gameplay-scenario-plan-1` cases for
+  `interaction-inventory`, `health-damage-heal`, `ui-toggle` and the multi-stage
+  `gameplay-loop`; it does not alter the legacy 12-pattern catalog.
+- `TutorScenarioFixture` and `TutorScenarioPlayTests` live in
+  `TutorTools/Verification/WithInput/TutorScenarioPlayTests.cs`. The fixture is
+  isolated generic gameplay (interaction/inventory counters, toggle state,
+  clamped health/event counters, UI toggle state) driven by PlayerInput actions
+  Interact/Damage/Heal/ToggleUi plus the existing TutorMoveDriver. It uses no
+  progress/save/file/network writes. The PlayMode tests verify plan
+  determinism/read-only prerequisites, approved gameplay-loop execution,
+  propertyChange phase/sequence assertions, evidence classification, cleanup
+  restoration and no automatic replay after completion.
+- `verify-standalone.mjs` copies both `TutorInputPlayTests.cs` and
+  `TutorScenarioPlayTests.cs` into the disposable WithInput fixture project.
+  Offline contract coverage is `TutorTools/test-gameplay-scenarios.mjs`,
+  included in `verify-acceptance.mjs`. These offline checks validate source and
+  harness contracts only; they do not claim Unity EditMode/PlayMode/standalone
+  execution. The primary verification owner must run the Unity suites and
+  retain returned evidence and logs.

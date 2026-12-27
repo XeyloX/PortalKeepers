@@ -67,6 +67,8 @@ run('deterministic benchmark fixture corpus', process.execPath, ['TutorTools/tes
   run('compatibility path harness offline', process.execPath, ['TutorTools/test-compatibility.mjs']);
   run('project intelligence offline core suite', process.execPath, ['TutorTools/test-project-intelligence-offline.mjs']);
   run('MCP intelligence offline suite', process.execPath, ['TutorTools/test-mcp-intelligence.mjs']);
+  run('adaptive teaching offline policy suite', process.execPath, ['TutorTools/test-adaptive-teaching-offline.mjs']);
+  run('v1.40 gameplay scenario verification offline contract suite', process.execPath, ['TutorTools/test-gameplay-scenarios.mjs']);
 }
 if (!has('--skip-uninstall-independence')) {
   run('uninstall independence offline regression suite', process.execPath, ['TutorTools/test-uninstall-independence.mjs']);

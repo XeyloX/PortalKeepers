@@ -234,7 +234,7 @@ public class TutorInputPlayTests
         Assert.Fail("Timed out waiting for response " + request.id + " action " + request.action);
     }
 
-    private static IEnumerator SendFinal(LocalBridge.Request request, Action<LocalBridge.Response> found)
+    internal static IEnumerator SendFinal(LocalBridge.Request request, Action<LocalBridge.Response> found)
     {
         yield return WaitRequest(request, null, r => r.status != "RUNNING", found);
     }
