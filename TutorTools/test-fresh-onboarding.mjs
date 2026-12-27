@@ -155,7 +155,14 @@ try {
     if (project) { const tp = path.join(project, 'UserSettings', 'TutorStudy', 'trust.json'); if (fs.existsSync(tp)) { const key = liveTrustKey(tp); if (key && secrets.includes(key)) throw new Error('live trust key leaked into onboarding transcript'); } }
     return 'clean';
   });
-  check('full acceptance transcript remains bounded and minimal onboarding stays small', () => { if (transcriptChars > 40000) throw new Error('full acceptance transcript too large: ' + transcriptChars); if (minimumOnboardingTokens > 2000) throw new Error('minimal onboarding too large: ' + minimumOnboardingTokens); return 'acceptanceTranscriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4) + ' minimalOnboardingChars=' + minimumOnboardingChars + ' minimalOnboardingTokens=' + minimumOnboardingTokens; });
+  check('full acceptance transcript remains bounded and minimal onboarding stays small', () => {
+    // Live bridge replies include bounded live context, lesson and teaching
+    // plan payloads; offline fixtures use compact synthetic replies.
+    const transcriptLimit = project ? 64000 : 40000;
+    if (transcriptChars > transcriptLimit) throw new Error('full acceptance transcript too large: ' + transcriptChars + ' (limit ' + transcriptLimit + ')');
+    if (minimumOnboardingTokens > 2000) throw new Error('minimal onboarding too large: ' + minimumOnboardingTokens);
+    return 'acceptanceTranscriptChars=' + transcriptChars + ' estimatedTokens=' + Math.ceil(transcriptChars / 4) + ' minimalOnboardingChars=' + minimumOnboardingChars + ' minimalOnboardingTokens=' + minimumOnboardingTokens;
+  });
 } catch (e) { failed++; console.log('FAIL harness :: ' + (e && e.stack ? e.stack.split('\n').slice(0, 2).join(' | ') : e)); }
 finally { c.close(); }
 console.log('FRESH_ONBOARDING ' + (failed ? 'FAILED' : 'PASSED') + ' passed=' + passed + ' failed=' + failed + ' session=' + session + (project ? ' liveProject=yes' : ' offline'));

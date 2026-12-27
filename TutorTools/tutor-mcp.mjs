@@ -578,12 +578,12 @@ function boundToolText(text, limit) {
     note: 'Response exceeded the MCP result bound; this is a valid-JSON compact projection with bounded strings/arrays.',
     recoverHint: 'Narrow the scope/filter, request detail=summary, or follow a tool-provided request id/recoverHint.'};
   const stages = [
-    {maxDepth: 6, maxString: 1400, maxArray: 48, maxKeys: 40, maxRootKeys: 40},
-    {maxDepth: 5, maxString: 800, maxArray: 30, maxKeys: 30, maxRootKeys: 32},
-    {maxDepth: 4, maxString: 420, maxArray: 18, maxKeys: 24, maxRootKeys: 28},
-    {maxDepth: 3, maxString: 220, maxArray: 10, maxKeys: 20, maxRootKeys: 24},
-    {maxDepth: 2, maxString: 120, maxArray: 6, maxKeys: 16, maxRootKeys: 20},
-    {maxDepth: 1, maxString: 72, maxArray: 4, maxKeys: 12, maxRootKeys: 16}
+    {maxDepth: 6, maxString: 1400, maxArray: 48, maxKeys: 80, maxRootKeys: 40},
+    {maxDepth: 5, maxString: 800, maxArray: 30, maxKeys: 80, maxRootKeys: 32},
+    {maxDepth: 4, maxString: 420, maxArray: 18, maxKeys: 64, maxRootKeys: 28},
+    {maxDepth: 3, maxString: 220, maxArray: 10, maxKeys: 48, maxRootKeys: 24},
+    {maxDepth: 2, maxString: 120, maxArray: 6, maxKeys: 32, maxRootKeys: 20},
+    {maxDepth: 1, maxString: 72, maxArray: 4, maxKeys: 24, maxRootKeys: 16}
   ];
   for (const stage of stages) {
     const candidate = budgetedJsonCandidate(parsed, stage, metadata);
